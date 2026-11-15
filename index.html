@@ -12807,7 +12807,10 @@ function toggleReasonSupporters(ideaId,vid,rid){
 function refreshVoteView(ideaId,vid){
   const idea=ideas.find(i=>i.id===ideaId);
   if(idea?.viewTab==='glosowania'&&ideaDecisionState(ideaId).selected===vid){
-    return openVote(ideaId,vid,true,{replaceRoute:true});
+    if(filterIdeaDecisionRows(idea,ideaDecisionState(ideaId)).some(v=>v.id===vid)){
+      return openVote(ideaId,vid,true,{replaceRoute:true});
+    }
+    return openIdea(ideaId,true,{replaceRoute:true});
   }
   openIdea(ideaId,true);
 }
