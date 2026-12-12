@@ -243,23 +243,25 @@ function rdLink(value){
   }
   renderCatalogResourceDetail();
 }
-function rdPanel(row){
+function rdPanel(row,compact=false){
   const state=rdState(row),scope=state.scope;
   const idea=scope==='idea'?ideas.find(idea=>String(idea.id)===state.target):null;
   const needs=idea?rcNeeds().filter(item=>item.idea.id===idea.id&&item.term.id===row.termId):[];
   const targets=rdTargets(scope);
   const fields=[['from','Od','datetime-local'],['to','Do','datetime-local'],...(Number(row.capacity)>1?[['quantity','Ilość','number']]:[]),['repeatUntil','Powtarzaj co tydzień do','date']];
   const bookingLabel=state.edit?'Zapisz zmianę terminu':row.approval==='automatic'?'Zarezerwuj':'Poproś o rezerwację';
-  return `<aside class="rd-panel rd-tinted rd-your-slot"><h2>${IC.cal} Twój termin</h2><p><b>${rdFormat(state.day,{weekday:'long',day:'numeric',month:'long'})}</b></p>
-  <div class="rd-time-fields">${fields.map(([key,label,type])=>`<label>${label}<input type="${type}" id="rd-${key}" value="${escAttr(state[key])}" ${type==='number'?'min="1" step="1"':''} oninput="rdChange('${key}',${type==='number'?'Number(this.value)':'this.value'})"></label>`).join('')}</div>
-  <button type="button" class="rd-text" onclick="rdPickMinutes('${state.day}',0,1440)">Wybierz cały dzień</button>
+  return `<aside class="rd-panel rd-tinted rd-your-slot">${compact?'':`<h2>${IC.cal} Twój termin</h2>`}<p><b>${rdFormat(state.day,{weekday:'long',day:'numeric',month:'long'})}</b></p>
+  ${compact?reTimeControls(state):''}<div class="rd-time-fields" ${compact?'hidden':''}>${fields.map(([key,label,type])=>`<label>${label}<input type="${type}" id="rd-${key}" value="${escAttr(state[key])}" ${type==='number'?'min="1" step="1"':''} oninput="rdChange('${key}',${type==='number'?'Number(this.value)':'this.value'})"></label>`).join('')}</div>
+  ${compact?'':'<button type="button" class="rd-text" onclick="rdPickMinutes(rdState().day,0,1440)">Wybierz cały dzień</button>'}
   <p id="rd-status" role="status"></p><div id="rd-alternatives"></div>
-  <fieldset><legend>Dla kogo?</legend>${[['idea','W ramach pomysłu'],['team','W ramach zespołu'],['individual','Indywidualnie']].filter(([key])=>key==='individual'?row.allowIndividual!==false:rdTargets(key).length).map(([key,label])=>`<label><input type="radio" name="rd-scope" ${scope===key?'checked':''} onchange="rdChange('scope','${key}',true)"> ${label}</label>`).join('')}</fieldset>
+  ${compact?`<details class="re-booking-options" ${scope!=='individual'?'open':''}><summary>Powiąż z pomysłem lub dodaj szczegóły</summary>`:''}<fieldset><legend>Dla kogo?</legend>${[['idea','W ramach pomysłu'],['team','W ramach zespołu'],['individual','Indywidualnie']].filter(([key])=>key==='individual'?row.allowIndividual!==false:rdTargets(key).length).map(([key,label])=>`<label><input type="radio" name="rd-scope" ${scope===key?'checked':''} onchange="rdChange('scope','${key}',true)"> ${label}</label>`).join('')}</fieldset>
   ${scope==='individual'?'':`<label>${scope==='idea'?'Pomysł':'Zespół'}<input type="search" value="${escAttr(targets.find(([id])=>id===state.target)?.[1]||'')}" oninput="rdChange('target','');rdSuggest(this)"></label><div id="rd-target-results" class="rc-suggestions"></div>`}
   ${idea?`<label>Powiązana potrzeba lub zadanie<select onchange="rdLink(this.value)">${duSelectOptions([['','Bez powiązania'],...needs.map(item=>['need:'+item.need.id,item.displayName]),...(idea.tasks||[]).map(task=>['task:'+task.id,task.tytul||task.title])],state.linked)}</select></label>`:''}
   ${row.location||row.locationDetail?`<p><b>Odbiór i zwrot</b> · ${escHtml(row.locationDetail||row.location)}</p>`:''}
-  <label>Wiadomość do opiekuna<textarea oninput="rdChange('note',this.value)">${escHtml(state.note)}</textarea></label>
+  ${compact?`<label class="re-field">Powtarzaj co tydzień do<input type="date" value="${escAttr(state.repeatUntil)}" onchange="rdChange('repeatUntil',this.value)"></label>`:''}
+  <label>Wiadomość do opiekuna<textarea oninput="rdChange('note',this.value)">${escHtml(state.note)}</textarea></label>${compact?'</details>':''}
   ${row.conditions||row.requirements?`<p>${escHtml([row.conditions,row.requirements].filter(Boolean).join(' · '))}</p><label><input type="checkbox" ${state.consent?'checked':''} onchange="rdChange('consent',this.checked)"> Akceptuję warunki korzystania</label>`:''}
+  ${row.approval!=='automatic'?`<div class="re-approval-note"><b>${row.approval==='owner'?'Wymagana zgoda właściciela':row.approval==='team'?'Wymagana zgoda zespołu':'Wymagana zgoda opiekuna'}</b><small>Termin zostanie potwierdzony po akceptacji.</small></div>`:''}
   <button class="inv-primary" onclick="rdSubmit()">${bookingLabel}</button></aside>`;
 }
 function rdUpdateStatus(){
@@ -358,7 +360,7 @@ function rdOperate(id,action){
   if(!rdPersist(row,snapshot))return;
   rdCheckWatches(row);renderCatalogResourceDetail();
 }
-function rdHistory(row){
+function rdHistory(row,bookingsOnly=false){
   const state=rdState(row);
   const ownRecords=rdBookings(row).filter(item=>rdMayRead(row,item));
   const owned=new Set(ownRecords.map(item=>item.id));
@@ -366,18 +368,18 @@ function rdHistory(row){
     ...(row.review&&row.review!=='—'?[{kind:'inspection',text:'Przegląd techniczny',at:row.review}]:[]),
     ...ownRecords.filter(item=>!(row.resourceHistory||[]).some(event=>event.bookingId===item.id)).map(item=>({kind:'reservation',text:rdLabels[item.status]||'Rezerwacja',at:item.createdAt||item.from}))];
   const options=[['','Wszystkie zdarzenia'],['reservation','Rezerwacje'],['issue','Wydania'],['return','Zwroty'],['inspection','Przeglądy'],['parameters','Parametry'],['service','Serwis i usterki']];
-  return `<section class="rd-panel"><h2>Historia</h2><select aria-label="Typ zdarzenia" onchange="rdChange('history',this.value,true)">${duSelectOptions(options,state.history)}</select>
-    <ul class="rd-event-list">${events.filter(event=>!state.history||event.kind===state.history).sort((a,b)=>(rcDate(b.at)?.getTime()||0)-(rcDate(a.at)?.getTime()||0)).map(event=>`<li><b>${escHtml(event.text)}</b><small>${escHtml(rcDate(event.at)?.toLocaleString('pl-PL')||event.at||'')}</small></li>`).join('')||'<li>Brak zdarzeń.</li>'}</ul></section>
-  ${ownRecords.length?`<section class="rd-panel"><h2>Rezerwacje i zgłoszenia</h2>${ownRecords.map(item=>{
+  return `${bookingsOnly?'':`<section class="rd-panel"><h2>Historia</h2><select aria-label="Typ zdarzenia" onchange="rdChange('history',this.value,true)">${duSelectOptions(options,state.history)}</select>
+    <ul class="rd-event-list">${events.filter(event=>!state.history||event.kind===state.history).sort((a,b)=>(rcDate(b.at)?.getTime()||0)-(rcDate(a.at)?.getTime()||0)).map(event=>`<li><b>${escHtml(event.text)}</b><small>${escHtml(rcDate(event.at)?.toLocaleString('pl-PL')||event.at||'')}</small></li>`).join('')||'<li>Brak zdarzeń.</li>'}</ul></section>`}
+  ${bookingsOnly&&ownRecords.length?`<section class="rd-panel"><h2>Rezerwacje i zgłoszenia</h2>${ownRecords.map(item=>{
     const approve=rdMayApprove(row,item),own=item.by===MY_NAME;
     const actions=[['approve','Potwierdź',approve&&item.status==='pending'],['edit','Zmień termin',own&&['pending','confirmed'].includes(item.status)],['cancel','Anuluj',(own||approve)&&['pending','confirmed'].includes(item.status)],['issue',rcType(row,duRecord(row.termId))==='consumable'?'Potwierdź pobranie':'Wydaj zasób',approve&&item.status==='confirmed'],['return','Potwierdź zwrot',approve&&item.status==='issued']];
     return `<article class="rd-booking-entry"><b>${escHtml(rdLabels[item.status]||item.status||'Rezerwacja')}</b><p>${escHtml([item.from,item.to].filter(Boolean).join(' – '))} · ${Number(item.quantity)||1} ${escHtml(row.unit||'szt.')}</p>${item.note?`<p>${escHtml(item.note)}</p>`:''}<div class="rd-actions">${actions.filter(([, ,show])=>show&&row.reservations?.includes(item)).map(([action,label])=>`<button class="inv-secondary" onclick="rdOperate('${escAttr(item.id)}','${action}')">${label}</button>`).join('')}<button class="inv-secondary" onclick="rdChat('${escAttr(item.id)}')">Prywatne ustalenia</button></div></article>`;
-  }).join('')}</section>`:''}`;
+  }).join('')}</section>`:bookingsOnly?'<p>Brak rezerwacji i zgłoszeń.</p>':''}`;
 }
 function rdSettings(){
   const row=rdRow();if(!row||!rdEditor(row))return;
   const teams=projectTeams.filter(team=>!team.draft&&teamAcceptedMembers(team).length).map(team=>[team.id,team.name]);
-  appModal(`<h3>Ustawienia rezerwacji</h3><div class="rc-request"><label>Zatwierdzanie<select id="rd-policy">${duSelectOptions([['automatic','Automatyczne'],['caretaker','Przez opiekuna'],['team','Przez wskazany zespół']],row.approval||'caretaker')}</select></label><label>Zespół zatwierdzający<select id="rd-approval-team">${duSelectOptions([['','Wybierz'],...teams],row.approvalTeamId)}</select></label><label>Przygotowanie lub transport (min)<input type="number" min="0" id="rd-prep" value="${Number(row.preparationMinutes)||0}"></label><label>Ładowanie lub przygotowanie po zwrocie (min)<input type="number" min="0" id="rd-turn" value="${Number(row.turnaroundMinutes)||0}"></label><label class="rc-check"><input type="checkbox" id="rd-individual" ${row.allowIndividual!==false?'checked':''}> Zezwalaj na rezerwacje indywidualne</label><label>Stan<select id="rd-condition">${duSelectOptions([['available','Sprawny'],['maintenance','Serwis'],['broken','Awaria']],['maintenance','broken'].includes(row.status)?row.status:'available')}</select></label><button class="inv-primary" onclick="rdSaveSettings()">Zapisz ustawienia</button></div>`);
+  appModal(`<h3>Ustawienia rezerwacji</h3><div class="rc-request"><label>Zatwierdzanie<select id="rd-policy">${duSelectOptions([['automatic','Automatyczne'],['owner','Przez właściciela'],['caretaker','Przez opiekuna'],['team','Przez wskazany zespół']],row.approval||'caretaker')}</select></label><label>Zespół zatwierdzający<select id="rd-approval-team">${duSelectOptions([['','Wybierz'],...teams],row.approvalTeamId)}</select></label><label>Przygotowanie lub transport (min)<input type="number" min="0" id="rd-prep" value="${Number(row.preparationMinutes)||0}"></label><label>Ładowanie lub przygotowanie po zwrocie (min)<input type="number" min="0" id="rd-turn" value="${Number(row.turnaroundMinutes)||0}"></label><label class="rc-check"><input type="checkbox" id="rd-individual" ${row.allowIndividual!==false?'checked':''}> Zezwalaj na rezerwacje indywidualne</label><label>Stan<select id="rd-condition">${duSelectOptions([['available','Sprawny'],['maintenance','Serwis'],['broken','Awaria']],['maintenance','broken'].includes(row.status)?row.status:'available')}</select></label><button class="inv-primary" onclick="rdSaveSettings()">Zapisz ustawienia</button></div>`);
 }
 function rdSaveSettings(){
   const row=rdRow();if(!row||!rdEditor(row))return;
