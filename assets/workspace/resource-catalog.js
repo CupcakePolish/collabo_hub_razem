@@ -68,7 +68,7 @@ function rcSet(key,value){
   renderResourceCatalog();
   if(key==='query'){const field=document.getElementById('rc-search');field.focus();field.setSelectionRange(value.length,value.length);}
 }
-function rcReset(){Object.assign(rcFilters,{type:'',query:'',fields:{},parameters:{},sort:'recent'});renderResourceCatalog();}
+function rcReset(){Object.assign(rcFilters,{type:'',query:'',fields:{},parameters:{},sort:rcMode==='needed'?'deadline':'recent'});renderResourceCatalog();}
 function rcImage(row,term){
   if(row.photo&&safeUserUrl(row.photo,'image'))return competencyFormattedIcon(row.photo,row.photoFormat);
   return term?resourceReferencePicture(term,term.name):catalogResourceIcon(rcTypeIcons[rcType(row,term)]||'box');
@@ -126,6 +126,7 @@ renderResourceCatalog=function(){
   <nav class="rc-tabs" aria-label="Rodzaj zasobu">${[['','Wszystkie'],...Object.entries(rcTypes)].map(([key,label])=>`<button aria-pressed="${rcFilters.type===key}" onclick="rcSet('type','${key}')">${catalogResourceIcon(rcTypeIcons[key]||'box')}${label} <small>${base.filter(row=>!key||row.resourceType===key).length}</small></button>`).join('')}</nav>
   <div class="rc-results"><span>${rows.length} ${polishCountWord(rows.length,'wynik','wyniki','wyników')}</span><div><button aria-label="Widok kafelkowy" aria-pressed="${rcFilters.view==='grid'}" onclick="rcSet('view','grid')">▦</button><button aria-label="Widok listowy" aria-pressed="${rcFilters.view==='list'}" onclick="rcSet('view','list')">☰</button></div></div>
   <div class="rc-cards ${rcFilters.view}">${rows.map(row=>rcCard(row)).join('')||'<p>Brak wyników pasujących do filtrów.</p>'}</div></main></div>`;
+  if(rcRestore){rcRestore=false;requestAnimationFrame(()=>{if(document.querySelector('#s-resources.on .rc-cards'))window.scrollTo(0,rcScroll);});}
 };
 function rcPolicy(){
   try{return JSON.parse(localStorage.getItem('collabohub-resource-sharing-policy')||'{}')||{};}catch{return {};}
@@ -276,16 +277,19 @@ function rcMigrateCatalogTypes(){
 const rcOpenDetailsBefore=openCatalogResource;
 openCatalogResource=function(id,...args){
   const row=catalogResources.find(item=>item.id===id);
-  if(row?.sourceDocument&&!rcDocument(row)){toast('Dokument nie jest dostępny dla tego konta.','warn');return go('resources');}
+  if(row&&(!rcVisible(row)||row.paused&&!rcOwn(row)||row.sourceDocument&&!rcDocument(row))){toast('Dokument nie jest dostępny dla tego konta.','warn');return go('resources');}
   return rcOpenDetailsBefore(id,...args);
 };
 const rcDetailsBefore=renderCatalogResourceDetail;
 renderCatalogResourceDetail=function(){
   const row=catalogResources.find(item=>item.id===catalogResourceDetailId);
-  if(row?.sourceDocument&&!rcDocument(row))return go('resources');
+  if(row&&(!rcVisible(row)||row.paused&&!rcOwn(row)||row.sourceDocument&&!rcDocument(row)))return go('resources');
   rcDetailsBefore();
   if(!row)return;
   const content=document.querySelector('#resource-page .resource-detail-content');
+  const view=rcRows().find(item=>item.id===row.id);
+  if(view&&catalogResourceDetailTab==='overview')content?.insertAdjacentHTML('afterbegin',rcDetailsBlock(view));
+  if(rcOwn(row))content?.insertAdjacentHTML('afterbegin',`<button class="inv-secondary" onclick="rcToggleSharing('${escAttr(row.id)}');renderCatalogResourceDetail()">${row.paused?'Wznów':'Wstrzymaj'} udostępnianie</button>`);
   if(row.sourceDocument)content?.insertAdjacentHTML('afterbegin',`<button class="inv-primary" onclick="rcAction('${escAttr(row.id)}')">Otwórz dokument źródłowy</button>`);
   if(row.digitalUrl&&/^https?:\/\//i.test(row.digitalUrl))content?.insertAdjacentHTML('afterbegin',`<a class="inv-primary" href="${escAttr(row.digitalUrl)}" rel="noopener noreferrer" target="_blank">Otwórz zasób cyfrowy</a>`);
   if(row.schedule)content?.insertAdjacentHTML('beforeend',`<section class="competency-panel"><h2>Dostępność i warunki</h2><p>${escHtml(rcTerms[row.sharing]||'')} · ${escHtml(row.conditions||'')}</p><p>${escHtml(row.requirements||'')}</p><p>Opiekun: ${escHtml(row.caretaker||row.owner)} · Oferuje: ${escHtml(row.offerer||row.owner)}</p><p>${escHtml(row.leadTime||'')}</p></section>`);
@@ -299,7 +303,7 @@ openResourceReservation=function(id){
 };
 confirmResourceReservation=function(id){
   const row=catalogResources.find(item=>item.id===id);
-  if(!row)return;
+  if(!row||row.paused||!rcVisible(row))return;
   const val=key=>document.getElementById(key)?.value||'';
   const from=val('resource-booking-from'),to=val('resource-booking-to'),purpose=val('resource-booking-purpose').trim(),quantity=Number(val('rc-booking-quantity'))||1;
   const inquiry=['service','consumable'].includes(rcType(row,duRecord(row.termId)));
@@ -316,18 +320,18 @@ const rcGalleryBefore=catalogResourceGallery;
 catalogResourceGallery=function(row){
   return row.photoFormat&&row.photo?`<div class="rc-thumb rc-detail-photo">${rcImage(row,duRecord(row.termId))}</div>`:rcGalleryBefore(row);
 };
-const rcAvailabilityBefore=catalogAvailabilityView;
 catalogAvailabilityView=function(row){
-  if(!row.schedule&&!row.reservations?.length)return rcAvailabilityBefore(row);
+  if(['documentation','digital'].includes(rcType(row,duRecord(row.termId))))return '<p>Ten zasób nie wymaga rezerwacji.</p>';
   const schedule=row.schedule||{mode:'always'};
   const description=schedule.mode==='period'?[schedule.from,schedule.to].join(' – '):schedule.mode==='weekly'
     ?schedule.days.map(day=>['Niedz.','Pon.','Wt.','Śr.','Czw.','Pt.','Sob.'][day]).join(', ')+' · '+schedule.start+' – '+schedule.end:'Stała dostępność';
-  return `<section class="resource-detail-card"><h2>Dostępność</h2><p>${escHtml(description)}</p><ul>${(row.reservations||[]).map(reservation=>`<li>${escHtml(reservation.from)} – ${escHtml(reservation.to)} · ${escHtml(reservation.quantity)} · ${['inquiry','pending'].includes(reservation.status)?'Zapytanie':'Rezerwacja'}</li>`).join('')}</ul><button class="inv-primary" onclick="openResourceReservation('${escAttr(row.id)}')">Sprawdź termin lub zgłoś potrzebę</button></section>`;
+  return `<section class="resource-detail-card"><h2>Dostępność</h2><p>${escHtml(description)}</p>${rcCalendar(row)}<ul>${(row.reservations||[]).map(reservation=>`<li>${escHtml(reservation.from)} – ${escHtml(reservation.to)} · ${escHtml(reservation.quantity)} · ${['inquiry','pending'].includes(reservation.status)?'Zapytanie':'Rezerwacja'}</li>`).join('')}</ul><button class="inv-primary" onclick="openResourceReservation('${escAttr(row.id)}')">Sprawdź termin lub zgłoś potrzebę</button></section>`;
 };
 const rcProjectBookingBefore=saveResourceWorkspaceBooking;
 saveResourceWorkspaceBooking=function(ideaId,catalogId){
   const row=catalogResources.find(item=>item.id===catalogId);
   const from=document.getElementById('irw-booking-from')?.value,to=document.getElementById('irw-booking-to')?.value;
+  if(row?.paused)return toast('Udostępnianie tego zasobu jest wstrzymane.','warn');
   if(row?.schedule&&from&&to&&!rcAvailable(row,from+'T00:00',to+'T00:00'))return toast('Termin wykracza poza dostępność zasobu. Otwórz szczegóły w katalogu, aby wybrać godzinę.','warn');
   return rcProjectBookingBefore(ideaId,catalogId);
 };
@@ -337,3 +341,252 @@ catalogHistoryView=function(row){
 };
 rcMigrateCatalogTypes();
 
+
+let rcMode='shared',rcPreviewMode='card',rcScroll=0,rcRestore=false;
+const rcSavedFilters={};
+function rcRememberScroll(){rcScroll=window.scrollY;rcRestore=true;}
+function rcSetMode(mode){
+  if(mode===rcMode)return;
+  rcSavedFilters[rcMode]={...rcFilters};
+  rcMode=mode;
+  Object.assign(rcFilters,rcSavedFilters[mode]||{type:'',query:'',sort:mode==='needed'?'deadline':'recent',view:rcFilters.view,fields:{},parameters:{}});
+  renderResourceCatalog();
+}
+function rcDate(value){
+  if(!value)return null;
+  const date=new Date(value);
+  return Number.isNaN(date.getTime())?(typeof parsePlDateTime==='function'?parsePlDateTime(value):null):date;
+}
+function rcDay(date=new Date()){
+  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+}
+function rcNeedDate(need){
+  const from=rcDate(need.neededFrom),to=rcDate(need.neededTo);
+  if(!from)return 'Termin do uzgodnienia';
+  if(to&&rcDay(from)!==rcDay(to))return escHtml(fmtDate(need.neededFrom)+' – '+fmtDate(need.neededTo));
+  const days=(Date.parse(rcDay(from))-Date.parse(rcDay()))/86400000;
+  return days===0?'Potrzebne dzisiaj':days===1?'Potrzebne jutro':days>1&&days<14?`Za ${days} dni`:days>=14&&days<=28&&days%7===0?`Za ${days/7} tygodnie`:escHtml(fmtDate(need.neededFrom));
+}
+function rcPublished(need){
+  const date=rcDate(need.createdAt||need.date);if(!date)return '';
+  const days=(Date.parse(rcDay())-Date.parse(rcDay(date)))/86400000;
+  const minutes=Math.floor((Date.now()-date.getTime())/60000),hours=Math.floor(minutes/60);
+  const label=days===1?'wczoraj':days>1?`${days} dni temu`:minutes<1?'przed chwilą':hours?`${hours} ${polishCountWord(hours,'godzinę','godziny','godzin')} temu`:`${minutes} ${polishCountWord(minutes,'minutę','minuty','minut')} temu`;
+  return `<small class="rc-published" title="${escAttr(date.toLocaleString('pl-PL',{timeZone:'Europe/Warsaw'}))}">Dodano ${label}</small>`;
+}
+function rcOfferCount(count){return count?count+' '+polishCountWord(count,'oferta','oferty','ofert'):'Bez ofert';}
+function rcNeeds(){
+  const rows=[],seen=new Set();
+  for(const idea of ideas){
+    if(isPrivateIdeaDraft(idea)||projectIsArchived(idea))continue;
+    for(const need of idea.materialResources||[]){
+      const key=idea.id+':'+need.id;
+      if(seen.has(key)||['closed','cancelled','canceled','fulfilled','completed','used','ready','archived','anulowana','zamknięta','zrealizowana'].includes(need.status)||need.cancelledAt||need.closedAt||need.fulfilledAt)continue;
+      const term=duRecord(need.termId)||resourceDictionaryTerm(need);
+      if(!term)continue;
+      const offers=(need.offers||[]).filter(offer=>!['rejected','withdrawn','cancelled'].includes(offer.state));
+      const required=Number(need.quantity)||1;
+      const covered=offers.filter(offer=>offer.state==='accepted').reduce((sum,offer)=>sum+(Number(offer.quantity)||0),0);
+      if(covered>=required||(idea.resourceReservations||[]).some(row=>row.needId===need.id&&row.status==='confirmed'))continue;
+      seen.add(key);
+      const location=duRecord(need.locationTermId)||duLocationRecord(need.location);
+      rows.push({id:key,idea,need,term,displayName:term.name,resourceType:rcType(need,term),location:location?.name||need.location||'',locationKey:location?.id||'',remaining:required-covered,required,offers:offers.length,parameterValues:need.parameterRequirements||{}});
+    }
+  }
+  return rows;
+}
+function rcLocationMatches(row,id){return row.locationKey===id||duRecord(row.locationKey)?.regionId===id;}
+function rcOwn(row){return row.owner===MY_NAME||row.caretaker===MY_NAME||row.offerer===MY_NAME||row.addedBy===MY_NAME||row.providerKey==='person:'+MY_NAME;}
+function rcTeamIds(){return projectTeams.filter(team=>teamAcceptedMembers(team).includes(MY_NAME)).map(team=>team.id);}
+function rcVisible(row){
+  if(row.visibility!=='restricted'||rcOwn(row))return true;
+  return (row.audience||[]).some(key=>rcTeamIds().includes(key));
+}
+function rcProvider(row){
+  const key=row.providerKey||(row.source==='community'?'person:'+(row.offerer||row.owner):'organization');
+  const split=key.indexOf(':'),kind=split<0?key:key.slice(0,split),id=split<0?'':key.slice(split+1);
+  const team=(kind==='team'||kind==='district')?projectTeams.find(item=>item.id===id):null;
+  return {key,kind,id,name:team?.name||(kind==='person'?id||MY_NAME:'Organizacja')};
+}
+function rcProviderChoices(){
+  return [['person:'+MY_NAME,'Własnym'],...projectTeams.filter(team=>!team.draft&&teamAcceptedMembers(team).includes(MY_NAME)&&(team.owner===MY_NAME||team.createdBy===MY_NAME||team.lead===MY_NAME)).map(team=>[(team.kind==='district'?'district:':'team:')+team.id,team.name]),...(platformVotingMembers().includes(MY_NAME)?[['organization','Organizacji']]:[])];
+}
+function rcAudience(d){return d.visibility==='restricted'?(d.audience||[]).filter(id=>projectTeams.some(team=>team.id===id&&!team.draft)):[];}
+function rcSharingFields(d){
+  return `<div class="rc-form-grid"><label>Udostępniam w imieniu<select name="providerKey">${duSelectOptions(rcProviderChoices(),d.providerKey||'person:'+MY_NAME)}</select></label><label>Widoczność<select name="visibility">${duSelectOptions([['organization','Cała organizacja'],['restricted','Wybrane zespoły lub okręgi']],d.visibility||'organization')}</select></label></div>${d.visibility==='restricted'?`<fieldset><legend>Zespoły i okręgi</legend>${projectTeams.filter(team=>!team.draft).map(team=>`<label class="rc-check"><input type="checkbox" data-rc-audience="${escAttr(team.id)}" ${d.audience?.includes(team.id)?'checked':''} onchange="rcUpdateAudience()">${escHtml(team.name)}</label>`).join('')}</fieldset>`:''}`;
+}
+function rcUpdateAudience(){rcDraft().audience=[...document.querySelectorAll('[data-rc-audience]:checked')].map(field=>field.dataset.rcAudience);rcStore();}
+function rcProviderMenu(button,id){
+  const row=rcRows().find(item=>item.id===id);if(!row)return;
+  const {key,kind,name,id:ref}=rcProvider(row);
+  const member=kind==='person'?members.find(person=>person.name===name):null;
+  const href=member?'#member/'+encodeURIComponent(member.id):kind==='team'||kind==='district'?teamHash(ref):'#about';
+  appModal(`<h3>${escHtml(name)}</h3><div class="rc-detail-actions"><a class="inv-secondary" href="${escAttr(href)}" onclick="closeAppModal()">Przejdź do profilu</a><button class="inv-primary" data-key="${escAttr(key)}" onclick="closeAppModal();rcPickFacet('provider',this.dataset.key)">Pokaż udostępniane zasoby</button>${rcOwn(row)?`<button onclick="rcToggleSharing('${escAttr(id)}')">${row.paused?'Wznów':'Wstrzymaj'} udostępnianie</button>`:''}</div>`);
+}
+function rcToggleSharing(id){
+  const row=catalogResources.find(item=>item.id===id);
+  if(!row||!rcOwn(row))return;
+  const previous=row.paused;row.paused=!previous;
+  if(!persistNow()){row.paused=previous;return;}
+  closeAppModal();renderResourceCatalog();
+}
+function rcRange(){
+  const f=rcFilters.fields;
+  if(!f.fromDate&&!f.toDate)return null;
+  const from=f.fromDate||f.toDate,to=f.toDate||from;
+  return [from+'T'+(f.startTime||'00:00'),to+'T'+(f.endTime||'23:59')];
+}
+function rcAvailabilityLabel(row){
+  if(row.paused)return 'Udostępnianie wstrzymane';
+  if(['documentation','digital'].includes(row.resourceType))return '';
+  const range=rcRange(),quantity=Number(rcFilters.fields.quantity)||1;
+  if(range){
+    if(rcAvailable(row,...range,quantity))return 'Dostępny w wybranym terminie';
+    for(let n=Math.min(Math.ceil(quantity)-1,Number(row.capacity)||1);n>0;n--)if(rcAvailable(row,...range,n))return 'Częściowo dostępny · '+n+' '+(row.unit||'szt.');
+    return 'Termin do uzgodnienia';
+  }
+  const schedule=row.schedule;
+  if(schedule?.mode==='period')return 'Dostępny od '+fmtDate(schedule.from.slice(0,10));
+  if(schedule?.mode==='weekly')return schedule.days.every(day=>[0,6].includes(day))?'Tylko w weekendy':'Dostępność cykliczna';
+  return row.status==='available'?'Dostępny':'Termin do uzgodnienia';
+}
+function rcQuickRange(key){
+  const f=rcFilters.fields,today=rcDay();
+  const day=offset=>new Date(Date.parse(today)+offset*86400000).toISOString().slice(0,10);
+  const weekday=new Date(today).getUTCDay(),saturday=weekday===0?-1:(6-weekday);
+  const ranges={today:[today,today],tomorrow:[day(1),day(1)],weekend:[day(saturday),day(saturday+1)],none:['','']};
+  if(key!=='custom')[f.fromDate,f.toDate]=ranges[key];
+  f.quick=key;renderResourceCatalog();
+  if(key==='custom')document.getElementById('rc-from-date')?.focus();
+}
+function rcMatchScore(wanted){
+  return rcRows().filter(row=>rcOwn(row)&&!row.paused&&row.termId===wanted.term.id).reduce((best,row)=>{
+    const matches=Object.entries(wanted.need.parameterRequirements||{}).every(([key,expected])=>{
+      const actual=row.parameterValues?.[key];
+      if(Array.isArray(expected))return expected.every(value=>Array.isArray(actual)?actual.includes(value):actual===value);
+      if(expected&&typeof expected==='object')return typeof actual==='number'&&(expected.min==null||actual>=expected.min)&&(expected.max==null||actual<=expected.max);
+      return actual===expected;
+    });
+    if(!matches||(!row.remote&&wanted.locationKey&&!rcLocationMatches(row,wanted.locationKey))||(Number(row.capacity)||1)<wanted.remaining)return best;
+    const from=wanted.need.neededFrom,to=wanted.need.neededTo||from;
+    if(from&&!rcAvailable(row,from.slice(0,10)+'T00:00',to.slice(0,10)+'T23:59',wanted.remaining))return best;
+    return Math.max(best,1+Number(!!from)+Number(!!wanted.locationKey)+Object.keys(wanted.need.parameterRequirements||{}).length);
+  },0);
+}
+function rcBrowseMatch(row){
+  const f=rcFilters.fields;
+  if(f.locations?.length&&!f.locations.some(id=>rcLocationMatches(row,id))&&!(f.remote&&row.remote))return false;
+  if(f.remote&&!f.locations?.length&&!row.remote&&!row.need)return false;
+  if(row.need){
+    if(rcFilters.query&&!duNorm([row.displayName,row.idea.title,row.location,row.need.why,row.need.requirements].join(' ')).includes(duNorm(rcFilters.query)))return false;
+    if(f.projects?.length&&!f.projects.some(id=>id===String(row.idea.id)||id===String(row.idea.teamId||row.idea.teamOriginId)))return false;
+    const start=row.need.neededFrom?.slice(0,10),end=row.need.neededTo?.slice(0,10)||start;
+    if((f.fromDate||f.toDate)&&(!start||f.fromDate&&end<f.fromDate||f.toDate&&start>f.toDate))return false;
+    if(f.noOffers&&row.offers||f.minOffers&&row.offers<Number(f.minOffers)||f.matches&&!rcMatchScore(row))return false;
+    return Object.entries(rcFilters.parameters).every(([key,value])=>!value||duNorm(rcParameterText(row.parameterValues[key])).includes(duNorm(value)));
+  }
+  if(f.provider?.length&&!f.provider.includes(rcProvider(row).key))return false;
+  if(f.onlyAvailable&&rcRange()&&!rcAvailable(row,...rcRange(),Number(f.quantity)||1))return false;
+  return rcMatch(row,true);
+}
+function rcParameterText(value){
+  if(value==null)return '';
+  if(Array.isArray(value))return value.join(', ');
+  if(typeof value==='object')return [value.min,value.max].filter(v=>v!=null).join(' – ');
+  return typeof value==='boolean'?value?'Tak':'Nie':String(value);
+}
+function rcFacetRows(kind){
+  if(kind==='locations')return dictionaryEntries().filter(term=>['city','region'].includes(term.category)&&term.status==='active').map(term=>[term.id,term.name,term.synonyms]);
+  if(kind==='projects')return rcNeeds().flatMap(row=>{const team=projectTeams.find(team=>team.id===(row.idea.teamId||row.idea.teamOriginId));return [[String(row.idea.id),row.idea.title],...(team?[[team.id,team.name]]:[])];});
+  return rcRows().filter(row=>!row.paused||rcOwn(row)).map(row=>{const provider=rcProvider(row);return [provider.key,provider.name];});
+}
+function rcPickFacet(kind,id,remove=false){
+  const values=rcFilters.fields[kind]||[];
+  rcFilters.fields[kind]=remove?values.filter(value=>value!==id):[...new Set([...values,id])];
+  renderResourceCatalog();
+}
+function rcSuggest(field,kind){
+  const query=duNorm(field.value),list=field.parentElement.nextElementSibling;
+  const rows=query?[...new Map(rcFacetRows(kind).map(row=>[row[0],row])).values()].filter(([id,label,aliases])=>!rcFilters.fields[kind]?.includes(id)&&duNorm([label,...(aliases||[])].join(' ')).includes(query)).slice(0,8):[];
+  list.innerHTML=rows.map(([id,label])=>`<button data-id="${escAttr(id)}" onclick="rcPickFacet('${kind}',this.dataset.id)">${escHtml(label)}</button>`).join('')||(query?'<small>Brak podpowiedzi</small>':'');
+}
+function rcFacet(kind,label){
+  const selected=rcFilters.fields[kind]||[],names=new Map(rcFacetRows(kind).map(([id,name])=>[id,name]));
+  return `<details open><summary>${label}</summary><label><input type="search" aria-label="${label}" placeholder="${label}" oninput="rcSuggest(this,'${kind}')"></label><div class="rc-suggestions"></div><div class="rc-chips">${selected.map(id=>`<button data-id="${escAttr(id)}" onclick="rcPickFacet('${kind}',this.dataset.id,true)">${escHtml(names.get(id)||id)} ×</button>`).join('')}</div></details>`;
+}
+function rcSidebar(all,wanted,parameters){
+  const f=rcFilters.fields;
+  const check=(key,label)=>`<label class="rc-check"><input type="checkbox" ${f[key]?'checked':''} onchange="rcField('${key}',this.checked)">${label}</label>`;
+  const input=(key,label,type)=>`<label>${label}<input id="rc-${key==='fromDate'?'from-date':key}" type="${type}" value="${escAttr(f[key]||'')}" onchange="rcField('${key}',this.value)" ${type==='number'?'min="0"':''}></label>`;
+  const physical=!['documentation','digital'].includes(rcFilters.type);
+  return `${rcFacet(wanted?'projects':'provider',wanted?'Pomysł lub zespół':'Udostępniający')}
+  ${wanted?'':`<details open><summary>Własność</summary><select aria-label="Własność" onchange="rcField('source',this.value)">${duSelectOptions([['','Wszystkie'],['organization','Organizacja'],['community','Prywatna']],f.source||'')}</select>${check('manage','Zarządzaj własnymi zasobami')}</details>`}
+  ${rcFacet('locations','Lokalizacja')}${!wanted&&physical?check('remote','Uwzględnij dostępne zdalnie'):''}
+  ${wanted||physical?`<details open><summary>${wanted?'Termin':'Dostępność'}</summary><select aria-label="Szybki termin" onchange="rcQuickRange(this.value)">${duSelectOptions([['none','Dowolny termin'],['today','Dzisiaj'],['tomorrow','Jutro'],['weekend','Ten weekend'],['custom','Własny termin']],f.quick||'none')}</select>${input('fromDate','Od','date')}${input('toDate','Do','date')}${wanted?'':input('startTime','Od godziny','time')+input('endTime','Do godziny','time')+input('quantity','Potrzebna ilość','number')+check('onlyAvailable','Tylko dostępne w wybranym terminie')}</details>`:''}
+  ${wanted?`<details open><summary>Oferty i dopasowanie</summary>${check('noOffers','Bez ofert')}${input('minOffers','Minimalna liczba ofert','number')}${check('matches','Pasuje do moich zasobów')}</details>`:''}
+  ${parameters.size?`<details><summary>Parametry</summary>${[...parameters].map(([id,p])=>`<label>${escHtml(p.name)}<select onchange="rcParam('${escAttr(id)}',this.value)">${duSelectOptions([['','Dowolne'],...[...new Set(all.flatMap(row=>wanted?[rcParameterText(row.parameterValues?.[id])]:[row.parameterValues?.[id]].flat()).filter(value=>value!==undefined&&value!==''))].map(value=>[value,typeof value==='boolean'?value?'Tak':'Nie':value])],rcFilters.parameters[id]||'')}</select></label>`).join('')}</details>`:''}`;
+}
+function rcDetailsBlock(row){
+  return `<section class="rc-shared-details"><div class="rc-thumb">${rcImage(row,row.term)}</div><h2>${escHtml(row.displayName)}</h2><p>${escHtml(row.location||'')}</p><p>${escHtml(row.description||'')}</p><div class="rc-chips">${rcChips(row,row.term)}</div><p>${escHtml(rcAvailabilityLabel(row))}</p><p>${escHtml(row.conditions||'')}</p></section>`;
+}
+function rcNeedHash(ideaId,id){return '#resources/need/'+encodeURIComponent(ideaId)+'/'+encodeURIComponent(id);}
+function rcOpenNeed(ideaId,id){
+  const row=rcNeeds().find(item=>String(item.idea.id)===String(ideaId)&&item.need.id===id);
+  if(!row){rcBack();return;}
+  if(document.querySelector('#resource-catalog-page .rc-cards')&&document.getElementById('s-resources')?.classList.contains('on'))rcRememberScroll();
+  rcRestore=false;
+  go('resources',null,'nl-resources',{fromRoute:true});
+  rcMode='needed';
+  const {need,idea}=row;
+  const requirements=duValuesHTML(row.term,need.parameterRequirements||{},true);
+  document.getElementById('resource-catalog-page').innerHTML=`<main class="rc-need-page"><a href="#resources" onclick="event.preventDefault();rcBack()">‹ Poszukiwane</a><section class="rc-need-head"><div class="rc-thumb">${rcImage(row,row.term)}</div><div><h1>${escHtml(row.displayName)}</h1><a href="#idea/${encodeURIComponent(idea.id)}">${escHtml(idea.title)}</a>${rcPublished(need)}</div><button class="rc-chat-circle" title="Rozmowa o potrzebie" aria-label="Rozmowa o potrzebie" onclick="rcNeedChat(${Number(idea.id)},'${escAttr(id)}')">${catalogResourceIcon('service')}</button></section>
+  <div class="rc-need-facts"><span>${IC.cal} ${rcNeedDate(need)}</span><span>${escHtml(row.location||'Miejsce do uzgodnienia')}</span><span>${row.remaining} z ${row.required} ${escHtml(need.unit||'szt.')}</span></div>
+  <section><h2>Cel</h2><p>${escHtml(need.why||need.description||'')}</p></section><section><h2>Wymagania i warunki</h2><p>${escHtml(need.requirements||'')}</p>${requirements}<p>${escHtml(need.conditions||'')}</p></section>
+  <section><h2>Realizacja</h2><progress max="${row.required}" value="${row.required-row.remaining}"></progress><p>${rcOfferCount(row.offers)}</p></section>
+  <button class="inv-primary" onclick="rcOffer(${Number(idea.id)},'${escAttr(id)}')">Zaoferuj zasób</button></main>`;
+}
+function rcBack(){rcMode='needed';rcRestore=true;go('resources');}
+function rcNeedChat(id,rid){
+  const idea=ideas.find(row=>row.id===id);
+  if(!idea||!isActiveProjectMember(idea))return toast('Rozmowa jest dostępna dla zespołu pomysłu.','warn');
+  openDiscoverChat(resourceChatContact(idea,'material-'+rid).key);
+}
+function rcOffer(id,rid){
+  const row=rcNeeds().find(item=>item.idea.id===id&&item.need.id===rid);if(!row)return;
+  openMaterialOfferModal(id,rid);
+  const control=document.getElementById('material-offer-qty');
+  const offers=rcRows().filter(item=>rcOwn(item)&&!item.paused&&item.termId===row.term.id&&!String(item.id).startsWith('library:'));
+  control?.closest('label')?.insertAdjacentHTML('beforebegin',`<label>Źródło oferty<select id="rc-offer-source">${duSelectOptions([['','Udostępnię jednorazowo'],...offers.map(item=>[item.id,item.displayName])],'')}</select></label><input type="hidden" id="rc-catalog-offer" value="1">`);
+}
+
+let rcCalendarMonth='';
+function rcShiftCalendar(offset){
+  const month=rcCalendarMonth||rcDay().slice(0,7),date=new Date(month+'-01T12:00:00Z');
+  date.setUTCMonth(date.getUTCMonth()+offset);rcCalendarMonth=date.toISOString().slice(0,7);renderCatalogResourceDetail();
+}
+function rcCalendar(row){
+  const month=rcCalendarMonth||rcDay().slice(0,7),start=new Date(month+'-01T12:00:00Z'),next=new Date(start);next.setUTCMonth(next.getUTCMonth()+1);
+  const count=Math.round((next-start)/86400000),pad=(start.getUTCDay()+6)%7;
+  const cells=Array.from({length:count},(_,i)=>{
+    const day=i+1,key=month+'-'+String(day).padStart(2,'0');
+    const from=key+'T'+(row.schedule?.start||'00:00'),to=key+'T'+(row.schedule?.end||'23:59');
+    const available=rcAvailable(row,from,to);
+    return `<span class="${available?'available':''}" title="${key} · ${available?'Dostępny':'Termin do sprawdzenia'}">${day}</span>`;
+  }).join('');
+  return `<div class="rc-calendar"><header><button aria-label="Poprzedni miesiąc" onclick="rcShiftCalendar(-1)">‹</button><b>${start.toLocaleDateString('pl-PL',{month:'long',year:'numeric',timeZone:'UTC'})}</b><button aria-label="Następny miesiąc" onclick="rcShiftCalendar(1)">›</button></header><div>${['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(day=>'<b>'+day+'</b>').join('')}${'<i></i>'.repeat(pad)}${cells}</div></div>`;
+}
+const rcChatContactsBefore=discoverChatContacts;
+discoverChatContacts=function(){
+  const contacts=rcChatContactsBefore();
+  const active=discoverChatUI.active;
+  const match=String(active||'').match(/^resource-chat:(\d+):material-(.+)$/);
+  if(!match||contacts.some(contact=>contact.key===active))return contacts;
+  const idea=ideas.find(row=>String(row.id)===match[1]);
+  if(idea&&isActiveProjectMember(idea)&&idea.materialResources?.some(need=>need.id===match[2]))contacts.push(resourceChatContact(idea,'material-'+match[2]));
+  return contacts;
+};
+if(document.getElementById('s-resources')?.classList.contains('on')){
+  const route=parseAppRoute();
+  if(route.kind==='catalog-need')rcOpenNeed(route.ideaId,route.needId);else renderResourceCatalog();
+}
+if(document.getElementById('s-resource-new')?.classList.contains('on'))renderCatalogResourceForm();

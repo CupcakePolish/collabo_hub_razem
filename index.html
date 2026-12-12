@@ -15459,16 +15459,21 @@ async function saveMaterialOffer(ideaId,rid){
   const quantity=Math.max(1,Number(document.getElementById('material-offer-qty')?.value||1)),availableFrom=document.getElementById('material-offer-from')?.value||'',availableTo=document.getElementById('material-offer-to')?.value||'',storage=(document.getElementById('material-offer-storage')?.value||'').trim(),note=(document.getElementById('material-offer-note')?.value||'').trim();
   if(!r||!storage||!note){toast('Podaj miejsce/kontakt i ważne informacje o deklaracji.','warn');return;}
   if(availableFrom&&availableTo&&availableFrom>availableTo){toast('Data końcowa dostępności nie może być wcześniejsza niż początkowa.','warn');return;}
+  const fromCatalog=!!document.getElementById('rc-catalog-offer');
+  const catalogId=document.getElementById('rc-offer-source')?.value||'';
+  if(fromCatalog&&catalogId&&!rcRows().some(row=>row.id===catalogId&&rcOwn(row)&&!row.paused&&row.termId===resourceDictionaryTerm(r)?.id&&quantity<=(Number(row.capacity)||1))){
+    toast('Wybierz własny zasób zgodny z potrzebą i dostępną ilością.','warn');return;
+  }
   if(r._savingOffer){toast('Deklaracja jest już zapisywana.','warn');return;}
   r._savingOffer=true;
   const submit=document.getElementById('material-offer-submit');if(submit)submit.disabled=true;
   try{
     const media=await filesAsMedia(document.getElementById('material-offer-media')?.files,note);
     const o={id:'mo'+Date.now(),person:MY_NAME,quantity,availableFrom,availableTo,storage,note,media,state:'pending',deadline:DEADLINE(),objections:[],responsible:[],reviews:[],returnReport:null,lifecycle:{}};
-    if(!requireProjectWorkOpen(idea))return;r.offers.push(o);idea.proposals=idea.proposals||[];
+    if(!requireProjectWorkOpen(idea))return;if(fromCatalog){o.catalogId=catalogId||null;o.oneTime=!catalogId;}r.offers.push(o);idea.proposals=idea.proposals||[];
     idea.proposals.push({pid:'p'+Date.now(),kind:r.resourceType==='service'?'wkład usługowy':'wkład materialny',title:`${r.name} od ${MY_NAME}`,detail:`${quantity} ${materialUnit(r)} · ${storage}`,by:MY_NAME,date:TODAY,status:'pending',objections:[],materialId:r.id,offerId:o.id});
     idea.log.push({text:`${MY_NAME} zadeklarowała zasób: ${r.name} (${quantity} ${materialUnit(r)})`,date:TODAY,time:NOW_TIME(),type:'zasoby',detail:media.length?`Dodano ${media.length} plików.`:''});
-    closeAppModal();toast('Deklaracja czeka 48h na ewentualny sprzeciw.','ok');openMaterialResourceDetail(ideaId,rid,'declarations');
+    closeAppModal();toast('Deklaracja czeka 48h na ewentualny sprzeciw.','ok');if(fromCatalog){queuePersistence();rcOpenNeed(ideaId,rid);}else openMaterialResourceDetail(ideaId,rid,'declarations');
   }finally{
     r._savingOffer=false;if(submit)submit.disabled=false;
   }
@@ -17516,7 +17521,7 @@ function buildGlobalSearchIndex(){
     (idea.budgetItems||[]).forEach((item,index)=>add('resource',item.name||item.nazwa||`Zasób ${index+1}`,projectContext,globalSearchObjectText(item),{ideaId:idea.id,targetId:item.bid||index,needle:item.name||item.nazwa||''}));
     (idea.roleRequirements||[]).forEach((role,index)=>add('role',role.role||`Rola ${index+1}`,`${projectContext} · ${(role.filledBy||[]).join(', ')||'do obsadzenia'}`,globalSearchObjectText(role),{ideaId:idea.id,targetId:index,needle:role.role||''}));
   });
-  (catalogResources||[]).forEach(resource=>{if(resource.sourceDocument&&(typeof rcDocument!=='function'||!rcDocument(resource)))return;add('resource',resource.name,[resource.type,resource.location,resource.owner].filter(Boolean).join(' · '),globalSearchObjectText(resource),{resourceId:resource.id,scope:'catalog',needle:resource.name});});
+  (catalogResources||[]).forEach(resource=>{if(typeof rcVisible==='function'&&(!rcVisible(resource)||resource.paused))return;if(resource.sourceDocument&&(typeof rcDocument!=='function'||!rcDocument(resource)))return;add('resource',resource.name,[resource.type,resource.location,resource.owner].filter(Boolean).join(' · '),globalSearchObjectText(resource),{resourceId:resource.id,scope:'catalog',needle:resource.name});});
   dictionaryEntries().forEach(item=>add('dictionary',item.name,`${dictionaryLabel(item.category)} · ${item.definition||''}`,globalSearchObjectText(item),{dictionaryId:item.id,needle:item.name}));
   return rows;
 }
@@ -18515,6 +18520,7 @@ function parseAppRoute(hash=location.hash){
   if(screen)return {kind:'screen',screen};
   const parts=raw.split('/'),head=parts[0];
   if(head==='dictionary'&&parts[1])return {kind:'dictionary',dictionaryId:safeRoutePart(parts[1])};
+  if(head==='resources'&&parts[1]==='need'&&parts[2]&&parts[3])return {kind:'catalog-need',ideaId:Number(parts[2]),needId:safeRoutePart(parts[3])};
   if(head==='resources'&&parts[1])return {kind:'resource',resourceId:safeRoutePart(parts[1])};
   if(head==='member'&&parts[1])return {kind:'member',memberId:Number(parts[1])};
   if(head==='team'&&parts[1]){
@@ -18560,6 +18566,7 @@ function routeFromLocation(){
   if(route.canonical)setAppHash(route.canonical,true);
   if(route.kind==='screen')return go(route.screen,null,null,{fromRoute:true});
   if(route.kind==='dictionary'){if(!(typeof duRecord==='function'?duRecord(route.dictionaryId):dictionaryEntries().some(item=>item.id===route.dictionaryId)))return routeFallback();platformTab='dictionary';go('platform',null,null,{fromRoute:true});return openDictionaryEntry(route.dictionaryId,{fromRoute:true});}
+  if(route.kind==='catalog-need'&&typeof rcOpenNeed==='function')return rcOpenNeed(route.ideaId,route.needId);
   if(route.kind==='resource')return catalogResources.some(resource=>resource.id===route.resourceId)?openCatalogResource(route.resourceId,{fromRoute:true}):routeFallback();
   if(route.kind==='member')return members.some(m=>m.id===route.memberId)?openMember(route.memberId,{fromRoute:true}):routeFallback();
   if(route.kind==='team'){if(!ensureIdeaTeams({}).some(t=>t.id===route.teamId))return routeFallback();if(teamVoteUI.teamId!==route.teamId)resetTeamVoteUI(route.teamId);teamProfileTabTeamId=route.teamId;teamProfileTab=route.tab||'board';if(route.voteId)teamVoteUI.selectedId=route.voteId;openTeam(route.teamId,{fromRoute:true});if(route.ideaId){const idea=teamProjects(projectTeams.find(t=>t.id===route.teamId)).find(i=>i.id===route.ideaId);if(!idea)return routeFallback();idea.viewTab=route.ideaTab||'przeglad';idea.invitationPage=!!route.invitationPage;idea.openDoc=route.docId&&(idea.docs||[]).some(doc=>doc.did===route.docId)?route.docId:null;return openIdea(idea.id,false,{fromRoute:true});}return;}
