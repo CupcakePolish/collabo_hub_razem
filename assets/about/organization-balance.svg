@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" fill="none">
+<ellipse cx="330" cy="265" rx="275" ry="22" fill="#eee5fb"/>
+<path d="M52 246C-5 177 40 127 73 195c-6-94 47-116 43-45l-6 96m440 0c71-52 82-108 34-82 38-79-11-106-41-22l-5 103" fill="#d9c6f4"/>
+<path d="m300 247 26-61 27 61" fill="#edb25e"/><path d="M280 250h95" stroke="#ad7356" stroke-width="10" stroke-linecap="round"/>
+<g transform="rotate(-3 330 180)"><rect x="207" y="176" width="248" height="14" rx="7" fill="#ac735a"/><rect x="238" y="125" width="72" height="50" rx="12" fill="#b499ed"/><rect x="311" y="125" width="72" height="50" rx="12" fill="#f5cb5b"/><rect x="273" y="91" width="72" height="35" rx="12" fill="#91c9ac"/></g>
+<path d="M115 154c27-25 64-15 80 10l27 93H80Z" fill="#8060b5"/><path d="m169 170 46 27 40-67" stroke="#9270c7" stroke-width="29" stroke-linecap="round"/><rect x="216" y="82" width="67" height="59" rx="13" transform="rotate(-14 216 82)" fill="#f4c754"/>
+<path d="M126 81c-25-37 47-57 60-10l-6 50-42 9Z" fill="#49362f"/><ellipse cx="155" cy="108" rx="30" ry="38" fill="#e9b18b"/><path d="M126 95c-21-38 15-61 34-48 21-24 47 4 25 31-23-8-26 20-59 17Z" fill="#49362f"/><path d="M138 121q20 23 37-3" stroke="#49362f" stroke-width="6" stroke-linecap="round"/><g stroke="#49362f" stroke-width="3"><circle cx="145" cy="102" r="9"/><circle cx="169" cy="100" r="9"/><path d="m154 102 6-1"/></g>
+<path d="M456 154c30-13 62-4 74 28l26 75H434Z" fill="#b49ae8"/><path d="m469 173-37 24-32-53" stroke="#c2acef" stroke-width="28" stroke-linecap="round"/><rect x="363" y="86" width="69" height="61" rx="13" transform="rotate(7 363 86)" fill="#b49ae8"/>
+<circle cx="517" cy="59" r="25" fill="#a84e2a"/><path d="M472 89c1-43 65-42 61 5l-8 43-51-11Z" fill="#ad542f"/><ellipse cx="493" cy="108" rx="29" ry="37" fill="#f0bea0"/><path d="M465 91c26 1 36-8 40-24 15 11 22 27 27 38" fill="#ad542f"/><path d="M480 120q12 11 23-1" stroke="#ad542f" stroke-width="3" stroke-linecap="round"/>
+<path d="m342 55-4-18m23 21 9-16m-12 33 18-3" stroke="#ad88df" stroke-width="5" stroke-linecap="round"/>
+</svg>
