@@ -313,8 +313,6 @@ const duInlinePayloadBefore=resourceInlineEditPayload;
 resourceInlineEditPayload=function(draft){const payload=duInlinePayloadBefore(draft),term=duRecord(draft.termId),host=document.querySelector('.is-inline-editing [data-du-parameter-mode="need"]');if(host)draft.parameterRequirements=duReadParameters(host);if(term)duValidateValues(term,draft.parameterRequirements||{},'need');return {...payload,parameterRequirements:duClone(draft.parameterRequirements||{})};};
 const duResourcePictureBefore=resourceDictionaryPicture;
 resourceDictionaryPicture=function(term){const record=duRecord(term?.id)||term;return record?`<span class="irw-dictionary-icon">${duEntryIcon(record)}</span>`:duResourcePictureBefore(term);};
-const duReferencePictureBefore=resourceReferencePicture;
-resourceReferencePicture=function(term,name=''){const record=duRecord(term?.id)||term;if(record?.icon)return `<span class="irw-dictionary-icon">${competencyFormattedIcon(record.icon,record.iconFormat)}</span>`;return duReferencePictureBefore(record,name);};
 // Legacy level data is retained as history; matching and current forms use competency identity only.
 parseLeveledValue=function(value){const raw=duUnlevel(typeof value==='object'?value?.name||value?.skill:value),record=duFind(raw,'competency');return {name:record?.name||raw,lvl:1};};
 formatLeveledValue=value=>parseLeveledValue(value).name;

@@ -8,6 +8,7 @@ function context(extra={}){
   const ctx=vm.createContext({renderResources(){},renderResourceWorkspaceDetail(){},mountResourceSharedChat(){},
     escAttr:x=>String(x??'').replaceAll('"','&quot;'),escHtml:x=>String(x??'').replaceAll('<','&lt;'),
     safeUserUrl:(value)=>/^(assets\/|https?:\/\/|data:image\/)/.test(value)?value:'',
+    competencyFormattedIcon:(src,format)=>`<img src="${src}" data-zoom="${format?.zoom||100}">`,
     resourceWorkspaceIcon:()=>'',resourcePolishIcon:()=>'',budgetRaised:c=>c.raised||0,
     resourceThreads:idea=>idea.threads||[],...extra});
   vm.runInContext(source,ctx);return ctx;
@@ -63,4 +64,12 @@ test('rerender preserves each scroll position and resets only changed details',(
   ctx.resourceReferenceRestoreScroll(current,{...state,detailNeed:'screen'},1);
   ctx.document.querySelector=()=>current;callback();
   assert.equal(restored.main.scrollTop,230);assert.equal(restored.detail.scrollTop,0);
+});
+
+test('idea resource thumbnails display the configured dictionary icon and crop',()=>{
+  const ctx=context();
+  const term={name:'Projektor',photo:'assets/resources/legacy.jpg',icon:'assets/resources/projector.webp',iconFormat:{zoom:130}};
+  const picture=ctx.resourceReferencePicture(term);
+  assert.match(picture,/projector\.webp" data-zoom="130"/);
+  assert.doesNotMatch(picture,/legacy\.jpg/);
 });

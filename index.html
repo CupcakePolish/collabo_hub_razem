@@ -25033,7 +25033,17 @@ selectResourceWorkspaceMoney=function(id,bid,tab='overview'){if(tab==='history')
 .irw-dictionary-icon{display:inline-grid;place-items:center;flex:none;width:42px;height:42px;border-radius:10px;background:var(--p100);color:var(--p700);overflow:hidden}.irw-dictionary-icon img{width:100%;height:100%;object-fit:cover}.irw-dictionary-icon svg{width:26px;height:26px}.irw-name:has(.irw-dictionary-icon){display:flex;align-items:center;gap:12px}.irw-detail-title>.irw-dictionary-icon{width:46px;height:46px}.irw-single-time{display:flex;flex-wrap:wrap;gap:12px;color:var(--txs);margin:12px 0}.irw-single-overview h4:first-child{margin-top:0}
 </style>
 <script id="single-dictionary-resource-script">
-function resourceDictionaryTerm(need){return dictionaryEntries().find(t=>t.id===need.termId&&t.category==='resource')||resourceNeedRequirements(need)[0]?.term;}
+function resourceLinkedDictionaryTerm(id,name){
+  const term=id
+    ?(typeof duRecord==='function'?duRecord(id):dictionaryEntries().find(entry=>entry.id===id))
+    :(typeof duFind==='function'?duFind(name,'resource'):dictionaryEntries().find(entry=>entry.category==='resource'&&entry.name===name));
+  return term?.category==='resource'?term:undefined;
+}
+function resourceDictionaryTerm(need){
+  return resourceLinkedDictionaryTerm(need.termId,need.name)
+    ||need.requiredResources?.map(row=>resourceLinkedDictionaryTerm(row.termId)).find(Boolean)
+    ||(!need.termId?resourceNeedRequirements(need)[0]?.term:undefined);
+}
 function resourceDictionaryPicture(term){const src=term?.icon||term?.photo||term?.image;return `<span class="irw-dictionary-icon">${typeof src==='string'&&/^(https?:|data:image\/|blob:|\/)/.test(src)?`<img src="${escAttr(src)}" alt="">`:resourceRequirementIcon(term)}</span>`;}
 function normalizeSingleResourceNeeds(idea){let changed=false;const out=[];for(const need of idea.materialResources||[]){if(need.singleDictionaryResource){const term=resourceDictionaryTerm(need);if(term)need.name=term.name;out.push(need);continue;}const rows=resourceNeedRequirements(need);if(!rows.length){out.push(need);continue;}const snapshot=JSON.parse(JSON.stringify(need)),assigned=new Set();rows.forEach((row,index)=>{const item=index===0?need:{...snapshot,id:need.id+'-term-'+row.termId,offers:[],memberFeedback:[],taskId:need.taskId};item.legacyBundleId=snapshot.id;item.legacyBundleSnapshot=index===0?snapshot:undefined;item.termId=row.termId;item.name=row.term.name;item.quantity=Number(row.quantity||1);item.neededFrom=row.neededFrom||snapshot.neededFrom||'';item.neededTo=row.neededTo||snapshot.neededTo||'';item.hours=row.hours??'';item.requirements=row.description||snapshot.requirements||'';item.requiredResources=[{...row,term:undefined}];item.singleDictionaryResource=true;item.offers=(snapshot.offers||[]).filter(o=>{if(assigned.has(o.id))return false;const match=resourceOfferMatchesRequirement(o,row,rows);if(match)assigned.add(o.id);return match;});out.push(item);});const first=out.find(n=>n.id===snapshot.id);first.offers.push(...(snapshot.offers||[]).filter(o=>!assigned.has(o.id)));changed=true;}if(changed){idea.materialResources=out;queuePersistence();}}
 const singleResourceRenderResources=renderResources;
@@ -26125,8 +26135,10 @@ function resourceReferencePhoto(term){
   return [term?.photo,term?.image,term?.photoData,term?.imageData,term?.icon].map(value=>typeof value==='string'?safeUserUrl(value,'image'):'').find(Boolean)||'';
 }
 function resourceReferencePicture(term,name=''){
-  const label=term?.name||name,src=resourceReferencePhoto(term),kind=resourceReferencePurpose(label);
-  return `<span class="irw-dictionary-icon irw-art-${kind}">${src?`<img src="${escAttr(src)}" alt="">`:resourceReferenceArt(label)}</span>`;
+  const label=term?.name||name;
+  const src=safeUserUrl(term?.icon,'image')||resourceReferencePhoto(term);
+  const art=src?competencyFormattedIcon(src,term.iconFormat):resourceReferenceArt(label);
+  return `<span class="irw-dictionary-icon irw-art-${resourceReferencePurpose(label)}">${art}</span>`;
 }
 function resourceReferenceControlIcon(kind){
   const paths={filter:'<path d="M3 4h18l-7 8v7l-4 2v-9Z"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',list:'<path d="M9 5h12M9 12h12M9 19h12"/><circle cx="4" cy="5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="19" r="1"/>',catalog:'<path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5M12 12 3 7m9 5v10"/>',document:'<path d="M6 2h8l5 5v15H6ZM14 2v6h5M9 12h7m-7 4h7"/>'};
@@ -26184,7 +26196,7 @@ renderResourceWorkspaceDetail=function(idea,need){
 };
 function resourceReferenceListRow(element,row,idea){
   if(!row)return;
-  const term=row.kind==='material'?resourceDictionaryTerm(row.source):dictionaryEntries().find(t=>t.id===row.source.termId||t.category==='resource'&&t.name===row.name);
+  const term=row.kind==='material'?resourceDictionaryTerm(row.source):resourceLinkedDictionaryTerm(row.source.termId,row.name);
   const cost=row.kind==='money'?row.source:row.kind==='material'?resourceReferenceCost(idea,row.source):null;
   const offers=row.source.offers||[],label=row.status==='offers'?offers.length+' '+polishCountWord(offers.length,'oferta','oferty','ofert'):row.label;
   element.innerHTML=`${resourceReferencePicture(term,row.name)}<div class="irw-row-copy"><div class="irw-row-heading"><strong>${escHtml(row.name)}</strong>${row.kind!=='money'?`<span class="irw-chip ${escAttr(row.status)}">${resourceWorkspaceIcon(row.status==='offers'?'offer':row.status==='ready'?'ready':'needs')}${escHtml(label)}</span>`:''}</div>${row.date||row.kind!=='money'?`<span class="irw-date">${resourceWorkspaceIcon('calendar')}${escHtml(row.date?fmtDate(row.date):'Bez terminu')}</span>`:''}${cost?resourceReferenceProgress(cost):''}</div>`;
@@ -26238,7 +26250,7 @@ renderResources=function(idea,id){
   root.querySelectorAll('.irw-detail:not(.irw-create-panel):not(.is-inline-editing) .irw-detail-tools button').forEach(button=>{if((button.getAttribute('aria-label')||'').startsWith('Zamknij'))button.remove();});
   const cost=(idea.budgetItems||[]).find(item=>item.bid===state.detailBudget),moneyPanel=root.querySelector('.irw-financial-panel');
   if(cost&&moneyPanel){
-    const title=moneyPanel.querySelector('.irw-detail-title');if(title)title.innerHTML=resourceReferencePicture(dictionaryEntries().find(t=>t.id===cost.termId),cost.name||cost.desc)+`<h3>${escHtml(cost.name||cost.desc)}</h3>`;
+    const title=moneyPanel.querySelector('.irw-detail-title');if(title)title.innerHTML=resourceReferencePicture(resourceLinkedDictionaryTerm(cost.termId,cost.name||cost.desc),cost.name||cost.desc)+`<h3>${escHtml(cost.name||cost.desc)}</h3>`;
     const nav=moneyPanel.querySelector('.irw-detail-tabs');if(nav)nav.outerHTML=resourceReferenceTabs(idea,cost,state.detailBudgetTab||'overview',true);
     const summary=moneyPanel.querySelector('.irw-financial-panel-summary');if(summary)summary.insertAdjacentHTML('afterbegin',resourceReferenceProgress(cost));
     summary?.querySelectorAll(':scope > progress,:scope > strong,:scope > span').forEach(element=>element.remove());
@@ -26263,7 +26275,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/organization-balance.css">
 <script src="assets/workspace/organization-balance.js"></script>
 <link rel="stylesheet" href="assets/workspace/dictionary-unified.css">
-<script src="assets/workspace/dictionary-unified.js"></script>
+<script src="assets/workspace/dictionary-unified.js?v=915c57b78bb8"></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css">
 <script src="assets/about/seasonal-map.js"></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=d31319b7a72c">
