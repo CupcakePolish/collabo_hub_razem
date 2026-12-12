@@ -424,7 +424,7 @@ function rdOperate(id,action){
   const row=rdRow(),item=row.reservations?.find(booking=>booking.id===id);if(!item||!rdMayRead(row,item))return;
   const editor=rdMayApprove(row,item),own=item.by===MY_NAME;
   if(action==='edit'&&own&&['pending','confirmed'].includes(item.status)){
-    Object.assign(rdState(row),{...item,edit:item.id,day:item.from.slice(0,10),week:rdWeek(item.from.slice(0,10))});return rdTab('availability');
+    Object.assign(rdState(row),{...item,edit:item.id,day:item.from.slice(0,10),endDay:item.to.slice(0,10),scrollToSelection:true,detailsOpen:true,repeatOpen:!!item.repeatUntil,week:rdWeek(item.from.slice(0,10))});return rdTab('availability');
   }
   const next=action==='approve'&&editor&&item.status==='pending'?'confirmed':action==='cancel'&&(editor||own)&&['pending','confirmed'].includes(item.status)?'cancelled':action==='issue'&&editor&&item.status==='confirmed'?(rcType(row,duRecord(row.termId))==='consumable'?'consumed':'issued'):action==='return'&&editor&&item.status==='issued'?'returned':'';
   if(!next)return;
@@ -434,21 +434,36 @@ function rdOperate(id,action){
   if(!rdPersist(row,snapshot))return;
   rdCheckWatches(row);renderCatalogResourceDetail();
 }
+function rdWhen(value,{relative=false}={}){
+  const date=rcDate(value);if(!date)return value||'';
+  const dateTime=/[T ]\d{1,2}:\d{2}/.test(String(value));
+  const options={day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Warsaw'};
+  const time=date.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'});
+  if(relative){
+    const days=Math.round((Date.parse(rcDay(date))-Date.parse(rcDay()))/86400000);
+    if(days===0||days===-1)return (days===0?'Dziś':'Wczoraj')+(dateTime?' o '+time:'');
+  }
+  return date.toLocaleDateString('pl-PL',options)+(dateTime?' · '+time:'');
+}
+function rdEmpty(kind,heading,description,label,action){
+  return `<section class="re-empty"><span class="re-empty-icon">${rdIcon(kind)}</span><h2>${heading}</h2><p>${description}</p>${label?`<button type="button" class="inv-secondary" onclick="${action}">${label}</button>`:''}</section>`;
+}
 function rdHistory(row,bookingsOnly=false){
   const state=rdState(row);
   const ownRecords=rdBookings(row).filter(item=>rdMayRead(row,item));
   const owned=new Set(ownRecords.map(item=>item.id));
-  const events=[...(row.resourceHistory||[]).filter(event=>!event.bookingId||owned.has(event.bookingId)),
+  const events=[...(row.createdAt&&!(row.resourceHistory||[]).some(event=>event.text==='Opublikowano zasób')?[{kind:'parameters',text:'Dodano zasób',at:row.createdAt}]:[]),...(row.resourceHistory||[]).filter(event=>!event.bookingId||owned.has(event.bookingId)),
     ...(row.review&&row.review!=='—'?[{kind:'inspection',text:'Przegląd techniczny',at:row.review}]:[]),
     ...ownRecords.filter(item=>!(row.resourceHistory||[]).some(event=>event.bookingId===item.id)).map(item=>({kind:'reservation',text:rdLabels[item.status]||'Rezerwacja',at:item.createdAt||item.from}))];
   const options=[['','Wszystkie zdarzenia'],['reservation','Rezerwacje'],['issue','Wydania'],['return','Zwroty'],['inspection','Przeglądy'],['parameters','Parametry'],['service','Serwis i usterki']];
-  return `${bookingsOnly?'':`<section class="rd-panel"><h2>Historia</h2><select aria-label="Typ zdarzenia" onchange="rdChange('history',this.value,true)">${duSelectOptions(options,state.history)}</select>
-    <ul class="rd-event-list">${events.filter(event=>!state.history||event.kind===state.history).sort((a,b)=>(rcDate(b.at)?.getTime()||0)-(rcDate(a.at)?.getTime()||0)).map(event=>`<li><b>${escHtml(event.text)}</b><small>${escHtml(rcDate(event.at)?.toLocaleString('pl-PL')||event.at||'')}</small></li>`).join('')||'<li>Brak zdarzeń.</li>'}</ul></section>`}
+  const eventIcons={reservation:'calendar',issue:'issue',return:'return',inspection:'check',parameters:'tag',service:'tools'};
+  return `${bookingsOnly?'':`<section class="rd-panel re-history"><h2>Historia zasobu</h2>${reChoiceField('history','Typ zdarzenia',options,state.history,'rdChange(this.dataset.name,this.dataset.value,true)')}
+    <ol class="rd-event-list re-timeline">${events.filter(event=>!state.history||event.kind===state.history).sort((a,b)=>(rcDate(b.at)?.getTime()||0)-(rcDate(a.at)?.getTime()||0)).map(event=>`<li><span class="re-event-icon ${escAttr(event.kind)}">${rdIcon(eventIcons[event.kind]||'clock')}</span><div><b>${escHtml(event.text)}</b><small>${escHtml(rdWhen(event.at,{relative:true}))}</small></div></li>`).join('')||'<li>Brak zdarzeń.</li>'}</ol></section>`}
   ${bookingsOnly&&ownRecords.length?`<section class="rd-panel"><h2>Rezerwacje i zgłoszenia</h2>${ownRecords.map(item=>{
     const approve=rdMayApprove(row,item),own=item.by===MY_NAME;
     const actions=[['approve','Potwierdź',approve&&item.status==='pending'],['edit','Zmień termin',own&&['pending','confirmed'].includes(item.status)],['cancel','Anuluj',(own||approve)&&['pending','confirmed'].includes(item.status)],['issue',rcType(row,duRecord(row.termId))==='consumable'?'Potwierdź pobranie':'Wydaj zasób',approve&&item.status==='confirmed'],['return','Potwierdź zwrot',approve&&item.status==='issued']];
-    return `<article class="rd-booking-entry"><b>${escHtml(rdLabels[item.status]||item.status||'Rezerwacja')}</b><p>${escHtml([item.from,item.to].filter(Boolean).join(' – '))} · ${Number(item.quantity)||1} ${escHtml(row.unit||'szt.')}</p>${item.note?`<p>${escHtml(item.note)}</p>`:''}<div class="rd-actions">${actions.filter(([, ,show])=>show&&row.reservations?.includes(item)).map(([action,label])=>`<button class="inv-secondary" onclick="rdOperate('${escAttr(item.id)}','${action}')">${label}</button>`).join('')}<button class="inv-secondary" onclick="rdChat('${escAttr(item.id)}')">Prywatne ustalenia</button></div></article>`;
-  }).join('')}</section>`:bookingsOnly?'<p>Brak rezerwacji i zgłoszeń.</p>':''}`;
+    return `<article class="rd-booking-entry"><b>${escHtml(rdLabels[item.status]||item.status||'Rezerwacja')}</b><p>${[item.from,item.to].filter(Boolean).map(date=>escHtml(rdWhen(date))).join(' – ')} · ${Number(item.quantity)||1} ${escHtml(row.unit||'szt.')}</p>${item.note?`<p>${escHtml(item.note)}</p>`:''}<div class="rd-actions">${actions.filter(([, ,show])=>show&&row.reservations?.includes(item)).map(([action,label])=>`<button class="inv-secondary" onclick="rdOperate('${escAttr(item.id)}','${action}')">${label}</button>`).join('')}<button class="inv-secondary" onclick="rdChat('${escAttr(item.id)}')">Prywatne ustalenia</button></div></article>`;
+  }).join('')}</section>` :bookingsOnly?rdEmpty('calendar','Brak rezerwacji','Twoje rezerwacje i prośby pojawią się w tym miejscu.',rdBookable(row)?'Sprawdź dostępność':'Zapytaj o zasób',rdBookable(row)?"rdTab('availability')":"rdChat()"):''}`;
 }
 function rdSettings(){
   const row=rdRow();if(!row||!rdEditor(row))return;

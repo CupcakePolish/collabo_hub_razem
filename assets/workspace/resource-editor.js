@@ -443,7 +443,12 @@ function reSettings(row,editing){
 }
 function reRelatedIdeas(row){
   const ids=new Set(rdBookings(row).filter(item=>item.scope==='idea'&&rdMayRead(row,item)).map(item=>String(item.target)));
-  return (ideas.filter(idea=>!isPrivateIdeaDraft(idea)&&!projectIsArchived(idea)&&(ids.has(String(idea.id))||(idea.resourceReservations||[]).some(item=>item.catalogId===row.id&&rdMayRead(row,item)))).map(idea=>`<p><a href="#idea/${encodeURIComponent(idea.id)}">${escHtml(idea.title)}</a></p>`).join(''))||'<p>Brak powiązanych pomysłów.</p>';
+  return (ideas.filter(idea=>!isPrivateIdeaDraft(idea)&&!projectIsArchived(idea)&&(ids.has(String(idea.id))||(idea.resourceReservations||[]).some(item=>item.catalogId===row.id&&rdMayRead(row,item)))).map(idea=>`<p><a href="#idea/${encodeURIComponent(idea.id)}">${escHtml(idea.title)}</a></p>`).join(''))||rdEmpty('idea','Brak powiązanych pomysłów','Powiąż zasób z pomysłem podczas rezerwacji.',rdBookable(row)?'Powiąż z pomysłem':'Porozmawiaj o zasobie',rdBookable(row)?'reLinkIdea()':'rdChat()');
+}
+function reLinkIdea(){
+  const state=rdState();state.detailsOpen=true;
+  if(rdTargets('idea').length)rdChange('scope','idea');
+  rdTab('availability');
 }
 function reChevron(){
   return '<svg class="re-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -534,6 +539,7 @@ function reHeading(row,draft,editing,preview){
   const actions=!draft&&!editing?`${rdBadge(row)}${rdEditor(row)?`<button class="re-pencil" type="button" aria-label="Edytuj zasób" onclick="editCatalogResource('${escAttr(row.id)}')">✎</button>`:''}`:'';
   return toolbar+`<header class="rd-heading re-title"><h1>${escHtml(reTitle(row))}</h1>${editing?rePencil('title','Edytuj nazwę zasobu'):actions}</header>${editing?reEditFields('title',reField(row,'displayTitle','Nazwa zasobu')):''}`;
 }
+let reBookingObserver=null;
 function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='overview'}={}){
   const type=rcType(row,duRecord(row.termId)),manage=!preview&&(editing||!draft&&rdEditor(row));
   const bookable=(!draft||row.termId)&&rdBookable(row)||editing&&!row.termId;
@@ -560,12 +566,18 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
   const errors=editing&&reErrors.length?`<section class="re-errors" role="alert"><b>Uzupełnij informacje przed zapisem</b><ul>${reErrors.map(([key,message])=>`<li><button type="button" class="rd-text" onclick="reFocusSection('${key}')">${escHtml(message)}</button></li>`).join('')}</ul></section>`:'';
   host.innerHTML=`<div class="rd-resource re-layout${right?'':' re-no-aside'}"><nav class="idea-section-nav" aria-label="Sekcje zasobu">${tabs.map(([key,label,icon])=>`<button class="idea-section-link ${key===tab?'on':''}" type="button" ${key===tab?'aria-current="page"':''} onclick="reTab('${key}',${draft})"><span aria-hidden="true">${icon==='calendar'?IC.cal:catalogResourceIcon(icon)}</span>${label}${key==='opinions'&&average?` <small>${average} ★</small>`:''}</button>`).join('')}</nav>
   <div class="re-main">${reHeading(row,draft,editing,preview)}${errors}${content[tab]()}</div>
-  ${right?`<aside class="re-right" aria-label="${editing?'Zasady dostępności':'Dostępność i rezerwacje'}">${right}</aside>`:''}</div>`;
+  ${right?`<aside class="re-right" aria-label="${editing?'Zasady dostępności':'Dostępność i rezerwacje'}">${right}</aside>`:''}${!draft&&!editing&&right.includes('id="rd-booking-submit"')?`<button type="button" class="re-booking-jump inv-primary" onclick="document.getElementById('rd-booking-submit')?.scrollIntoView({block:'center'});document.getElementById('rd-booking-submit')?.focus({preventScroll:true})">Przejdź do rezerwacji</button>`:''}</div>`;
+  reBookingObserver?.disconnect();
+  const submit=host.querySelector('#rd-booking-submit'),jump=host.querySelector('.re-booking-jump');
+  if(submit&&jump){
+    reBookingObserver=new IntersectionObserver(([entry])=>{jump.hidden=entry.isIntersecting;},{threshold:0.65});
+    reBookingObserver.observe(submit);
+  }
   if(!draft){
     rdUpdateStatus();rdCheckWatches(rdRow());
     const week=host.querySelector('.rd-week-scroll'),state=rdState(row);
     if(week){
-      const chosen=state.from?reMinutes(rdClock(state.from)):state.day===rcDay()?rdNowMinutes():8*60;
+      const chosen=state.from&&state.from.slice(0,10)>=state.week&&state.from.slice(0,10)<=rdDayAdd(state.week,6)?reMinutes(rdClock(state.from)):state.day===rcDay()?rdNowMinutes():8*60;
       week.scrollTop=state.scrollToSelection||state.weekScroll==null?Math.max(0,(chosen/60-1)*36):state.weekScroll;
       state.scrollToSelection=false;
     }
