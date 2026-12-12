@@ -28,7 +28,7 @@ applyApprovedCompetencyCatalog=function(rows){if(duReadingBase)return rows;retur
 function duCatalog(changes=platformVoteRows()){
   let capabilities;duReadingBase=true;try{capabilities=platformCapabilities();}finally{duReadingBase=false;}
   const base=[...capabilities.map(row=>({...row,id:'cap-'+row.source+'-'+row.id,sourceId:row.id,category:'competency',definition:dictionaryDefinition(row),status:'active'})),...dictionaryBaseEntries.map(row=>({...row}))];
-  const projection=duProjection(base,changes.filter(v=>v.after));for(const row of projection.rows){if(row.relatedIds)row.relatedIds=duUnique(row.relatedIds.map(id=>duResolveId(id,projection))).filter(id=>id!==row.id);}for(const row of projection.rows)if(row.category==='city'){if(row.regionId)row.regionId=duResolveId(row.regionId,projection);else{const name=row.region||(row.id==='city-wroclaw'?'Dolny Śląsk':'');const region=projection.rows.find(term=>term.category==='region'&&duNorm(term.name)===duNorm(name));if(region)row.regionId=region.id;}}return projection;
+  const projection=duProjection(base,changes.filter(v=>v.after));for(const row of projection.rows){if(row.relatedIds)row.relatedIds=duUnique(row.relatedIds.map(id=>duResolveId(id,projection))).filter(id=>id!==row.id);}for(const row of projection.rows){if(row.category==='resource'){if(!row.resourceType)row.resourceType=row.id==='resource-room'?'space':'item';if(!row.unit)row.unit='szt.';}if(row.category==='city'){if(Object.hasOwn(row,'regionId')){if(row.regionId)row.regionId=duResolveId(row.regionId,projection);}else{const legacy={'city-wroclaw':'region-dolnoslaskie','city-warszawa':'region-mazowieckie'},region=projection.rows.find(term=>term.category==='region'&&(term.id===legacy[row.id]||row.region&&duNorm(term.name)===duNorm(row.region)));if(region)row.regionId=region.id;}}}return projection;
 }
 dictionaryEntries=function(){return duCatalog().rows;};
 function duResolveId(id,catalog=duCatalog()){const seen=new Set();while(catalog.aliases.has(id)&&!seen.has(id)){seen.add(id);id=catalog.aliases.get(id);}return id;}
@@ -47,10 +47,10 @@ function duSyncReferences(roots=duRoots(),catalog=duCatalog()){
   try{const rows=catalog.rows,byId=new Map(rows.map(row=>[row.id,row]));
     duWalk(roots,node=>{
       for(const field of ['skillLevels','platRoleLevels'])if(node[field])for(const name of Object.keys(node[field])){const term=duFind(name,'competency',rows);if(term&&!Object.hasOwn(node[field],term.name))node[field][term.name]=1;}
-      for(const need of node.materialResources||[]){if(!need.termId){const term=duFind(need.name,'resource',rows);if(term)need.termId=term.id;}}
+      for(const need of node.materialResources||[]){if(!need.termId){const term=duFind(need.name,'resource',rows);if(term)need.termId=term.id;}if(!Array.isArray(need.requiredResources)){const text=duNorm(need.name),matched=rows.filter(term=>term.category==='resource'&&[term.name,...(term.legacyNames||[])].some(name=>text.includes(duNorm(name))||term.id==='resource-projection-screen'&&/\bekran\b/.test(text)));if(matched.length)need.requiredResources=matched.map(term=>({termId:term.id,quantity:matched.length===1?Number(need.quantity||1):1}));}}
       for(const slot of duLinkSlots(node)){
         const named=slot.category==='location'?rows.find(row=>['city','region'].includes(row.category)&&[row.name,...(row.synonyms||[]),...(row.legacyNames||[])].some(name=>duNorm(name)===duNorm(node[slot.label]))):duFind(node[slot.label],slot.category,rows),linked=node[slot.id]?byId.get(duResolveId(node[slot.id],catalog)):null,record=slot.id==='termId'?linked||named:named||linked;
-        if(record){node[slot.id]=record.id;if(typeof node[slot.label]==='string'&&(slot.category!=='location'||[record.name,...(record.legacyNames||[])].some(name=>duNorm(name)===duNorm(node[slot.label]))))node[slot.label]=record.name;}
+        if(record){if(slot.id==='termId'&&node.brand!==undefined&&node.name&&node.name!==record.name&&!node.legacyName)node.legacyName=node.name;node[slot.id]=record.id;if(typeof node[slot.label]==='string'&&(slot.category!=='location'||[record.name,...(record.legacyNames||[])].some(name=>duNorm(name)===duNorm(node[slot.label]))))node[slot.label]=record.name;}
       }
       for(const [field,idField,category] of [['skills','skillTermIds','competency'],['competencies','competencyIds','competency'],['tags','tagTermIds','competency'],['cities','cityIds','city'],['regions','regionIds','region'],['requestedSkills','requestedSkillIds','competency']]){
         if(!Array.isArray(node[field]))continue;
@@ -58,19 +58,19 @@ function duSyncReferences(roots=duRoots(),catalog=duCatalog()){
       }
       for(const field of ['relatedIds','relatedResourceIds','relatedCompetencyIds'])if(Array.isArray(node[field]))node[field]=duUnique(node[field].map(id=>duResolveId(id,catalog)));
       if(Array.isArray(node.parameters))return;
-      if(node.resourceType||node.brand!==undefined||node.requiredResources){if(node.termId){const term=byId.get(node.termId);if(term?.category==='resource'){if('name'in node)node.name=term.name;for(const field of ['parameterValues','parameterRequirements'])if(node[field])for(const [from,to] of Object.entries(term.parameterAliases||{}))if(node[field][from]!==undefined&&node[field][to]===undefined)node[field][to]=duClone(node[field][from]);node.unit=term.unit||node.unit||'szt.';}}}
-      if(!node.termId&&node.brand!==undefined&&node.name){const term=duFind(node.name,'resource',rows);if(term)node.termId=term.id;}
+      if(node.resourceType||node.brand!==undefined||node.requiredResources){if(node.termId){const term=byId.get(node.termId);if(term?.category==='resource'){if('name'in node)node.name=term.name;for(const field of ['parameterValues','parameterRequirements'])if(node[field])for(const [from,value] of Object.entries(node[field])){let to=from;const seen=new Set();while(term.parameterAliases?.[to]&&!seen.has(to)){seen.add(to);to=term.parameterAliases[to];}if(to!==from&&node[field][to]===undefined)node[field][to]=duClone(value);}node.unit=term.unit||node.unit||'szt.';}}}
+      if(!node.termId&&node.brand!==undefined&&node.name){const exact=duFind(node.name,'resource',rows),prefixes=rows.filter(term=>term.category==='resource'&&duNorm(node.name).startsWith(duNorm(term.name)+' ')),term=exact||(prefixes.length===1?prefixes[0]:null);if(term)node.termId=term.id;}
     });
   }finally{duSynchronizing=false;}
 }
-function duCategoryConflicts(id,nextCategory,roots=duRoots()){
-  const item=duRecord(id);if(!item||item.category===nextCategory)return [];
+function duCategoryConflicts(id,nextCategory,roots=duRoots(),catalog=duCatalog()){
+  const item=catalog.rows.find(row=>row.id===duResolveId(id,catalog));if(!item||item.category===nextCategory)return [];
   const conflicts=[];duWalk(roots,node=>{
     const pairs=[['termId',item.category],['competencyId','competency'],['skillTermId','competency'],['roleTermId','competency'],['regionId','region'],['cityId','city'],['locationTermId','location']];
     for(const [field,expected] of pairs)if(node[field]===id&&!(expected===nextCategory||expected==='location'&&['city','region'].includes(nextCategory)))conflicts.push(field);
     for(const [field,expected] of [['skillTermIds','competency'],['competencyIds','competency'],['requestedSkillIds','competency'],['cityIds','city'],['regionIds','region']])if(node[field]?.includes?.(id)&&expected!==nextCategory)conflicts.push(field);
   });
-  for(const row of dictionaryEntries()){if(row.id!==id&&row.regionId===id&&nextCategory!=='region')conflicts.push('regionId');if(row.relatedIds?.includes(id)&&!['resource','competency'].includes(nextCategory))conflicts.push('relatedIds');}
+  for(const row of catalog.rows){if(row.id!==id&&row.regionId===id&&nextCategory!=='region')conflicts.push('regionId');if(row.relatedIds?.includes(id)&&!['resource','competency'].includes(nextCategory))conflicts.push('relatedIds');}
   return duUnique(conflicts);
 }
 function duValidateParameters(parameters){
@@ -96,14 +96,17 @@ function duValidateDraft(d,rows=dictionaryEntries()){
 }
 function duDraftSnapshot(d){return {id:d.id,name:d.name.trim(),definition:duClean(d.definition),category:d.category,synonyms:duSynonyms(d.synonyms),icon:d.icon||'',iconKind:d.removeIcon?'none':'chart',iconFormat:{...(d.iconFormat||{})},resourceType:d.resourceType||'item',unit:d.unit||'szt.',reusable:d.reusable??null,parameters:d.category==='resource'?duValidateParameters(d.parameters||[]):duClone(d.parameters||[]),relatedIds:duUnique(d.relatedIds||[]),regionId:d.regionId||''};}
 const duSaveVotesBefore=savePlatformVoteRows;
+let duAppliedVoteIds=new Set(platformVoteRows().filter(v=>v.appliedAt).map(v=>v.id));
 savePlatformVoteRows=function(rows){
-  const previous=new Set(platformVoteRows().filter(v=>v.appliedAt).map(v=>v.id));
-  for(const vote of rows.filter(v=>v.accepted&&v.appliedAt&&!previous.has(v.id)&&v.after&&v.before?.length)){
-    const first=vote.before[0];if(first.category!==vote.after.category&&duCategoryConflicts(first.id,vote.after.category).length)throw Error('Zmiana kategorii nie jest zgodna z istniejącymi powiązaniami.');
-    if(vote.kind==='competency-merge'&&vote.before.some(row=>row.category!==vote.after.category))throw Error('Nie można łączyć kategorii.');
+  for(const vote of rows.filter(v=>v.accepted&&v.appliedAt&&!duAppliedVoteIds.has(v.id)&&v.after&&v.before?.length)){
+    const prior=duCatalog(rows.filter(row=>row.id!==vote.id)),first=vote.before[0];
+    const incompatible=first.category!==vote.after.category&&duCategoryConflicts(first.id,vote.after.category,duRoots(),prior).length;
+    const crossCategory=vote.kind==='competency-merge'&&vote.before.some(before=>prior.rows.find(row=>row.id===duResolveId(before.id,prior))?.category!==vote.after.category);
+    if(incompatible||crossCategory){vote.accepted=false;vote.appliedAt=null;vote.status='active';throw Error(incompatible?'Zmiana kategorii nie jest zgodna z istniejącymi powiązaniami.':'Nie można łączyć kategorii.');}
   }
-  const result=duSaveVotesBefore(rows);duSyncReferences();queuePersistence();return result;
+  const result=duSaveVotesBefore(rows);duAppliedVoteIds=new Set(rows.filter(v=>v.appliedAt).map(v=>v.id));duSyncReferences();queuePersistence();return result;
 };
+
 let duEntryId='',duUsageKind='';
 function duDraftSet(key,value){if(!competencyChangeDraft)return;competencyChangeDraft[key]=value;}
 function duEditCategory(category){const d=competencyChangeDraft;if(!d||!DU_CATEGORIES[category])return;if(d.id!=='new-dictionary-entry'&&duCategoryConflicts(d.id,category).length)return toast('Ten wpis ma powiązania wymagające obecnej kategorii. Najpierw zmień powiązania.','warn');d.category=category;d.mergeId='';duRefreshDraft();}
@@ -248,7 +251,7 @@ function duValidateValues(term,values,mode='catalog'){
 Object.assign(CATALOG_RESOURCE_CATEGORIES,Object.fromEntries(Object.entries(DU_RESOURCE_TYPES).map(([key,label])=>[key,{label,tone:'purple'}])));
 const duCatalogFormBefore=renderCatalogResourceForm;
 renderCatalogResourceForm=function(){
-  duCatalogFormBefore();const form=document.getElementById('catalog-resource-form');if(!form)return;const d=currentCatalogResourceDraft(),terms=dictionaryEntries().filter(row=>row.category==='resource'),term=duRecord(d.termId),section=form.querySelector('.catalog-resource-fields');
+  duCatalogFormBefore();const form=document.getElementById('catalog-resource-form');if(!form)return;const d=currentCatalogResourceDraft(),terms=dictionaryEntries().filter(row=>row.category==='resource'&&(row.status!=='archived'||row.id===d.termId)),term=duRecord(d.termId),section=form.querySelector('.catalog-resource-fields');
   section?.insertAdjacentHTML('afterbegin',`<label class="catalog-resource-field catalog-resource-full">Wpis słownikowy zasobu<select id="du-catalog-term" name="termId" required onchange="duChooseCatalogTerm(this.value)">${duSelectOptions([['','Wybierz zasób ze słownika'],...terms.map(row=>[row.id,row.name])],d.termId)}</select></label>`);
   if(term){section.insertAdjacentHTML('beforeend',duParameterFields(term,d.parameterValues||{},'catalog'));const name=form.querySelector('[name=name]');if(name){name.value=term.name;name.readOnly=true;}const type=form.querySelector('[name=typeKey]');if(type){type.value=term.resourceType||'item';type.disabled=true;}}
 };

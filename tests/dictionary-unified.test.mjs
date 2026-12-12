@@ -94,3 +94,12 @@ test('returning to a read route cancels editing; explicit edit routes restore an
 test('canonical names take priority over another entry synonym',()=>{
  const {ctx}=context(),rows=[{id:'a',category:'competency',name:'A',synonyms:['B']},{id:'b',category:'competency',name:'B'}];assert.equal(ctx.duFind('B','competency',rows).id,'b');
 });
+test('category compatibility is rechecked when a vote is applied, including links added during voting',()=>{
+ const {ctx,state}=fullContext();ctx.catalogResources.push({termId:'projector',name:'Projektor'});
+ const vote={id:'late',kind:'competency-edit',accepted:true,appliedAt:10,status:'closed',before:[{id:'projector',category:'resource'}],after:{id:'projector',name:'Nowe miasto',definition:'Opis',category:'city'}};state.votes=[vote];
+ assert.throws(()=>ctx.savePlatformVoteRows(state.votes));assert.equal(vote.status,'active');assert.equal(vote.appliedAt,null);assert.equal(ctx.duRecord('projector').category,'resource');
+});
+test('parameter aliases transfer values across multiple resource merges without discarding originals',()=>{
+ const {ctx}=context(),catalog={rows:[{id:'r',category:'resource',name:'Zasób',parameterAliases:{old:'middle',middle:'new'}}],aliases:new Map()},need={termId:'r',resourceType:'item',parameterRequirements:{old:{min:0,max:10}}};
+ ctx.duSyncReferences([need],catalog);assert.equal(need.parameterRequirements.new.min,0);assert.equal(need.parameterRequirements.old.max,10);
+});
