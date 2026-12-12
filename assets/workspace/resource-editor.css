@@ -215,3 +215,19 @@ details[open]>summary>.re-chevron{transform:rotate(180deg)}
   .re-right-card{padding:12px}
   .re-booking-jump:not([hidden]){left:13px}
 }
+
+/* Keep expanded choices in the scrollable booking panel. */
+.rd-your-slot .re-choice[open]>div{
+  position:static;
+  margin-top:4px;
+  max-height:172px;
+  box-shadow:none;
+  overscroll-behavior:contain;
+}
+.rd-your-slot .re-choice-field{align-content:start}
+.rd-your-slot .re-choice button{min-height:32px}
+.rd-your-slot .re-choice summary:focus-visible,
+.rd-your-slot .re-disclosure summary:focus-visible{
+  outline:2px solid var(--p500);
+  outline-offset:2px;
+}

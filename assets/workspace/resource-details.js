@@ -100,8 +100,13 @@ function rdDaySelection(row,state,day,now=Date.now()){
   const oldStart=state.from?.slice(0,10),oldEnd=state.to?.slice(0,10);
   const span=oldStart&&oldEnd?Math.max(0,Math.round((Date.parse(oldEnd)-Date.parse(oldStart))/86400000)):0;
   const from=start?rdEnd(day,start):'',to=end?rdEnd(rdDayAdd(day,span),end):'';
-  if(from&&to&&Date.parse(from)>=now&&rdCapacity(row,from,to,state.edit)>=state.quantity)
-    return {from,to,endDay:to.slice(0,10)};
+  if(from&&Date.parse(from)>=now){
+    if(to&&rdCapacity(row,from,to,state.edit)>=state.quantity)return {from,to,endDay:to.slice(0,10)};
+    if(!end){
+      const nextMinute=new Date(Date.parse(from+'Z')+60000).toISOString().slice(0,16);
+      if(rdCapacity(row,from,nextMinute,state.edit)>=state.quantity)return {from,to:'',endDay:day};
+    }
+  }
   return {from:'',to:'',endDay:day};
 }
 function rdSelect(day,from='',to=''){
@@ -121,8 +126,9 @@ function rdNavigate(amount){
   renderCatalogResourceDetail();
 }
 function rdChange(key,value,rerender=false){
-  const state=rdState();state[key]=value;
-  if(key==='scope'){state.target='';state.targetQuery='';state.linked='';}
+  const state=rdState();
+  if(key==='scope'&&state.scope!==value){state.target='';state.targetQuery='';state.linked='';}
+  state[key]=value;
   if(rerender)renderCatalogResourceDetail();else rdUpdateStatus();
 }
 function rdTab(tab){

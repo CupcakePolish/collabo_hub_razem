@@ -274,7 +274,7 @@ function reCommit(){
 
 function reChoiceField(key,label,options,value,action='reChoice(this)'){
   const selected=options.find(([id])=>String(id)===String(value))?.[1]||'Wybierz';
-  return `<div class="re-choice-field"><span>${escHtml(label)}</span><details class="re-choice" onfocusout="if(!this.contains(event.relatedTarget))this.open=false" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}"><summary><span class="re-choice-value">${escHtml(selected)}</span>${reChevron()}</summary><div>${options.map(([id,text])=>`<button type="button" aria-pressed="${String(id)===String(value)}" data-name="${escAttr(key)}" data-value="${escAttr(id)}" onclick="${action}">${escHtml(text)}</button>`).join('')}</div></details></div>`;
+  return `<div class="re-choice-field"><span>${escHtml(label)}</span><details class="re-choice" onfocusout="if(!this.contains(event.relatedTarget))this.open=false" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}"><summary aria-label="${escAttr(label+': '+selected)}"><span class="re-choice-value">${escHtml(selected)}</span>${reChevron()}</summary><div>${options.map(([id,text])=>`<button type="button" aria-pressed="${String(id)===String(value)}" data-name="${escAttr(key)}" data-value="${escAttr(id)}" onclick="${action}">${escHtml(text)}</button>`).join('')}</div></details></div>`;
 }
 function reValidTemporal(value,type){
   if(type==='time')return /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);
@@ -486,7 +486,7 @@ function reTimeControls(state){
   }).join('')}</div>`;
 }
 function reBookingDate(key,label,day,fallback=day){
-  return `<div class="re-date-option"><span>${label}</span><details class="re-disclosure" data-booking-date="${key}"><summary>${reChevron()} ${day?rdFormat(day,{day:'numeric',month:'long',year:'numeric'}):'Wybierz dzień'}</summary><div class="re-cal">${reDateGrid(day||fallback)}</div></details></div>`;
+  return `<div class="re-date-option"><span>${label}</span><details class="re-disclosure" data-booking-date="${key}" onkeydown="if(event.key==='Escape'){event.preventDefault();this.open=false;this.querySelector('summary').focus()}"><summary aria-label="${escAttr(label)}">${reChevron()} ${day?rdFormat(day,{day:'numeric',month:'long',year:'numeric'}):'Wybierz dzień'}</summary><div class="re-cal">${reDateGrid(day||fallback)}</div></details></div>`;
 }
 function reSmallCalendar(row){
   const state=rdState(row),start=(state.overviewMonth||state.day.slice(0,7))+'-01',month=new Date(start+'T12:00Z');
@@ -564,9 +564,13 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
   };
   const right=reRight(row,editing,preview,tab);
   const errors=editing&&reErrors.length?`<section class="re-errors" role="alert"><b>Uzupełnij informacje przed zapisem</b><ul>${reErrors.map(([key,message])=>`<li><button type="button" class="rd-text" onclick="reFocusSection('${key}')">${escHtml(message)}</button></li>`).join('')}</ul></section>`:'';
+  const previousRail=host.querySelector('.re-right');
+  const railScroll=previousRail?.dataset.resourceId===row.id?previousRail.scrollTop:0;
   host.innerHTML=`<div class="rd-resource re-layout${right?'':' re-no-aside'}"><nav class="idea-section-nav" aria-label="Sekcje zasobu">${tabs.map(([key,label,icon])=>`<button class="idea-section-link ${key===tab?'on':''}" type="button" ${key===tab?'aria-current="page"':''} onclick="reTab('${key}',${draft})"><span aria-hidden="true">${icon==='calendar'?IC.cal:catalogResourceIcon(icon)}</span>${label}${key==='opinions'&&average?` <small>${average} ★</small>`:''}</button>`).join('')}</nav>
   <div class="re-main">${reHeading(row,draft,editing,preview)}${errors}${content[tab]()}</div>
-  ${right?`<aside class="re-right" aria-label="${editing?'Zasady dostępności':'Dostępność i rezerwacje'}">${right}</aside>`:''}${!draft&&!editing&&right.includes('id="rd-booking-submit"')?`<button type="button" class="re-booking-jump inv-primary" onclick="document.getElementById('rd-booking-submit')?.scrollIntoView({block:'center'});document.getElementById('rd-booking-submit')?.focus({preventScroll:true})">Przejdź do rezerwacji</button>`:''}</div>`;
+  ${right?`<aside class="re-right" data-resource-id="${escAttr(row.id)}" aria-label="${editing?'Zasady dostępności':'Dostępność i rezerwacje'}">${right}</aside>`:''}${!draft&&!editing&&right.includes('id="rd-booking-submit"')?`<button type="button" class="re-booking-jump inv-primary" onclick="document.getElementById('rd-booking-submit')?.scrollIntoView({block:'center'});document.getElementById('rd-booking-submit')?.focus({preventScroll:true})">Przejdź do rezerwacji</button>`:''}</div>`;
+  const rail=host.querySelector('.re-right');
+  if(rail&&railScroll)rail.scrollTop=railScroll;
   reBookingObserver?.disconnect();
   const submit=host.querySelector('#rd-booking-submit'),jump=host.querySelector('.re-booking-jump');
   if(submit&&jump){
