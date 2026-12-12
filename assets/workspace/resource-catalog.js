@@ -117,6 +117,13 @@ function rcAction(id){
   if(['item','space'].includes(row.resourceType)&&row.status!=='available')setCatalogResourceTab('availability');
   else if(['item','space','service','consumable'].includes(row.resourceType))openResourceReservation(id);
 }
+function rcSortControl(options){
+  const label=options.find(([key])=>key===rcFilters.sort)?.[1]||options[0][1];
+  return `<details class="idea-filter-dropdown idea-sort-dropdown rc-sort" onfocusout="if(!this.contains(event.relatedTarget))this.open=false" onkeydown="if(event.key==='Escape'&&this.open){event.preventDefault();this.open=false;this.querySelector('summary').focus()}">
+    <summary class="idea-filter-select">Sortuj: <b>${escHtml(label)}</b><span aria-hidden="true">⌄</span></summary>
+    <div class="idea-filter-menu idea-sort-menu" aria-label="Opcje sortowania">${options.map(([key,name])=>`<button type="button" class="${key===rcFilters.sort?'selected':''}" aria-pressed="${key===rcFilters.sort}" onclick="rcSet('sort','${key}');document.querySelector('.rc-sort summary')?.focus()">${escHtml(name)}</button>`).join('')}</div>
+  </details>`;
+}
 renderResourceCatalog=function(){
   duSyncReferences();
   rcMigrateCatalogTypes();
@@ -133,9 +140,9 @@ renderResourceCatalog=function(){
   });
   const parameters=new Map(all.filter(row=>!rcFilters.type||row.resourceType===rcFilters.type).flatMap(row=>(row.term?.parameters||[]).map(parameter=>[parameter.id,parameter])));
   rcFacetBase=all.filter(row=>!rcFilters.type||row.resourceType===rcFilters.type);
-  const sort=wanted?[['deadline','Najbliższy termin'],['recent','Data dodania'],['offers','Liczba ofert'],['match','Dopasowanie']]:[['recent','Ostatnia aktywność'],['name','Nazwa A–Z']];
+  const sort=wanted?[['deadline','Najbliższy termin'],['recent','Data dodania'],['offers','Liczba ofert'],['match','Dopasowanie']]:[['recent','Ostatnia aktywność ↓'],['name','Nazwa A–Z']];
   host.innerHTML=`<div class="rc-layout"><aside class="rc-sidebar resource-filter-sidebar"><div class="rc-side-title"><h1>Katalog zasobów</h1><button type="button" class="filter-reset-icon" aria-label="Wyczyść filtry" onclick="rcReset()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>${rcSidebar(all,wanted,parameters)}</aside>
-  <main class="rc-main"><header class="rc-toolbar"><div class="rc-mode" role="group" aria-label="Widok katalogu"><button aria-pressed="${rcMode==='shared'}" onclick="rcSetMode('shared')">${catalogResourceIcon('box')} Udostępniane</button><button aria-pressed="${wanted}" onclick="rcSetMode('needed')">${catalogResourceIcon('search')} Poszukiwane</button><button aria-pressed="${rcMode==='mine'}" onclick="rcSetMode('mine')">Moje zasoby</button></div><input id="rc-search" type="search" aria-label="Szukaj" placeholder="${wanted?'Szukaj potrzeb…':'Szukaj w katalogu…'}" value="${escAttr(rcFilters.query)}" oninput="rcSet('query',this.value)"><select aria-label="Sortowanie" onchange="rcSet('sort',this.value)">${duSelectOptions(sort,rcFilters.sort)}</select>${wanted?'':'<button class="inv-primary" onclick="openCatalogResourceForm()">＋ Dodaj zasób</button>'}</header>
+  <main class="rc-main"><header class="rc-toolbar"><div class="rc-mode" role="group" aria-label="Widok katalogu"><button aria-pressed="${rcMode==='shared'}" onclick="rcSetMode('shared')">${catalogResourceIcon('box')} Udostępniane</button><button aria-pressed="${wanted}" onclick="rcSetMode('needed')">${catalogResourceIcon('search')} Poszukiwane</button><button aria-pressed="${rcMode==='mine'}" onclick="rcSetMode('mine')">Moje zasoby</button></div><input id="rc-search" type="search" aria-label="Szukaj" placeholder="${wanted?'Szukaj potrzeb…':'Szukaj w katalogu…'}" value="${escAttr(rcFilters.query)}" oninput="rcSet('query',this.value)">${wanted?'':'<button type="button" class="catalog-add-button" aria-label="Dodaj zasób" onclick="openCatalogResourceForm()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>'}${rcSortControl(sort)}</header>
   <nav class="rc-tabs" aria-label="Rodzaj zasobu">${[['','Wszystkie'],...Object.entries(rcTypes)].map(([key,label])=>`<button aria-pressed="${rcFilters.type===key}" onclick="rcSet('type','${key}')">${catalogResourceIcon(rcTypeIcons[key]||'box')}${label} <small>${base.filter(row=>!key||row.resourceType===key).length}</small></button>`).join('')}</nav>
   <div class="rc-cards">${rows.map(row=>rcCard(row)).join('')||'<p>Brak wyników pasujących do filtrów.</p>'}</div></main></div>`;
   if(rcRestore){rcRestore=false;requestAnimationFrame(()=>{if(document.querySelector('#s-resources.on .rc-cards'))window.scrollTo(0,rcScroll);});}

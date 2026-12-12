@@ -87,3 +87,12 @@
 .rc-range-calendar small{font-size:11px;color:var(--txs)}
 .rc-range-calendar .rc-clear-range{justify-self:start;color:var(--p700);text-decoration:underline}
 @media(max-width:640px){.rc-toolbar .rc-mode{max-width:100%;flex-wrap:wrap}}
+
+.rc-toolbar .rc-mode button{transition:background .15s,color .15s,box-shadow .15s}
+.rc-toolbar .rc-mode button:is(:hover,:focus-visible){background:var(--p100);color:var(--p800);box-shadow:inset 0 0 0 1px var(--p300)}
+.rc-toolbar .rc-mode button[aria-pressed=true]:is(:hover,:focus-visible){background:var(--p700);color:white;box-shadow:inset 0 0 0 1px var(--p400)}
+.rc-sort{justify-self:end;min-width:0}
+.rc-sort summary{list-style:none}
+.rc-sort summary::-webkit-details-marker{display:none}
+#resource-catalog-page .rc-sort[open] .idea-sort-menu{display:grid}
+.rc-sort[open] summary>span{transform:rotate(180deg)}
