@@ -8776,7 +8776,10 @@ function openIdea(id,preserveScroll=false,opts={}){
   let ideaBreadcrumb='';
   if(idea.openDoc){
     const d=idea.docs.find(x=>x.did===idea.openDoc);
-    if(d){
+    if(d&&typeof sdRender==='function'){
+      ideaBreadcrumb=renderIdeaBreadcrumb(idea,d,sdView(id,d.did).mode==='preview');
+      tabDokumenty=sdRender(idea,d);
+    }else if(d){
       const docSections=ensureDocSections(d),acceptedSections=docSections.filter(s=>s.state==='accepted').length,rejectedSections=docSections.filter(s=>s.state==='rejected'||s.overturned).length,workingSections=docSections.length-acceptedSections-rejectedSections;
       const sectionCards=docSections.map((section,index)=>renderDocumentPageSection(idea,d,section,index)).join('');
       const historyMode=false;
@@ -10195,6 +10198,9 @@ function modeDiffRows(oldM,newM){
   return Object.keys(labels).filter(k=>String(oldM?.[k]??'')!==String(newM?.[k]??'')).map(k=>`<div class="vote-settings-row"><span>${labels[k]}</span><b>${escHtml(oldM?.[k]??'brak')} → ${escHtml(newM?.[k]??'brak')}</b></div>`).join('');
 }
 function renderVoteContent(idea,v){
+  if(v.did&&v.sectionSnapshots?.length&&typeof sdOpenDecisionDocument==='function'){
+    return `<button class="inv-secondary" type="button" onclick="sdOpenDecisionDocument(${sdArgs(idea.id,v.did,v.id,v.sectionId||v.sectionIds?.[0]||'')})">Otwórz głosowanie w dokumencie</button>`+v.sectionSnapshots.map(item=>`<section><h4>${escHtml(item.title)}</h4>${sanitizeRichHtml(item.html)}</section>`).join('');
+  }
   const oldText=currentVoteText(idea,v),newText=proposedVoteText(idea,v);
   if(v.kind==='project-mode-edit'&&v.proposedMode){const old=projectModes(idea).find(x=>x.id===v.modeId)||{},rows=modeDiffRows(old,v.proposedMode);return `<div class="vote-settings-card"><div class="vote-content-label">Zmiana ustawień trybu</div><div class="vote-settings-table">${rows||'<div class="hint">Brak wykrytych zmian parametrów.</div>'}</div></div>`;}
   if(v.kind==='project-mode-add'&&v.proposedMode)return `<div class="vote-new-card"><div class="vote-content-label">Nowy tryb pracy</div><div class="vote-proposed-text"><b>${escHtml(v.proposedMode.name)}</b><br>${escHtml(v.proposedMode.desc||'')}</div></div>`;
@@ -10246,7 +10252,7 @@ function renderProposal(ideaId,pr,compact=false){
 function togglePropExplain(ideaId,pid){const idea=ideas.find(i=>i.id===ideaId);const pr=idea?.proposals?.find(x=>x.pid===pid);if(pr){pr.uiExplain=!pr.uiExplain;openIdea(ideaId,true);refreshDecisionFocus();}}
 function objectProposal(ideaId,pid){const idea=ideas.find(i=>i.id===ideaId);const pr=idea?.proposals?.find(x=>x.pid===pid);if(!pr||pr.status!=='pending')return;pr.uiObject=!pr.uiObject;openIdea(ideaId,true);refreshDecisionFocus();setTimeout(()=>document.getElementById('obj-'+pid)?.focus(),60);}
 function cancelObjectProposal(ideaId,pid){const idea=ideas.find(i=>i.id===ideaId);const pr=idea?.proposals?.find(x=>x.pid===pid);if(pr){pr.uiObject=false;openIdea(ideaId,true);refreshDecisionFocus();}}
-function submitObjectProposal(ideaId,pid){const idea=ideas.find(i=>i.id===ideaId);const pr=idea?.proposals?.find(x=>x.pid===pid);if(!pr||pr.status!=='pending')return;const why=(document.getElementById('obj-'+pid)?.value||'').trim();if(!why){toast('Sprzeciw wymaga powodu, bo zostaje w rejestrze.','warn');return;}pr.objections.push({who:MY_NAME,text:why,date:TODAY});pr.status='escalated';pr.uiObject=false;const vId='v'+Date.now();idea.votes.push({id:vId,prop:pr.title+' (eskalacja po sprzeciwie)',proposedBy:pr.by,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),fromProposal:pid,reasons:[{rid:'r'+Date.now(),stance:'przeciw',author:MY_NAME,text:why,date:TODAY,supporters:[],debunks:[]}]});idea.log.push({text:`Sprzeciw wobec propozycji „${pr.title}" — eskalacja do głosowania`,date:TODAY,time:NOW_TIME(),type:'głosowanie',detail:'<b>Powód sprzeciwu:</b> „'+escHtml(why)+'"'});maybeNotify(idea,'Sprzeciw — propozycja idzie do głosowania');notifyVote(idea);openIdea(ideaId,true);refreshDecisionFocus();}
+function submitObjectProposal(ideaId,pid){const idea=ideas.find(i=>i.id===ideaId);const pr=idea?.proposals?.find(x=>x.pid===pid);if(!pr||pr.status!=='pending'||pr.editorialVoteId&&(!isActiveProjectMember(idea)||Date.now()>=lazyDeadlineTs(pr)))return;const why=(document.getElementById('obj-'+pid)?.value||'').trim();if(!why){toast('Sprzeciw wymaga powodu, bo zostaje w rejestrze.','warn');return;}pr.objections.push({who:MY_NAME,text:why,date:TODAY});pr.status='escalated';pr.uiObject=false;const vId='v'+Date.now();idea.votes.push({id:vId,prop:pr.title+' (eskalacja po sprzeciwie)',proposedBy:pr.by,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),fromProposal:pid,reasons:[{rid:'r'+Date.now(),stance:'przeciw',author:MY_NAME,text:why,date:TODAY,supporters:[],debunks:[]}]});if(pr.editorialVoteId&&typeof sdEscalate==='function')sdEscalate(idea,pr,idea.votes.at(-1));idea.log.push({text:`Sprzeciw wobec propozycji „${pr.title}" — eskalacja do głosowania`,date:TODAY,time:NOW_TIME(),type:'głosowanie',detail:'<b>Powód sprzeciwu:</b> „'+escHtml(why)+'"'});maybeNotify(idea,'Sprzeciw — propozycja idzie do głosowania');notifyVote(idea);openIdea(ideaId,true);refreshDecisionFocus();}
 
 function proposalToTask(idea,pr){
   // Fallback when a lazy-consensus task proposal has no explicit payload
@@ -14690,7 +14696,10 @@ function checkQuorum(idea,v){
     if(v.kind==='pledge-accept'&&v.pledgeId){const fp=findBudgetPledge(idea,v.pledgeId);if(fp.p){fp.p.pendingVote=false;}}
     if(v.kind==='pledge-location'&&v.pledgeId){const fp=findBudgetPledge(idea,v.pledgeId);if(fp.p){fp.p.pendingVote=false;}}
     if(v.kind==='pledge-dispute'&&v.pledgeId){const fp=findBudgetPledge(idea,v.pledgeId);if(fp.p){fp.p.pendingVote=false;}}
-    if(v.kind==='doc-section-approve'&&v.did!=null){const d=(idea.docs||[]).find(x=>x.did===v.did);if(d){ensureDocSections(d).filter(s=>(v.sectionIds||[v.sectionId]).includes(s.id)).forEach(section=>{section.state='rejected';section.penHolder='';section.penHolders=[];section.editing=false;section.open=true;});syncDocHtmlFromSections(d);}}
+    if(v.kind==='doc-section-approve'&&v.did!=null){const d=(idea.docs||[]).find(x=>x.did===v.did);if(d){ensureDocSections(d).filter(s=>(v.sectionIds||[v.sectionId]).includes(s.id)).forEach(section=>{const previous=v.reactionRollback?.find(item=>item.id===section.id);
+      if(previous){section.html=sanitizeRichHtml(previous.html);section.title=previous.title;}
+      section.state=previous?.state||(v.previousState==='accepted'?'accepted':'rejected');section.penHolder='';section.penHolders=[];section.editing=false;section.open=true;});syncDocHtmlFromSections(d);}}
+    if(v.kind==='doc-adopt'&&v.did){const d=idea.docs?.find(item=>item.did===v.did);if(d){d.voting=false;d.frozen=false;d.adoptionRejected=true;}}
     if(v.kind==='work-point-allocation'){const workPoints=ensureProjectWorkPointEvaluation(idea);workPoints.allocationStatus='draft';}
     idea.log.push({text:`Głosowanie odrzucone (${v.no} przeciw): ${v.prop.slice(0,60)}`,date:TODAY,time:NOW_TIME(),type:'głosowanie',detail:`<b>Wynik:</b> ${v.yes} za, ${v.no} przeciw. Decyzja nie przeszła${(v.yes===v.no&&v.no>0)?' (remis = status quo)':''}.`});
     tagVoteLogEntries(idea,v,voteLogStart);
@@ -14975,7 +14984,15 @@ function checkQuorum(idea,v){
       idea.log.push({text:`Deklaracja wycofana głosowaniem (${v.yes} za)`,date:TODAY,time:NOW_TIME(),type:'budżet',detail:fp.p?`${fp.p.amount} zł od ${escHtml(fp.p.person)}`:''});
     } else if(v.kind==='doc-section-approve'&&v.did!=null){
       const d=(idea.docs||[]).find(x=>x.did===v.did),sections=d?ensureDocSections(d).filter(s=>(v.sectionIds||[v.sectionId]).includes(s.id)):[];
-      sections.forEach(section=>{section.state='accepted';section.penHolder='';section.penHolders=[];section.editing=false;section.open=false;});if(d)syncDocHtmlFromSections(d);
+      sections.forEach(section=>{
+        const snapshot=v.sectionSnapshots?.find(item=>item.id===section.id);
+        if(snapshot){section.html=sanitizeRichHtml(snapshot.html);section.title=snapshot.title;}
+        const suggestion=section.comments?.find(item=>item.id===v.documentCommentId);
+        if(suggestion){suggestion.resolved=true;suggestion.outcome='accepted';}
+        section.state='accepted';section.penHolder='';section.penHolders=[];section.penLease=null;section.editing=false;section.open=true;
+        if(typeof sdVersion==='function')sdVersion(section,'Wersja przyjęta głosowaniem');
+      });if(d)syncDocHtmlFromSections(d);
+      if(d&&v.editorialDocumentVote&&typeof sdStartReaction==='function')sdStartReaction(idea,d,v);
       idea.log.push({text:`Treść dokumentu przyjęta głosowaniem (${v.yes} za)`,date:TODAY,time:NOW_TIME(),type:'dokument',detail:sections.map(s=>escHtml(s.title)).join(', ')});
     } else if(v.kind==='frag-approve'&&v.did!=null){
       const okm=mutateDocFragment(idea,v.did,v.fragIndex,el=>{el.classList.remove('locked-mine','locked-other');el.classList.add('approved-frag');el.setAttribute('contenteditable','false');el.removeAttribute('data-lock');});
@@ -14992,6 +15009,8 @@ function checkQuorum(idea,v){
         const inc=new Set(d.adoptedSectionIds);
         ensureDocSections(d).forEach(s=>{if(inc.has(s.id)){s.state='accepted';s.penHolder='';s.penHolders=[];s.open=false;s.overturned=false;}});
         syncDocHtmlFromSections(d);
+        if(v.sectionSnapshots?.length)(d.officialVersions||=[]).push({voteId:v.id,at:new Date().toISOString(),sections:JSON.parse(JSON.stringify(v.sectionSnapshots))});
+        d.adoptionRejected=false;
         d.versions=d.versions||[];d.versions.push({date:TODAY,by:v.proposedBy,note:`Dokument uchwalony głosowaniem (${v.yes} za)`});
         idea.log.push({text:`Dokument uchwalony głosowaniem (${v.yes} za)`,date:TODAY,time:NOW_TIME(),type:'dokument',detail:'„'+escHtml(d.title)+'" — całość zapieczętowana. Zmiana wymaga osobnej decyzji.'});
       }
@@ -25362,7 +25381,7 @@ function castIdeaDecisionVote(button,id,vid,choice){
     segment.animate([{width:previous[index]+'px'},{width:segment.style.width}],{duration:300,easing:'ease-out'});
   });
 }
-function renderIdeaDecisionBallot(idea,v){const c=ideaDecisionCounts(idea,v),own=c.ballots[MY_NAME],allowed=v.open&&canCurrentUserVote(idea,v),pct=n=>c.eligible?Math.min(100,n/c.eligible*100):0;return `<section class="idc-ballot"><div class="idc-ballot-heading"><h3>Głosowanie</h3><div class="idc-quorum">${renderIdeaDecisionDeadline(v)}${renderIdeaQuorumIndicator(idea,v,c)}</div></div><div class="idc-turnout" role="img" aria-label="Zagłosowało ${c.total} z ${c.eligible}; kworum ${c.required}">${['yes','abstain','no'].map(key=>`<span class="${key}" style="width:${pct(c[key])}%"></span>`).join('')}</div><div class="idc-vote-options">${[['yes','Za'],['abstain','Mam wątpliwości'],['no','Przeciw']].map(([key,label])=>`<div class="idc-vote-choice ${key} ${own===key?'selected':''}"><button class="idc-cast" aria-pressed="${own===key}"${allowed?'':' disabled'} onclick="castIdeaDecisionVote(this,${idea.id},'${escAttr(v.id)}','${key}')">${key==='abstain'?resourcePolishIcon('info'):resourcePolishIcon(key)}${label}</button><button class="idc-count" aria-label="Pokaż głosy: ${label}" onclick="openIdeaDecisionElectorate(this,'${key}')">${c[key]}</button></div>`).join('')}</div>${v.open&&own?'':`<p style="font-size:12px;color:var(--txs)">${v.open?(allowed?'Wybierz stanowisko, aby oddać głos.':''):escHtml(voteVerdict(idea,v).replace(/<[^>]*>/g,''))}</p>`}${allowed?`<div class="demo-strip"><span class="demo-strip-label">Demo wyniku</span><button type="button" class="demo-btn ok" onclick="demoConsensus(${idea.id},'${escAttr(v.id)}')">✓ Konsensus demo</button><button type="button" class="demo-btn no" onclick="demoObjection(${idea.id},'${escAttr(v.id)}')">✗ Odmowa demo</button></div>`:''}${renderIdeaDecisionElectorate(idea,v)}</section>`;}
+function renderIdeaDecisionBallot(idea,v){if(v.did&&v.sectionSnapshots?.length&&typeof sdBallot==='function'){const doc=idea.docs?.find(item=>item.did===v.did);if(doc)return sdBallot(idea,doc,{...sdView(idea.id,doc.did),voteId:v.id,newBallot:false,inDecisions:true});}const c=ideaDecisionCounts(idea,v),own=c.ballots[MY_NAME],allowed=v.open&&canCurrentUserVote(idea,v),pct=n=>c.eligible?Math.min(100,n/c.eligible*100):0;return `<section class="idc-ballot"><div class="idc-ballot-heading"><h3>Głosowanie</h3><div class="idc-quorum">${renderIdeaDecisionDeadline(v)}${renderIdeaQuorumIndicator(idea,v,c)}</div></div><div class="idc-turnout" role="img" aria-label="Zagłosowało ${c.total} z ${c.eligible}; kworum ${c.required}">${['yes','abstain','no'].map(key=>`<span class="${key}" style="width:${pct(c[key])}%"></span>`).join('')}</div><div class="idc-vote-options">${[['yes','Za'],['abstain','Mam wątpliwości'],['no','Przeciw']].map(([key,label])=>`<div class="idc-vote-choice ${key} ${own===key?'selected':''}"><button class="idc-cast" aria-pressed="${own===key}"${allowed?'':' disabled'} onclick="castIdeaDecisionVote(this,${idea.id},'${escAttr(v.id)}','${key}')">${key==='abstain'?resourcePolishIcon('info'):resourcePolishIcon(key)}${label}</button><button class="idc-count" aria-label="Pokaż głosy: ${label}" onclick="openIdeaDecisionElectorate(this,'${key}')">${c[key]}</button></div>`).join('')}</div>${v.open&&own?'':`<p style="font-size:12px;color:var(--txs)">${v.open?(allowed?'Wybierz stanowisko, aby oddać głos.':''):escHtml(voteVerdict(idea,v).replace(/<[^>]*>/g,''))}</p>`}${allowed?`<div class="demo-strip"><span class="demo-strip-label">Demo wyniku</span><button type="button" class="demo-btn ok" onclick="demoConsensus(${idea.id},'${escAttr(v.id)}')">✓ Konsensus demo</button><button type="button" class="demo-btn no" onclick="demoObjection(${idea.id},'${escAttr(v.id)}')">✗ Odmowa demo</button></div>`:''}${renderIdeaDecisionElectorate(idea,v)}</section>`;}
 function ideaDecisionEgg(eligible){
   return `<img class="idc-quorum-egg${eligible?'':' excluded'}" src="assets/quorum-egg.png" alt="${eligible?'Liczy się do kworum':'Nie liczy się do kworum'}" width="22" height="26">`;
 }
@@ -25446,6 +25465,7 @@ function renderIdeaDecisionCompetencyName(role,name){
   </span>`;
 }
 function renderIdeaDecisionPreview(idea,v){
+  if(v.did&&v.sectionSnapshots?.length)return renderVoteContent(idea,v);
   if(v.roleData){
     const role=v.roleData,name=needPrimaryCapability(role).name,required=Math.max(1,Number(role.min||role.max)||1);
     return `<h3>Proponowana kompetencja</h3>
@@ -26369,6 +26389,8 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 </script>
 <link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=27bd91c16393">
 <script src="assets/workspace/idea-meetings.js?v=eeb7bde582d9"></script>
+<link rel="stylesheet" href="assets/workspace/shared-document.css?v=8b4560f8dffb">
+<script src="assets/workspace/shared-document.js?v=dcefad81a062"></script>
 <script>installProjectMemberGuards();</script>
 
 
