@@ -38,3 +38,59 @@ test('renames migrate typed ids and labels without changing historical text or p
 test('category changes are blocked for incompatible typed links',()=>{
  const {ctx}=context();assert.equal(ctx.duCategoryConflicts('projector','city',[{termId:'projector'}]).length,1);assert.equal(ctx.duCategoryConflicts('projector','resource',[{termId:'projector'}]).length,0);
 });
+function fullContext(){
+ const {ctx:base,state}=context();const ctx=vm.createContext({...base});
+ for(const match of source.matchAll(/const du\w*Before=(\w+);/g))if(!ctx[match[1]])ctx[match[1]]=()=>'';
+ Object.assign(ctx,{CATALOG_RESOURCE_CATEGORIES:{},document:{addEventListener(){},getElementById(){return null;},querySelector(){return null;}},queuePersistence(){},go(){},platformCompetencyName:x=>x});
+ vm.runInContext(source,ctx);return {ctx,state};
+}
+test('the entire integration module initializes without a dictionary page open',()=>{assert.doesNotThrow(()=>fullContext());});
+test('typed catalog values and requirement ranges are validated independently',()=>{
+ const {ctx}=fullContext(),term={parameters:[parameter,{id:'hdmi',name:'HDMI',type:'boolean',required:true},{id:'mode',name:'Tryb',type:'multiple',options:['A','B']}]};
+ assert.equal(ctx.duValidateValues(term,{brightness:3000,hdmi:false,mode:['A']}),true);
+ assert.equal(ctx.duValidateValues(term,{brightness:{min:2500,max:4000},hdmi:true},'need'),true);
+ assert.throws(()=>ctx.duValidateValues(term,{brightness:{min:4000,max:2500},hdmi:true},'need'));
+ assert.throws(()=>ctx.duValidateValues(term,{brightness:3000,hdmi:false,mode:['C']}));
+ assert.throws(()=>ctx.duValidateValues(term,{brightness:3000}));
+});
+test('level migration is idempotent and keeps points and legacy level data',()=>{
+ const {ctx}=fullContext(),person={skills:['Prawo P3'],skillLevels:{Prawo:3},portfolio:[{points:40}],requirements:[{skill:'Prawo P2',lvl:2}]};
+ ctx.duMigrateLevels([person]);ctx.duMigrateLevels([person]);assert.equal(person.skillLevels.Prawo,1);assert.equal(person.legacySkillLevels.Prawo,3);assert.equal(person.portfolio[0].points,40);assert.equal(person.requirements[0].skill,'Prawo');assert.equal(person.requirements[0].legacyCompetencyLevels.lvl,2);
+});
+test('editing and cancelling every category keeps the source record intact',()=>{
+ const {ctx}=fullContext();ctx.location={hash:'#platform'};ctx.setAppHash=hash=>{ctx.location.hash=hash;};ctx.duRenderEntry=()=>{};
+ for(const id of ['projector','city','region','cap-skill-law']){
+  const before=JSON.stringify(ctx.duRecord(id));ctx.startCompetencyChange(id);assert.ok(ctx.location.hash.endsWith('/edit'));
+  vm.runInContext("competencyChangeDraft.name='Niezapisana nazwa';competencyChangeDraft.iconFormat.zoom=180;",ctx);
+  ctx.cancelCompetencyChange(id);assert.equal(JSON.stringify(ctx.duRecord(id)),before);assert.equal(vm.runInContext('competencyChangeDraft',ctx),null);assert.ok(!ctx.location.hash.endsWith('/edit'));
+ }
+});
+test('resource parameter changes remain proposals until the existing vote approves them',async()=>{
+ const {ctx,state}=fullContext();ctx.MY_NAME='A';ctx.platformVoteView={};ctx.toast=()=>{};ctx.savePlatformVoteRows=rows=>{state.votes=rows;};
+ ctx.competencyChangeDraft=ctx.duDraftDefaults(ctx.duRecord('projector'));ctx.competencyChangeDraft.parameters=[parameter];ctx.competencyChangeDraft.synonyms=['rzutnik'];
+ await ctx.duSubmitDraft({preventDefault(){}},false);
+ assert.equal(state.votes.length,1);assert.equal(state.votes[0].status,'active');assert.equal(state.votes[0].after.parameters[0].id,'brightness');assert.equal(ctx.duRecord('projector').parameters.length,0);
+ state.votes[0].accepted=true;state.votes[0].appliedAt=1;assert.equal(ctx.duRecord('projector').parameters[0].id,'brightness');
+});
+test('storage failure keeps the proposed edit available',async()=>{
+ const {ctx}=fullContext();ctx.MY_NAME='A';ctx.toast=()=>{};ctx.savePlatformVoteRows=()=>{throw Error('Storage full');};ctx.competencyChangeDraft=ctx.duDraftDefaults(ctx.duRecord('projector'));ctx.competencyChangeDraft.name='Nowa nazwa';
+ await ctx.duSubmitDraft({preventDefault(){}},false);assert.equal(ctx.competencyChangeDraft.name,'Nowa nazwa');assert.equal(ctx.duRecord('projector').name,'Projektor');
+});
+test('removing and reordering labels does not resurrect old array links',()=>{
+ const {ctx}=context(),catalog={rows:[{id:'a',category:'competency',name:'A'},{id:'b',category:'competency',name:'B'}],aliases:new Map()},person={skills:['B'],skillTermIds:['a','b']};
+ ctx.duSyncReferences([person],catalog);assert.equal(person.skills[0],'B');assert.equal(person.skillTermIds[0],'b');assert.equal(person.skillTermIds.length,1);
+});
+test('legacy city forms can change the city without being reset by a stale companion id',()=>{
+ const {ctx}=context(),catalog={rows:[{id:'a',category:'city',name:'A'},{id:'b',category:'city',name:'B'}],aliases:new Map()},person={city:'B',cityId:'a'};
+ ctx.duSyncReferences([person],catalog);assert.equal(person.city,'B');assert.equal(person.cityId,'b');
+});
+test('returning to a read route cancels editing; explicit edit routes restore an editor',()=>{
+ const {ctx}=fullContext();ctx.location={hash:'#dictionary/projector/edit'};ctx.setAppHash=hash=>{ctx.location.hash=hash;};ctx.document.getElementById=()=>({classList:{contains:()=>true}});ctx.duRenderEntry=()=>{};
+ ctx.competencyChangeDraft=ctx.duDraftDefaults(ctx.duRecord('projector'));ctx.competencyChangeDraft.name='Nie zapisuj';ctx.location.hash='#dictionary/projector';
+ ctx.openDictionaryEntry('projector',{fromRoute:true});assert.equal(ctx.competencyChangeDraft,null);assert.equal(ctx.location.hash,'#dictionary/projector');
+ ctx.location.hash='#dictionary/projector/edit';ctx.openDictionaryEntry('projector',{fromRoute:true});assert.equal(ctx.competencyChangeDraft.name,'Projektor');
+ ctx.openDictionaryEntry('city');assert.equal(ctx.competencyChangeDraft,null);assert.equal(ctx.location.hash,'#dictionary/city');
+});
+test('canonical names take priority over another entry synonym',()=>{
+ const {ctx}=context(),rows=[{id:'a',category:'competency',name:'A',synonyms:['B']},{id:'b',category:'competency',name:'B'}];assert.equal(ctx.duFind('B','competency',rows).id,'b');
+});
