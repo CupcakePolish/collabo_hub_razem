@@ -38,3 +38,18 @@ test('published references follow document title and disappear when access is re
   doc.title='Nowa nazwa';assert.equal(env.rcRows()[0].displayName,'Nowa nazwa');
   idea.member=false;assert.equal(env.rcRows().length,0);
 });
+test('weekly reservations consume capacity only on occurrences inside the series',()=>{
+ const env=context(),row={id:'space',reservations:[{from:'2026-07-07T10:00',to:'2026-07-07T11:00',repeatUntil:'2026-07-21'}]};
+ env.catalogResources.push(row);
+ assert.equal(env.rcAvailable(row,'2026-07-14T10:30','2026-07-14T11:00'),false);
+ assert.equal(env.rcAvailable(row,'2026-07-28T10:30','2026-07-28T11:00'),true);
+});
+test('needs retain project identity, remain open for pending offers and show remaining quantity',()=>{
+ const env=context();
+ Object.assign(env,{projectIsArchived:idea=>idea.archived,duRecord:id=>id==='projector'?{id,name:'Projektor',resourceType:'item'}:null,duLocationRecord:()=>null});
+ const need={id:'n',termId:'projector',quantity:3,offers:[{state:'accepted',quantity:1},{state:'pending',quantity:2}]};
+ env.ideas.push({id:1,materialResources:[need,need]},{id:2,materialResources:[{...need}]},{id:3,isDraft:true,materialResources:[need]});
+ assert.deepEqual(Array.from(env.rcNeeds(),row=>[row.id,row.remaining,row.offers]),[['1:n',2,2],['2:n',2,2]]);
+ need.offers[1].state='accepted';
+ assert.equal(env.rcNeeds().length,0);
+});

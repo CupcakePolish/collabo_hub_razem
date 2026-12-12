@@ -34,9 +34,18 @@ function rcAvailable(row,from,to,requested=1){
     if(from.slice(0,10)!==to.slice(0,10)||!schedule.days?.includes(start.getDay())||from.slice(11,16)<schedule.start||to.slice(11,16)>schedule.end||!Number.isFinite(end.getTime()))return false;
   }
   const reservations=[...(catalogResourceBookingsByIdSafe(row.id)),...ideas.flatMap(idea=>(idea.resourceReservations||[]).filter(r=>r.catalogId===row.id&&r.status!=='cancelled'))];
-  const overlaps=reservations.filter(r=>!['cancelled','inquiry'].includes(r.status)&&Date.parse(r.from)<Date.parse(to)&&Date.parse(from)<Date.parse(r.to));
+  const overlaps=reservations.filter(r=>!['cancelled','inquiry'].includes(r.status)&&rcOverlaps(r,from,to));
   const used=overlaps.reduce((sum,r)=>sum+(Number(r.quantity)||1),0);
   return used+requested<=Math.max(1,Number(row.capacity)||1);
+}
+function rcOverlaps(reservation,from,to){
+  const start=Date.parse(reservation.from),end=Date.parse(reservation.to),left=Date.parse(from),right=Date.parse(to);
+  if(![start,end,left,right].every(Number.isFinite))return false;
+  if(!reservation.repeatUntil)return start<right&&left<end;
+  const week=7*86400000;
+  const occurrence=Math.max(0,Math.floor((left-end)/week)+1);
+  const day=new Date(start+occurrence*week).toISOString().slice(0,10);
+  return day<=reservation.repeatUntil&&start+occurrence*week<right&&left<end+occurrence*week;
 }
 function catalogResourceBookingsByIdSafe(id){
   const row=catalogResources.find(item=>item.id===id);
@@ -90,7 +99,7 @@ function rcCard(row,preview=false){
     ${need?`<p>${IC.cal} ${rcNeedDate(row.need)}${row.location?' · '+escHtml(row.location):''}</p><p>${row.remaining} ${escHtml(row.need.unit||row.term?.unit||'szt.')}${row.need.requirements?' · '+escHtml(row.need.requirements):''}</p>${rcPublished(row.need)}`:
     `<p>${escHtml([row.location,row.remote?'Zdalnie':'',rcTypes[row.resourceType||rcType(row,row.term)]].filter(Boolean).join(' · '))}</p><div class="rc-chips">${rcChips(row,row.term)}</div><p class="rc-availability">${escHtml(rcAvailabilityLabel(row))}</p>`}
     <footer class="rc-provider">${need?`<a href="#idea/${encodeURIComponent(row.idea.id)}">${ideaCatalogPhoto(row.idea)?`<img alt="" src="${escAttr(safeUserUrl(ideaCatalogPhoto(row.idea),'image'))}">`:catalogResourceIcon('box')}<b>${escHtml(row.idea.title)}</b></a>`:
-    preview?`<b>${escHtml(person.name)}</b>`:`<button onclick="rcProviderMenu(this,'${escAttr(row.id)}')">${person.kind==='person'?memberAvatarContent(person.name):catalogResourceIcon('box')}<b>${escHtml(person.name)}</b></button><span> · ${row.source==='community'?'Prywatna':'Organizacja'}</span>`}</footer></div></article>`;
+    preview?`<b>${escHtml(person.name)}</b><span> · ${row.source==='community'?'Prywatna':'Organizacja'}</span>`:`<button onclick="rcProviderMenu(this,'${escAttr(row.id)}')">${person.kind==='person'?memberAvatarContent(person.name):catalogResourceIcon('box')}<b>${escHtml(person.name)}</b></button><span> · ${row.source==='community'?'Prywatna':'Organizacja'}</span>`}</footer></div></article>`;
 }
 function rcAction(id){
   if(id.startsWith('library:')){
@@ -299,7 +308,7 @@ openResourceReservation=function(id){
   if(!row)return;
   const inquiry=['service','consumable'].includes(row.resourceType);
   if(['documentation','digital'].includes(row.resourceType))return rcAction(id);
-  appModal(`<h3>${inquiry?'Zapytaj o zasób':'Zarezerwuj zasób'} · ${escHtml(row.displayName)}</h3><div class="rc-request"><label>Od<input type="datetime-local" id="resource-booking-from"></label><label>Do<input type="datetime-local" id="resource-booking-to"></label><label>Ilość<input type="number" step="any" min=".01" id="rc-booking-quantity" value="1"></label><label>Cel<textarea id="resource-booking-purpose"></textarea></label><button class="inv-primary" onclick="confirmResourceReservation('${escAttr(id)}')">${inquiry?'Zapisz zapytanie':'Zarezerwuj'}</button></div>`);
+  appModal(`<h3>${inquiry?'Zapytaj o zasób':'Zarezerwuj zasób'} · ${escHtml(row.displayName)}</h3><div class="rc-request"><label>Od<input type="datetime-local" id="resource-booking-from"></label><label>Do<input type="datetime-local" id="resource-booking-to"></label><label>Ilość<input type="number" step="any" min=".01" id="rc-booking-quantity" value="1"></label><label>Cel<textarea id="resource-booking-purpose"></textarea></label>${inquiry?'':'<label>Powtarzaj co tydzień do (opcjonalnie)<input type="date" id="rc-booking-repeat"></label>'}<button class="inv-primary" onclick="confirmResourceReservation('${escAttr(id)}')">${inquiry?'Zapisz zapytanie':'Zarezerwuj'}</button></div>`);
 };
 confirmResourceReservation=function(id){
   const row=catalogResources.find(item=>item.id===id);
@@ -309,8 +318,17 @@ confirmResourceReservation=function(id){
   const inquiry=['service','consumable'].includes(rcType(row,duRecord(row.termId)));
   if(!rcEnabledTerms().some(([key])=>key===(row.sharing||'free')))return toast('Warunki tej oferty są obecnie wyłączone.','warn');
   if(!purpose||quantity<=0||row.limit&&quantity>row.limit||!rcAvailable(row,from,to,quantity))return toast('Sprawdź termin, dostępną ilość i cel zgłoszenia.','warn');
+  const repeatUntil=inquiry?'':val('rc-booking-repeat');
+  if(repeatUntil){
+    const first=Date.parse(from),end=Date.parse(to),week=7*86400000,last=Date.parse(repeatUntil+'T23:59');
+    if(last<first||last-first>366*86400000||end-first>=week)return toast('Wybierz prawidłowy okres powtarzania, maksymalnie rok.','warn');
+    for(let offset=week;first+offset<=last;offset+=week){
+      const local=value=>{const date=new Date(value);return new Date(value-date.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+      if(!rcAvailable(row,local(first+offset),local(end+offset),quantity))return toast('Co najmniej jeden termin cyklu jest niedostępny.','warn');
+    }
+  }
   const reservations=row.reservations||(row.reservations=[]);
-  reservations.push({id:crypto.randomUUID(),from,to,quantity,purpose,by:MY_NAME,status:inquiry?'inquiry':'confirmed',createdAt:new Date().toISOString()});
+  reservations.push({id:crypto.randomUUID(),from,to,repeatUntil,quantity,purpose,by:MY_NAME,status:inquiry?'inquiry':'confirmed',createdAt:new Date().toISOString()});
   if(!persistNow()){reservations.pop();return;}
   closeAppModal();renderCatalogResourceDetail();toast(inquiry?'Zapisano zapytanie.':'Zapisano rezerwację.','ok');
 };
@@ -403,7 +421,7 @@ function rcVisible(row){
   return (row.audience||[]).some(key=>rcTeamIds().includes(key));
 }
 function rcProvider(row){
-  const key=row.providerKey||(row.source==='community'?'person:'+(row.offerer||row.owner):'organization');
+  const key=row.providerKey||(row.source==='community'?'person:'+(row.offerer||row.owner||MY_NAME):'organization');
   const split=key.indexOf(':'),kind=split<0?key:key.slice(0,split),id=split<0?'':key.slice(split+1);
   const team=(kind==='team'||kind==='district')?projectTeams.find(item=>item.id===id):null;
   return {key,kind,id,name:team?.name||(kind==='person'?id||MY_NAME:'Organizacja')};
@@ -535,8 +553,8 @@ function rcOpenNeed(ideaId,id){
   if(!row){rcBack();return;}
   if(document.querySelector('#resource-catalog-page .rc-cards')&&document.getElementById('s-resources')?.classList.contains('on'))rcRememberScroll();
   rcRestore=false;
+  if(rcMode!=='needed')rcSetMode('needed');
   go('resources',null,'nl-resources',{fromRoute:true});
-  rcMode='needed';
   const {need,idea}=row;
   const requirements=duValuesHTML(row.term,need.parameterRequirements||{},true);
   document.getElementById('resource-catalog-page').innerHTML=`<main class="rc-need-page"><a href="#resources" onclick="event.preventDefault();rcBack()">‹ Poszukiwane</a><section class="rc-need-head"><div class="rc-thumb">${rcImage(row,row.term)}</div><div><h1>${escHtml(row.displayName)}</h1><a href="#idea/${encodeURIComponent(idea.id)}">${escHtml(idea.title)}</a>${rcPublished(need)}</div><button class="rc-chat-circle" title="Rozmowa o potrzebie" aria-label="Rozmowa o potrzebie" onclick="rcNeedChat(${Number(idea.id)},'${escAttr(id)}')">${catalogResourceIcon('service')}</button></section>
@@ -590,3 +608,6 @@ if(document.getElementById('s-resources')?.classList.contains('on')){
   if(route.kind==='catalog-need')rcOpenNeed(route.ideaId,route.needId);else renderResourceCatalog();
 }
 if(document.getElementById('s-resource-new')?.classList.contains('on'))renderCatalogResourceForm();
+
+const rcWorkspaceCatalogBefore=resourceWorkspaceCatalogRows;
+resourceWorkspaceCatalogRows=function(state){return rcWorkspaceCatalogBefore(state).filter(row=>!row.paused&&rcVisible(row)&&(!row.sourceDocument||rcDocument(row)));};
