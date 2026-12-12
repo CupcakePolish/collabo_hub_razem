@@ -24,7 +24,8 @@ function workspaceDeadline(value,{done=false,today=workspaceDateKey(new Date())}
     else if(delta===1)label='Jutro';
     else if(delta<0){
       const weeks=Math.floor(amount/7);
-      label=weeks?`${weeks} ${plural(weeks,'tydzień','tygodnie','tygodni')} po terminie`:`${amount} ${amount===1?'dzień':'dni'} po terminie`;
+      const months=Math.floor(amount/30);
+      label=months?`${months} ${plural(months,'miesiąc','miesiące','miesięcy')} po terminie`:weeks?`${weeks} ${plural(weeks,'tydzień','tygodnie','tygodni')} po terminie`:`${amount} ${amount===1?'dzień':'dni'} po terminie`;
     }else{
       const unit=amount>=14?'week':'day';
       const text=relative.format(unit==='week'?Math.floor(amount/7):amount,unit);
