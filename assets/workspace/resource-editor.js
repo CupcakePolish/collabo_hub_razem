@@ -416,7 +416,7 @@ function reFactsSection(row,term,editing){
   const form=reParameterFields(row,term)+reField(row,'accessories','Wyposażenie')+reField(row,'condition','Stan techniczny')+
     (rcType(row,term)==='item'?reField(row,'brand','Marka')+reField(row,'model','Model')+reField(row,'code','Numer inwentarzowy'):'')+
     (['item','space','consumable','service'].includes(rcType(row,term))?reField(row,'capacity','Dostępna ilość','number','min="0.01" step="any"'):'');
-  return `<section class="re-section re-facts"><header>${facts?'':'<h2>Parametry i wyposażenie</h2>'}${editing?rePencil('facts','Edytuj parametry i wyposażenie'):''}</header>${facts}${editing?reEditFields('facts',form):''}</section>`;
+  return `<section class="re-section re-facts"><header><h2>Parametry i wyposażenie</h2>${editing?rePencil('facts','Edytuj parametry i wyposażenie'):''}</header>${facts}${editing?reEditFields('facts',form):''}</section>`;
 }
 
 const reScheduleLabels={always:'Dostępność stała',period:'Wybrany okres',weekly:'Dostępność cykliczna',negotiable:'Do uzgodnienia'};
@@ -530,13 +530,17 @@ function reTab(tab,draft){
     reSection='';rdTab(tab);
   }
 }
-function reHeading(row,draft,editing,preview){
+function reHeading(row,draft,editing,preview,sectionTitle){
   const toolbar=draft?`<div class="re-draft-bar"><span class="re-draft-badge">Szkic</span><small role="status" id="re-save-status">${reSaveFailed?'Nie zapisano zmiany':'✓ Zapisano'}</small><div class="re-toolbar-actions">
     <button class="inv-secondary" type="button" id="re-preview-toggle" data-id="${escAttr(row.id)}" onclick="reSwitchPreview(this.dataset.id)">${preview?'Wróć do edycji':'Podgląd'}</button>
     ${editing?'<button type="button" class="inv-primary" onclick="reCommit()">Opublikuj zasób</button>':''}
     <button class="rd-text" type="button" data-id="${escAttr(row.id)}" onclick="reAskDelete(this.dataset.id)">Usuń szkic</button></div></div>`:
     editing?`<div class="re-draft-bar"><small role="status" id="re-save-status">Edycja zasobu</small><div class="re-toolbar-actions"><button type="button" class="inv-secondary" onclick="reEdit=null;reErrors=[];reSection='';reRender()">Anuluj</button><button type="button" class="inv-primary" onclick="reCommit()">Zapisz zmiany</button></div></div>`:'';
   const actions=!draft&&!editing?`${rdBadge(row)}${rdEditor(row)?`<button class="re-pencil" type="button" aria-label="Edytuj zasób" onclick="editCatalogResource('${escAttr(row.id)}')">✎</button>`:''}`:'';
+  if(sectionTitle)return toolbar+`<header class="re-subpage-heading">
+    <div class="re-resource-context"><span class="rc-thumb" aria-hidden="true">${rcImage(row,duRecord(row.termId))}</span><span>${escHtml(reTitle(row))}</span></div>
+    <div class="rd-heading re-title"><h1>${escHtml(sectionTitle)}</h1>${actions}</div>
+  </header>`;
   return toolbar+`<header class="rd-heading re-title"><h1>${escHtml(reTitle(row))}</h1>${editing?rePencil('title','Edytuj nazwę zasobu'):actions}</header>${editing?reEditFields('title',reField(row,'displayTitle','Nazwa zasobu')):''}`;
 }
 let reBookingObserver=null;
@@ -550,15 +554,16 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
     tabs.push(['ideas','Powiązane pomysły','idea'],['opinions','Opinie','opinion'],['history','Historia','clock']);
   }
   if(manage)tabs.push(['settings','Ustawienia','settings']);
-  if(!tabs.some(([key])=>key===tab))tab='overview';
+  const activeTab=tabs.find(([key])=>key===tab)||tabs[0];
+  tab=activeTab[0];
   const reviews=!draft?catalogReviewsFor(row):[];
   const average=reviews.length?catalogRatingLabel(reviews.reduce((sum,item)=>sum+Number(item.rating||0),0)/reviews.length):'';
   const content={
     overview:()=>reOverview(row,editing,preview),
-    availability:()=>editing?'<h2>Dostępność</h2><p>Godziny i wyjątki ustawisz w panelu zasad rezerwacji.</p>':rdAvailability(row),
+    availability:()=>editing?'<p>Godziny i wyjątki ustawisz w panelu zasad rezerwacji.</p>':rdAvailability(row),
     reservations:()=>rdHistory(row,true),
-    ideas:()=>`<section class="re-section"><h2>Powiązane pomysły</h2>${reRelatedIdeas(row)}</section>`,
-    opinions:()=>catalogResourceOpinionsViewV2(row),
+    ideas:()=>reRelatedIdeas(row),
+    opinions:()=>catalogResourceOpinionsViewV2(row,{showHeading:false}),
     history:()=>rdHistory(row),
     settings:()=>reSettings(row,editing)
   };
@@ -569,7 +574,7 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
   const previousRail=host.querySelector('.re-right');
   const railScroll=previousRail?.dataset.resourceId===row.id?previousRail.scrollTop:0;
   host.innerHTML=`<div class="rd-resource re-layout${right?'':' re-no-aside'}"><nav class="idea-section-nav" aria-label="Sekcje zasobu">${tabs.map(([key,label,icon])=>`<button class="idea-section-link ${key===tab?'on':''}" type="button" ${key===tab?'aria-current="page"':''} onclick="reTab('${key}',${draft})"><span aria-hidden="true">${icon==='calendar'?IC.cal:catalogResourceIcon(icon)}</span>${label}${key==='opinions'&&average?` <small>${average} ★</small>`:''}</button>`).join('')}</nav>
-  <div class="re-main">${reHeading(row,draft,editing,preview)}${errors}${content[tab]()}</div>
+  <div class="re-main">${reHeading(row,draft,editing,preview,tab==='overview'?'':activeTab[1])}${errors}${content[tab]()}</div>
   ${right?`<aside class="re-right" data-resource-id="${escAttr(row.id)}" aria-label="${editing?'Zasady dostępności':'Dostępność i rezerwacje'}">${right}</aside>`:''}${!draft&&!editing&&right.includes('id="rd-booking-submit"')?`<button type="button" class="re-booking-jump inv-primary" onclick="document.getElementById('rd-booking-submit')?.scrollIntoView({block:'center'});document.getElementById('rd-booking-submit')?.focus({preventScroll:true})">Przejdź do rezerwacji</button>`:''}</div>`;
   const rail=host.querySelector('.re-right');
   if(rail&&railScroll)rail.scrollTop=railScroll;
