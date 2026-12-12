@@ -27,6 +27,7 @@ function rcRows(){
 }
 function rcAvailable(row,from,to,requested=1){
   if(!from||!to||from>=to||!Number.isFinite(Date.parse(from))||!Number.isFinite(Date.parse(to))||row.status==='unavailable')return false;
+  if(typeof rdCapacity==='function'&&rdBookable(row))return rdCapacity(row,from,to)>=requested;
   const schedule=row.schedule||{mode:'always'};
   if(schedule.mode==='period'&&(from<schedule.from||to>schedule.to))return false;
   if(schedule.mode==='weekly'){
@@ -404,7 +405,7 @@ function rcNeeds(){
       if(!term)continue;
       const offers=(need.offers||[]).filter(offer=>!['rejected','withdrawn','cancelled'].includes(offer.state));
       const required=Number(need.quantity)||1;
-      const covered=offers.filter(offer=>offer.state==='accepted').reduce((sum,offer)=>sum+(Number(offer.quantity)||0),0);
+      const covered=(typeof rdLinkedQuantity==='function'?rdLinkedQuantity(idea.id,need.id):0)+offers.filter(offer=>offer.state==='accepted').reduce((sum,offer)=>sum+(Number(offer.quantity)||0),0);
       if(covered>=required||(idea.resourceReservations||[]).some(row=>row.needId===need.id&&row.status==='confirmed'))continue;
       seen.add(key);
       const location=duRecord(need.locationTermId)||duLocationRecord(need.location);

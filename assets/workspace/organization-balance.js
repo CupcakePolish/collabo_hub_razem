@@ -31,7 +31,7 @@ function collectOrganizationBalance(projects,teams=[],filters={}){
           const term=row.term||dictionaryEntries().find(term=>term.id===row.termId),name=term?.name||need.name,required=balanceNumber(row.quantity||need.quantity||1),unit=need.unit||'szt.';
           // Bundle offers without a resource id cannot cover every distinct resource in the bundle.
           const matching=(need.offers||[]).filter(offer=>offer.state==='accepted'&&(rows.length===1||offer.termId===row.termId||offer.resourceTermId===row.termId));
-          const reserved=(idea.resourceReservations||[]).filter(reservation=>reservation.needId===need.id&&reservation.status==='confirmed'&&rows.length===1).reduce((n,reservation)=>n+balanceNumber(reservation.quantity||1),0);
+          const reserved=(rows.length===1&&typeof rdLinkedQuantity==='function'?rdLinkedQuantity(idea.id,need.id):0)+(idea.resourceReservations||[]).filter(reservation=>reservation.needId===need.id&&reservation.status==='confirmed'&&rows.length===1).reduce((n,reservation)=>n+balanceNumber(reservation.quantity||1),0);
           const covered=Math.min(required,Math.max(reserved,matching.reduce((n,offer)=>n+balanceNumber(offer.quantity),0)));
           add(idea,{kind:'resources',key:'resource:'+(row.termId||name.toLocaleLowerCase('pl'))+':'+unit,name,unit,required,covered,sourceId:need.id,tab:'budzet',date:row.neededFrom||need.neededFrom||'',description:need.why||'',termId:row.termId});
         }
