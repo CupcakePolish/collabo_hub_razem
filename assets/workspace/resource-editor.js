@@ -562,7 +562,9 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
     history:()=>rdHistory(row),
     settings:()=>reSettings(row,editing)
   };
-  const right=reRight(row,editing,preview,tab);
+  const right=['overview','availability'].includes(tab)
+    ? reRight(row,editing,preview,tab)
+    : '';
   const errors=editing&&reErrors.length?`<section class="re-errors" role="alert"><b>Uzupełnij informacje przed zapisem</b><ul>${reErrors.map(([key,message])=>`<li><button type="button" class="rd-text" onclick="reFocusSection('${key}')">${escHtml(message)}</button></li>`).join('')}</ul></section>`:'';
   const previousRail=host.querySelector('.re-right');
   const railScroll=previousRail?.dataset.resourceId===row.id?previousRail.scrollTop:0;
