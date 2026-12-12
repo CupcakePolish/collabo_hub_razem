@@ -485,8 +485,8 @@ function reTimeControls(state){
     return reChoiceField(key,label,times.map(time=>[time,time]),value,'reTimeChoice(this)').replace('class="re-choice"','class="re-choice" data-field="'+key+'"');
   }).join('')}</div>`;
 }
-function reBookingDate(key,label,day){
-  return `<div class="re-date-option"><span>${label}</span><details class="re-disclosure" data-booking-date="${key}"><summary>${reChevron()} ${day?rdFormat(day,{day:'numeric',month:'long',year:'numeric'}):'Wybierz dzień'}</summary><div class="re-cal">${reDateGrid(day||rdState().day)}</div></details></div>`;
+function reBookingDate(key,label,day,fallback=day){
+  return `<div class="re-date-option"><span>${label}</span><details class="re-disclosure" data-booking-date="${key}"><summary>${reChevron()} ${day?rdFormat(day,{day:'numeric',month:'long',year:'numeric'}):'Wybierz dzień'}</summary><div class="re-cal">${reDateGrid(day||fallback)}</div></details></div>`;
 }
 function reSmallCalendar(row){
   const state=rdState(row),start=(state.overviewMonth||state.day.slice(0,7))+'-01',month=new Date(start+'T12:00Z');
@@ -552,7 +552,7 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
   if(manage)tabs.push(['settings','Ustawienia','settings']);
   if(!tabs.some(([key])=>key===tab))tab='overview';
   const reviews=!draft?catalogReviewsFor(row):[];
-  const average=reviews.length?(reviews.reduce((sum,item)=>sum+Number(item.rating||0),0)/reviews.length).toLocaleString('pl-PL',{minimumFractionDigits:1,maximumFractionDigits:1}):'';
+  const average=reviews.length?catalogRatingLabel(reviews.reduce((sum,item)=>sum+Number(item.rating||0),0)/reviews.length):'';
   const content={
     overview:()=>reOverview(row,editing,preview),
     availability:()=>editing?'<h2>Dostępność</h2><p>Godziny i wyjątki ustawisz w panelu zasad rezerwacji.</p>':rdAvailability(row),

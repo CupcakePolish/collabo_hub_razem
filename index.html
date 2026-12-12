@@ -18409,7 +18409,7 @@ function catalogReviewTraits(reviews,negative=false){const counts={};reviews.fla
 function catalogReviewTraitRows(rows,tone='positive'){const max=Math.max(1,...rows.map(([,count])=>count));return rows.map(([label,count])=>`<div class="catalog-trait-row"><span>${escHtml(label)}</span><i><b class="${tone}" style="width:${Math.max(18,Math.round(count/max*100))}%"></b></i><em>${count}</em></div>`).join('')||'<p class="catalog-trait-empty">Brak powtarzających się uwag.</p>';}
 function setCatalogReviewFilter(value){catalogReviewFilter=value;renderCatalogResourceDetail();}
 function setCatalogReviewSort(value){catalogReviewSort=value;renderCatalogResourceDetail();}
-function toggleCatalogReviewLike(resourceId,reviewId){const review=[...(catalogResourceReviewsById[resourceId]||[]),...(catalogUserUsageReviewsById[resourceId]||[])].find(row=>row.id===reviewId);if(!review)return;review.liked=!review.liked;review.likes=Math.max(0,Number(review.likes||0)+(review.liked?1:-1));renderCatalogResourceDetail();}
+function toggleCatalogReviewLike(resourceId,reviewId){const review=[...(catalogResourceReviewsById[resourceId]||[]),...(catalogUserUsageReviewsById[resourceId]||[])].find(row=>row.id===reviewId);if(!review)return;review.liked=!review.liked;review.likes=Math.max(0,Number(review.likes||0)+(review.liked?1:-1));queuePersistence();renderCatalogResourceDetail();}
 function catalogResourceOpinionsView(resource){
   const reviews=catalogReviewsFor(resource),userCount=reviews.filter(review=>!review.owner).length,ownerCount=reviews.filter(review=>review.owner).length,visible=reviews.filter(review=>catalogReviewFilter==='all'||(catalogReviewFilter==='owner'?review.owner:!review.owner)).sort((a,b)=>catalogReviewSort==='helpful'?Number(b.likes||0)-Number(a.likes||0):catalogReviewSort==='oldest'?Date.parse(a.createdAt||0)-Date.parse(b.createdAt||0):Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0)),average=reviews.length?reviews.reduce((sum,review)=>sum+Number(review.rating||0),0)/reviews.length:0,recommend=reviews.length?Math.round(reviews.filter(review=>review.recommend!==false).length/reviews.length*100):0,positive=catalogReviewTraits(reviews),negative=catalogReviewTraits(reviews,true),ownerReview=reviews.find(review=>review.owner),users=[...new Set(reviews.map(review=>review.author))];
   const cards=visible.map(review=>`<article class="catalog-review-card ${review.owner?'owner':''}"><div class="catalog-review-person">${review.owner?'<span class="catalog-owner-badge">♛ Opinia opiekuna</span>':''}${catalogReviewAvatar(review.author)}<span><b>${escHtml(review.author)}</b><small>${review.owner?'Opiekun zasobu':`Używał(a) ${escHtml(review.date)}`}</small>${review.verified?'<em>✓ Zweryfikowane użycie</em>':''}</span></div><div class="catalog-review-copy">${catalogReviewStars(review.rating)}<h3>${escHtml(review.title)}</h3><p>${escHtml(review.text)}</p><div>${(review.tags||[]).map(tag=>`<span>${escHtml(tag)}</span>`).join('')}</div></div>${review.photo?`<img class="catalog-review-photo" src="${escAttr(review.photo)}" alt="Zdjęcie dodane do opinii">`:''}<div class="catalog-review-actions"><button type="button" class="${review.liked?'on':''}" onclick="toggleCatalogReviewLike('${escAttr(resource.id)}','${escAttr(review.id)}')">♡ ${Number(review.likes||0)}</button><button type="button" onclick="toast('Menu opinii.','ok')">•••</button></div></article>`).join('');
@@ -26255,9 +26255,9 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=d31319b7a72c">
 <script src="assets/workspace/resource-catalog.js?v=61e2d895bef7"></script>
 <link rel="stylesheet" href="assets/workspace/resource-details.css?v=d013d837daa8">
-<script src="assets/workspace/resource-details.js?v=529af35e0b94"></script>
-<link rel="stylesheet" href="assets/workspace/resource-editor.css?v=cedad1a012ab">
-<script src="assets/workspace/resource-editor.js?v=fe6fa14b5f72"></script>
+<script src="assets/workspace/resource-details.js?v=4e76f6ead7ab"></script>
+<link rel="stylesheet" href="assets/workspace/resource-editor.css?v=6b9db52173a4">
+<script src="assets/workspace/resource-editor.js?v=a0ba85897bfa"></script>
 <script id="app-ready-script">
 (()=>{
   const refreshVisibleView=()=>{

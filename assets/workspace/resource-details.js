@@ -107,7 +107,7 @@ function rdDaySelection(row,state,day,now=Date.now()){
 function rdSelect(day,from='',to=''){
   const row=rdRow(),state=rdState(row);
   const selection=from&&to?{from:rdEnd(day,from),to:rdEnd(day,to),endDay:rdEnd(day,to).slice(0,10)}:rdDaySelection(row,state,day);
-  Object.assign(state,{day,week:rdWeek(day),calendarMonth:day.slice(0,7),scrollToSelection:true,...selection});
+  Object.assign(state,{day,week:rdWeek(day),calendarMonth:day.slice(0,7),overviewMonth:day.slice(0,7),scrollToSelection:true,...selection});
   renderCatalogResourceDetail();
 }
 function rdNavigate(amount){
@@ -233,7 +233,7 @@ function rdWeekGrid(row,state){
   const days=Array.from({length:7},(_,i)=>rdDayAdd(state.week,i));
   return `<div class="rd-week-scroll"><div class="rd-week"><div class="rd-axis"><div>Godziny</div>${rdHours.map(hour=>`<span>${String(hour).padStart(2,'0')}:00</span>`).join('')}</div>${days.map(day=>{
     const blocks=rdOccurrences(row,day),start=Date.parse(day+'T00:00');
-    return `<div><button class="rd-week-day" aria-current="${day===rcDay()?'date':'false'}" aria-pressed="${day===state.day}" onclick="rdSelect('${day}')">${rdFormat(day,{weekday:'short'})}<b>${Number(day.slice(-2))}</b></button><div class="rd-day-track" data-day="${day}" onpointerdown="rdPointerStart(event,this)" onpointerup="rdPointerEnd(event,this)" onpointermove="rdPointerMove(event,this)">${rdHours.map(hour=>{
+    return `<div><button class="rd-week-day" aria-current="${day===rcDay()?'date':'false'}" aria-pressed="${day===state.day}" onclick="rdSelect('${day}')">${rdFormat(day,{weekday:'short'})}<b>${Number(day.slice(-2))}</b></button><div class="rd-day-track" data-day="${day}" onpointerdown="rdPointerStart(event,this)" onpointerup="rdPointerEnd(event,this)" onpointercancel="rdDrag=null" onpointermove="rdPointerMove(event,this)">${rdHours.map(hour=>{
       const from=String(hour).padStart(2,'0')+':00',to=String(hour+1).padStart(2,'0')+':00';
       const allowed=rdScheduled(row,day+'T'+from,rdEnd(day,to));
       return `<button class="rd-hour ${allowed?'':row.status==='maintenance'||row.status==='broken'?'maintenance':'unavailable'}" aria-label="${day} ${from} · ${allowed?'Wybierz godzinę':'Poza dostępnością'}" onclick="if(event.detail===0)rdSelect('${day}','${from}','${to}')"></button>`;
@@ -256,9 +256,13 @@ function rdPointerMove(event,track){
   rdPickMinutes(track.dataset.day,Math.min(rdDrag.minute,minute),Math.max(rdDrag.minute,minute)+30);
 }
 function rdPointerEnd(event,track){
-  if(event.pointerType==='touch'){const minute=rdPointerMinute(event,track);rdPickMinutes(track.dataset.day,minute,minute+30);return;}
-  if(rdDrag?.track!==track)return;
-  rdPointerMove(event,track);rdDrag=null;
+  if(event.pointerType==='touch'){
+    const minute=rdPointerMinute(event,track);rdPickMinutes(track.dataset.day,minute,minute+30);
+  }else{
+    if(rdDrag?.track!==track)return;
+    rdPointerMove(event,track);rdDrag=null;
+  }
+  renderCatalogResourceDetail();
 }
 function rdPickMinutes(day,start,end){
   const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
@@ -317,7 +321,7 @@ function rdPanel(row,compact=false){
       ${!compact?reBookingDate('endDay','Dzień zakończenia',state.endDay||state.day):''}
       ${row.location||row.locationDetail?`<p><b>Odbiór i zwrot</b> · ${escHtml(row.locationDetail||row.location)}</p>`:''}
       <label>Wiadomość do opiekuna<textarea oninput="rdChange('note',this.value)">${escHtml(state.note)}</textarea></label>
-      <details class="re-repeat re-disclosure" ${state.repeatOpen?'open':''} ontoggle="rdRememberDisclosure(this,'repeatOpen')"><summary>${reChevron()} Powtarzaj co tydzień</summary>${reBookingDate('repeatUntil','Powtarzaj do',state.repeatUntil)}${state.repeatUntil?`<button type="button" class="rd-text" onclick="rdChange('repeatUntil','',true)">Wyczyść cykl</button>`:''}</details>
+      <details class="re-repeat re-disclosure" ${state.repeatOpen?'open':''} ontoggle="rdRememberDisclosure(this,'repeatOpen')"><summary>${reChevron()} Powtarzaj co tydzień</summary>${reBookingDate('repeatUntil','Powtarzaj do',state.repeatUntil,state.day)}${state.repeatUntil?`<button type="button" class="rd-text" onclick="rdChange('repeatUntil','',true)">Wyczyść cykl</button>`:''}</details>
     </details>
     ${row.conditions||row.requirements?`<p>${escHtml([row.conditions,row.requirements].filter(Boolean).join(' · '))}</p><label><input type="checkbox" ${state.consent?'checked':''} onchange="rdChange('consent',this.checked)"> Akceptuję warunki korzystania</label>`:''}
     ${rdApprover(row)}
