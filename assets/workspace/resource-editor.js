@@ -274,7 +274,7 @@ function reCommit(){
 
 function reChoiceField(key,label,options,value,action='reChoice(this)'){
   const selected=options.find(([id])=>String(id)===String(value))?.[1]||'Wybierz';
-  return `<div class="re-choice-field"><span>${escHtml(label)}</span><details class="re-choice" onfocusout="if(!this.contains(event.relatedTarget))this.open=false" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}"><summary>${escHtml(selected)} <span aria-hidden="true">⌄</span></summary><div>${options.map(([id,text])=>`<button type="button" aria-pressed="${String(id)===String(value)}" data-name="${escAttr(key)}" data-value="${escAttr(id)}" onclick="${action}">${escHtml(text)}</button>`).join('')}</div></details></div>`;
+  return `<div class="re-choice-field"><span>${escHtml(label)}</span><details class="re-choice" onfocusout="if(!this.contains(event.relatedTarget))this.open=false" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}"><summary><span class="re-choice-value">${escHtml(selected)}</span>${reChevron()}</summary><div>${options.map(([id,text])=>`<button type="button" aria-pressed="${String(id)===String(value)}" data-name="${escAttr(key)}" data-value="${escAttr(id)}" onclick="${action}">${escHtml(text)}</button>`).join('')}</div></details></div>`;
 }
 function reValidTemporal(value,type){
   if(type==='time')return /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);
@@ -299,6 +299,17 @@ function reDateMove(button,offset){
   panel.querySelectorAll('header button')[offset<0?0:1]?.focus();
 }
 function reDatePick(button){
+  const booking=button.closest('[data-booking-date]');
+  if(booking){
+    const state=rdState(),day=button.dataset.day,field=booking.dataset.bookingDate;
+    if(field==='endDay'){
+      if(day<state.day)return toast('Zakończenie nie może przypadać przed początkiem.','warn');
+      state.to=state.to?rdEnd(day,rdClock(state.to)):'';
+    }
+    rdChange(field,day,true);
+    document.querySelector(`[data-booking-date="${field}"] summary`)?.focus();
+    return;
+  }
   const panel=button.closest('.re-date-picker'),details=panel.querySelector('details'),input=panel.querySelector('input');
   input.value=button.dataset.day+(input.dataset.temporal==='datetime-local'?'T'+(input.value.split('T')[1]||'09:00'):'');
   input.dispatchEvent(new Event('change',{bubbles:true}));details.open=false;input.focus();
@@ -341,15 +352,13 @@ function reParameterFields(row,term){
     const value=row.parameterValues?.[parameter.id];
     const label=[parameter.name,parameter.unit].filter(Boolean).join(' · ');
     const data=`data-param="${escAttr(parameter.id)}"`;
-    const action='reParameters(this);this.closest("details").open=false;this.closest("details").querySelector("summary").textContent=this.textContent+" ⌄"';
+    const action='reParameters(this);this.closest("details").open=false;this.closest("details").querySelector(".re-choice-value").textContent=this.textContent';
     if(parameter.type==='multiple')return `<fieldset><legend>${escHtml(label)}</legend>${(parameter.options||[]).map(option=>`<label class="rc-check"><input type="checkbox" ${data} value="${escAttr(option)}" ${value?.includes?.(option)?'checked':''} onchange="reParameters(this)">${escHtml(option)}</label>`).join('')}</fieldset>`;
     if(parameter.type==='boolean'||parameter.type==='single')return reChoiceField(parameter.id,label,parameter.type==='boolean'?[['','Pomiń'],['true','Tak'],['false','Nie']]:[['','Pomiń'],...(parameter.options||[]).map(option=>[option,option])],value,`this.dataset.param=this.dataset.name;${action.replaceAll('"','&quot;')}`);
     return `<label class="re-field">${escHtml(label)}<input ${data} type="${parameter.type==='number'?'number':'text'}" step="any" value="${escAttr(value??'')}" oninput="reParameters(this)"></label>`;
   }).join('');
 }
 function reTerms(row,editing){
-  const hasTerms=row.sharing||row.conditions||row.requirements||row.leadTime;
-  if(!editing&&!hasTerms)return '';
   const shown=rcTerms[row.sharing||'free']||'';
   const price=row.sharing==='paid'&&row.price?`${row.price} ${row.currency||'PLN'} / ${row.billingUnit||''}`:'';
   return `<section class="re-section"><header><h2>Warunki udostępniania</h2>${shown?`<span class="re-term-badge">${escHtml(shown)}</span>`:''}${editing?rePencil('terms','Edytuj warunki udostępniania'):''}</header>
@@ -357,12 +366,18 @@ function reTerms(row,editing){
   ${editing?reEditFields('terms',reChoiceField('sharing','Warunki finansowe',rcEnabledTerms(),row.sharing)+(row.sharing==='paid'?reField(row,'price','Kwota','number','min="0" step="0.01"')+reChoiceField('currency','Waluta',[['PLN','PLN'],['EUR','EUR'],['USD','USD']],row.currency)+reField(row,'billingUnit','Jednostka rozliczeniowa'):'')+reArea(row,'conditions','Szczegóły warunków')+reArea(row,'requirements','Dodatkowe wymagania')+reField(row,'leadTime','Czas realizacji')):''}</section>`;
 }
 function rePeople(row,editing){
-  const provider=row.providerKey?rcProvider(row).name:row.offerer;
-  const people=[['Właściciel',row.owner],['Udostępnia',provider],['Opiekun',row.caretaker]].filter(([,name],index,all)=>name&&all.findIndex(([,other])=>other===name)===index);
+  const provider=rcProvider(row),roles=new Map();
+  const entries=[['Właściciel',rdResourceOwner(row),row.ownerId],['Udostępnia',provider.name,provider.kind==='person'?row.offererId:null],['Opiekun',rdResourceCaretaker(row),row.caretakerId]];
+  for(const [label,name,id] of entries){
+    if(!name)continue;
+    const entry=roles.get(name)||{labels:[],id:name==='Organizacja'?null:id};
+    entry.labels.push(label);roles.set(name,entry);
+  }
+  const people=[...roles];
   const names=[...new Set([MY_NAME,...members.map(person=>person.name),row.owner,row.offerer,row.caretaker].filter(Boolean))].map(name=>[name,name]);
   const providers=rcProviderChoices();
-  if(row.providerKey&&!providers.some(([key])=>key===row.providerKey))providers.unshift([row.providerKey,provider]);
-  return people.length||editing?`<section class="re-section re-people"><div>${people.map(([label,name])=>`<div><small>${label}</small><b>${rdPerson(name)}</b></div>`).join('')}${editing?rePencil('people','Edytuj osoby i własność'):''}</div>${editing?reEditFields('people',reChoiceField('source','Własność',Object.entries(rcSources),row.source)+reChoiceField('owner','Właściciel',names,row.owner)+reChoiceField('providerKey','Udostępnia w imieniu',providers,row.providerKey)+reChoiceField('offerer','Osoba oferująca',names,row.offerer)+reChoiceField('caretaker','Opiekun',names,row.caretaker)):''}</section>`:'';
+  if(row.providerKey&&!providers.some(([key])=>key===row.providerKey))providers.unshift([row.providerKey,provider.name]);
+  return people.length||editing?`<section class="re-section re-people"><div>${people.map(([name,entry])=>`<div><small>${entry.labels.join(' · ')}</small><b>${rdPerson(name,entry.id)}</b></div>`).join('')}${editing?rePencil('people','Edytuj osoby i własność'):''}</div>${editing?reEditFields('people',reChoiceField('source','Własność',Object.entries(rcSources),row.source)+reChoiceField('owner','Właściciel',names,row.owner)+reChoiceField('providerKey','Udostępnia w imieniu',providers,row.providerKey)+reChoiceField('offerer','Osoba oferująca',names,row.offerer)+reChoiceField('caretaker','Opiekun',names,row.caretaker)):''}</section>`:'';
 }
 function reFiles(row,editing,preview){
   const files=row.attachments||[];
@@ -387,7 +402,7 @@ function reOverview(row,editing,preview){
       ${row.description?`<p>${reText(row.description.length>330?row.description.slice(0,330).replace(/\s+\S*$/,'')+'…':row.description)}</p>`:editing?'<p>Dodaj opis zasobu</p>':''}
       ${location?`<p class="re-location">${catalogResourceIcon('pin')} <b>${escHtml(location)}</b></p>`:''}
       </div>
-      ${row.description?.length>330?`<details class="re-long-description"><summary>Pokaż więcej</summary><p>${reText(row.description)}</p></details>`:''}
+      ${row.description?.length>330?`<details class="re-long-description re-disclosure"><summary>${reChevron()} Pokaż więcej</summary><p>${reText(row.description)}</p></details>`:''}
     </div>
     ${editing?reEditFields('photo',`<label class="re-field">Zdjęcie<input type="file" accept="image/*" onchange="reFile(this,true)"></label>${row.photo?`<div class="rc-thumb re-crop-preview" id="re-crop-preview">${rcImage(row,term)}</div>${[['zoom','Przybliżenie',25,250],['x','Przesunięcie poziome',-100,100],['y','Przesunięcie pionowe',-100,100]].map(([key,title,min,max])=>`<label class="re-field">${title}<input type="range" min="${min}" max="${max}" name="${key}" value="${row.photoFormat?.[key]??(key==='zoom'?100:0)}" oninput="reCrop(this)"></label>`).join('')}<label class="re-field">Tło kadru<input type="color" name="background" value="${escAttr(row.photoFormat?.background||'#ffffff')}" oninput="reCrop(this)"></label>`:''}`)+reEditFields('description',reArea(row,'description','Opis')+reChoiceField('locationTermId','Miasto lub region',[['','Bez lokalizacji'],...places],row.locationTermId)+reField(row,'locationDetail','Szczegóły lokalizacji')+(rcType(row,term)==='service'?`<label class="rc-check"><input type="checkbox" name="remote" ${row.remote?'checked':''} onchange="reInput(this)"> Usługa zdalna</label>`:'')):''}
     ${rePeople(row,editing)}
@@ -401,7 +416,7 @@ function reFactsSection(row,term,editing){
   const form=reParameterFields(row,term)+reField(row,'accessories','Wyposażenie')+reField(row,'condition','Stan techniczny')+
     (rcType(row,term)==='item'?reField(row,'brand','Marka')+reField(row,'model','Model')+reField(row,'code','Numer inwentarzowy'):'')+
     (['item','space','consumable','service'].includes(rcType(row,term))?reField(row,'capacity','Dostępna ilość','number','min="0.01" step="any"'):'');
-  return `<section class="re-section re-facts"><header>${facts?'':'<h2>Parametry i wyposażenie</h2>'}${editing?rePencil('facts','Edytuj parametry i wyposażenie'):''}</header>${facts}${row.condition&&row.condition!=='—'?`<p><b>Stan techniczny</b> · ${escHtml(row.condition)}</p>`:''}${editing?reEditFields('facts',form):''}</section>`;
+  return `<section class="re-section re-facts"><header>${facts?'':'<h2>Parametry i wyposażenie</h2>'}${editing?rePencil('facts','Edytuj parametry i wyposażenie'):''}</header>${facts}${editing?reEditFields('facts',form):''}</section>`;
 }
 
 const reScheduleLabels={always:'Dostępność stała',period:'Wybrany okres',weekly:'Dostępność cykliczna',negotiable:'Do uzgodnienia'};
@@ -430,46 +445,46 @@ function reRelatedIdeas(row){
   const ids=new Set(rdBookings(row).filter(item=>item.scope==='idea'&&rdMayRead(row,item)).map(item=>String(item.target)));
   return (ideas.filter(idea=>!isPrivateIdeaDraft(idea)&&!projectIsArchived(idea)&&(ids.has(String(idea.id))||(idea.resourceReservations||[]).some(item=>item.catalogId===row.id&&rdMayRead(row,item)))).map(idea=>`<p><a href="#idea/${encodeURIComponent(idea.id)}">${escHtml(idea.title)}</a></p>`).join(''))||'<p>Brak powiązanych pomysłów.</p>';
 }
+function reChevron(){
+  return '<svg class="re-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+}
 function reMoveMonth(offset){
-  const state=rdState(),month=new Date(state.day.slice(0,7)+'-01T12:00Z');
+  const state=rdState(),month=new Date((state.overviewMonth||state.day.slice(0,7))+'-01T12:00Z');
   month.setUTCMonth(month.getUTCMonth()+offset);
-  rdSelect(month.toISOString().slice(0,10));
+  state.overviewMonth=month.toISOString().slice(0,7);
+  renderCatalogResourceDetail();
   document.querySelector(`[data-re-month="${offset}"]`)?.focus();
 }
 function rePickBookingDay(day){
-  const row=rdRow();if(!row)return;
-  const first=rdSlots(row,day)[0];
-  const end=first?Math.min(reMinutes(first.to),reMinutes(first.from)+60):0;
-  rdSelect(day,first?.from||'',first?reHour(end):'');
+  if(!rdRow())return;
+  rdSelect(day);
   document.querySelector(`[data-re-day="${day}"]`)?.focus();
 }
 function reMinutes(time){const [hours,minutes]=time.split(':').map(Number);return hours*60+minutes;}
 function reHour(minute){return String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');}
 function reTimeChoice(button){
   const state=rdState(),{name,value}=button.dataset;
-  rdChange(name,rdEnd(state.day,value),true);
+  const day=name==='to'?state.endDay||state.day:state.day;
+  const valueAt=rdEnd(day,value);
+  if(name==='from'&&state.to&&valueAt>=state.to)state.to='';
+  rdChange(name,valueAt,true);
   document.querySelector(`.re-hours details[data-field="${name}"] summary`)?.focus();
 }
 function reTimeControls(state){
-  const selected=(field)=>state[field]?.slice(0,10)===state.day?state[field].slice(11,16):field==='to'&&state.to===rdEnd(state.day,'24:00')?'24:00':'';
   return `<div class="re-hours">${[['from','Od'],['to','Do']].map(([key,label])=>{
-    const value=selected(key);
-    const slots=Array.from({length:49},(_,index)=>reHour(index*30)).filter(time=>key==='from'?time!=='24:00':!selected('from')||time>selected('from'));
+    const value=rdClock(state[key]);
+    const sameDay=!state.endDay||state.endDay===state.day;
+    const start=rdClock(state.from);
+    const slots=Array.from({length:48},(_,index)=>reHour(index*30)).filter(time=>key==='from'||!sameDay||!start||time>start);
     const times=[...new Set([...slots,value].filter(Boolean))].sort();
     return reChoiceField(key,label,times.map(time=>[time,time]),value,'reTimeChoice(this)').replace('class="re-choice"','class="re-choice" data-field="'+key+'"');
   }).join('')}</div>`;
 }
-function reBookingInput(field){
-  const value=field.value,type=field.dataset.temporal;
-  if(value&&!reValidTemporal(value,type)){
-    field.setCustomValidity('Wpisz poprawną datę i godzinę.');
-    field.reportValidity();return;
-  }
-  field.setCustomValidity('');
-  rdChange(field.name,value);
+function reBookingDate(key,label,day){
+  return `<div class="re-date-option"><span>${label}</span><details class="re-disclosure" data-booking-date="${key}"><summary>${reChevron()} ${day?rdFormat(day,{day:'numeric',month:'long',year:'numeric'}):'Wybierz dzień'}</summary><div class="re-cal">${reDateGrid(day||rdState().day)}</div></details></div>`;
 }
 function reSmallCalendar(row){
-  const state=rdState(row),start=state.day.slice(0,7)+'-01',month=new Date(start+'T12:00Z');
+  const state=rdState(row),start=(state.overviewMonth||state.day.slice(0,7))+'-01',month=new Date(start+'T12:00Z');
   const pad=(month.getUTCDay()+6)%7;
   month.setUTCMonth(month.getUTCMonth()+1);
   const days=(month-Date.parse(start+'T12:00Z'))/86400000;
@@ -479,7 +494,7 @@ function reSmallCalendar(row){
     const hasGap=rdOccurrences(row,day).length||slots.some(slot=>slot.capacity<(Number(row.capacity)||1))||slots.length>1;
     const status=!slots.length?'unavailable':hasGap?'partial':'available';
     const title={available:'Dostępny',partial:'Częściowo dostępny',unavailable:'Niedostępny'}[status];
-    return `<button type="button" class="${status}" aria-pressed="${day===state.day}" aria-label="${rdFormat(day,{day:'numeric',month:'long'})}, ${title}" data-re-day="${day}" onclick="rePickBookingDay(this.dataset.reDay)">${index+1}</button>`;
+    return `<button type="button" class="${status}" aria-pressed="${day===state.day}" aria-current="${day===rcDay()?'date':'false'}" aria-label="${rdFormat(day,{day:'numeric',month:'long'})}, ${title}" data-re-day="${day}" onclick="rePickBookingDay(this.dataset.reDay)">${index+1}</button>`;
    }).join('')}</div>
    <div class="re-cal-legend"><span class="available">Dostępny</span><span class="partial">Częściowo dostępny</span><span class="unavailable">Niedostępny</span></div></div>`;
 }
@@ -549,7 +564,11 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
   if(!draft){
     rdUpdateStatus();rdCheckWatches(rdRow());
     const week=host.querySelector('.rd-week-scroll'),state=rdState(row);
-    if(week)week.scrollTop=state.weekScroll??8*36;
+    if(week){
+      const chosen=state.from?reMinutes(rdClock(state.from)):state.day===rcDay()?rdNowMinutes():8*60;
+      week.scrollTop=state.scrollToSelection||state.weekScroll==null?Math.max(0,(chosen/60-1)*36):state.weekScroll;
+      state.scrollToSelection=false;
+    }
     week?.addEventListener('scroll',()=>{state.weekScroll=week.scrollTop;},{passive:true});
   }
 }
