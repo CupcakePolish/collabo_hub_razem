@@ -1454,10 +1454,10 @@ test('resource sections separate equipment, spaces and services while preserving
  assert.deepEqual(run('physical'),['Projektor']);assert.deepEqual(run('spaces'),['Sala']);assert.deepEqual(run('services'),['Tłumaczenie']);assert.equal(run('all').length,3);assert.deepEqual(run('spaces','available'),[]);
 });
 
-test('document library includes project documents and direct uploads but skips private drafts',()=>{
+test('document library retains direct uploads and excludes automatically collected project documents',()=>{
  const source=html.match(/function resourceLibraryEntries\(\)\{[\s\S]*?\n\}/)[0];
  const result=new Function('source',`const resourceLibraryDocuments=[{name:'Wspólny.pdf',by:'Anna'}],ideas=[{id:1,title:'Pomysł',docs:[{did:'d1',title:'Regulamin'}],files:[{name:'Notatki.txt'}]},{id:2,isDraft:true,title:'Prywatny',docs:[{title:'Sekret'}]}],isPrivateIdeaDraft=x=>!!x.isDraft,taskFileLibraryEntries=()=>[],discoverPosts=[],projectTeams=[],members=[],MY_NAME='Anna';eval(source);return resourceLibraryEntries().map(x=>x.title);`)(source);
- assert.deepEqual(result,['Wspólny.pdf','Regulamin','Notatki.txt']);
+ assert.deepEqual(result,['Wspólny.pdf']);
 });
 
 test('dictionary mentions route to their entry and legacy Wrocław mentions are repaired when displayed',()=>{

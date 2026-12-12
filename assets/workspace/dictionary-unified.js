@@ -178,7 +178,7 @@ function duUsageData(item){
   const rows=dictionaryEntries(),cityIds=item.category==='region'?rows.filter(row=>row.category==='city'&&row.regionId===item.id).map(row=>row.id):[],ids=new Set([item.id,...cityIds]);
   const located=row=>[row.cityId,row.regionId,row.locationTermId||duLocationRecord(row.location,rows)?.id,...(row.cityIds||[]),...(row.regionIds||[])].some(id=>ids.has(id));
   const allPeople=[...new Map([...members,myProfile].filter(Boolean).map(person=>[person.name,person])).values()];
-  const projects=ideas.filter(idea=>!isPrivateIdeaDraft(idea)),catalog=catalogResources.filter(resource=>resource.termId===item.id);
+  const projects=ideas.filter(idea=>!isPrivateIdeaDraft(idea)),catalog=catalogResources.filter(resource=>resource.termId===item.id&&(!resource.sourceDocument||typeof rcDocument==='function'&&rcDocument(resource)));
   if(item.category==='resource'){
     const needs=projects.flatMap(idea=>(idea.materialResources||[]).filter(need=>!projectIsArchived(idea)&&resourceWorkspaceNeedStatus(idea,need).key!=='ready'&&!(need.offers||[]).some(offer=>offer.lifecycle?.used||offer.lifecycle?.returned)&&(need.termId===item.id||resourceNeedRequirements(need).some(row=>row.termId===item.id))).map(need=>({id:need.id,title:idea.title+' · '+need.name,ideaId:idea.id,kind:'need'})));
     const linked=projects.filter(idea=>(idea.materialResources||[]).some(need=>need.termId===item.id||resourceNeedRequirements(need).some(row=>row.termId===item.id))||(idea.resourceReservations||[]).some(reservation=>catalog.some(resource=>resource.id===reservation.catalogId)));
