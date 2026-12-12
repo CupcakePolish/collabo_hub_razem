@@ -29,9 +29,12 @@ function rcAvailable(row,from,to,requested=1){
   if(!from||!to||from>=to||!Number.isFinite(Date.parse(from))||!Number.isFinite(Date.parse(to))||row.status==='unavailable')return false;
   if(typeof rdCapacity==='function'&&rdBookable(row))return rdCapacity(row,from,to)>=requested;
   const schedule=row.schedule||{mode:'always'};
-  if(schedule.mode==='negotiable'||schedule.exceptions?.some(period=>from<period.to&&period.from<to))return false;
-  if(schedule.mode==='period'&&(from<schedule.from||to>schedule.to))return false;
-  if(schedule.mode==='weekly'){
+  const exceptions=schedule.exceptions||[];
+  if(exceptions.some(period=>period.kind!=='available'&&from<period.to&&period.from<to))return false;
+  const override=exceptions.some(period=>period.kind==='available'&&from>=period.from&&to<=period.to);
+  if(!override&&schedule.mode==='negotiable')return false;
+  if(!override&&schedule.mode==='period'&&(from<schedule.from||to>schedule.to))return false;
+  if(!override&&schedule.mode==='weekly'){
     const start=new Date(from),end=new Date(to);
     if(from.slice(0,10)!==to.slice(0,10)||!schedule.days?.includes(start.getDay())||from.slice(11,16)<schedule.start||to.slice(11,16)>schedule.end||!Number.isFinite(end.getTime()))return false;
   }

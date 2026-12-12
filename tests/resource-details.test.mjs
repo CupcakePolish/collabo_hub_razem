@@ -29,3 +29,13 @@ test('confirmed linked reservations cover a need, pending and cancelled reservat
  const env=context([{reservations:['pending','confirmed','cancelled'].map(status=>({status,scope:'idea',target:'1',linked:'need:x',quantity:2}))}]);
  assert.equal(env.rdLinkedQuantity(1,'x'),2);assert.equal(env.rdLinkedQuantity(2,'x'),0);
 });
+
+test('an availability exception can open a date and a blackout blocks it',()=>{
+ const env=context(),row={id:'space',schedule:{mode:'negotiable',exceptions:[
+   {kind:'available',from:'2026-12-19T10:00',to:'2026-12-19T15:00'},
+   {kind:'unavailable',from:'2026-12-19T12:00',to:'2026-12-19T13:00'}
+ ]}};
+ assert.equal(env.rdCapacity(row,'2026-12-19T10:00','2026-12-19T11:00'),1);
+ assert.equal(env.rdCapacity(row,'2026-12-19T12:00','2026-12-19T13:00'),0);
+ assert.equal(env.rdCapacity(row,'2026-12-20T10:00','2026-12-20T11:00'),0);
+});

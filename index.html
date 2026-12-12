@@ -25657,30 +25657,30 @@ document.addEventListener('click',event=>{
   display:grid;grid-template-columns:clamp(204px,17vw,260px) minmax(0,1fr);
   grid-template-rows:auto 1fr;align-items:start;min-height:calc(100dvh - var(--global-nav-height))
 }
-:is(#s-idea,.rd-resource) .idea-section-nav{
+#s-idea .idea-section-nav,.rd-resource .idea-section-nav{
   grid-column:1;grid-row:1/-1;position:sticky;top:var(--global-nav-height);
   display:flex;flex-direction:column;gap:3px;box-sizing:border-box;
   height:calc(100dvh - var(--global-nav-height));overflow-y:auto;scrollbar-width:thin;
   scrollbar-color:transparent transparent;padding:24px 14px;
   background:var(--surf);border-right:1px solid var(--bdr)
 }
-:is(#s-idea,.rd-resource) .idea-section-nav:hover{scrollbar-color:var(--p300) transparent}
+#s-idea .idea-section-nav:hover,.rd-resource .idea-section-nav:hover{scrollbar-color:var(--p300) transparent}
 #s-idea:has(.doc-fullscreen)>.idea-section-nav{display:none}
 #s-idea>.ph,#s-idea>#idea-body{grid-column:2;min-width:0}
 #s-idea>.ph{grid-row:1;border-bottom:0!important}
 #s-idea>#idea-body{grid-row:2}
-:is(#s-idea,.rd-resource) .idea-section-link{
+#s-idea .idea-section-link,.rd-resource .idea-section-link{
   display:flex;align-items:center;gap:14px;position:relative;flex:none;
   min-height:43px;width:100%;padding:9px 12px;border:0;border-radius:11px;
   background:transparent;color:var(--txm);text-align:left;cursor:pointer;
   font:650 14px/1.3 'DM Sans',sans-serif
 }
-:is(#s-idea,.rd-resource) .idea-section-link>span{display:grid;place-items:center;flex:0 0 22px}
-:is(#s-idea,.rd-resource) .idea-section-link svg{width:21px;height:21px}
-:is(#s-idea,.rd-resource) .idea-section-link:hover{background:var(--p050);color:var(--p700)}
-:is(#s-idea,.rd-resource) .idea-section-link.on{background:var(--p100);color:var(--p800);font-weight:750}
-:is(#s-idea,.rd-resource) .idea-section-link.on::before{content:'';position:absolute;inset:5px auto 5px 0;width:3px;border-radius:4px;background:var(--p700)}
-:is(#s-idea,.rd-resource) .idea-section-link:focus-visible{outline:2px solid var(--p500);outline-offset:-2px}
+#s-idea .idea-section-link>span,.rd-resource .idea-section-link>span{display:grid;place-items:center;flex:0 0 22px}
+#s-idea .idea-section-link svg,.rd-resource .idea-section-link svg{width:21px;height:21px}
+#s-idea .idea-section-link:hover,.rd-resource .idea-section-link:hover{background:var(--p050);color:var(--p700)}
+#s-idea .idea-section-link.on,.rd-resource .idea-section-link.on{background:var(--p100);color:var(--p800);font-weight:750}
+#s-idea .idea-section-link.on::before,.rd-resource .idea-section-link.on::before{content:'';position:absolute;inset:5px auto 5px 0;width:3px;border-radius:4px;background:var(--p700)}
+#s-idea .idea-section-link:focus-visible,.rd-resource .idea-section-link:focus-visible{outline:2px solid var(--p500);outline-offset:-2px}
 #s-idea.on.discussion-workspace-active:not(:has(.idw,.doc-fullscreen)){grid-template-rows:1fr}
 #s-idea.discussion-workspace-active>#idea-body{grid-row:1}
 @media(max-width:900px){
@@ -26231,11 +26231,11 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/about/seasonal-map.css">
 <script src="assets/about/seasonal-map.js"></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=d31319b7a72c">
-<script src="assets/workspace/resource-catalog.js?v=8a7b7c6c6b46"></script>
-<link rel="stylesheet" href="assets/workspace/resource-details.css">
-<script src="assets/workspace/resource-details.js"></script>
-<link rel="stylesheet" href="assets/workspace/resource-editor.css">
-<script src="assets/workspace/resource-editor.js"></script>
+<script src="assets/workspace/resource-catalog.js?v=61e2d895bef7"></script>
+<link rel="stylesheet" href="assets/workspace/resource-details.css?v=d013d837daa8">
+<script src="assets/workspace/resource-details.js?v=529af35e0b94"></script>
+<link rel="stylesheet" href="assets/workspace/resource-editor.css?v=cedad1a012ab">
+<script src="assets/workspace/resource-editor.js?v=fe6fa14b5f72"></script>
 <script id="app-ready-script">
 (()=>{
   const refreshVisibleView=()=>{

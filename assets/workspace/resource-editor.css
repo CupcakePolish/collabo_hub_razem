@@ -133,3 +133,17 @@
   .re-intro{gap:11px}
   .re-right{padding:0 12px 12px}
 }
+.re-intro .rd-main-photo>.competency-formatted-icon{width:100%;height:100%}
+.re-date-picker{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+.re-date-picker input{
+  box-sizing:border-box;width:100%;min-width:0;padding:7px;
+  border:1px solid var(--bdr);border-radius:8px;background:var(--surf);color:var(--txt);font:inherit
+}
+.re-date-picker summary{list-style:none;padding:6px;border-radius:8px;color:var(--p700);cursor:pointer}
+.re-date-picker summary::-webkit-details-marker{display:none}
+.re-date-picker summary svg{width:20px;height:20px;vertical-align:middle}
+.re-date-picker details>.re-cal{
+  position:absolute;z-index:6;inset:calc(100% + 4px) 0 auto;padding:10px;
+  border:1px solid var(--bdr);border-radius:10px;background:var(--surf);box-shadow:0 6px 16px #21133822
+}
+.re-date-picker .re-cal-days .unavailable{color:var(--txt)}

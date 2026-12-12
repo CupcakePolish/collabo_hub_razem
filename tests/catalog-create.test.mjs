@@ -103,3 +103,46 @@ test('resource creation retains the draft and submits all catalog fields through
   assert.equal(writes, 1);
   assert.equal(stored.size, 0);
 });
+
+test('private resource drafts survive reload per account and keep their ID through publication', async () => {
+  const script=await readFile(new URL('../assets/workspace/resource-editor.js',import.meta.url),'utf8');
+  const storage=new Map(),catalogResources=[];
+  let account='anna';
+  const env=vm.createContext({
+    localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
+    catalogResourceDraftKey:()=>account,catalogResources,MY_NAME:'Anna',TODAY:'Dzisiaj',crypto,
+    document:{getElementById:()=>null},toast(){},go(){},setAppHash(){},openCatalogResource(){},resourceHash:id=>'#resources/'+id,
+    term:{id:'camera',name:'Aparat',resourceType:'item',parameters:[{id:'brand',required:true}]},members:[],myProfile:{id:1},
+    rcResourceTerms:()=>[env.term],duRecord:id=>id==='camera'?env.term:null,rcType:()=> 'item',rcTypes:{item:'Przedmioty'},
+    rcProviderChoices:()=>[['person:Anna','Anna']],rcEnabledTerms:()=>[['free','Bezpłatnie']],rcAudience:()=>[],rcSourceDocs:()=>[],
+    duValidateValues:term=>assert.equal(term.parameters[0].required,false),
+    rdLog(row){row.resourceHistory=[{text:'Opublikowano zasób'}];},persistNow:()=>true
+  });
+  vm.runInContext(script,env);
+  const draft=env.reBlankDraft();
+  assert.equal(draft.approval,'owner');
+  env.reWriteDrafts([draft]);
+  assert.equal(catalogResources.length,0);
+  account='inna';
+  assert.equal(env.reDrafts().length,0);
+  account='anna';
+  assert.equal(env.reDrafts()[0].id,draft.id);
+  assert.deepEqual(Array.from(env.reValidate(draft),error=>error[0]),['title','term']);
+  Object.assign(draft,{displayTitle:'Aparat testowy',termId:'camera'});
+  env.reContext=()=>({row:draft,draft:true});
+  env.reCommit();
+  assert.equal(catalogResources[0].id,draft.id);
+  assert.equal(catalogResources[0].displayTitle,'Aparat testowy');
+  assert.equal(catalogResources[0].termId,'camera');
+  assert.equal(catalogResources[0].resourceHistory.length,1);
+  assert.equal(env.reDrafts().length,0);
+});
+
+test('resource draft and published section addresses resolve independently', () => {
+  const constants=html.slice(html.indexOf('const SCREEN_ROUTES='),html.indexOf('const IDEA_TAB_ROUTES='));
+  const parser=html.match(/function parseAppRoute\([^]*?\n\}/)[0];
+  const context=vm.createContext({safeRoutePart:decodeURIComponent});
+  vm.runInContext(constants+parser,context);
+  assert.equal(vm.runInContext("parseAppRoute('#resources/new/resource-id/availability').draftId",context),'resource-id');
+  assert.equal(vm.runInContext("parseAppRoute('#resources/resource-id/history').tab",context),'history');
+});
