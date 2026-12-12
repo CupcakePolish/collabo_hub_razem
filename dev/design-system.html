@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>CollaboHub · Biblioteka komponentów</title>
+<style id="lab">
+#labBody #team-workspace-ideas-catalog{background:transparent!important;min-height:0!important;padding:0!important} #labBody #filters{background:transparent!important} #labBody #filters .idea-side-option.check{color:var(--txt)!important} #labBody nav button{color:var(--txt)}
+html.theme-dark body#labBody{background:var(--surf)!important} #labBody nav{background:transparent!important} #labBody #filters .idea-side-option{width:auto} #labBody #filters .filter-reset-icon{display:inline-grid;width:32px;height:32px;place-items:center;border:0;background:transparent;color:var(--p700);cursor:pointer} #labBody #filters .filter-reset-icon svg{width:18px;height:18px}
+html body#labBody{margin:0;height:auto;overflow:auto;background:var(--surf2,#f7f6fc)!important;color:var(--txt)!important;font:15px 'DM Sans',system-ui,sans-serif}
+#labBody main{max-width:1180px;margin:auto;padding:28px 4vw}
+#labBody header,#labBody nav,.sample{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#labBody header img{width:44px}
+#labBody header strong{margin-right:auto}
+#labBody h1{font:700 clamp(30px,5vw,46px) Georgia,serif;margin:32px 0 18px}
+#labBody nav{border-bottom:1px solid var(--bdr);margin-bottom:20px}
+#labBody nav button{padding:12px 6px;border:0;border-bottom:3px solid transparent;background:none;color:var(--txs);cursor:pointer;font-size:15px;font-family:inherit;font-weight:600}
+#labBody nav button[aria-pressed=true]{border-color:var(--p600);color:var(--p700)}
+#labBody [hidden]{display:none!important}
+#samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}
+#samples article,#labBody dialog{background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:18px;padding:24px;min-width:0}
+#labBody h2{font-size:19px;margin:0 0 16px}
+#labBody code{display:block;color:var(--txs);font-size:12px;margin-top:18px;overflow-wrap:anywhere}
+#labBody dialog::backdrop{background:#21174755}
+#labBody iframe{width:100%;height:78vh;border:1px solid var(--bdr);border-radius:14px;background:white}
+#labBody .sample .catalog-add-button{margin:0}
+#labBody :focus-visible{outline:2px solid var(--p600);outline-offset:3px}
+#labBody .swatch{flex:1;min-width:65px;font-size:12px;text-align:center}
+#labBody .swatch i{display:block;height:50px;border-radius:10px;border:1px solid var(--bdr);margin-bottom:6px}
+</style>
+<body id="labBody">
+<main>
+<header><img src="assets/collabohub-mark.png" alt=""><strong>CollaboHub / UI</strong>
+<button class="btn-g" id="theme" aria-pressed="false">Tryb ciemny</button></header>
+<h1>Biblioteka komponentów</h1>
+<nav aria-label="Podglądy">
+<button aria-pressed="true" data-page="">Komponenty</button>
+<button data-page="resources">Filtry i kalendarz</button>
+<button data-page="ideas">Pomysły</button>
+<button data-page="resources/new">Formularz zasobu</button>
+<button data-page="platform">Słownik</button>
+</nav>
+<div id="samples">
+<article><h2>Kolory motywu</h2><div class="sample" id="colors"></div><code>index.html · zmienne CSS</code></article>
+<article><h2>Akcje</h2><div class="sample" id="actions"><button class="btn-p">Zapisz</button><button class="btn-g">Anuluj</button></div><code>.btn-p · .btn-g · .catalog-add-button</code></article>
+<article><h2>Sortowanie</h2><div class="sample"><div class="ch-sort">Sortuj<select aria-label="Sortowanie"><option>Ostatnia aktywność</option><option>Nazwa A–Z</option><option>Najbliższy termin</option></select></div></div><code>assets/ui/controls.css · .ch-sort</code></article>
+<article><h2>Przełącznik widoku</h2><div class="sample"><div class="rc-mode"><button aria-pressed="true">Udostępniane</button><button aria-pressed="false">Poszukiwane</button></div></div><code>.rc-mode · aria-pressed</code></article>
+<article><h2>Filtry</h2><div id="team-workspace-ideas-catalog"><div class="sample" id="filters"></div></div><code>.idea-side-option.check · .filter-reset-icon</code></article>
+<article><h2>Zakładki</h2><div class="rc-tabs"><button aria-pressed="true">Wszystkie <small>3</small></button><button aria-pressed="false">Przedmioty <small>2</small></button><button aria-pressed="false">Usługi <small>1</small></button></div><code>.rc-tabs · aria-pressed</code></article>
+</div>
+<section id="live" hidden><p>Podgląd aplikacji na tym serwerze. Wybierz konto demonstracyjne. Zmiany mogą zostać zapisane w przeglądarce.</p>
+<iframe title="Podgląd modułu"></iframe></section>
+<dialog><h2></h2><p>Podgląd działania przycisku w bibliotece.</p><form method="dialog"><button class="btn-p">Zamknij</button></form></dialog>
+</main>
+<script type="module">
+const $=s=>document.querySelector(s);
+const allowed=['localhost','127.0.0.1','[::1]'];
+if(!allowed.includes(location.hostname)){
+  $('main').textContent='Biblioteka jest dostępna na lokalnym serwerze deweloperskim.';
+  throw new Error('Local preview only');
+}
+// Read the actual design rules. Do not execute application scripts in the specimens.
+const source=new DOMParser().parseFromString(await (await fetch('index.html')).text(),'text/html');
+for(const node of source.querySelectorAll('style,link[rel=stylesheet]')){
+  document.head.insertBefore(node.cloneNode(true),$('#lab'));
+}
+for(const token of ['p100','p400','p600','p700','txt']){
+  const box=document.createElement('div');
+  box.className='swatch';
+  box.innerHTML='<i style="background:var(--'+token+')"></i>--'+token;
+  $('#colors').append(box);
+}
+function example(selector,target){
+  const button=source.querySelector(selector).cloneNode(true);
+  for(const attr of [...button.attributes]){
+    if(/^(on|id|data-)/.test(attr.name))button.removeAttribute(attr.name);
+  }
+  $(target).append(button);
+  return button;
+}
+example('[aria-label="Dodaj pomysł"].catalog-add-button','#actions').title='Dodaj pomysł';
+const option=example('.idea-side-option.check','#filters');
+option.setAttribute('aria-pressed','false');
+function check(active){
+  option.classList.toggle('on',active);
+  option.setAttribute('aria-pressed',String(active));
+}
+option.onclick=()=>check(option.getAttribute('aria-pressed')!=='true');
+example('.ideas-sidebar-head .filter-reset-icon','#filters').onclick=()=>check(false);
+$('#actions').onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  $('dialog h2').textContent=button.title||button.textContent;
+  $('dialog').showModal();
+};
+for(const group of document.querySelectorAll('.rc-mode,.rc-tabs')){
+  group.onclick=e=>{
+    const button=e.target.closest('button');
+    if(button)for(const item of group.children)item.setAttribute('aria-pressed',String(item===button));
+  };
+}
+const frame=$('iframe');
+function syncTheme(){
+  const dark=document.documentElement.classList.contains('theme-dark');
+  $('#theme').setAttribute('aria-pressed',String(dark));
+  $('#theme').textContent=dark?'Tryb jasny':'Tryb ciemny';
+  const w=frame.contentWindow;
+  if(w?.toggleTheme && w.document.documentElement.classList.contains('theme-dark')!==dark)w.toggleTheme();
+}
+$('#theme').onclick=()=>{document.documentElement.classList.toggle('theme-dark');syncTheme()};
+frame.onload=syncTheme;
+for(const button of document.querySelectorAll('nav button')){
+  button.onclick=()=>{
+    for(const tab of button.parentElement.children)tab.setAttribute('aria-pressed',String(tab===button));
+    const page=button.dataset.page;
+    $('#samples').hidden=!!page;
+    $('#live').hidden=!page;
+    if(page)frame.src='index.html#'+page;
+  };
+}
+</script>
+</body></html>

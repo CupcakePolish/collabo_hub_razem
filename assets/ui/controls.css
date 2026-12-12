@@ -1,0 +1,64 @@
+/* Shared controls use the app theme. Opt in with .ch-fields. */
+.ch-sort {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  background:var(--surf);
+  color:var(--txs);
+  border:1px solid var(--bdr);
+  border-radius:12px;
+  padding:0 12px;
+  font-size:13px;
+  min-height:43px;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.rc-layout .ch-sort select, .ch-sort select {
+  border:none;
+  background:transparent;
+  padding:0;
+  color:var(--txt);
+  font-weight:700;
+  width:auto;
+  cursor:pointer;
+}
+.ch-sort:focus-within {outline:2px solid var(--p600);outline-offset:2px}
+@supports (appearance:base-select) {
+  :is(.ch-fields,.rc-layout,.rc-request,.ch-sort) select:not([multiple]),
+  :is(.ch-fields,.rc-layout,.rc-request,.ch-sort) select:not([multiple])::picker(select) {
+    appearance:base-select;
+  }
+  :is(.ch-fields,.rc-layout,.rc-request,.ch-sort) select::picker(select) {
+    background:var(--surf);
+    color:var(--txt);
+    border:1px solid var(--bdr);
+    border-radius:13px;
+    padding:7px;
+    margin-block:6px;
+    box-shadow:0 12px 32px #27124a20;
+    max-height:min(350px,55vh);
+    font:600 14px 'DM Sans',sans-serif;
+  }
+  :is(.ch-fields,.rc-layout,.rc-request,.ch-sort) select::picker-icon {
+    content:"";
+    width:7px;height:7px;
+    border:solid currentColor;
+    border-width:0 2px 2px 0;
+    transform:rotate(45deg);
+    align-self:center;
+    margin:-4px 4px 0 10px;
+  }
+  :is(.ch-fields,.rc-layout,.rc-request,.ch-sort) select:open::picker-icon {transform:rotate(225deg)}
+  :is(.ch-fields,.rc-layout,.rc-request,.ch-sort) option {
+    padding:10px 12px;border-radius:8px;cursor:pointer;gap:8px;
+  }
+  :is(.ch-fields,.rc-layout,.rc-request,.ch-sort) option:is(:hover,:focus-visible,:checked) {
+    background:var(--p100);color:var(--p800);
+  }
+  :is(.ch-fields,.rc-layout,.rc-request,.ch-sort) option::checkmark {
+    color:var(--p700);order:1;margin-left:auto;
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    :is(.ch-fields,.rc-layout,.rc-request,.ch-sort) select::picker-icon {transition:transform .15s}
+  }
+}
