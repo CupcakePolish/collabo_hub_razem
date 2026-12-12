@@ -108,7 +108,7 @@ function imActions(idea,meeting,ended){
     imButton('file','Szczegóły i ustawienia',`openProjectMeetingBeforeSummary(${args})`)+
     (ended&&canEdit?imButton('check','Potwierdź obecność',`openProjectMeetingAttendance(${args})`):'')+
     (canEdit?imButton('pin','Przypnij do pomysłu',`openProjectMeetingPin(${args})`):''),'im-round');
-  return `<div class="im-actions"><button title="Dyskusja pomysłu" aria-label="Dyskusja pomysłu" class="im-round-button" onclick="switchIdeaTab(${idea.id},'dyskusja')">${imIcon('chat')}</button>${menu}</div>`;
+  return `<div class="im-actions"><button title="Rozmowa o spotkaniu" aria-label="Rozmowa o spotkaniu" class="im-round-button" onclick="imChat(${args})">${imIcon('chat')}</button>${menu}</div>`;
 }
 function imDetail(idea,meeting,state){
   if(!meeting)return '<p class="im-empty">Brak spotkań do wyświetlenia.</p>';
@@ -129,7 +129,7 @@ function imDetail(idea,meeting,state){
     <div class="im-content">${state.tab==='materials'?`<div class="im-files">${imFiles(idea,meeting)||'<p class="im-muted">Brak materiałów.</p>'}</div>${canEdit?projectMeetingAssetCard(idea.id,meeting,'agenda',true)+projectMeetingAssetCard(idea.id,meeting,'report',true):''}`:
       `${!protocol?`<h4 class="im-plan-title">Plan spotkania ${mins>0?`<span>${imIcon('clock')} ${Math.round(mins)} min</span>`:''}</h4>${meeting.description?`<p class="im-muted">${escHtml(meeting.description)}</p>`:''}`:
       (meeting.protocol?.text||meeting.notes)?`<p class="im-notes">${escHtml(meeting.protocol?.text||meeting.notes)}</p>`:''}
-      ${imTimeline(idea,meeting,protocol)}${imFiles(idea,meeting,protocol?['report']:['agenda'])}
+      ${imTimeline(idea,meeting,protocol)}${protocol&&!meeting.protocol?.text&&!meeting.notes&&!meeting.report&&!meeting.agendaItems?.some(point=>point.notes||point.voteId||point.taskIds?.length)?'<p class="im-muted">Protokół nie został jeszcze uzupełniony.</p>':''}${imFiles(idea,meeting,protocol?['report']:['agenda'])}
       ${protocol?(canEdit&&ended?`<button class="im-secondary" onclick="imProtocol(${args})">${imIcon('file')} ${meeting.protocol?.published?'Edytuj protokół':'Uzupełnij protokół'}</button>`:''):(canEdit&&!ended&&!meeting.cancelled?`<button class="im-secondary" onclick="imPropose(${args})">${imIcon('plus')} Zaproponuj punkt</button>`:'')}`}</div></article>`;
 }
 function renderIdeaMeetings(idea,id){
@@ -170,6 +170,18 @@ function imSelect(id,key){
   const panel=document.querySelector(`[data-im-idea="${id}"] .im-panel`);
   if(panel){panel.scrollTop=0;if(matchMedia('(max-width:760px)').matches)panel.scrollIntoView({block:'start'});}
 }
+function imChat(id,key){
+  const {idea,meeting}=imLookup(id,key);
+  if(!meeting)return;
+  const threadId='meeting:'+key;
+  const threads=ensureIdeaDiscussionThreads(idea);
+  if(!threads.some(thread=>thread.id===threadId)){
+    if(!isActiveProjectMember(idea)||!requireProjectWorkOpen(idea))return;
+    threads.unshift({id:threadId,kind:'general',title:meeting.title||'Rozmowa o spotkaniu',symbol:'S',date:TODAY,posts:[]});
+    queuePersistence();
+  }
+  openIdeaWorkspaceChat(id,threadId);
+}
 function imRSVP(id,key){
   const {idea,meeting}=imLookup(id,key);
   if(!meeting||meeting.cancelled||projectMeetingEnded(meeting)||!isActiveProjectMember(idea)||!requireProjectWorkOpen(idea))return;
@@ -199,12 +211,15 @@ function imExport(id,key,provider){
 function imPropose(id,key){
   const {idea,meeting}=imLookup(id,key);
   if(!meeting||!isActiveProjectMember(idea)||projectMeetingEnded(meeting))return;
-  appModal(`<h3>Zaproponuj punkt agendy</h3><form class="im-editor" onsubmit="event.preventDefault();imSavePoint(${imArgs(id,key)},this)"><label>Nazwa<input name="title" maxlength="160" required></label><label>Czas w minutach<input name="minutes" type="number" min="1" max="480"></label><label>Opis<textarea name="description" rows="3"></textarea></label><button class="im-primary">Dodaj do agendy</button></form>`);
+  appModal(`<h3>Zaproponuj punkt agendy</h3><form class="im-editor" onsubmit="event.preventDefault();imSavePoint(${imArgs(id,key)},this)"><label>Nazwa<input name="title" maxlength="160" required></label><label>Czas w minutach<input name="minutes" type="number" min="1" max="480"></label><label>Opis<textarea name="description" rows="3"></textarea></label>
+  ${idea.docs?.length?`<fieldset><legend>Dokument (opcjonalnie)</legend><label><input type="radio" name="documentId" value="" checked> Bez dokumentu</label>${idea.docs.map(doc=>`<label><input type="radio" name="documentId" value="${escAttr(doc.did)}"> ${escHtml(doc.title)}</label>`).join('')}</fieldset>`:''}
+  <button class="im-primary">Dodaj do agendy</button></form>`);
 }
 function imSavePoint(id,key,form){
   const {idea,meeting}=imLookup(id,key),title=form.elements.title.value.trim();
   if(!meeting||!title||!isActiveProjectMember(idea)||projectMeetingEnded(meeting)||!requireProjectWorkOpen(idea))return;
-  (meeting.agendaItems||=[]).push({id:crypto.randomUUID(),title,minutes:Number(form.elements.minutes.value)||null,description:form.elements.description.value.trim(),by:MY_NAME});
+  const documentId=form.elements.documentId?.value;
+  (meeting.agendaItems||=[]).push({id:crypto.randomUUID(),title,minutes:Number(form.elements.minutes.value)||null,description:form.elements.description.value.trim(),documentId:idea.docs?.find(doc=>String(doc.did)===documentId)?.did,by:MY_NAME});
   queuePersistence();closeAppModal();imRefresh(id);
 }
 function imProtocol(id,key){
@@ -224,6 +239,12 @@ function imSaveProtocol(id,key,form){
   queuePersistence();closeAppModal();imRefresh(id);
 }
 renderProjectMeetingsTab=renderIdeaMeetings;
+const imOpenMeetingBefore=openProjectMeeting;
+openProjectMeeting=function(id,key){
+  if(document.querySelector(`[data-im-idea="${Number(id)}"]`)){
+    closeAppModal();imSelect(Number(id),key);
+  }else imOpenMeetingBefore(id,key);
+};
 const imOpenMeetingPageBefore=openMeetingPage;
 openMeetingPage=function(scope,id,key){
   if(scope!=='idea')return imOpenMeetingPageBefore(scope,id,key);

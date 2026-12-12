@@ -26367,6 +26367,8 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 <script>
 (()=>{let anchor=null;const selector='.global-nav .nl,.global-nav .theme-toggle,.global-nav .bell-pill';function hide(){document.getElementById('global-nav-tooltip')?.remove();anchor=null;}function show(el){hide();const label=el.dataset.navLabel||el.getAttribute('title');if(!label)return;el.dataset.navLabel=label;el.removeAttribute('title');if(!el.hasAttribute('aria-label'))el.setAttribute('aria-label',label);const tip=document.createElement('div');tip.id='global-nav-tooltip';tip.setAttribute('role','tooltip');tip.textContent=label;document.body.append(tip);anchor=el;const rect=el.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+rect.width/2-tip.offsetWidth/2))+'px';tip.style.top=(rect.top-tip.offsetHeight-8>=8?rect.top-tip.offsetHeight-8:rect.bottom+8)+'px';}document.addEventListener('pointerover',e=>{const el=e.target.closest(selector);if(el&&el!==anchor)show(el);});document.addEventListener('pointerout',e=>{if(anchor&&e.target.closest(selector)===anchor&&!anchor.contains(e.relatedTarget))hide();});document.addEventListener('focusin',e=>{const el=e.target.closest(selector);if(el)show(el);});document.addEventListener('focusout',hide);document.addEventListener('pointerdown',hide);window.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);})();
 </script>
+<link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=27bd91c16393">
+<script src="assets/workspace/idea-meetings.js?v=eeb7bde582d9"></script>
 <script>installProjectMemberGuards();</script>
 
 
