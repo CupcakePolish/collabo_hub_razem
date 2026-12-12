@@ -165,7 +165,6 @@ details[open]>summary>.re-chevron{transform:rotate(180deg)}
 .re-scope button svg{width:18px;height:18px;color:var(--p700)}
 .re-scope button:is(:hover,[aria-pressed=true]):enabled{background:var(--p100);border-color:var(--p400);color:var(--p800)}
 .re-scope button:disabled{opacity:.55;cursor:default}
-.rd-your-slot .re-approval-note{margin:0}
 .re-approver{display:flex;align-items:center;gap:7px;border-top:1px solid var(--bdr);padding-top:9px}.re-approver a{display:contents}.re-approver img,.re-approver svg{order:-1}
 .re-approver a{color:inherit;text-decoration:none;font-weight:650}
 .re-approver img,.re-approver svg{width:27px;height:27px;border-radius:50%;object-fit:cover}
@@ -235,7 +234,7 @@ details[open]>summary>.re-chevron{transform:rotate(180deg)}
   background:var(--surf);color:var(--p700);cursor:pointer;
 }
 .re-header-actions .hero-btn:hover,.re-photo-trigger:hover{background:var(--p100)}
-.re-header-actions svg,.re-photo-trigger svg,.re-reservation-heading>details>summary svg{width:18px;height:18px}
+.re-header-actions svg,.re-photo-trigger svg,.re-reservation-heading>button svg{width:18px;height:18px}
 .re-heading-meta,.re-term-caption a,.re-term-caption summary,.re-person-inline,.re-fact-actions{
   display:flex;align-items:center;gap:8px;
 }
@@ -273,14 +272,11 @@ summary.re-inline-value{cursor:pointer}
 .re-inline-error{display:block;margin:4px 0;color:var(--danger,#a52b48);font:500 12px/1.4 'DM Sans',sans-serif}
 .re-reservation-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 16px}
 .re-reservation-heading h2{display:flex;align-items:center;gap:12px;margin:0;font:700 20px/1.25 'DM Sans',sans-serif}
-.re-reservation-heading>details{flex:none}
-.re-reservation-heading .re-menu-content{position:fixed;inset:calc(var(--global-nav-height,64px) + 60px) 25px auto auto;z-index:40;width:min(385px,calc(100vw - 42px))}
 .re-schedule-settings{display:grid;gap:8px}
 .re-main>.re-schedule-settings{margin-top:18px;padding-top:14px;border-top:1px solid var(--bdr)}
 @media(max-width:680px){
   .re-header-actions{gap:2px}
   .re-header-actions .hero-btn,.re-header-actions .re-context-menu>summary{width:27px;height:27px;padding:4px}
-  .re-reservation-heading .re-menu-content{position:static;width:auto}
 }
 
 .re-range-calendar .re-cal-days{touch-action:pan-y;user-select:none}
@@ -292,6 +288,7 @@ summary.re-inline-value{cursor:pointer}
 .re-cal-cell[data-preview="true"]::before{background:color-mix(in srgb,var(--p100) 55%,var(--surf))}
 .re-cal-cell button[aria-pressed=true]:not([data-endpoint=true]){background:transparent;color:var(--txt)}
 .re-cal-cell button[data-endpoint=true]{background:var(--p600);color:#fff}
+.re-cal-cell[data-conflict=true] button{outline:2px dashed #ce5763;outline-offset:-2px}
 .re-cal-cell button.unavailable::after{content:'';width:6px;height:6px;border-radius:50%;background:#a9a4b8}
 .re-booking-detail{animation:re-booking-in 140ms ease-out}
 .re-booking-summary{display:flex;align-items:center;gap:10px;padding:12px;border-radius:9px;background:var(--p100)}
@@ -302,10 +299,12 @@ summary.re-inline-value{cursor:pointer}
 .re-paint-tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .re-paint-tools button[aria-pressed=true]{border-color:var(--p600);background:var(--p100)}
 .re-paint-tools button[data-tool]::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:5px;background:var(--tool-color,var(--txs))}
-.re-paint-tools [data-tool=available],.re-cal-cell[data-exception=available]{--tool-color:#29a675}
-.re-paint-tools [data-tool=unavailable],.re-cal-cell[data-exception=unavailable]{--tool-color:#d35664}
-.re-paint-tools [data-tool=limited],.re-cal-cell[data-exception=limited]{--tool-color:#d68e17}
+.re-paint-tools [data-tool=available],.re-range-calendar[data-tool=available],.re-cal-cell[data-exception=available]{--tool-color:#29a675}
+.re-paint-tools [data-tool=unavailable],.re-range-calendar[data-tool=unavailable],.re-cal-cell[data-exception=unavailable]{--tool-color:#d35664}
+.re-paint-tools [data-tool=limited],.re-range-calendar[data-tool=limited],.re-cal-cell[data-exception=limited]{--tool-color:#d68e17}
 .re-paint .re-cal-cell{min-height:44px}
+.re-paint .re-cal-cell[data-preview=true]::before{background:color-mix(in srgb,var(--tool-color,var(--txs)) 20%,var(--surf))}
+.re-booking-detail>button:first-child{text-align:start;justify-self:start}
 .re-cal-cell[data-exception]:not([data-exception=""]) button{box-shadow:inset 0 0 0 2px var(--tool-color)}
 @keyframes re-booking-in{from{opacity:.6;transform:translateX(4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.re-booking-detail{animation:none}}

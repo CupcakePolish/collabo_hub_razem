@@ -39,3 +39,46 @@ test('an availability exception can open a date and a blackout blocks it',()=>{
  assert.equal(env.rdCapacity(row,'2026-12-19T12:00','2026-12-19T13:00'),0);
  assert.equal(env.rdCapacity(row,'2026-12-20T10:00','2026-12-20T11:00'),0);
 });
+
+test('painted calendar days override the base schedule while preserving bookings',async()=>{
+ const editor=await readFile(new URL('../assets/workspace/resource-editor.js',import.meta.url),'utf8');
+ const env=context();
+ env.duClone=value=>JSON.parse(JSON.stringify(value));
+ vm.runInContext(editor.slice(editor.indexOf('function rePaintSchedule'),editor.indexOf('function rePaintDays')),env);
+ const row={capacity:2,schedule:{mode:'selected',exceptions:[
+  {id:'old',kind:'available',from:'2028-12-30T00:00',to:'2029-01-03T00:00'}
+ ]},reservations:[{id:'one',status:'confirmed',from:'2029-01-01T10:00',to:'2029-01-01T12:00',quantity:1}]};
+ const schedule=env.rePaintSchedule(row.schedule,{
+  '2028-12-31':null,
+  '2029-01-01':{kind:'limited',start:'09:00',end:'13:00'},
+  '2029-01-03':{kind:'available'}
+ });
+ const updated={...row,schedule};
+ assert.equal(env.rdCapacity(updated,'2028-12-30T09:00','2028-12-30T10:00'),2);
+ assert.equal(env.rdCapacity(updated,'2028-12-31T09:00','2028-12-31T10:00'),0);
+ assert.equal(env.rdCapacity(updated,'2029-01-01T10:00','2029-01-01T12:00'),1);
+ assert.equal(env.rdCapacity(updated,'2029-01-01T12:00','2029-01-01T14:00'),0);
+ assert.equal(env.rdCapacity(updated,'2029-01-02T09:00','2029-01-03T15:00'),2);
+ assert.equal(row.schedule.exceptions.length,1);
+ assert.equal(updated.reservations,row.reservations);
+});
+
+test('calendar selection normalizes reverse endpoints across years and restores single-day hours',async()=>{
+ const editor=await readFile(new URL('../assets/workspace/resource-editor.js',import.meta.url),'utf8');
+ const env=context(),row={capacity:1},state={day:'2028-12-30',quantity:1};
+ Object.assign(env,{rdBookingRow:()=>row,rdState:()=>state,rdRefreshBooking:()=>{},document:{querySelector:()=>null}});
+ vm.runInContext(editor.slice(editor.indexOf('function reRangeDays'),editor.indexOf('function reCalendarPreview')),env);
+ env.reRangePick('2029-01-02');
+ assert.equal(state.from,'');
+ Object.assign(state,{from:'2029-01-02T10:00',to:'2029-01-02T12:00'});
+ env.reRangePick('2028-12-30');
+ assert.equal(state.from,'2028-12-30T00:00');
+ assert.equal(state.to,'2029-01-03T00:00');
+ assert.match(env.reRangeLabel(state),/4 dni$/);
+ env.reRangePick('2029-01-06');
+ assert.equal(state.from,'2029-01-06T10:00');
+ assert.equal(state.to,'2029-01-06T12:00');
+ env.reClearBooking();
+ assert.equal(state.rangeStart,'');
+ assert.equal(state.from,'');
+});

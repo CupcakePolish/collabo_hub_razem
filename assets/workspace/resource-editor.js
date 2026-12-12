@@ -466,7 +466,7 @@ function rePlaceOptions(query){
 }
 function reOverview(row,editing,preview){
   const term=duRecord(row.termId);
-  const [location,locationDetail]=[...new Set([(duRecord(row.locationTermId)?.name||row.location),row.locationDetail].filter(Boolean))];
+  const [location,locationDetail]=[...new Set([duRecord(row.locationTermId)?.name||row.location,row.locationDetail].filter(Boolean))];
   const place=`<span class="re-location">${catalogResourceIcon('pin')}<span><b>${escHtml(location||'Dodaj lokalizację')}</b>${locationDetail?`<small>${escHtml(locationDetail)}</small>`:''}</span></span>`;
   const long=row.description?.length>330;
   const description=long?row.description.slice(0,330).replace(/\s+\S*$/,'')+'…':row.description;
@@ -645,17 +645,17 @@ function reCalendarPreview(grid,day,anchor){
 }
 let reCalendarPointer=null;
 function reCalendarDown(event,grid){
-  const button=event.target.closest('[data-re-day]');
-  if(event.button!==0||!button)return;
-  reCalendarPointer={id:event.pointerId,start:button.dataset.reDay,last:button.dataset.reDay};
+  const day=event.target.closest('[data-cal-day]')?.dataset.calDay;
+  if(event.button!==0||!day)return;
+  reCalendarPointer={id:event.pointerId,start:day,last:day};
   grid.setPointerCapture(event.pointerId);
 }
 function reCalendarMove(event,grid){
   const paint=grid.closest('[data-re-calendar]').dataset.reCalendar==='paint';
   const state=rdState(),selection=paint?state.paint:state;
   const pointer=reCalendarPointer;
-  const button=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-re-day]');
-  const day=button&&grid.contains(button)?button.dataset.reDay:'';
+  const cell=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-cal-day]');
+  const day=cell&&grid.contains(cell)?cell.dataset.calDay:'';
   if(pointer?.id===event.pointerId&&day)pointer.last=day;
   reCalendarPreview(grid,day,pointer?.start||selection?.rangeAnchor);
 }
@@ -673,7 +673,7 @@ function reSmallCalendar(row,paint=false,state=rdState(row),displayMonth=''){
   const pad=(month.getUTCDay()+6)%7;
   month.setUTCMonth(month.getUTCMonth()+1);
   const days=(month-Date.parse(start+'T12:00Z'))/86400000;
-  return `<div class="re-cal re-range-calendar" data-re-calendar="${selectedMode}"><header><button type="button" data-re-month="-1" aria-label="Poprzedni miesiąc" onclick="${displayMonth?'rdNavigate(-1)':`reMoveMonth(-1,${paint})`}">‹</button><b>${rdFormat(start,{month:'long',year:'numeric'})}</b><button type="button" data-re-month="1" aria-label="Następny miesiąc" onclick="${displayMonth?'rdNavigate(1)':`reMoveMonth(1,${paint})`}">›</button></header>
+  return `<div class="re-cal re-range-calendar" data-re-calendar="${selectedMode}" data-tool="${paint?selection.tool:''}"><header><button type="button" data-re-month="-1" aria-label="Poprzedni miesiąc" onclick="${displayMonth?'rdNavigate(-1)':`reMoveMonth(-1,${paint})`}">‹</button><b>${rdFormat(start,{month:'long',year:'numeric'})}</b><button type="button" data-re-month="1" aria-label="Następny miesiąc" onclick="${displayMonth?'rdNavigate(1)':`reMoveMonth(1,${paint})`}">›</button></header>
    <div class="re-cal-days" onpointerdown="reCalendarDown(event,this)" onpointermove="reCalendarMove(event,this)" onpointerup="reCalendarUp(event,this)" onpointercancel="reCalendarUp(event,this)" onpointerleave="reCalendarPreview(this,'','')">${['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(day=>`<small>${day}</small>`).join('')}${'<i></i>'.repeat(pad)}${Array.from({length:days},(_,index)=>{
     const day=rdDayAdd(start,index),slots=rdSlots(row,day);
     const status=!slots.length?'unavailable':slots.length!==1||slots[0].from!=='00:00'||slots[0].to!=='24:00'||slots[0].capacity<(Number(row.capacity)||1)?'partial':'available';
@@ -681,8 +681,9 @@ function reSmallCalendar(row,paint=false,state=rdState(row),displayMonth=''){
     const {rangeStart:first,rangeEnd:last}=selection;
     const endpoint=day===first||day===last;
     const range=day===first&&day!==last?'start':day===last&&day!==first?'end':day>first&&day<last?'middle':'';
+    const conflict=!paint&&state.fullDay&&first&&day>=first&&day<=last&&rdCapacity(row,rdEnd(day,'00:00'),rdEnd(day,'24:00'),state.edit)<state.quantity;
     const exception=paint?(row.schedule?.dayOverrides?.[day]||row.schedule?.exceptions?.find(period=>period.from<rdEnd(day,'24:00')&&period.to>rdEnd(day,'00:00'))):null;
-    return `<div class="re-cal-cell" data-cal-day="${day}" data-range="${range}" data-exception="${exception?.kind||''}"><button type="button" class="${status}" aria-pressed="${endpoint||range==='middle'}" data-endpoint="${endpoint}" aria-current="${day===rcDay()?'date':'false'}" aria-label="${rdFormat(day,{day:'numeric',month:'long'})}, ${title}${exception?', wyjątek harmonogramu':''}" title="${title}" data-re-day="${day}" onclick="if(!event.detail)reRangePick(this.dataset.reDay,${paint})" onfocus="reCalendarPreview(this.closest('.re-cal-days'),this.dataset.reDay,rdState()${paint?'.paint':''}?.rangeAnchor)">${index+1}</button></div>`;
+    return `<div class="re-cal-cell" data-cal-day="${day}" data-range="${range}" data-exception="${exception?.kind||''}" data-conflict="${!!conflict}"><button type="button" class="${status}" aria-pressed="${endpoint||range==='middle'}" data-endpoint="${endpoint}" aria-current="${day===rcDay()?'date':'false'}" aria-label="${rdFormat(day,{day:'numeric',month:'long'})}, ${title}${conflict?', konflikt z wybranym terminem':''}${exception?', wyjątek harmonogramu':''}" title="${conflict?'Konflikt z wybranym terminem':title}" data-re-day="${day}" onclick="if(!event.detail)reRangePick(this.dataset.reDay,${paint})" onfocus="reCalendarPreview(this.closest('.re-cal-days'),this.dataset.reDay,rdState()${paint?'.paint':''}?.rangeAnchor)">${index+1}</button></div>`;
    }).join('')}</div>
    <div class="re-cal-legend"><span class="available">Dostępny</span><span class="partial">Częściowo dostępny</span><span class="unavailable">Niedostępny</span></div></div>`;
 }
@@ -794,7 +795,7 @@ function reRight(row,editing,preview,tab){
   const configurable=rdBookable(row)||['service','consumable'].includes(type);
   if((editing&&rdBookable(row))||((!preview||row.termId)&&rdBookable(row)&&(row.schedule?.mode!=='negotiable'||row.schedule.exceptions?.some(item=>item.kind==='available')||Object.values(row.schedule.dayOverrides||{}).some(item=>item.kind!=='unavailable'))&&!row.paused)){
     const state=rdState(row);
-    return `<section class="re-right-card" ${preview?'inert':''}>${state.detailsOpen?'':`<header class="re-reservation-heading"><h2>${IC.cal} Rezerwacja</h2>${editing&&tab==='overview'?`<button type="button" class="rd-text" aria-label="Konfiguruj dostępność" onclick="reTab('availability',${reContext()?.draft===true})">${profileGearIcon()}</button>`:''}</header>`}${rdPanel(row,tab!=='availability'||editing,editing||preview)}</section>`;
+    return `<section class="re-right-card">${state.detailsOpen?'':`<header class="re-reservation-heading"><h2>${IC.cal} Rezerwacja</h2>${editing&&tab==='overview'?`<button type="button" class="rd-text" aria-label="Konfiguruj dostępność" onclick="reTab('availability',${reContext()?.draft===true})">${profileGearIcon()}</button>`:''}</header>`}${rdPanel(row,tab!=='availability'||editing,editing||preview)}</section>`;
   }
   if(editing&&configurable)return `<section class="re-right-card"><header class="re-reservation-heading"><h2>Dostępność</h2>${tab==='overview'?reMenu('Konfiguruj dostępność',profileGearIcon(),reSchedule(row),reSection==='schedule',true):''}</header></section>`;
   if(row.paused)return '<section class="re-right-card"><h2>Udostępnianie wstrzymane</h2></section>';
@@ -867,7 +868,7 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
   const average=reviews.length?catalogRatingLabel(reviews.reduce((sum,item)=>sum+Number(item.rating||0),0)/reviews.length):'';
   const content={
     overview:()=>reOverview(row,editing,preview),
-    availability:()=>`${manage?rePaintCalendar(row):''}${editing?reSchedule(row):rdBookable(row)?rdAvailability(row):''}`,
+    availability:()=>`${manage&&rdBookable(row)?rePaintCalendar(row):''}${editing?reSchedule(row):rdBookable(row)?rdAvailability(row):''}`,
     reservations:()=>rdHistory(row,true),
     ideas:()=>reRelatedIdeas(row),
     opinions:()=>catalogResourceOpinionsViewV2(row,{showHeading:false}),
