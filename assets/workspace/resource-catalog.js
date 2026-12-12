@@ -1,4 +1,4 @@
-const rcFilters={type:'',query:'',sort:'recent',view:'grid',fields:{},parameters:{}};
+const rcFilters={type:'',query:'',sort:'recent',fields:{},parameters:{}};
 const rcSources={organization:'Organizacja',community:'Społeczność'};
 const rcTerms={free:'Bezpłatnie',cost:'Po kosztach',paid:'Odpłatnie'};
 const rcTypes={...DU_RESOURCE_TYPES};
@@ -134,8 +134,7 @@ renderResourceCatalog=function(){
   host.innerHTML=`<div class="rc-layout"><aside class="rc-sidebar"><div class="rc-side-title"><h1>Katalog zasobów</h1><button aria-label="Wyczyść wszystkie filtry" title="Wyczyść wszystkie filtry" onclick="rcReset()">↺</button></div>${rcSidebar(all,wanted,parameters)}</aside>
   <main class="rc-main"><header class="rc-toolbar"><div class="rc-mode" role="group" aria-label="Widok katalogu"><button aria-pressed="${!wanted}" onclick="rcSetMode('shared')">${catalogResourceIcon('box')} Udostępniane</button><button aria-pressed="${wanted}" onclick="rcSetMode('needed')">${catalogResourceIcon('search')} Poszukiwane</button></div><input id="rc-search" type="search" aria-label="Szukaj" placeholder="${wanted?'Szukaj potrzeb…':'Szukaj w katalogu…'}" value="${escAttr(rcFilters.query)}" oninput="rcSet('query',this.value)"><select aria-label="Sortowanie" onchange="rcSet('sort',this.value)">${duSelectOptions(sort,rcFilters.sort)}</select>${wanted?'':'<button class="inv-primary" onclick="openCatalogResourceForm()">＋ Dodaj zasób</button>'}</header>
   <nav class="rc-tabs" aria-label="Rodzaj zasobu">${[['','Wszystkie'],...Object.entries(rcTypes)].map(([key,label])=>`<button aria-pressed="${rcFilters.type===key}" onclick="rcSet('type','${key}')">${catalogResourceIcon(rcTypeIcons[key]||'box')}${label} <small>${base.filter(row=>!key||row.resourceType===key).length}</small></button>`).join('')}</nav>
-  <div class="rc-results"><span>${rows.length} ${polishCountWord(rows.length,'wynik','wyniki','wyników')}</span><div><button aria-label="Widok kafelkowy" aria-pressed="${rcFilters.view==='grid'}" onclick="rcSet('view','grid')">▦</button><button aria-label="Widok listowy" aria-pressed="${rcFilters.view==='list'}" onclick="rcSet('view','list')">☰</button></div></div>
-  <div class="rc-cards ${rcFilters.view}">${rows.map(row=>rcCard(row)).join('')||'<p>Brak wyników pasujących do filtrów.</p>'}</div></main></div>`;
+  <div class="rc-cards">${rows.map(row=>rcCard(row)).join('')||'<p>Brak wyników pasujących do filtrów.</p>'}</div></main></div>`;
   if(rcRestore){rcRestore=false;requestAnimationFrame(()=>{if(document.querySelector('#s-resources.on .rc-cards'))window.scrollTo(0,rcScroll);});}
 };
 function rcPolicy(){
@@ -368,7 +367,7 @@ function rcSetMode(mode){
   if(mode===rcMode)return;
   rcSavedFilters[rcMode]={...rcFilters};
   rcMode=mode;
-  Object.assign(rcFilters,rcSavedFilters[mode]||{type:'',query:'',sort:mode==='needed'?'deadline':'recent',view:rcFilters.view,fields:{},parameters:{}});
+  Object.assign(rcFilters,rcSavedFilters[mode]||{type:'',query:'',sort:mode==='needed'?'deadline':'recent',fields:{},parameters:{}});
   renderResourceCatalog();
 }
 function rcDate(value){
