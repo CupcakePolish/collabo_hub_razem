@@ -134,9 +134,29 @@ test('list and modal share a timeline with legacy phase labels and independent d
   env.twExpanded(idea,task).add('two');
   for(const html of [env.twDetail(idea,task),env.twModal(idea,task)]){
     assert.match(html,/Przebieg pracy/);
-    assert.match(html,/1 z 2 ukończonych/);
+    assert.match(html,/1 z 2 faz/);
     assert.equal((html.match(/<details open ontoggle="twRememberPhase/g)||[]).length,2);
     assert.doesNotMatch(html,/w_toku|Pełny widok faz|Pojedyncze zadanie/);
   }
   assert.equal(env.workspaceDeadline('2026-07-12',{today:'2026-12-12'}).label,'5 miesięcy po terminie');
+});
+
+test('task details separate overview, materials, resources and activity',()=>{
+  const env=context(),task={id:'task',title:'Projekt',createdBy:'Marta',opis:'Opis zadania',materialDocs:['doc'],resources:[{id:'room',kind:'resource'}],fazy:[]};
+  const idea={id:1,member:true,tasks:[task],docs:[{did:'doc',title:'Notatki'}],sharedResources:[{id:'room',name:'Sala'}]};
+  env.ideas.push(idea);
+  const state=env.taskWorkspaceState(1);
+  state.detailTabs=new Map();
+  const overview=env.twDetail(idea,task);
+  assert.match(overview,/Cel zadania/);
+  assert.match(overview,/Materiały <small>1<\/small>/);
+  assert.match(overview,/Zasoby <small>1<\/small>/);
+  assert.doesNotMatch(overview,/Notatki|>Sala</);
+  state.detailTabs.set(task.id,'materials');
+  assert.match(env.twDetail(idea,task),/Notatki/);
+  assert.doesNotMatch(env.twDetail(idea,task),/Cel zadania/);
+  state.detailTabs.set(task.id,'resources');
+  assert.match(env.twDetail(idea,task),/>Sala</);
+  state.detailTabs.set(task.id,'activity');
+  assert.match(env.twDetail(idea,task),/Brak wpisów/);
 });
