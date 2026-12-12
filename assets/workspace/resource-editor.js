@@ -257,3 +257,101 @@ function reCommit(){
   if(!rdPersist(original,snapshot))return;
   reEdit=null;reSection='';reErrors=[];reRender();toast('Zapisano zmiany zasobu.','ok');
 }
+
+function reChoiceField(key,label,options,value,action='reChoice(this)'){
+  const selected=options.find(([id])=>String(id)===String(value))?.[1]||'Wybierz';
+  return `<div class="re-choice-field"><span>${escHtml(label)}</span><details class="re-choice" onfocusout="if(!this.contains(event.relatedTarget))this.open=false" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}"><summary>${escHtml(selected)} <span aria-hidden="true">⌄</span></summary><div>${options.map(([id,text])=>`<button type="button" aria-pressed="${String(id)===String(value)}" data-name="${escAttr(key)}" data-value="${escAttr(id)}" onclick="${action}">${escHtml(text)}</button>`).join('')}</div></details></div>`;
+}
+function reField(row,key,label,type='text',extra=''){
+  return `<label class="re-field">${escHtml(label)}<input name="${key}" type="${type}" value="${escAttr(row[key]??'')}" ${extra} oninput="reInput(this)"></label>`;
+}
+function reArea(row,key,label){
+  return `<label class="re-field">${label}<textarea name="${key}" rows="4" oninput="reInput(this)">${escHtml(row[key]||'')}</textarea></label>`;
+}
+function rePencil(key,label='Edytuj'){
+  return `<button type="button" class="re-pencil" aria-label="${label}" onclick="reFocusSection('${key}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6 3 3m-12 9 1-4L17 4a2 2 0 0 1 3 3L10 17l-4 1Z"/></svg></button>`;
+}
+function reFocusSection(section){
+  if(!reContext())return;
+  reSection=reSection===section&&!reErrors.length?'':section;
+  const tab=section==='settings'?'settings':section==='schedule'?'availability':'overview';
+  const ctx=reContext();
+  if(ctx.draft){
+    setAppHash(reDraftHash(ctx.row.id,tab),true);
+  }else catalogResourceDetailTab=tab;
+  reRender();
+  const target=document.getElementById('re-edit-'+section);
+  target?.scrollIntoView?.({block:'nearest'});
+  target?.querySelector('input,textarea,summary,button')?.focus({preventScroll:true});
+}
+function reEditFields(key,body){
+  return reSection===key?`<div class="re-edit-fields" id="re-edit-${key}">${body}<button class="rd-text" type="button" onclick="reSection='';reRender()">Gotowe</button></div>`:'';
+}
+function reText(text){return escHtml(text||'').replace(/\r?\n/g,'<br>');}
+function reParameterFields(row,term){
+  return (term?.parameters||[]).map(parameter=>{
+    const value=row.parameterValues?.[parameter.id];
+    const label=[parameter.name,parameter.unit].filter(Boolean).join(' · ');
+    const data=`data-param="${escAttr(parameter.id)}"`;
+    const action='reParameters(this);this.closest("details").open=false;this.closest("details").querySelector("summary").textContent=this.textContent+" ⌄"';
+    if(parameter.type==='multiple')return `<fieldset><legend>${escHtml(label)}</legend>${(parameter.options||[]).map(option=>`<label class="rc-check"><input type="checkbox" ${data} value="${escAttr(option)}" ${value?.includes?.(option)?'checked':''} onchange="reParameters(this)">${escHtml(option)}</label>`).join('')}</fieldset>`;
+    if(parameter.type==='boolean'||parameter.type==='single')return reChoiceField(parameter.id,label,parameter.type==='boolean'?[['','Pomiń'],['true','Tak'],['false','Nie']]:[['','Pomiń'],...(parameter.options||[]).map(option=>[option,option])],value,`this.dataset.param=this.dataset.name;${action.replaceAll('"','&quot;')}`);
+    return `<label class="re-field">${escHtml(label)}<input ${data} type="${parameter.type==='number'?'number':'text'}" step="any" value="${escAttr(value??'')}" oninput="reParameters(this)"></label>`;
+  }).join('');
+}
+function reTerms(row,editing){
+  const hasTerms=row.sharing||row.conditions||row.requirements||row.leadTime;
+  if(!editing&&!hasTerms)return '';
+  const shown=rcTerms[row.sharing||'free']||'';
+  const price=row.sharing==='paid'&&row.price?`${row.price} ${row.currency||'PLN'} / ${row.billingUnit||''}`:'';
+  return `<section class="re-section"><header><h2>Warunki udostępniania</h2>${shown?`<span class="re-term-badge">${escHtml(shown)}</span>`:''}${editing?rePencil('terms','Edytuj warunki udostępniania'):''}</header>
+  ${price?`<p><b>${escHtml(price)}</b></p>`:''}${[row.conditions,row.requirements,row.leadTime].filter(Boolean).map(text=>`<p>${reText(text)}</p>`).join('')}
+  ${editing?reEditFields('terms',reChoiceField('sharing','Warunki finansowe',rcEnabledTerms(),row.sharing)+(row.sharing==='paid'?reField(row,'price','Kwota','number','min="0" step="0.01"')+reChoiceField('currency','Waluta',[['PLN','PLN'],['EUR','EUR'],['USD','USD']],row.currency)+reField(row,'billingUnit','Jednostka rozliczeniowa'):'')+reArea(row,'conditions','Szczegóły warunków')+reArea(row,'requirements','Dodatkowe wymagania')+reField(row,'leadTime','Czas realizacji')):''}</section>`;
+}
+function rePeople(row,editing){
+  const provider=row.providerKey?rcProvider(row).name:row.offerer;
+  const people=[['Właściciel',row.owner],['Udostępnia',provider],['Opiekun',row.caretaker]].filter(([,name],index,all)=>name&&all.findIndex(([,other])=>other===name)===index);
+  const names=[...new Set([MY_NAME,...members.map(person=>person.name),row.owner,row.offerer,row.caretaker].filter(Boolean))].map(name=>[name,name]);
+  const providers=rcProviderChoices();
+  if(row.providerKey&&!providers.some(([key])=>key===row.providerKey))providers.unshift([row.providerKey,provider]);
+  return people.length||editing?`<section class="re-section re-people"><div>${people.map(([label,name])=>`<div><small>${label}</small><b>${rdPerson(name)}</b></div>`).join('')}${editing?rePencil('people','Edytuj osoby i własność'):''}</div>${editing?reEditFields('people',reChoiceField('source','Własność',Object.entries(rcSources),row.source)+reChoiceField('owner','Właściciel',names,row.owner)+reChoiceField('providerKey','Udostępnia w imieniu',providers,row.providerKey)+reChoiceField('offerer','Osoba oferująca',names,row.offerer)+reChoiceField('caretaker','Opiekun',names,row.caretaker)):''}</section>`:'';
+}
+function reFiles(row,editing,preview){
+  const files=row.attachments||[];
+  const source=row.sourceDocument||row.sourceDocumentKey;
+  if(!editing&&!files.length&&!source&&!row.digitalUrl)return '';
+  const docs=rcSourceDocs().map(doc=>[rcDocKey(doc),doc.label]);
+  return `<section class="re-section"><header><h2>Dokumenty i załączniki</h2>${editing?rePencil('files','Edytuj dokumenty i załączniki'):''}</header>
+    ${source?`<p><button class="rd-text" ${preview?'disabled':''} type="button" onclick="rcAction('${escAttr(row.id)}')">Otwórz dokument źródłowy</button></p>`:''}
+    ${/^https?:\/\//i.test(safeUserUrl(row.digitalUrl)||'')?`<p>${preview?'Otwórz zasób cyfrowy':`<a href="${escAttr(row.digitalUrl)}" rel="noopener noreferrer" target="_blank">Otwórz zasób cyfrowy</a>`}</p>`:''}
+    ${files.map(file=>`<p><button class="rd-text" type="button" data-id="${escAttr(file.id)}" ${preview?'disabled':''} onclick="reDownload(this.dataset.id)">${escHtml(file.name)}</button>${editing?` <button type="button" class="rd-text" data-id="${escAttr(file.id)}" onclick="reRemoveAttachment(this.dataset.id)">Usuń</button>`:''}</p>`).join('')}
+    ${editing?reEditFields('files',(rcType(row,duRecord(row.termId))==='documentation'?reChoiceField('sourceDocumentKey','Dokument źródłowy',[['','Wybierz dokument'],...docs],row.sourceDocumentKey):'')+(rcType(row,duRecord(row.termId))==='digital'?reField(row,'digitalUrl','Adres zasobu cyfrowego','url'):'')+'<label class="re-field">Dodaj załącznik<input type="file" onchange="reFile(this,false)"></label>'):''}</section>`;
+}
+function reOverview(row,editing,preview){
+  const term=duRecord(row.termId);
+  const location=[...new Set([(duRecord(row.locationTermId)?.name||row.location),row.locationDetail].filter(Boolean))].join(' · ');
+  const places=dictionaryEntries().filter(item=>['city','region'].includes(item.category)&&item.status==='active').map(item=>[item.id,item.name]);
+  const photo=editing?`<div class="re-photo"><button type="button" class="rd-main-photo" aria-label="Edytuj zdjęcie" onclick="reFocusSection('photo')"><span class="rc-thumb">${rcImage(row,term)}</span><span class="re-camera">${catalogResourceIcon('media')}</span></button></div>`:preview?`<div class="rc-thumb re-photo">${rcImage(row,term)}</div>`:rdGallery(row);
+  return `${editing?`<section class="re-dictionary"><button type="button" class="inv-secondary" onclick="reFocusSection('term')">${term?escHtml(term.name):'Wybierz pojęcie ze słownika'}</button>${reEditFields('term',`<label class="idea-skill-search re-field">${catalogResourceIcon('search')}<input type="search" aria-label="Szukaj pojęcia słownikowego" placeholder="Nazwa, definicja lub synonim…" oninput="this.parentElement.nextElementSibling.innerHTML=reTermOptions(this.value)"></label><div class="re-term-options">${reTermOptions('')}</div>`)}</section>`:''}
+    <div class="re-intro">
+      ${photo}
+      <div class="re-intro-copy">${editing?rePencil('description','Edytuj opis i lokalizację'):''}
+      ${row.description?`<p>${reText(row.description.length>330?row.description.slice(0,330).replace(/\\s+\\S*$/,'')+'…':row.description)}</p>`:editing?'<p>Dodaj opis zasobu</p>':''}
+      ${location?`<p class="re-location">${catalogResourceIcon('location')} <b>${escHtml(location)}</b></p>`:''}
+      </div>
+      ${row.description?.length>330?`<details class="re-long-description"><summary>Pokaż pełny opis</summary><p>${reText(row.description)}</p></details>`:''}
+    </div>
+    ${editing?reEditFields('photo',`<label class="re-field">Zdjęcie<input type="file" accept="image/*" onchange="reFile(this,true)"></label>${row.photo?`<div class="rc-thumb re-crop-preview" id="re-crop-preview">${rcImage(row,term)}</div>${[['zoom','Przybliżenie',25,250],['x','Przesunięcie poziome',-100,100],['y','Przesunięcie pionowe',-100,100]].map(([key,title,min,max])=>`<label class="re-field">${title}<input type="range" min="${min}" max="${max}" name="${key}" value="${row.photoFormat?.[key]??(key==='zoom'?100:0)}" oninput="reCrop(this)"></label>`).join('')}<label class="re-field">Tło kadru<input type="color" name="background" value="${escAttr(row.photoFormat?.background||'#ffffff')}" oninput="reCrop(this)"></label>`:''}`)+reEditFields('description',reArea(row,'description','Opis')+reChoiceField('locationTermId','Miasto lub region',[['','Bez lokalizacji'],...places],row.locationTermId)+reField(row,'locationDetail','Szczegóły lokalizacji')+(rcType(row,term)==='service'?`<label class="rc-check"><input type="checkbox" name="remote" ${row.remote?'checked':''} onchange="reInput(this)"> Usługa zdalna</label>`:'')):''}
+    ${rePeople(row,editing)}
+    ${reTerms(row,editing)}
+    ${reFactsSection(row,term,editing)}
+    ${reFiles(row,editing,preview)}`;
+}
+function reFactsSection(row,term,editing){
+  const facts=rdFacts(row);
+  if(!editing&&!facts&&(!row.condition||row.condition==='—'))return '';
+  const form=reParameterFields(row,term)+reField(row,'accessories','Wyposażenie')+reField(row,'condition','Stan techniczny')+
+    (rcType(row,term)==='item'?reField(row,'brand','Marka')+reField(row,'model','Model')+reField(row,'code','Numer inwentarzowy'):'')+
+    (['item','space','consumable','service'].includes(rcType(row,term))?reField(row,'capacity','Dostępna ilość','number','min="0.01" step="any"'):'');
+  return `<section class="re-section re-facts"><header>${facts?'':'<h2>Parametry i wyposażenie</h2>'}${editing?rePencil('facts','Edytuj parametry i wyposażenie'):''}</header>${facts}${row.condition&&row.condition!=='—'?`<p><b>Stan techniczny</b> · ${escHtml(row.condition)}</p>`:''}${editing?reEditFields('facts',form):''}</section>`;
+}
