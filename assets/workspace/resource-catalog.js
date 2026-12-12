@@ -52,14 +52,16 @@ function catalogResourceBookingsByIdSafe(id){
   const row=catalogResources.find(item=>item.id===id);
   return row?.reservations||[];
 }
-function rcMatch(row,skipType=false){
-  const {type,query,fields,parameters}=rcFilters;
+function rcMatch(row,skipType=false,filters=rcFilters){
+  const {type,query,fields,parameters}=filters;
   if(!skipType&&type&&row.resourceType!==type)return false;
   if(query&&!duNorm([row.displayName,row.description,row.location,row.caretaker,row.term?.definition,...(row.term?.synonyms||[])].join(' ')).includes(duNorm(query)))return false;
   const now=new Date(),local=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
   const nextMinute=new Date(Date.parse(local+'Z')+60000).toISOString().slice(0,16);
   if(fields.now&&(row.status!=='available'||!rcAvailable(row,local,nextMinute)))return false;
   if(fields.from&&fields.to&&!rcAvailable(row,fields.from,fields.to))return false;
+  if(fields.sources?.length&&!fields.sources.includes(row.source))return false;
+  if(fields.categories?.length&&!fields.categories.includes(row.category))return false;
   for(const key of ['locationKey','category','caretaker','source','sharing'])if(fields[key]&&row[key]!==fields[key]){
     if(key!=='locationKey'||duRecord(row.locationTermId)?.regionId!==fields[key])return false;
   }
@@ -78,7 +80,7 @@ function rcSet(key,value){
   renderResourceCatalog();
   if(key==='query'){const field=document.getElementById('rc-search');field.focus();field.setSelectionRange(value.length,value.length);}
 }
-function rcReset(){Object.assign(rcFilters,{type:'',query:'',fields:{},parameters:{},sort:rcMode==='needed'?'deadline':'recent'});renderResourceCatalog();}
+function rcReset(){rcFilterMonth='';Object.assign(rcFilters,{type:'',query:'',fields:{},parameters:{},sort:rcMode==='needed'?'deadline':'recent'});renderResourceCatalog();}
 function rcImage(row,term){
   if(row.photo&&safeUserUrl(row.photo,'image'))return competencyFormattedIcon(row.photo,row.photoFormat);
   return term?resourceReferencePicture(term,term.name):catalogResourceIcon(rcTypeIcons[rcType(row,term)]||'box');
@@ -119,7 +121,7 @@ renderResourceCatalog=function(){
   duSyncReferences();
   rcMigrateCatalogTypes();
   const host=document.getElementById('resource-catalog-page');
-  const wanted=rcMode==='needed',all=wanted?rcNeeds():rcRows().filter(row=>rcFilters.fields.manage?rcOwn(row):!row.paused);
+  const wanted=rcMode==='needed',all=wanted?rcNeeds():rcRows().filter(row=>rcMode==='mine'?rcOwn(row):!row.paused);
   const base=all.filter(row=>rcBrowseMatch(row)),rows=base.filter(row=>!rcFilters.type||row.resourceType===rcFilters.type);
   const recent=row=>rcDate(row.need?.createdAt||row.need?.date||row.createdAt||row.updatedAt)?.getTime()||0;
   rows.sort((a,b)=>{
@@ -130,9 +132,10 @@ renderResourceCatalog=function(){
     return recent(b)-recent(a);
   });
   const parameters=new Map(all.filter(row=>!rcFilters.type||row.resourceType===rcFilters.type).flatMap(row=>(row.term?.parameters||[]).map(parameter=>[parameter.id,parameter])));
+  rcFacetBase=all.filter(row=>!rcFilters.type||row.resourceType===rcFilters.type);
   const sort=wanted?[['deadline','Najbliższy termin'],['recent','Data dodania'],['offers','Liczba ofert'],['match','Dopasowanie']]:[['recent','Ostatnia aktywność'],['name','Nazwa A–Z']];
-  host.innerHTML=`<div class="rc-layout"><aside class="rc-sidebar"><div class="rc-side-title"><h1>Katalog zasobów</h1><button aria-label="Wyczyść wszystkie filtry" title="Wyczyść wszystkie filtry" onclick="rcReset()">↺</button></div>${rcSidebar(all,wanted,parameters)}</aside>
-  <main class="rc-main"><header class="rc-toolbar"><div class="rc-mode" role="group" aria-label="Widok katalogu"><button aria-pressed="${!wanted}" onclick="rcSetMode('shared')">${catalogResourceIcon('box')} Udostępniane</button><button aria-pressed="${wanted}" onclick="rcSetMode('needed')">${catalogResourceIcon('search')} Poszukiwane</button></div><input id="rc-search" type="search" aria-label="Szukaj" placeholder="${wanted?'Szukaj potrzeb…':'Szukaj w katalogu…'}" value="${escAttr(rcFilters.query)}" oninput="rcSet('query',this.value)"><select aria-label="Sortowanie" onchange="rcSet('sort',this.value)">${duSelectOptions(sort,rcFilters.sort)}</select>${wanted?'':'<button class="inv-primary" onclick="openCatalogResourceForm()">＋ Dodaj zasób</button>'}</header>
+  host.innerHTML=`<div class="rc-layout"><aside class="rc-sidebar resource-filter-sidebar"><div class="rc-side-title"><h1>Katalog zasobów</h1><button type="button" class="filter-reset-icon" aria-label="Wyczyść filtry" onclick="rcReset()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>${rcSidebar(all,wanted,parameters)}</aside>
+  <main class="rc-main"><header class="rc-toolbar"><div class="rc-mode" role="group" aria-label="Widok katalogu"><button aria-pressed="${rcMode==='shared'}" onclick="rcSetMode('shared')">${catalogResourceIcon('box')} Udostępniane</button><button aria-pressed="${wanted}" onclick="rcSetMode('needed')">${catalogResourceIcon('search')} Poszukiwane</button><button aria-pressed="${rcMode==='mine'}" onclick="rcSetMode('mine')">Moje zasoby</button></div><input id="rc-search" type="search" aria-label="Szukaj" placeholder="${wanted?'Szukaj potrzeb…':'Szukaj w katalogu…'}" value="${escAttr(rcFilters.query)}" oninput="rcSet('query',this.value)"><select aria-label="Sortowanie" onchange="rcSet('sort',this.value)">${duSelectOptions(sort,rcFilters.sort)}</select>${wanted?'':'<button class="inv-primary" onclick="openCatalogResourceForm()">＋ Dodaj zasób</button>'}</header>
   <nav class="rc-tabs" aria-label="Rodzaj zasobu">${[['','Wszystkie'],...Object.entries(rcTypes)].map(([key,label])=>`<button aria-pressed="${rcFilters.type===key}" onclick="rcSet('type','${key}')">${catalogResourceIcon(rcTypeIcons[key]||'box')}${label} <small>${base.filter(row=>!key||row.resourceType===key).length}</small></button>`).join('')}</nav>
   <div class="rc-cards">${rows.map(row=>rcCard(row)).join('')||'<p>Brak wyników pasujących do filtrów.</p>'}</div></main></div>`;
   if(rcRestore){rcRestore=false;requestAnimationFrame(()=>{if(document.querySelector('#s-resources.on .rc-cards'))window.scrollTo(0,rcScroll);});}
@@ -366,7 +369,7 @@ function rcRememberScroll(){rcScroll=window.scrollY;rcRestore=true;}
 function rcSetMode(mode){
   if(mode===rcMode)return;
   rcSavedFilters[rcMode]={...rcFilters};
-  rcMode=mode;
+  rcMode=mode;rcFilterMonth='';
   Object.assign(rcFilters,rcSavedFilters[mode]||{type:'',query:'',sort:mode==='needed'?'deadline':'recent',fields:{},parameters:{}});
   renderResourceCatalog();
 }
@@ -408,7 +411,7 @@ function rcNeeds(){
       if(covered>=required||(idea.resourceReservations||[]).some(row=>row.needId===need.id&&row.status==='confirmed'))continue;
       seen.add(key);
       const location=duRecord(need.locationTermId)||duLocationRecord(need.location);
-      rows.push({id:key,idea,need,term,displayName:term.name,resourceType:rcType(need,term),location:location?.name||need.location||'',locationKey:location?.id||'',remaining:required-covered,required,offers:offers.length,parameterValues:need.parameterRequirements||{}});
+      rows.push({id:key,idea,need,term,displayName:term.name,resourceType:rcType(need,term),location:location?.name||need.location||'',locationKey:location?.id||'',remaining:required-covered,required,offers:offers.length,category:term.resourceCategory||rcTypes[rcType(need,term)],parameterValues:need.parameterRequirements||{}});
     }
   }
   return rows;
@@ -448,8 +451,7 @@ function rcToggleSharing(id){
   if(!persistNow()){row.paused=previous;return;}
   closeAppModal();renderResourceCatalog();
 }
-function rcRange(){
-  const f=rcFilters.fields;
+function rcRange(f=rcFilters.fields){
   if(!f.fromDate&&!f.toDate)return null;
   const from=f.fromDate||f.toDate,to=f.toDate||from;
   return [from+'T'+(f.startTime||'00:00'),to+'T'+(f.endTime||'23:59')];
@@ -473,9 +475,10 @@ function rcQuickRange(key){
   const day=offset=>new Date(Date.parse(today)+offset*86400000).toISOString().slice(0,10);
   const weekday=new Date(today).getUTCDay(),saturday=weekday===0?-1:(6-weekday);
   const ranges={today:[today,today],tomorrow:[day(1),day(1)],weekend:[day(saturday),day(saturday+1)],none:['','']};
-  if(key!=='custom')[f.fromDate,f.toDate]=ranges[key];
-  f.quick=key;renderResourceCatalog();
-  if(key==='custom')document.getElementById('rc-from-date')?.focus();
+  [f.fromDate,f.toDate]=ranges[key];
+  f.onlyAvailable=!!f.fromDate;
+  if(!f.fromDate)for(const field of ['startTime','endTime','quantity'])delete f[field];
+  f.quick=key;rcFilterMonth=f.fromDate?.slice(0,7)||'';renderResourceCatalog();
 }
 function rcMatchScore(wanted){
   return rcRows().filter(row=>rcOwn(row)&&!row.paused&&row.termId===wanted.term.id).reduce((best,row)=>{
@@ -491,21 +494,22 @@ function rcMatchScore(wanted){
     return Math.max(best,1+Number(!!from)+Number(!!wanted.locationKey)+Object.keys(wanted.need.parameterRequirements||{}).length);
   },0);
 }
-function rcBrowseMatch(row){
-  const f=rcFilters.fields;
+function rcBrowseMatch(row,filters=rcFilters){
+  const f=filters.fields;
+  if(f.categories?.length&&!f.categories.includes(row.category))return false;
   if(f.locations?.length&&!f.locations.some(id=>rcLocationMatches(row,id))&&!(f.remote&&row.remote))return false;
   if(f.remote&&!f.locations?.length&&!row.remote&&!row.need)return false;
   if(row.need){
-    if(rcFilters.query&&!duNorm([row.displayName,row.idea.title,row.location,row.need.why,row.need.requirements].join(' ')).includes(duNorm(rcFilters.query)))return false;
+    if(filters.query&&!duNorm([row.displayName,row.idea.title,row.location,row.need.why,row.need.requirements].join(' ')).includes(duNorm(filters.query)))return false;
     if(f.projects?.length&&!f.projects.some(id=>id===String(row.idea.id)||id===String(row.idea.teamId||row.idea.teamOriginId)))return false;
     const start=row.need.neededFrom?.slice(0,10),end=row.need.neededTo?.slice(0,10)||start;
-    if((f.fromDate||f.toDate)&&(!start||f.fromDate&&end<f.fromDate||f.toDate&&start>f.toDate))return false;
+    if(f.fromDate&&(!start||end<f.fromDate||start>(f.toDate||f.fromDate)))return false;
     if(f.noOffers&&row.offers||f.minOffers&&row.offers<Number(f.minOffers)||f.matches&&!rcMatchScore(row))return false;
-    return Object.entries(rcFilters.parameters).every(([key,value])=>!value||duNorm(rcParameterText(row.parameterValues[key])).includes(duNorm(value)));
+    return Object.entries(filters.parameters).every(([key,value])=>!value||duNorm(rcParameterText(row.parameterValues[key])).includes(duNorm(value)));
   }
   if(f.provider?.length&&!f.provider.includes(rcProvider(row).key))return false;
-  if(f.onlyAvailable&&rcRange()&&!rcAvailable(row,...rcRange(),Number(f.quantity)||1))return false;
-  return rcMatch(row,true);
+  if(f.onlyAvailable&&rcRange(f)&&!rcAvailable(row,...rcRange(f),Number(f.quantity)||1))return false;
+  return rcMatch(row,true,filters);
 }
 function rcParameterText(value){
   if(value==null)return '';
@@ -513,36 +517,105 @@ function rcParameterText(value){
   if(typeof value==='object')return [value.min,value.max].filter(v=>v!=null).join(' – ');
   return typeof value==='boolean'?value?'Tak':'Nie':String(value);
 }
+const rcFacetKinds=['sources','categories','provider','locations','projects'];
+let rcFacetBase=[],rcFilterMonth='';
 function rcFacetRows(kind){
-  if(kind==='locations')return dictionaryEntries().filter(term=>['city','region'].includes(term.category)&&term.status==='active').map(term=>[term.id,term.name,term.synonyms]);
-  if(kind==='projects')return rcNeeds().flatMap(row=>{const team=projectTeams.find(team=>team.id===(row.idea.teamId||row.idea.teamOriginId));return [[String(row.idea.id),row.idea.title],...(team?[[team.id,team.name]]:[])];});
-  return rcRows().filter(row=>!row.paused||rcOwn(row)).map(row=>{const provider=rcProvider(row);return [provider.key,provider.name];});
+  if(kind==='locations')return [
+    ...rcFacetBase.filter(row=>row.locationKey&&row.location).map(row=>[row.locationKey,row.location]),
+    ...dictionaryEntries().filter(term=>['city','region'].includes(term.category)&&term.status==='active').map(term=>[term.id,term.name,term.synonyms])
+  ];
+  if(kind==='projects')return rcFacetBase.filter(row=>row.idea).flatMap(row=>{
+    const team=projectTeams.find(team=>team.id===(row.idea.teamId||row.idea.teamOriginId));
+    return [[String(row.idea.id),row.idea.title],...(team?[[String(team.id),team.name]]:[])];
+  });
+  return rcFacetBase.map(row=>{const provider=rcProvider(row);return [provider.key,provider.name];});
 }
 function rcPickFacet(kind,id,remove=false){
-  const values=rcFilters.fields[kind]||[];
+  const values=rcFilters.fields[kind]||[],selector=`[data-rc-facet-search="${kind}"]`;
+  const query=document.querySelector(selector)?.value||'';
   rcFilters.fields[kind]=remove?values.filter(value=>value!==id):[...new Set([...values,id])];
   renderResourceCatalog();
+  const field=document.querySelector(selector);
+  if(field){field.value=query;rcSuggest(field,kind);field.focus();}
+}
+function rcFacetCount(key,value,parameter=false){
+  const filters=parameter
+    ? {...rcFilters,parameters:{...rcFilters.parameters,[key]:value}}
+    : {...rcFilters,fields:{...rcFilters.fields,[key]:rcFacetKinds.includes(key)?[value]:value}};
+  return rcFacetBase.filter(row=>rcBrowseMatch(row,filters)).length;
+}
+function rcOption(label,count,selected,action,attrs=''){
+  return `<button type="button" class="idea-side-option check ${selected?'on':''}" role="checkbox" aria-checked="${selected}" ${attrs} onclick="${action}"><span aria-hidden="true">✓</span>${escHtml(label)}<small class="idea-filter-count">${count}</small></button>`;
+}
+function rcSection(key,label,count,content){
+  return `<section class="resource-sidebar-group" data-filter-section="catalog:${rcMode}:${key}" data-filter-count="${count}"><h3><button type="button" class="resource-sidebar-group-toggle">${label}</button></h3>${content}</section>`;
+}
+function rcFacetOptions(kind,query=''){
+  const selected=rcFilters.fields[kind]||[];
+  const items=[...new Map(rcFacetRows(kind).map(row=>[row[0],row])).values()]
+    .map(([id,label,aliases])=>({id,label,selected:selected.includes(id),count:rcFacetCount(kind,id),matches:duNorm([label,...(aliases||[])].join(' ')).includes(query)}))
+    .filter(option=>option.selected||option.matches&&(query||option.count))
+    .sort((a,b)=>Number(b.selected)-Number(a.selected)||b.count-a.count||a.label.localeCompare(b.label,'pl'))
+    .slice(0,Math.max(8,selected.length));
+  return items.map(({id,label,count,selected})=>rcOption(label,count,selected,`rcPickFacet('${kind}',this.dataset.id,${selected})`,`data-id="${escAttr(id)}"`)).join('')||'<small>Brak podpowiedzi</small>';
 }
 function rcSuggest(field,kind){
-  const query=duNorm(field.value),list=field.parentElement.nextElementSibling;
-  const rows=query?[...new Map(rcFacetRows(kind).map(row=>[row[0],row])).values()].filter(([id,label,aliases])=>!rcFilters.fields[kind]?.includes(id)&&duNorm([label,...(aliases||[])].join(' ')).includes(query)).slice(0,8):[];
-  list.innerHTML=rows.map(([id,label])=>`<button data-id="${escAttr(id)}" onclick="rcPickFacet('${kind}',this.dataset.id)">${escHtml(label)}</button>`).join('')||(query?'<small>Brak podpowiedzi</small>':'');
+  field.parentElement.nextElementSibling.innerHTML=rcFacetOptions(kind,duNorm(field.value));
 }
 function rcFacet(kind,label){
-  const selected=rcFilters.fields[kind]||[],names=new Map(rcFacetRows(kind).map(([id,name])=>[id,name]));
-  return `<details open><summary>${label}</summary><label><input type="search" aria-label="${label}" placeholder="${label}" oninput="rcSuggest(this,'${kind}')"></label><div class="rc-suggestions"></div><div class="rc-chips">${selected.map(id=>`<button data-id="${escAttr(id)}" onclick="rcPickFacet('${kind}',this.dataset.id,true)">${escHtml(names.get(id)||id)} ×</button>`).join('')}</div></details>`;
+  return `<label class="idea-skill-search">${catalogResourceIcon('search')}<input type="search" autocomplete="off" data-rc-facet-search="${kind}" aria-label="${label}" placeholder="${label}…" oninput="rcSuggest(this,'${kind}')"></label><div class="idea-skill-options">${rcFacetOptions(kind)}</div>`;
+}
+function rcCalendarMove(offset){
+  const month=rcFilterMonth||rcFilters.fields.fromDate?.slice(0,7)||rcDay().slice(0,7);
+  const date=new Date(month+'-01T12:00Z');
+  date.setUTCMonth(date.getUTCMonth()+offset);
+  rcFilterMonth=date.toISOString().slice(0,7);
+  renderResourceCatalog();
+  document.querySelector(`[data-rc-month="${offset}"]`)?.focus();
+}
+function rcPickDay(day){
+  const f=rcFilters.fields;
+  if(!f.fromDate||f.toDate){if(!f.fromDate)f.onlyAvailable=true;f.fromDate=day;f.toDate='';}
+  else [f.fromDate,f.toDate]=[f.fromDate,day].sort();
+  f.quick='custom';
+  rcFilterMonth=day.slice(0,7);
+  renderResourceCatalog();
+  document.querySelector(`[data-rc-day="${day}"]`)?.focus();
+}
+function rcFilterCalendar(){
+  const f=rcFilters.fields,month=rcFilterMonth||f.fromDate?.slice(0,7)||rcDay().slice(0,7),first=new Date(month+'-01T12:00Z');
+  const label=first.toLocaleDateString('pl-PL',{month:'long',year:'numeric',timeZone:'UTC'});
+  const offset=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  const dates=Array.from({length:days},(_,index)=>{
+    const day=month+'-'+String(index+1).padStart(2,'0'),selected=!!f.fromDate&&day>=f.fromDate&&day<=(f.toDate||f.fromDate);
+    const name=new Date(day+'T12:00Z').toLocaleDateString('pl-PL',{dateStyle:'long',timeZone:'UTC'});
+    return `<button type="button" data-rc-day="${day}" aria-pressed="${selected}" aria-label="${name}" onclick="rcPickDay(this.dataset.rcDay)">${index+1}</button>`;
+  }).join('');
+  return `<div class="rc-range-calendar" aria-label="Zakres dat"><div class="rc-month"><button type="button" data-rc-month="-1" aria-label="Poprzedni miesiąc" onclick="rcCalendarMove(-1)">‹</button><b aria-live="polite">${label}</b><button type="button" data-rc-month="1" aria-label="Następny miesiąc" onclick="rcCalendarMove(1)">›</button></div><div class="rc-month-days">${['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(day=>`<small>${day}</small>`).join('')}${'<span></span>'.repeat(offset)}${dates}</div><small aria-live="polite">${f.fromDate?(f.toDate&&f.toDate!==f.fromDate?`${fmtDate(f.fromDate)} – ${fmtDate(f.toDate)}`:fmtDate(f.fromDate)):'Wybierz dzień lub zakres dat'}</small>${f.fromDate?` <button type="button" class="rc-clear-range" onclick="rcQuickRange('none')">Wyczyść</button>`:''}</div>`;
 }
 function rcSidebar(all,wanted,parameters){
   const f=rcFilters.fields;
-  const check=(key,label)=>`<label class="rc-check"><input type="checkbox" ${f[key]?'checked':''} onchange="rcField('${key}',this.checked)">${label}</label>`;
-  const input=(key,label,type)=>`<label>${label}<input id="rc-${key==='fromDate'?'from-date':key}" type="${type}" value="${escAttr(f[key]||'')}" onchange="rcField('${key}',this.value)" ${type==='number'?'min="0"':''}></label>`;
+  const check=(key,label)=>rcOption(label,rcFacetCount(key,true),!!f[key],`rcField('${key}',${!f[key]})`);
+  const choices=(key,values)=>values.map(([id,label])=>{
+    const checked=!!f[key]?.includes(id);
+    return rcOption(label,rcFacetCount(key,id),checked,`rcPickFacet('${key}',this.dataset.id,${checked})`,`data-id="${escAttr(id)}"`);
+  }).join('');
+  const input=(key,label,type)=>`<label>${label}<input type="${type}" value="${escAttr(f[key]||'')}" onchange="rcField('${key}',this.value)" ${type==='number'?'min="0"':''}></label>`;
+  const category=[...new Set(all.map(row=>row.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));
+  const features=[...parameters].map(([id,p])=>{
+    const values=[...new Set(rcFacetBase.flatMap(row=>wanted?[rcParameterText(row.parameterValues?.[id])]:[row.parameterValues?.[id]].flat()).filter(value=>value!==undefined&&value!==''))];
+    return `<label>${escHtml(p.name)}<select data-param="${escAttr(id)}" onchange="rcParam(this.dataset.param,this.value)">${duSelectOptions([['','Dowolne'],...values.map(value=>[value,`${rcParameterText(value)} (${rcFacetCount(id,String(value),true)})`])],rcFilters.parameters[id]||'')}</select></label>`;
+  }).join('');
   const physical=!['documentation','digital'].includes(rcFilters.type);
-  return `${rcFacet(wanted?'projects':'provider',wanted?'Pomysł lub zespół':'Udostępniający')}
-  ${wanted?'':`<details open><summary>Własność</summary><select aria-label="Własność" onchange="rcField('source',this.value)">${duSelectOptions([['','Wszystkie'],['organization','Organizacja'],['community','Prywatna']],f.source||'')}</select>${check('manage','Zarządzaj własnymi zasobami')}</details>`}
-  ${rcFacet('locations','Lokalizacja')}${!wanted&&physical?check('remote','Uwzględnij dostępne zdalnie'):''}
-  ${wanted||physical?`<details open><summary>${wanted?'Termin':'Dostępność'}</summary><select aria-label="Szybki termin" onchange="rcQuickRange(this.value)">${duSelectOptions([['none','Dowolny termin'],['today','Dzisiaj'],['tomorrow','Jutro'],['weekend','Ten weekend'],['custom','Własny termin']],f.quick||'none')}</select>${input('fromDate','Od','date')}${input('toDate','Do','date')}${wanted?'':input('startTime','Od godziny','time')+input('endTime','Do godziny','time')+input('quantity','Potrzebna ilość','number')+check('onlyAvailable','Tylko dostępne w wybranym terminie')}</details>`:''}
-  ${wanted?`<details open><summary>Oferty i dopasowanie</summary>${check('noOffers','Bez ofert')}${input('minOffers','Minimalna liczba ofert','number')}${check('matches','Pasuje do moich zasobów')}</details>`:''}
-  ${parameters.size?`<details><summary>Parametry</summary>${[...parameters].map(([id,p])=>`<label>${escHtml(p.name)}<select onchange="rcParam('${escAttr(id)}',this.value)">${duSelectOptions([['','Dowolne'],...[...new Set(all.flatMap(row=>wanted?[rcParameterText(row.parameterValues?.[id])]:[row.parameterValues?.[id]].flat()).filter(value=>value!==undefined&&value!==''))].map(value=>[value,typeof value==='boolean'?value?'Tak':'Nie':value])],rcFilters.parameters[id]||'')}</select></label>`).join('')}</details>`:''}`;
+  return [
+    wanted||physical?rcSection('availability',wanted?'Termin':'Dostępność',f.fromDate?1+(wanted?0:['startTime','endTime','quantity'].filter(key=>f[key]).length):0,`<select aria-label="Szybki termin" onchange="rcQuickRange(this.value)">${duSelectOptions([['none','Dowolny termin'],['today','Dzisiaj'],['tomorrow','Jutro'],['weekend','Ten weekend'],...(f.quick==='custom'?[['custom','Własny termin']]:[])],f.quick||'none')}</select>${rcFilterCalendar()}${!wanted&&f.fromDate?input('startTime','Od godziny','time')+input('endTime','Do godziny','time')+input('quantity','Potrzebna ilość','number')+check('onlyAvailable','Tylko dostępne w wybranym terminie'):''}`):'',
+    rcSection('locations','Lokalizacja',(f.locations?.length||0)+Number(!!f.remote),rcFacet('locations','Lokalizacja')+(!wanted&&physical?check('remote','Uwzględnij dostępne zdalnie'):'')),
+    wanted?'':rcSection('sources','Własność',f.sources?.length||0,choices('sources',[['organization','Organizacja'],['community','Prywatna']])),
+    rcSection(wanted?'projects':'provider',wanted?'Pomysł lub zespół':'Udostępniający',f[wanted?'projects':'provider']?.length||0,rcFacet(wanted?'projects':'provider',wanted?'Pomysł lub zespół':'Udostępniający')),
+    rcSection('categories','Kategoria',f.categories?.length||0,choices('categories',category.map(name=>[name,name]))||'<small>Brak kategorii</small>'),
+    rcSection('features','Cechy zasobu',Object.values(rcFilters.parameters).filter(Boolean).length,features||'<small>Brak parametrów w tej kategorii</small>'),
+    wanted?rcSection('offers','Oferty i dopasowanie',['noOffers','minOffers','matches'].filter(key=>f[key]).length,check('noOffers','Bez ofert')+input('minOffers','Minimalna liczba ofert','number')+check('matches','Pasuje do moich zasobów')):''
+  ].join('');
 }
 function rcDetailsBlock(row){
   return `<section class="rc-shared-details"><div class="rc-thumb">${rcImage(row,row.term)}</div><h2>${escHtml(row.displayName)}</h2><p>${escHtml(row.location||'')}</p><p>${escHtml(row.description||'')}</p><div class="rc-chips">${rcChips(row,row.term)}</div><p>${escHtml(rcAvailabilityLabel(row))}</p><p>${escHtml(row.conditions||'')}</p></section>`;

@@ -53,3 +53,33 @@ test('needs retain project identity, remain open for pending offers and show rem
  need.offers[1].state='accepted';
  assert.equal(env.rcNeeds().length,0);
 });
+
+test('catalog facets use OR within ownership and AND between ownership and category',()=>{
+  const env=context();
+  const rows=[
+    {source:'organization',category:'Sprzęt'},
+    {source:'community',category:'Sprzęt'},
+    {source:'community',category:'Sala'}
+  ];
+  const filters={query:'',parameters:{},fields:{sources:['organization','community'],categories:['Sprzęt']}};
+  assert.deepEqual(rows.filter(row=>env.rcBrowseMatch(row,filters)),rows.slice(0,2));
+  filters.fields.sources=['community'];
+  assert.deepEqual(rows.filter(row=>env.rcBrowseMatch(row,filters)),[rows[1]]);
+  vm.runInContext('rcFacetBase=testRows;rcFilters.fields={sources:["organization"],categories:["Sprzęt"]}',Object.assign(env,{testRows:rows}));
+  assert.equal(env.rcFacetCount('sources','community'),1);
+});
+
+test('filter calendar orders endpoints and clears the range without retaining hour constraints',()=>{
+  const env=context();
+  env.renderResourceCatalog=()=>{};
+  env.document.querySelector=()=>null;
+  env.rcPickDay('2026-12-20');
+  assert.deepEqual(Array.from(env.rcRange()),['2026-12-20T00:00','2026-12-20T23:59']);
+  env.rcPickDay('2026-12-18');
+  assert.deepEqual(Array.from(env.rcRange()),['2026-12-18T00:00','2026-12-20T23:59']);
+  env.rcField('startTime','10:00');
+  env.rcQuickRange('none');
+  assert.equal(env.rcRange(),null);
+  env.rcPickDay('2026-12-22');
+  assert.equal(env.rcRange()[0],'2026-12-22T00:00');
+});

@@ -64,3 +64,18 @@
 .rc-calendar>div{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.rc-calendar span,.rc-calendar b{padding:6px}.rc-calendar span{background:var(--surf2);border-radius:6px}.rc-calendar .available{background:var(--p100);color:var(--p700)}
 @media(max-width:1240px){.rc-toolbar{grid-template-columns:minmax(0,1fr) auto auto}.rc-toolbar .rc-mode{grid-column:1/-1;width:max-content}}
 @media(max-width:700px){.rc-layout.rc-single-form{display:block}.rc-single-form .rc-preview{position:static}.rc-layout{grid-template-columns:1fr}.rc-toolbar{grid-template-columns:minmax(0,1fr) auto}.rc-toolbar input{grid-column:1/-1}.rc-need-head{grid-template-columns:62px minmax(0,1fr) auto}}
+.rc-side-title h1{font-size:clamp(20px,1.875vw,31px)}
+#resource-catalog-page .resource-sidebar-group h3{margin:0;font:inherit}
+#resource-catalog-page .idea-skill-search input{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+#resource-catalog-page .idea-skill-search input:focus-visible{outline:2px solid var(--p400);outline-offset:3px}
+#resource-catalog-page .resource-sidebar-group .shared-filter-toggle{margin-bottom:0}
+#resource-catalog-page .resource-sidebar-group .shared-filter-toggle[aria-expanded=true]{margin-bottom:9px}
+.rc-range-calendar{margin-block:8px;display:grid;gap:6px;color:var(--txt)}
+.rc-month{display:grid;grid-template-columns:26px minmax(0,1fr) 26px;align-items:center;text-align:center;gap:4px;font-size:12px}
+.rc-month-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;text-align:center}
+.rc-range-calendar button{padding:0;min-height:24px;border:0;border-radius:5px;background:transparent;color:inherit;cursor:pointer;font:inherit}
+.rc-range-calendar button:hover{background:var(--p100);color:var(--p700)}
+.rc-range-calendar button[aria-pressed=true]{background:var(--p600);color:white}
+.rc-range-calendar small{font-size:11px;color:var(--txs)}
+.rc-range-calendar .rc-clear-range{justify-self:start;color:var(--p700);text-decoration:underline}
+@media(max-width:640px){.rc-toolbar .rc-mode{max-width:100%;flex-wrap:wrap}}
