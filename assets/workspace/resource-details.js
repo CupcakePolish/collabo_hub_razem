@@ -15,7 +15,9 @@ function rdState(row=rdRow()){
 }
 function rdEditor(row){return [row.owner,row.caretaker,row.addedBy].includes(MY_NAME);}
 function rdMayApprove(row,booking){
-  return booking.approval==='team'?teamAcceptedMembers(projectTeams.find(team=>team.id===booking.approvalTeamId)||{}).includes(MY_NAME):rdEditor(row);
+  if(booking.approval==='owner')return row.owner===MY_NAME||(row.owner==='Organizacja'&&rdEditor(row));
+  if(booking.approval==='team'){const team=projectTeams.find(team=>team.id===booking.approvalTeamId);return !!team&&teamAcceptedMembers(team).includes(MY_NAME);}
+  return rdEditor(row);
 }
 function rdMayRead(row,booking){return booking.by===MY_NAME||rdMayApprove(row,booking);}
 function rdLinkedQuantity(ideaId,needId){
@@ -49,6 +51,7 @@ function rdOccurrences(row,day,buffer=0){
 function rdScheduled(row,from,to){
   if(row.paused||['unavailable','maintenance','broken','service'].includes(row.status))return false;
   const schedule=row.schedule;
+  if(schedule?.mode==='negotiable'||schedule?.exceptions?.some(period=>from<period.to&&period.from<to))return false;
   if(!schedule&&row.status==='reserved'&&!rdBookings(row).length)return false;
   if(schedule?.mode==='period')return from>=schedule.from&&to<=schedule.to;
   if(schedule?.mode==='weekly'){
@@ -108,7 +111,11 @@ function rdChange(key,value,rerender=false){
   if(key==='scope'){state.target='';state.linked='';}
   if(rerender)renderCatalogResourceDetail();else rdUpdateStatus();
 }
-function rdTab(tab){setCatalogResourceTab(tab);}
+function rdTab(tab){
+  const row=rdRow();
+  if(row)setAppHash(resourceHash(row.id)+(tab==='overview'?'':'/'+tab));
+  setCatalogResourceTab(tab);
+}
 function rdBadge(row){
   const contact=rdContact(row),messages=discoverChatMessages(contact);
   const unread=messages.filter(message=>message.by!==MY_NAME&&message.at>(chatSetting(contact,'readAt')||'')).length;
@@ -171,29 +178,6 @@ function rdPerson(name){
   if(person)return `<a href="#member/${encodeURIComponent(person.id)}">${memberAvatarContent(name)} ${escHtml(name)}</a>`;
   if(team)return `<a href="${teamHash(team.id)}">${catalogResourceIcon('box')} ${escHtml(name)}</a>`;
   return name==='Organizacja'?'<a href="#about">Organizacja</a>':escHtml(name);
-}
-function rdOverview(row,view){
-  const provider=rcProvider(row).name,caretaker=row.caretaker||row.owner;
-  const identities=[['Właściciel',row.owner],['Udostępnia',provider],['Opiekun',caretaker]].filter(([,name],index,all)=>name&&all.findIndex(([,other])=>other===name)===index);
-  const related=new Set([...(row.relatedResourceIds||[]),...(duRecord(row.termId)?.relatedIds||[])]);
-  const links=rcRows().filter(item=>item.id!==row.id&&!item.paused&&(related.has(item.id)||related.has(item.termId)));
-  const rules=[row.conditions,row.requirements,rcTerms[row.sharing],row.leadTime].filter(Boolean);
-  return `<div class="rd-overview"><div>${rdGallery(row)}${rdFacts(row)}</div><div><header class="rd-heading"><div><h1>${escHtml(view.displayName)}</h1>${row.description?`<p>${escHtml(row.description)}</p>`:''}</div>${rdBadge(row)}</header>
-  <dl class="rd-facts">${identities.map(([label,name])=>`<dt>${label}</dt><dd>${rdPerson(name)}</dd>`).join('')}${row.location||row.locationDetail?`<dt>Odbiór</dt><dd>${escHtml([...new Set([row.location,row.locationDetail].filter(Boolean))].join(' · '))}</dd>`:''}${row.condition&&row.condition!=='—'?`<dt>Stan techniczny</dt><dd>${escHtml(row.condition)}</dd>`:''}${row.review&&row.review!=='—'?`<dt>Ostatni przegląd</dt><dd>${escHtml(row.review)}</dd>`:''}</dl>
-  ${rdBookable(row)?rdStrip(row):['service','consumable'].includes(view.resourceType)?`<button class="inv-primary" onclick="openResourceReservation('${escAttr(row.id)}')">${view.resourceType==='service'?'Zapytaj o usługę':'Zgłoś zapotrzebowanie'}</button>`:''}
-  ${rules.length?`<details class="rd-disclosure"><summary>Zasady korzystania</summary>${rules.map(rule=>`<p>${escHtml(rule)}</p>`).join('')}</details>`:''}
-  ${row.sourceDocument||/^https?:\/\//i.test(row.digitalUrl||'')?`<details class="rd-disclosure" open><summary>${row.sourceDocument?'Dokumenty':'Dostęp cyfrowy'}</summary>${row.sourceDocument?`<button class="inv-secondary" onclick="rcAction('${escAttr(row.id)}')">Otwórz dokument źródłowy</button>`:`<a href="${escAttr(row.digitalUrl)}" rel="noopener noreferrer" target="_blank">Otwórz zasób cyfrowy</a>`}</details>`:''}
-  ${links.length?`<details class="rd-disclosure"><summary>Powiązane zasoby</summary>${links.map(item=>`<p><a href="${resourceHash(item.id)}">${escHtml(item.displayName)}</a></p>`).join('')}</details>`:''}</div></div>`;
-}
-function rdStrip(row){
-  const state=rdState(row),slots=rdSlots(row,state.day);
-  return `<section class="rd-panel rd-tinted"><header class="rd-heading"><h2>${IC.cal} Najbliższe terminy</h2><button class="rd-text" onclick="rdTab('availability')">Pełny kalendarz ›</button></header>
-  <div class="rd-days"><button aria-label="Poprzednie siedem dni" onclick="rdNavigate(-1,true)">‹</button>${Array.from({length:7},(_,i)=>rdDayAdd(state.strip,i)).map(day=>{
-    const hours=rdSlots(row,day),status=hours.length?'Dostępne godziny':'Brak potwierdzonego wolnego terminu';
-    return `<button aria-pressed="${state.day===day}" title="${status}" aria-label="${rdFormat(day,{weekday:'long',day:'numeric',month:'long'})} · ${status}" onclick="rdSelect('${day}')"><small>${rdFormat(day,{weekday:'short'})}</small><b>${Number(day.slice(-2))}</b><span class="${hours.length?'rd-dot':'rd-dot empty'}"></span></button>`;
-  }).join('')}<button aria-label="Następne siedem dni" onclick="rdNavigate(1,true)">›</button></div>
-  <p><b>${rdFormat(state.day,{day:'numeric',month:'long',year:'numeric'})}</b> · ${slots.length?slots.map(slot=>`<button class="rd-text" onclick="rdSelect('${state.day}','${slot.from}','${slot.to}');rdTab('availability')">${slot.from}–${slot.to}${Number(row.capacity)>1?' · '+slot.capacity+' '+escHtml(row.unit||'szt.'):''}</button>`).join(''):'Brak potwierdzonego wolnego terminu'}</p>
-  <div class="rd-actions"><button class="inv-primary" onclick="rdTab('availability')">Wybierz godziny</button><button class="inv-secondary" onclick="rdChange('scope','idea');rdTab('availability')">Powiąż z pomysłem</button></div></section>`;
 }
 function rdMonth(row,state){
   const start=state.day.slice(0,7)+'-01',date=new Date(start+'T12:00Z');
@@ -327,7 +311,8 @@ function rdPersist(row,snapshot){
   Object.assign(row,snapshot);return false;
 }
 function rdSubmit(){
-  const row=rdRow(),state=rdState(row),{from,to,quantity,scope,target,linked,repeatUntil}=state;
+  const row=rdRow();if(!row)return;
+  const state=rdState(row),{from,to,quantity,scope,target,linked,repeatUntil}=state;
   if(!rdBookable(row)||!rcVisible(row)||row.paused)return;
   if(!rcEnabledTerms().some(([key])=>key===(row.sharing||'free')))return toast('Warunki tej oferty są wyłączone.','warn');
   if(Date.parse(from)<Date.now()||!Number.isInteger(quantity)||quantity<1||row.limit&&quantity>row.limit||rdCapacity(row,from,to,state.edit)<quantity)return toast('Sprawdź termin i dostępną ilość.','warn');
@@ -408,30 +393,12 @@ function rdOptions(){
   const row=rdRow();if(!row||!rdEditor(row))return;
   appModal(`<h3>Opcje zasobu</h3><div class="rd-actions">${rdBookable(row)?'<button class="inv-secondary" onclick="closeAppModal();rdSettings()">Ustawienia rezerwacji</button>':''}<button class="inv-secondary" onclick="rcToggleSharing('${escAttr(row.id)}');renderCatalogResourceDetail()">${row.paused?'Wznów':'Wstrzymaj'} udostępnianie</button>${row.termId?`<button class="inv-secondary" onclick="closeAppModal();duEditCatalogParameters('${escAttr(row.id)}')">Edytuj parametry</button>`:''}</div>`);
 }
-function rdAvailability(row,view){
+function rdAvailability(row){
   const state=rdState(row),end=rdDayAdd(state.week,6);
-  return `<header class="rd-heading rd-compact"><div class="rd-thumb">${rcImage(row,view.term)}</div><h1>${escHtml(view.displayName)}</h1><p>${escHtml(row.location||'')}</p>${rdBadge(row)}</header>
-  <div class="rd-calendar-layout"><section class="rd-panel rd-calendar-panel"><header class="rd-calendar-toolbar"><button onclick="rdNavigate(0)">Dzisiaj</button><button aria-label="Poprzedni okres" onclick="rdNavigate(-1)">‹</button><button aria-label="Następny okres" onclick="rdNavigate(1)">›</button><h2>${state.mode==='month'?rdFormat(state.day,{month:'long',year:'numeric'}):rdFormat(state.week)+' – '+rdFormat(end,{day:'numeric',month:'long',year:'numeric'})}</h2><div class="rc-mode"><button aria-pressed="${state.mode==='week'}" onclick="rdChange('mode','week',true)">Tydzień</button><button aria-pressed="${state.mode==='month'}" onclick="rdChange('mode','month',true)">Miesiąc</button></div></header>
+  return `<section class="rd-panel rd-calendar-panel"><header class="rd-calendar-toolbar"><button onclick="rdNavigate(0)">Dzisiaj</button><button aria-label="Poprzedni okres" onclick="rdNavigate(-1)">‹</button><button aria-label="Następny okres" onclick="rdNavigate(1)">›</button><h2>${state.mode==='month'?rdFormat(state.day,{month:'long',year:'numeric'}):rdFormat(state.week)+' – '+rdFormat(end,{day:'numeric',month:'long',year:'numeric'})}</h2><div class="rc-mode"><button aria-pressed="${state.mode==='week'}" onclick="rdChange('mode','week',true)">Tydzień</button><button aria-pressed="${state.mode==='month'}" onclick="rdChange('mode','month',true)">Miesiąc</button></div></header>
   ${state.mode==='month'?rdMonth(row,state):rdWeekGrid(row,state)}
-  <ul class="rd-legend">${[['free','Wolne'],['confirmed','Potwierdzone'],['pending','Oczekujące'],['unavailable','Poza dostępnością'],['maintenance','Awaria lub serwis'],['selected','Twój wybór']].map(([key,label])=>`<li class="${key}">${label}</li>`).join('')}</ul></section>${rdPanel(row)}</div>`;
+  <ul class="rd-legend">${[['free','Wolne'],['confirmed','Potwierdzone'],['pending','Oczekujące'],['unavailable','Poza dostępnością'],['maintenance','Awaria lub serwis'],['selected','Twój wybór']].map(([key,label])=>`<li class="${key}">${label}</li>`).join('')}</ul></section>`;
 }
-const rdPreviousDetail=renderCatalogResourceDetail;
-renderCatalogResourceDetail=function(){
-  const row=rdRow(),host=document.getElementById('resource-page');
-  if(!row||!host)return;
-  if(!rcVisible(row)||row.paused&&!rcOwn(row)||row.sourceDocument&&!rcDocument(row))return go('resources');
-  const view=rcRows().find(item=>item.id===row.id);if(!view)return rdPreviousDetail();
-  const tabs=[['overview','Przegląd','box'],...(rdBookable(row)?[['availability','Dostępność','calendar']]:[]),['opinions','Opinie','opinion'],['history','Historia','clock']];
-  if(!tabs.some(([key])=>key===catalogResourceDetailTab))catalogResourceDetailTab='overview';
-  const reviews=catalogReviewsFor(row),rating=reviews.length?(reviews.reduce((sum,review)=>sum+Number(review.rating||0),0)/reviews.length).toLocaleString('pl-PL',{minimumFractionDigits:1,maximumFractionDigits:1}):'';
-  const body=catalogResourceDetailTab==='overview'?rdOverview(row,view):catalogResourceDetailTab==='availability'?rdAvailability(row,view):catalogResourceDetailTab==='opinions'?catalogResourceOpinionsViewV2(row):rdHistory(row);
-  host.innerHTML=`<div class="rd-resource"><header class="rd-nav"><a href="#resources" onclick="event.preventDefault();rcRestore=true;go('resources')">‹ Katalog zasobów</a><nav aria-label="Sekcje zasobu">${tabs.map(([key,label,icon])=>`<button aria-current="${catalogResourceDetailTab===key?'page':'false'}" onclick="rdTab('${key}')">${icon==='calendar'?IC.cal:catalogResourceIcon(icon)}${label}${key==='opinions'&&rating?` <strong>${rating} ★</strong>`:''}</button>`).join('')}</nav><div>${rdEditor(row)?`<button class="inv-secondary" onclick="editCatalogResource('${escAttr(row.id)}')">Edytuj</button><button class="inv-secondary" aria-label="Opcje zasobu" onclick="rdOptions()">⋮</button>`:''}</div></header><main class="rd-body">${body}</main></div>`;
-  rdUpdateStatus();rdCheckWatches(row);
-  const week=host.querySelector('.rd-week-scroll');
-  const state=rdState(row);
-  if(week)week.scrollTop=state.weekScroll??(8*36);
-  week?.addEventListener('scroll',()=>{state.weekScroll=week.scrollTop;},{passive:true});
-};
 const rdNeedStatusBefore=resourceWorkspaceNeedStatus;
 resourceWorkspaceNeedStatus=function(idea,need){
   const status=rdNeedStatusBefore(idea,need);
@@ -446,7 +413,7 @@ duSaveCatalogParameters=function(id){
   rdParametersBefore(id);
   if(row&&before!==JSON.stringify(row.parameterValues||{})){rdLog(row,'parameters','Zmieniono parametry zasobu');queuePersistence();}
 };
-if(document.getElementById('s-resource')?.classList.contains('on'))renderCatalogResourceDetail();
+
 
 const rdSaveDetailsBefore=saveCatalogResourceEdit;
 saveCatalogResourceEdit=function(id){

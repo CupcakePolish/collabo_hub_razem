@@ -18392,7 +18392,7 @@ function saveCatalogResource(){
   toast('Zasób dodany do katalogu.','ok');
 }
 function resourceHash(id){return `#resources/${encodeURIComponent(id)}`;}
-function openCatalogResource(id,opts={}){const resource=catalogResources.find(row=>row.id===id);if(!resource)return go('resources');catalogResourceDetailId=id;catalogResourceDetailTab='overview';catalogReviewFilter='resource';catalogReviewSort='newest';if(!opts.fromRoute)setAppHash(resourceHash(id),false);go('resource',null,null,{fromRoute:true});renderCatalogResourceDetail();}
+function openCatalogResource(id,opts={}){const resource=catalogResources.find(row=>row.id===id);if(!resource)return go('resources');catalogResourceDetailId=id;catalogResourceDetailTab=opts.tab||'overview';catalogReviewFilter='resource';catalogReviewSort='newest';if(!opts.fromRoute)setAppHash(resourceHash(id),false);go('resource',null,null,{fromRoute:true});renderCatalogResourceDetail();}
 function setCatalogResourceTab(tab){catalogResourceDetailTab=tab;renderCatalogResourceDetail();window.scrollTo(0,0);}
 function selectResourceGalleryImage(position,button){const image=document.getElementById('resource-gallery-image');if(image)image.style.objectPosition=position;button?.parentElement?.querySelectorAll('button').forEach(item=>item.classList.toggle('on',item===button));}
 function catalogResourceGallery(resource){if(!resource.photo)return `<div class="resource-gallery-placeholder ${resource.typeKey}">${catalogResourceIcon(resource.typeKey)}<b>${escHtml(resource.type)}</b></div>`;return `<div class="resource-gallery"><img id="resource-gallery-image" src="${escAttr(resource.photo)}" alt="${escAttr(resource.name+' '+resource.brand)}"><div class="resource-gallery-thumbs"><button class="on" type="button" onclick="selectResourceGalleryImage('50% 50%',this)"><img src="${escAttr(resource.photo)}" alt="Widok ogólny"></button><button type="button" onclick="selectResourceGalleryImage('30% 52%',this)"><img src="${escAttr(resource.photo)}" alt="Widok z boku"></button><button type="button" onclick="selectResourceGalleryImage('66% 48%',this)"><img src="${escAttr(resource.photo)}" alt="Detal zasobu"></button></div></div>`;}
@@ -18520,8 +18520,9 @@ function parseAppRoute(hash=location.hash){
   if(screen)return {kind:'screen',screen};
   const parts=raw.split('/'),head=parts[0];
   if(head==='dictionary'&&parts[1])return {kind:'dictionary',dictionaryId:safeRoutePart(parts[1])};
+  if(head==='resources'&&parts[1]==='new'&&parts[2])return {kind:'resource-draft',draftId:safeRoutePart(parts[2]),tab:safeRoutePart(parts[3])};
   if(head==='resources'&&parts[1]==='need'&&parts[2]&&parts[3])return {kind:'catalog-need',ideaId:Number(parts[2]),needId:safeRoutePart(parts[3])};
-  if(head==='resources'&&parts[1])return {kind:'resource',resourceId:safeRoutePart(parts[1])};
+  if(head==='resources'&&parts[1])return {kind:'resource',resourceId:safeRoutePart(parts[1]),tab:safeRoutePart(parts[2])};
   if(head==='member'&&parts[1])return {kind:'member',memberId:Number(parts[1])};
   if(head==='team'&&parts[1]){
     const teamId=safeRoutePart(parts[1]),tab={overview:'board',ideas:'ideas',members:'members',meetings:'meetings',votes:'votes',log:'register'}[parts[2]];
@@ -18567,7 +18568,8 @@ function routeFromLocation(){
   if(route.kind==='screen')return go(route.screen,null,null,{fromRoute:true});
   if(route.kind==='dictionary'){if(!(typeof duRecord==='function'?duRecord(route.dictionaryId):dictionaryEntries().some(item=>item.id===route.dictionaryId)))return routeFallback();platformTab='dictionary';go('platform',null,null,{fromRoute:true});return openDictionaryEntry(route.dictionaryId,{fromRoute:true});}
   if(route.kind==='catalog-need'&&typeof rcOpenNeed==='function')return rcOpenNeed(route.ideaId,route.needId);
-  if(route.kind==='resource')return catalogResources.some(resource=>resource.id===route.resourceId)?openCatalogResource(route.resourceId,{fromRoute:true}):routeFallback();
+  if(route.kind==='resource-draft')return go('resource-new',null,null,{fromRoute:true});
+  if(route.kind==='resource')return catalogResources.some(resource=>resource.id===route.resourceId)?openCatalogResource(route.resourceId,{fromRoute:true,tab:route.tab}):routeFallback();
   if(route.kind==='member')return members.some(m=>m.id===route.memberId)?openMember(route.memberId,{fromRoute:true}):routeFallback();
   if(route.kind==='team'){if(!ensureIdeaTeams({}).some(t=>t.id===route.teamId))return routeFallback();if(teamVoteUI.teamId!==route.teamId)resetTeamVoteUI(route.teamId);teamProfileTabTeamId=route.teamId;teamProfileTab=route.tab||'board';if(route.voteId)teamVoteUI.selectedId=route.voteId;openTeam(route.teamId,{fromRoute:true});if(route.ideaId){const idea=teamProjects(projectTeams.find(t=>t.id===route.teamId)).find(i=>i.id===route.ideaId);if(!idea)return routeFallback();idea.viewTab=route.ideaTab||'przeglad';idea.invitationPage=!!route.invitationPage;idea.openDoc=route.docId&&(idea.docs||[]).some(doc=>doc.did===route.docId)?route.docId:null;return openIdea(idea.id,false,{fromRoute:true});}return;}
   const idea=ideas.find(i=>i.id===route.ideaId);
@@ -25655,30 +25657,30 @@ document.addEventListener('click',event=>{
   display:grid;grid-template-columns:clamp(204px,17vw,260px) minmax(0,1fr);
   grid-template-rows:auto 1fr;align-items:start;min-height:calc(100dvh - var(--global-nav-height))
 }
-#s-idea .idea-section-nav{
+:is(#s-idea,.rd-resource) .idea-section-nav{
   grid-column:1;grid-row:1/-1;position:sticky;top:var(--global-nav-height);
   display:flex;flex-direction:column;gap:3px;box-sizing:border-box;
   height:calc(100dvh - var(--global-nav-height));overflow-y:auto;scrollbar-width:thin;
   scrollbar-color:transparent transparent;padding:24px 14px;
   background:var(--surf);border-right:1px solid var(--bdr)
 }
-#s-idea .idea-section-nav:hover{scrollbar-color:var(--p300) transparent}
+:is(#s-idea,.rd-resource) .idea-section-nav:hover{scrollbar-color:var(--p300) transparent}
 #s-idea:has(.doc-fullscreen)>.idea-section-nav{display:none}
 #s-idea>.ph,#s-idea>#idea-body{grid-column:2;min-width:0}
 #s-idea>.ph{grid-row:1;border-bottom:0!important}
 #s-idea>#idea-body{grid-row:2}
-#s-idea .idea-section-link{
+:is(#s-idea,.rd-resource) .idea-section-link{
   display:flex;align-items:center;gap:14px;position:relative;flex:none;
   min-height:43px;width:100%;padding:9px 12px;border:0;border-radius:11px;
   background:transparent;color:var(--txm);text-align:left;cursor:pointer;
   font:650 14px/1.3 'DM Sans',sans-serif
 }
-#s-idea .idea-section-link>span{display:grid;place-items:center;flex:0 0 22px}
-#s-idea .idea-section-link svg{width:21px;height:21px}
-#s-idea .idea-section-link:hover{background:var(--p050);color:var(--p700)}
-#s-idea .idea-section-link.on{background:var(--p100);color:var(--p800);font-weight:750}
-#s-idea .idea-section-link.on::before{content:'';position:absolute;inset:5px auto 5px 0;width:3px;border-radius:4px;background:var(--p700)}
-#s-idea .idea-section-link:focus-visible{outline:2px solid var(--p500);outline-offset:-2px}
+:is(#s-idea,.rd-resource) .idea-section-link>span{display:grid;place-items:center;flex:0 0 22px}
+:is(#s-idea,.rd-resource) .idea-section-link svg{width:21px;height:21px}
+:is(#s-idea,.rd-resource) .idea-section-link:hover{background:var(--p050);color:var(--p700)}
+:is(#s-idea,.rd-resource) .idea-section-link.on{background:var(--p100);color:var(--p800);font-weight:750}
+:is(#s-idea,.rd-resource) .idea-section-link.on::before{content:'';position:absolute;inset:5px auto 5px 0;width:3px;border-radius:4px;background:var(--p700)}
+:is(#s-idea,.rd-resource) .idea-section-link:focus-visible{outline:2px solid var(--p500);outline-offset:-2px}
 #s-idea.on.discussion-workspace-active:not(:has(.idw,.doc-fullscreen)){grid-template-rows:1fr}
 #s-idea.discussion-workspace-active>#idea-body{grid-row:1}
 @media(max-width:900px){
@@ -26232,6 +26234,8 @@ mountResourceSharedChat=function(force=false){
 <script src="assets/workspace/resource-catalog.js?v=8a7b7c6c6b46"></script>
 <link rel="stylesheet" href="assets/workspace/resource-details.css">
 <script src="assets/workspace/resource-details.js"></script>
+<link rel="stylesheet" href="assets/workspace/resource-editor.css">
+<script src="assets/workspace/resource-editor.js"></script>
 <script id="app-ready-script">
 (()=>{
   const refreshVisibleView=()=>{
