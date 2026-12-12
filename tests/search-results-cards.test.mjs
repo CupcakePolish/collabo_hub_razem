@@ -33,6 +33,6 @@ test('sidebar combines alternatives within a facet and excludes its own selectio
 });
 test('sidebar collapse state survives repeated rendering',()=>{
  const context={globalSearchCollapsedGroups:new Set()};vm.createContext(context);vm.runInContext(source('rememberGlobalSearchGroup')+'\n'+source('globalSearchFacetGroup'),context);
- context.rememberGlobalSearchGroup({isConnected:true,dataset:{searchGroup:'location'},open:false});assert.ok(!context.globalSearchFacetGroup('location','Lokalizacja','Treść').includes(' open '));
- context.rememberGlobalSearchGroup({isConnected:true,dataset:{searchGroup:'location'},open:true});assert.ok(context.globalSearchFacetGroup('location','Lokalizacja','Treść').includes(' open '));
+ context.rememberGlobalSearchGroup({isConnected:true,dataset:{searchGroup:'location'},open:false});assert.ok(!context.globalSearchFacetGroup('location','Lokalizacja','Treść').match(/\sopen(?=[\s>])/));
+ context.rememberGlobalSearchGroup({isConnected:true,dataset:{searchGroup:'location'},open:true});assert.ok(context.globalSearchFacetGroup('location','Lokalizacja','Treść').match(/\sopen(?=[\s>])/));
 });

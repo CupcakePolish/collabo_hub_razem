@@ -5581,7 +5581,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
     <aside class="search-results-sidebar" aria-label="Filtry wyników wyszukiwania">
       <div class="search-results-sidebar-head"><h2>Filtry</h2><svg class="search-filter-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9Z"/></svg><button class="search-filter-close" type="button" aria-label="Zamknij filtry" onclick="toggleGlobalSearchSidebar(false)">×</button></div>
       <label class="search-within-results"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="search-within-results-input" type="search" autocomplete="off" placeholder="Szukaj w wynikach…" aria-label="Szukaj w bieżących wynikach" oninput="setGlobalSearchWithinQuery(this.value)"></label>
-      <details class="search-facet-group" data-search-group="type" open ontoggle="rememberGlobalSearchGroup(this)"><summary>Typ treści</summary><div class="search-results-filter-list" id="global-search-page-filters"></div></details><div id="search-resource-facets"></div><button type="button" class="search-clear-filters" id="search-clear-filters" onclick="resetGlobalSearchFilters()" hidden>↻ Wyczyść filtry</button>
+      <details class="search-facet-group" data-search-group="type" open><summary>Typ treści</summary><div class="search-results-filter-list" id="global-search-page-filters"></div></details><div id="search-resource-facets"></div><button type="button" class="search-clear-filters" id="search-clear-filters" onclick="resetGlobalSearchFilters()" hidden>↻ Wyczyść filtry</button>
     </aside>
     <main class="search-results-main">
       <header class="search-results-main-head">
@@ -17650,7 +17650,15 @@ function globalSearchPageResultCard(item,query,featured=false){
 }
 function globalSearchDictionaryTags(entity){return [...new Set([...(Array.isArray(entity?.tags)?entity.tags:[]),...(Array.isArray(entity?.relatedTerms)?entity.relatedTerms:[])].filter(value=>typeof value==='string'))].slice(0,4);}
 function toggleGlobalSearchType(kind){if(kind==='all')globalSearchTypeSelection.clear();else if(globalSearchTypeSelection.has(kind))globalSearchTypeSelection.delete(kind);else globalSearchTypeSelection.add(kind);globalSearchPageFilter='all';renderGlobalSearchPage(globalSearchPageQuery);document.querySelector('[data-search-filter="'+kind+'"]')?.focus({preventScroll:true});}
-function rememberGlobalSearchGroup(group){if(!group.isConnected)return;const key=group.dataset.searchGroup;if(key)group.open?globalSearchCollapsedGroups.delete(key):globalSearchCollapsedGroups.add(key);}
+function rememberGlobalSearchGroup(group){
+  const key=group.dataset.searchGroup;
+  if(!key||!group.isConnected)return;
+  if(group.open)globalSearchCollapsedGroups.delete(key);
+  else globalSearchCollapsedGroups.add(key);
+}
+document.addEventListener('toggle',event=>{
+  if(event.target.matches?.('#s-search details[data-search-group]'))rememberGlobalSearchGroup(event.target);
+},true);
 function toggleGlobalSearchSidebar(force){const layout=document.querySelector('#s-search .search-results-layout');if(!layout)return;const open=typeof force==='boolean'?force:!layout.classList.contains('filters-open');layout.classList.toggle('filters-open',open);layout.onkeydown=event=>{if(event.key==='Escape'&&layout.classList.contains('filters-open')){event.preventDefault();event.stopPropagation();toggleGlobalSearchSidebar(false);}};document.querySelector('.search-mobile-filters')?.setAttribute('aria-expanded',String(open));if(open)document.querySelector('#s-search .search-filter-close')?.focus();else document.querySelector('#s-search .search-mobile-filters')?.focus();}
 function setGlobalSearchFacet(key,value){
  const selection=key==='availability'?globalSearchAvailability:key==='location'?globalSearchLocation:null;if(!selection)return;
@@ -17663,7 +17671,7 @@ function globalSearchFacetMatch(item,exclude=''){
  const resource=item.kind==='resource'&&item.scope==='catalog'?globalSearchEntity(item):null;
  return !!resource&&(!needStatus||globalSearchAvailability.has(resource.status))&&(!needLocation||globalSearchLocation.has(resource.location));
 }
-function globalSearchFacetGroup(key,title,content){return `<details class="search-facet-group" data-search-group="${key}" ${globalSearchCollapsedGroups.has(key)?'':'open'} ontoggle="rememberGlobalSearchGroup(this)"><summary>${title}</summary>${content}</details>`;}
+function globalSearchFacetGroup(key,title,content){return `<details class="search-facet-group" data-search-group="${key}" ${globalSearchCollapsedGroups.has(key)?'':'open'}><summary>${title}</summary>${content}</details>`;}
 function renderGlobalSearchFacets(items){
  const host=document.getElementById('search-resource-facets');if(!host)return;
  const resources=items.filter(item=>item.kind==='resource'&&item.scope==='catalog').map(globalSearchEntity).filter(Boolean);
@@ -19240,7 +19248,7 @@ function dictionaryFilteredEntries(){
   let items=dictionaryEntries().filter(item=>{
     if(dictionaryCategory!=='all'&&item.category!==dictionaryCategory)return false;
     if(dictionaryStatus!=='all'&&item.status!==dictionaryStatus)return false;
-    if(dictionaryProposalTypes.size&&!dictionaryProposalTypes.has(item.proposalType||''))return false;
+    if(dictionaryProposalTypes.size&&!(item.proposalTypes||[item.proposalType]).some(type=>dictionaryProposalTypes.has(type)))return false;
     return !query||[item.name,item.definition,dictionaryLabel(item.category),item.by].join(' ').toLocaleLowerCase('pl-PL').includes(query);
   });
   const totals=dictionarySort==='points'?new Map(items.filter(item=>item.category==='competency').map(item=>[item.id,dictionaryCompetencyData(item).total])):null;
@@ -19262,7 +19270,7 @@ function renderDictionarySidebar(all){
     <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Status <span>⌃</span></button><div class="dictionary-filter-options">
       ${dictionaryChoice('Aktywne','active',dictionaryStatus,'status',scount('active'))}${dictionaryChoice('W głosowaniu','voting',dictionaryStatus,'status',scount('voting'))}${dictionaryChoice('Archiwalne','archived',dictionaryStatus,'status',scount('archived'))}</div></section>
     <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Typ propozycji <span>⌃</span></button><div class="dictionary-filter-options">
-      ${dictionaryChoice('Nowe pojęcie','new',null,'proposal',all.filter(x=>x.proposalType==='new').length)}${dictionaryChoice('Zmiana nazwy','rename',null,'proposal',all.filter(x=>x.proposalType==='rename').length)}${dictionaryChoice('Zmiana definicji','definition',null,'proposal',all.filter(x=>x.proposalType==='definition').length)}${dictionaryChoice('Połączenie duplikatów','merge',null,'proposal',all.filter(x=>x.proposalType==='merge').length)}</div></section>
+      ${dictionaryChoice('Nowe pojęcie','new',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('new')).length)}${dictionaryChoice('Zmiana nazwy','rename',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('rename')).length)}${dictionaryChoice('Zmiana definicji','definition',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('definition')).length)}${dictionaryChoice('Połączenie duplikatów','merge',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('merge')).length)}</div></section>
     `;
 }
 function dictionaryStatusMarkup(item){
@@ -19298,12 +19306,12 @@ function renderPlatform(){
   document.getElementById('s-platform').classList.remove('competency-open');
   const controls=document.getElementById('dictionary-inline-controls');
   if(controls)controls.innerHTML=`<div class="dictionary-sort-wrap"><button class="dictionary-sort-button" onclick="toggleDictionarySort(event)">Sortuj: ${dictionarySort==='points'?'Najwięcej punktów':dictionarySort==='az'?'A–Z':'Z–A'} ⌄</button><div id="dictionary-sort-menu" class="dictionary-sort-menu"><button onclick="setDictionarySort('points')">${dictionarySort==='points'?'✓ ':''}Najwięcej punktów</button><button onclick="setDictionarySort('az')">${dictionarySort==='az'?'✓ ':''}A–Z</button><button onclick="setDictionarySort('za')">${dictionarySort==='za'?'✓ ':''}Z–A</button></div></div>${resourceCatalogViewSwitch(dictionaryCatalogView,'setDictionaryCatalogView')}`;
-  const all=dictionaryEntries(),filtered=dictionaryFilteredEntries();
+  const all=typeof duListing==='function'?duListing():dictionaryEntries(),filtered=dictionaryFilteredEntries(all);
   renderDictionarySidebar(all);
   const pages=Math.max(1,Math.ceil(filtered.length/dictionaryPageSize));dictionaryPage=Math.min(dictionaryPage,pages);
   const rows=filtered.slice((dictionaryPage-1)*dictionaryPageSize,dictionaryPage*dictionaryPageSize);
   const pageButtons=Array.from({length:pages},(_,i)=>i+1).slice(0,9).map(p=>`<button class="dictionary-page${p===dictionaryPage?' active':''}" onclick="setDictionaryPage(${p})">${p}</button>`).join('');
-  body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${filtered.length===1?'pojęcie':'pojęć'}</strong></div>
+  body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong></div>
     <div class="dictionary-table">
     <div class="dictionary-rows ${dictionaryCatalogView==='grid'?'grid-view':''}">${rows.length?rows.map(dictionaryRow).join(''):'<div class="dictionary-empty"><strong>Brak pojęć pasujących do filtrów</strong><span>Zmień filtry albo wyszukiwaną frazę.</span></div>'}</div></div>
     ${pages>1?`<div class="dictionary-pagination"><button onclick="setDictionaryPage(${Math.max(1,dictionaryPage-1)})">‹</button>${pageButtons}<button onclick="setDictionaryPage(${Math.min(pages,dictionaryPage+1)})">›</button><span>${dictionaryPageSize} na stronę</span></div>`:''}`;
@@ -19343,8 +19351,10 @@ function dictionaryCompetencyData(item){
   if((person.skills||[]).some(matches))ranking.push({person,points});
  }
  const skillNames=rows=>(Array.isArray(rows)?rows:[]).map(value=>typeof value==='string'?value:value?.skill||value?.name);
- const tasks=ideas.flatMap(idea=>(idea.tasks||[]).filter(task=>skillNames(task.skills||task.competencies).some(matches)));
- const projects=ideas.filter(idea=>[...skillNames(idea.needs),...skillNames(idea.skills),...(idea.roleRequirements||[]).flatMap(role=>skillNames(role.skills)),...(idea.memberContributions||[]).filter(c=>c.active!==false).map(c=>c.skill),...(idea.tasks||[]).flatMap(task=>skillNames(task.skills||task.competencies))].some(matches));
+ const published=ideas.filter(idea=>!isPrivateIdeaDraft(idea));
+ const taskMatches=task=>[task.skill,task.umiejetnosc,...skillNames(task.skills||task.competencies),...(task.fazy||[]).map(phase=>phase.kompetencja)].some(matches);
+ const tasks=published.flatMap(idea=>(idea.tasks||[]).filter(taskMatches));
+ const projects=published.filter(idea=>(idea.tasks||[]).some(taskMatches)||[...skillNames(idea.needs),...skillNames(idea.skills),...skillNames(idea.skillsNeeded),...(idea.roleRequirements||[]).flatMap(role=>[role.role,...skillNames(role.skills)]),...(idea.memberContributions||[]).filter(c=>c.active!==false).map(c=>c.skill)].some(matches));
  ranking.sort((a,b)=>b.points-a.points||a.person.name.localeCompare(b.person.name,'pl'));
  const related=dictionaryEntries().filter(x=>x.category==='competency'&&x.id!==item.id&&ranking.some(({person})=>(person.skills||[]).some(v=>parseLeveledValue(v).name===x.name)));
  const result={ranking,portfolio,projects,tasks,related,total:ranking.reduce((sum,r)=>sum+r.points,0)};dictionaryUsageCache?.set(item.id,result);return result;
@@ -26248,7 +26258,7 @@ function normalizeSharedFilterSidebars(){
   const titleRoot=button.parentElement===section?button:button.parentElement;
   const content=document.createElement('div');content.className='shared-filter-content';
   [...section.children].filter(child=>child!==titleRoot).forEach(child=>content.append(child));section.append(content);
-  const collapsed=sharedFilterClosed.has(key)?sharedFilterClosed.get(key):true;
+  const collapsed=sharedFilterClosed.has(key)?sharedFilterClosed.get(key):!section.matches('.dictionary-filter-section');
   section.classList.remove('collapsed');section.classList.add('shared-filter-section');button.setAttribute('aria-expanded',String(!collapsed));content.classList.toggle('shared-filter-closed',collapsed);content.inert=collapsed;
   button.onclick=()=>{const closed=button.getAttribute('aria-expanded')==='true';sharedFilterClosed.set(key,closed);button.setAttribute('aria-expanded',String(!closed));content.classList.toggle('shared-filter-closed',closed);content.inert=closed;
    const teamKey=handler.match(/toggleTeamFilterSection\('([^']+)'/);if(teamKey)teamFilterSections[teamKey[1]]=!closed;

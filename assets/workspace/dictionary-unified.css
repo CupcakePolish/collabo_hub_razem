@@ -2,3 +2,13 @@
 @media(max-width:650px){.du-hero>i{flex-basis:100px;width:100px;height:100px}.du-hero>i>svg{width:75px;height:75px}.du-editor-grid{grid-template-columns:1fr}.du-history>button{align-items:flex-start}.du-entry-open .competency-editor-right{grid-column:1;grid-row:auto}}
 .du-inline-icon{display:inline-flex;width:18px;height:18px;vertical-align:middle;margin-right:5px;overflow:hidden;border-radius:4px}.du-inline-icon>*{display:block;width:18px!important;height:18px!important}.du-inline-icon svg{width:18px;height:18px}.du-entry-open .competency-hero .competency-no-icon{display:block;width:100%;height:100%}.dictionary-row-icon>.competency-formatted-icon{display:block;width:100%;height:100%;aspect-ratio:1}.dictionary-name .dictionary-row-icon{--art-primary:#7640b6;--art-secondary:#eebd5c;aspect-ratio:1}
 .du-hero>i>.dictionary-row-icon{width:100%;height:100%;background:transparent}.du-hero>i>.dictionary-row-icon>svg{width:70%;height:70%}
+.du-link-chips,.du-related-picker #du-related-matches{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.du-link-chips button,.du-related-picker #du-related-matches button{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);color:var(--txt);cursor:pointer}
+.du-link-chips button:hover,.du-related-picker #du-related-matches button:hover{background:var(--p100)}
+.du-related-picker button :is(svg,img,.dictionary-row-icon,.competency-formatted-icon){width:20px;height:20px;object-fit:cover}
+.du-related-picker button svg{--art-primary:#7640b6;--art-secondary:#eebd5c}
+.du-drag{cursor:grab;padding:3px 8px;color:var(--p700)}
+.du-ordered-options ol{margin:8px 0;padding-left:22px}
+.du-ordered-options li{margin-bottom:5px}
+.du-ordered-options li input{width:calc(100% - 105px)!important;margin-right:5px}
+.du-ordered-options li button{margin-left:3px;min-width:28px}

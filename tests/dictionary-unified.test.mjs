@@ -103,3 +103,25 @@ test('parameter aliases transfer values across multiple resource merges without 
  const {ctx}=context(),catalog={rows:[{id:'r',category:'resource',name:'Zasób',parameterAliases:{old:'middle',middle:'new'}}],aliases:new Map()},need={termId:'r',resourceType:'item',parameterRequirements:{old:{min:0,max:10}}};
  ctx.duSyncReferences([need],catalog);assert.equal(need.parameterRequirements.new.min,0);assert.equal(need.parameterRequirements.old.max,10);
 });
+test('category, status and proposal facets combine while approved records stay canonical',()=>{
+ const {ctx}=fullContext();
+ const rows=[{id:'p',category:'resource',status:'active',name:'Projektor'},{id:'r',category:'resource',status:'archived',name:'Rzutnik'},{id:'c',category:'city',status:'active',name:'Miasto'}];
+ const votes=[{status:'active',kind:'competency-edit',before:[rows[0]],after:{name:'Projektor LED'}},{status:'active',kind:'dictionary-new',after:{id:'s',name:'Statyw',category:'resource'}}];
+ Object.assign(ctx,{dictionaryCategory:'resource',dictionaryStatus:'voting',dictionaryProposalTypes:new Set(['rename']),dictionarySearch:'',dictionarySort:'az'});
+ const listing=ctx.duListing(rows,votes);
+ assert.equal(rows[0].status,'active');
+ assert.deepEqual(Array.from(ctx.dictionaryFilteredEntries(listing),row=>row.id),['p']);
+ ctx.dictionaryProposalTypes=new Set(['new']);
+ assert.deepEqual(Array.from(ctx.dictionaryFilteredEntries(listing),row=>row.id),['s']);
+ ctx.dictionaryProposalTypes.clear();ctx.dictionaryStatus='archived';
+ assert.deepEqual(Array.from(ctx.dictionaryFilteredEntries(listing),row=>row.id),['r']);
+});
+test('catalog venue labels resolve typed dictionary locations and preserve ordered values',()=>{
+ const {ctx}=fullContext();
+ const rows=[{id:'wro',name:'Wrocław',category:'city'},{id:'dol',name:'Dolnośląskie',category:'region'}];
+ assert.equal(ctx.duLocationRecord('Wrocław — biuro',rows).id,'wro');
+ assert.equal(ctx.duLocationRecord('Dolnośląskie, magazyn',rows).id,'dol');
+ assert.equal(ctx.duLocationRecord('Nowy Wrocław',rows),undefined);
+ assert.equal(ctx.duUnit('m2'),'m²');
+ const values=['A','B','C'];ctx.duMoveItem(values,2,0);assert.deepEqual(values,['C','A','B']);
+});
