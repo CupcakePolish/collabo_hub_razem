@@ -12095,11 +12095,12 @@ function pickDate(inputId,iso){
 // ===== TASK PHASES V2 =====
 function migrateTaskModel(t){
   t.tytul=t.tytul||t.title||'Zadanie';t.title=t.tytul;
-  const legacyTaskSkill=t.umiejetnosc||t.skill||'';t.umiejetnosc='';t.skill='';
+  const legacyTaskSkill=t.umiejetnosc||t.skill||'';t.umiejetnosc='';if(!t.skillTermId&&!t.workTimeline)t.skill='';
   t.aktywnosc=t.aktywnosc||t.history||[];t.history=t.aktywnosc;
   if(!Array.isArray(t.dyskusja))t.dyskusja=(t.comments||[]).map(c=>({id:c.cid||'td'+Math.random().toString(36).slice(2),osoba:c.who||c.osoba||'Nieznana osoba',tekst:c.text||c.tekst||'',kiedy:[c.date,c.time].filter(Boolean).join(' ')}));
   if(!Array.isArray(t.watki)){const legacy=t.dyskusja||[];t.watki=legacy.length?[{id:'tw-'+t.id+'-legacy',tytul:'Ogólna dyskusja zadania',autor:legacy[0]?.osoba||MY_NAME,kiedy:legacy[0]?.kiedy||TODAY,posty:legacy.map(c=>({id:c.id||'tp'+Math.random().toString(36).slice(2),osoba:c.osoba,tekst:c.tekst,kiedy:c.kiedy,pliki:[],reakcje:{},odpowiedzi:[]}))}]:[];}
-  if(!Array.isArray(t.fazy)||!t.fazy.length){
+  if(!Array.isArray(t.fazy))t.fazy=[];
+  if(!t.fazy.length&&!t.workTimeline){
     const legacyState=t.status==='zrobione'?'zrobiona':(['w toku','wstrzymane','oczekuje'].includes(t.status)?'w_toku':'nieobsadzona');
     const comments=(t.comments||[]).map(c=>({osoba:c.who||c.osoba||'Nieznana osoba',tekst:c.text||c.tekst||'',kiedy:[c.date,c.time].filter(Boolean).join(' ')}));
     t.fazy=[{id:'ph-'+t.id+'-1',tytul:t.deliverable||'Realizacja zadania',kolejnosc:1,wlasciciel:t.assignedTo||null,wlasciciele:t.assignedTo?[t.assignedTo]:[],stan:legacyState,ruszyla:legacyState!=='nieobsadzona',pliki:[],komentarze:comments,postep:[]}];
@@ -12112,7 +12113,7 @@ function migrateTaskModel(t){
   t.status=taskComputedStatus(t);
   return t;
 }
-function taskComputedStatus(t){if(t.ukonczone)return 'zrobione';const phases=t.fazy||[];if(phases.length&&phases.every(f=>f.stan==='zrobiona'))return 'w_toku';if(phases.some(f=>f.stan==='w_toku'))return 'w_toku';return 'otwarte';}
+function taskComputedStatus(t){if(t.ukonczone)return 'zrobione';const phases=t.fazy||[];if(phases.length&&phases.every(f=>f.stan==='zrobiona'))return 'w_toku';if(phases.some(f=>f.stan==='w_toku')||t.workStatus==='progress')return 'w_toku';return 'otwarte';}
 function taskContributors(t){return [...new Set((t.fazy||[]).flatMap(f=>[...(f.wlasciciele||[]),...(f.wspolpracownicy||[])]).filter(Boolean))];}
 function taskPhaseCanContribute(f,name=MY_NAME){return (f.wlasciciele||[])[0]===name||(f.wspolpracownicy||[]).includes(name);}
 function taskPersonPlain(name){const m=members.find(x=>x.name===name);const open=m?` role="button" tabindex="0" title="Przejdź do profilu" onclick="event.stopPropagation();openMember(${m.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();openMember(${m.id})}"`:'';return `<span class="task-person-plain${m?' clickable':''}"${open}><span class="mini-av">${memberAvatarContent(name,memberInitials(name))}</span>${escHtml(name)}</span>`;}
@@ -12208,7 +12209,7 @@ function renderTaskAddPhaseTile(ideaId,t){
   </div>`;
 }
 function finalizeTaskCompletion(idea,t,splitOpen=false){if(t.ukonczone)return;const unfinished=(t.fazy||[]).filter(f=>f.stan!=='zrobiona');if(splitOpen)unfinished.forEach((f,i)=>{const newId='t'+Date.now()+'-'+i,newPhase={...f,id:'ph'+Date.now()+'-'+i,kolejnosc:1,stan:(f.wlasciciele||[]).length?'w_toku':'nieobsadzona'};const nt={id:newId,title:f.tytul,tytul:f.tytul,desc:f.opis||`Faza wydzielona z zadania „${t.tytul}" po 24 godzinach domknięcia.`,opis:f.opis||'',createdBy:MY_NAME,skill:t.skill||'',deadline:f.estymata||'',deliverable:f.tytul,assignedTo:(f.wlasciciele||[])[0]||null,status:'otwarte',date:TODAY,fazy:[newPhase],pliki:[],dyskusja:[],aktywnosc:[{text:`Wydzielono z zadania „${t.tytul}" po czasie na domknięcie`,date:TODAY,time:NOW_TIME()}],history:[]};nt.history=nt.aktywnosc;idea.tasks.push(nt);f.stan='zrobiona';f.przeniesionaDo=newId;taskActivity(t,`Faza „${f.tytul}" została przeniesiona do osobnego zadania`);idea.log.push({text:`Wydzielono nowe zadanie: ${f.tytul}`,date:TODAY,time:NOW_TIME(),type:'zadanie',detail:`Niedokończona faza zadania „${t.tytul}" została przeniesiona automatycznie po 24 godzinach.`});});t.ukonczone=true;t.ukonczoneAt=Date.now();t.zamykanie={...(t.zamykanie||{}),status:'done'};t.status='zrobione';taskActivity(t,'Zadanie zostało ukończone');idea.log.push({text:`Ukończono zadanie: ${t.tytul}`,date:TODAY,time:NOW_TIME(),type:'zadanie',detail:splitOpen&&unfinished.length?`${unfinished.length} ${plural(unfinished.length,['niedokończona faza została','niedokończone fazy zostały','niedokończonych faz zostało'])} wydzielona do osobnych zadań.`:'Wszystkie fazy zostały ukończone.'});}
-function processTaskCompletion(idea,t){if(!t||t.ukonczone)return;if(t.zamykanie?.status==='grace')t.zamykanie=null;if((t.fazy||[]).length&&(t.fazy||[]).every(f=>f.stan==='zrobiona'))finalizeTaskCompletion(idea,t,false);}
+function processTaskCompletion(idea,t){if(!t||t.ukonczone)return;if(t.zamykanie?.status==='grace')t.zamykanie=null;if(!t.workTimeline&&(t.fazy||[]).length&&(t.fazy||[]).every(f=>f.stan==='zrobiona'))finalizeTaskCompletion(idea,t,false);}
 function requestTaskCompletion(ideaId,tid){const {t}=findTask(ideaId,tid);if(!t||t.ukonczone)return;toast('Zadanie zamknie się automatycznie, gdy wszystkie fazy zostaną ukończone.','warn');}
 function renderTaskThreadPost(ideaId,t,thread,p,depth=0){
   p.reakcje=p.reakcje||{};p.odpowiedzi=p.odpowiedzi||[];p.pliki=p.pliki||[];
