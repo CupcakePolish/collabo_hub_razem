@@ -18553,12 +18553,13 @@ function parseAppRoute(hash=location.hash){
     return {kind:'team',teamId,...(tab?{tab}:{}),...(tab==='votes'&&parts[3]?{voteId:safeRoutePart(parts[3])}:{})};
   }
   if(head==='idea'&&/^\d+$/.test(parts[1]||'')){
-    const ideaId=Number(parts[1]),section=parts[2]||'przeglad';
+    const ideaId=Number(parts[1]),segment=parts[2]||'przeglad',section=segment.split('?')[0];
     if(section==='rejestr')return {kind:'register',ideaId};
     if(section==='decyzje'&&parts[3]==='glosowanie'&&parts[4])return {kind:'vote',ideaId,voteId:safeRoutePart(parts[4])};
     if(section==='zespol'&&parts[3]==='osoba'&&parts[4])return {kind:'idea-person',ideaId,personId:Number(parts[4])};
     const tab=ROUTE_IDEA_TABS[section]||null;
     if(!tab)return {kind:'invalid'};
+    if(tab==='zadania'&&segment.includes('?task='))return {kind:'idea',ideaId,tab,taskId:safeRoutePart(segment.split('?task=')[1].split('&')[0])};
     if(tab==='dokumenty'&&parts[3]==='doc'&&parts[4])return {kind:'idea',ideaId,tab,docId:safeRoutePart(parts[4])};
     return {kind:'idea',ideaId,tab,invitationPage:tab==='zespol'&&parts[3]==='zapraszanie'};
   }
@@ -24794,7 +24795,20 @@ function resourceWorkspaceReservationAction(id,key,status){const idea=ideas.find
 </style>
 <script id="task-detail-tabs-script">
 function openSingleTasksInfo(){appModal('<h3>Pojedyncze zadania</h3><p>To zadania bez przypisanego projektu. Każde ma własny opis, termin i status. Większy zakres pracy możesz zorganizować przyciskiem „Dodaj projekt”, a istniejące zadania przypisać do niego w szczegółach.</p><button class="vbtn" onclick="closeAppModal()">Zamknij</button>');}
-function followWorkspaceTaskLink(){const match=location.hash.match(/^#idea\/(\d+)\/zadania\?task=([^&]+)/);if(!match)return;let taskId;try{taskId=decodeURIComponent(match[2]);}catch{return;}const id=Number(match[1]);if(!ideas.find(i=>i.id===id)?.tasks?.some(t=>String(t.id)===taskId))return;taskWorkspaceState(id).selected=taskId;taskWorkspaceState(id).detailTab='description';history.replaceState(null,'',location.href.split('#')[0]+'#idea/'+id+'/zadania');switchIdeaTab(id,'zadania');}
+function followWorkspaceTaskLink(){
+  const route=parseAppRoute();
+  if(route.tab!=='zadania'||!route.taskId)return;
+  const idea=ideas.find(item=>item.id===route.ideaId);
+  if(!idea||isPrivateIdeaDraft(idea)&&!canOpenPrivateIdeaDraft(idea))return;
+  const task=(idea.tasks||[]).find(item=>String(item.id)===route.taskId);
+  if(!task)return;
+  const state=taskWorkspaceState(idea.id);
+  if(typeof twMode==='function')twMode(idea.id);
+  Object.assign(state,{selected:task.id,detailTab:'description',search:'',participant:'',mine:false,free:false,status:'',skill:'',boardFilters:{status:'',skill:''}});
+  setAppHash('#idea/'+idea.id+'/zadania',true);
+  switchIdeaTab(idea.id,'zadania');
+  if(typeof twOpenTask==='function')requestAnimationFrame(()=>twOpenTask(idea.id,task.id));
+}
 window.addEventListener('hashchange',followWorkspaceTaskLink);document.addEventListener('DOMContentLoaded',()=>setTimeout(followWorkspaceTaskLink,0));
 function taskWorkspaceDetailTab(id,taskId,tab){const state=taskWorkspaceState(id);state.selected=taskId;state.detailTab=tab;taskWorkspaceRefresh(id);}
 function taskWorkspaceMaterialCount(idea,t){return (t.pliki||[]).length+(idea.docs||[]).filter(d=>d.taskId===t.id).length;}
@@ -26259,8 +26273,8 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=fdf886678e64">
 <script src="assets/workspace/resource-editor.js?v=cddde133379a"></script>
 <script src="assets/workspace/task-deadline.js?v=d1bfe47f9713"></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=69c5cef9d323">
-<script src="assets/workspace/idea-tasks.js?v=b82f2c0f330a"></script>
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=76ecebac2755">
+<script src="assets/workspace/idea-tasks.js?v=8167880af56a"></script>
 <script id="app-ready-script">
 (()=>{
   const refreshVisibleView=()=>{

@@ -23,14 +23,18 @@ function twView(idea){
   const view=views.find(view=>view.id===id)||views[0];
   return state.boardGroup?{...view,group:state.boardGroup}:view;
 }
+function twCanSetStructure(idea){
+  return canAccessTw(idea)&&taskWorkspaceCanEdit(idea)&&
+    (idea.authorSubject?idea.authorSubject===currentUserSubject():authorOf(idea).name===MY_NAME);
+}
 function twCanStructure(idea,view){
   if(!canAccessTw(idea))return false;
   if(view.private)return view.owner===currentUserSubject();
-  return taskWorkspaceCanEdit(idea)||isActiveProjectMember(idea)&&idea.taskBoardMemberStructure===true;
+  return twCanSetStructure(idea)||taskWorkspaceCanEdit(idea)&&idea.taskBoardMemberStructure===true;
 }
 function canAccessTw(idea){return !!idea&&(!isPrivateIdeaDraft(idea)||canOpenPrivateIdeaDraft(idea));}
 function twCanChange(idea,task){
-  return canAccessTw(idea)&&isActiveProjectMember(idea)&&(task.createdBy===MY_NAME||taskWorkspacePeople(task).includes(MY_NAME)||!task.createdBy&&taskWorkspaceCanEdit(idea));
+  return canAccessTw(idea)&&taskWorkspaceCanEdit(idea)&&(task.createdBy===MY_NAME||taskWorkspacePeople(task).includes(MY_NAME)||!task.createdBy&&twCanSetStructure(idea));
 }
 function twSaveView(idea,view){
   if(!twCanStructure(idea,view))return false;
@@ -42,8 +46,12 @@ function twSaveView(idea,view){
   idea.taskBoardViews=[...others,view];queuePersistence();return true;
 }
 function twMode(id){
-  const state=taskWorkspaceState(id);
-  if(!state.twInitialized){state.view=!state.participant&&twLoad(id,'mode',state.view)==='board'?'board':'list';state.twInitialized=true;state.listGroup=twLoad(id,'listGroup','');
+  const state=taskWorkspaceState(id),actor=currentUserSubject();
+  if(state.twActor!==actor){
+    if(state.twActor)Object.assign(state,{boardView:'',boardGroup:'',boardFilters:{},boardSort:'',selected:'',modalTask:'',modalFocus:'',search:'',participant:'',mine:false,free:false,status:'',skill:''});
+    state.twActor=actor;
+    state.view=!state.participant&&twLoad(id,'mode',state.view)==='board'?'board':'list';
+    state.listGroup=twLoad(id,'listGroup','');
     if(state.view==='board'){
       const idea=ideas.find(item=>item.id===id),view=idea&&twView(idea);
       if(view?.filters)Object.assign(state,{search:view.filters.search||'',mine:!!view.filters.mine,free:!!view.filters.free});
@@ -152,20 +160,23 @@ function twChecklistCount(task){
   const rows=task.checklist||[];
   return rows.length?`${rows.filter(row=>row.done).length}/${rows.length}`:'';
 }
-function twCard(idea,task,state,board){
+function twCard(idea,task,state,board,view){
   const id=idea.id,args=twArgs(id,task.id),status=taskWorkspaceStatus(task),selected=String(task.id)===String(state.selected);
   const date=workspaceDeadline(task.deadline||task.termin,{done:status.key==='done'});
   const attachments=taskWorkspaceMaterialCount(idea,task);
   const count=twMessages(idea,task).length,check=twChecklistCount(task);
   const canEdit=twCanChange(idea,task)&&!task.ukonczone;
-  return `<article class="tw-card ${selected?'on':''}" data-tw-task="${escAttr(task.id)}" ${board&&isActiveProjectMember(idea)?`draggable="true" ondragstart="twDragTask(event,${args})" ondragend="twClearDrag()" ondragover="twHoverDrop(event,this)" ondrop="twDropBefore(event,${args})"`:''}>
-    <button class="tw-status-icon ${status.key}" type="button" title="${status.label}" aria-label="${status.label}" onclick="${canEdit?`openWorkspaceTaskStatus(${args})`:`twOpenTask(${args},this)`}">${status.key==='done'?twIcon('check'):''}</button>
+  const mayMove=board&&(isActiveProjectMember(idea)||view?.private&&view.group==='custom'&&twCanStructure(idea,view));
+  const statusMark=status.key==='done'?twIcon('check'):'';
+  const dateText=date?twIcon('calendar')+escHtml(date.label):'';
+  return `<article class="tw-card ${selected?'on':''}" data-tw-task="${escAttr(task.id)}" onclick="if(!event.target.closest('button,a,input,summary,.tw-menu-content'))twOpenTask(${args},this)" ${mayMove?`draggable="true" ondragstart="twDragTask(event,${args})" ondragend="twClearDrag()" ondragover="twHoverDrop(event,this)" ondrop="twDropBefore(event,${args})"`:''}>
+    ${canEdit?`<button class="tw-status-icon ${status.key}" type="button" title="${status.label}" aria-label="${status.label}" onclick="openWorkspaceTaskStatus(${args})">${statusMark}</button>`:`<span class="tw-status-icon ${status.key}" title="${status.label}" aria-label="${status.label}">${statusMark}</span>`}
     <div class="tw-card-copy"><button type="button" class="tw-card-title" aria-current="${selected}" onclick="twOpenTask(${args},this)">${escHtml(twTitle(task))}</button>
-      <div class="tw-card-meta">${date?`<button type="button" class="${date.tone}" title="${escAttr(date.exact)}" onclick="${canEdit?`twOpenDate(${args})`:`twOpenTask(${args},this)`}">${twIcon('calendar')}${escHtml(date.label)}</button>`:''}
+      <div class="tw-card-meta">${date?canEdit?`<button type="button" class="${date.tone}" title="${escAttr(date.exact)}" onclick="twOpenDate(${args})">${dateText}</button>`:`<span class="${date.tone}" title="${escAttr(date.exact)}">${dateText}</span>`:''}
       ${count?`<button type="button" title="Otwórz rozmowę" aria-label="Otwórz rozmowę, wiadomości: ${count}" onclick="twOpenChat(${args})">${twIcon('chat')}${count}</button>`:''}
       ${attachments?`<span title="Załączniki">${twIcon('file')}${attachments}</span>`:''}
       ${check?`<span title="Lista kontrolna">${twIcon('check')}${check}</span>`:''}</div></div>
-    <div class="tw-card-end">${twAvatars(idea,task)}${board&&isActiveProjectMember(idea)?twMenu('Opcje zadania','⋯',twOption('Przenieś do…',`twMovePicker(${args})`)+(canEdit?twOption('Zmień termin',`twOpenDate(${args})`)+twOption('Zaproś wykonawcę',`twInvite(${args})`):'')) :''}</div>
+    <div class="tw-card-end">${twAvatars(idea,task)}${mayMove?twMenu('Opcje zadania','⋯',twOption('Przenieś do…',`twMovePicker(${args})`)+(canEdit?twOption('Zmień termin',`twOpenDate(${args})`)+twOption('Zaproś wykonawcę',`twInvite(${args})`):'')) :''}</div>
   </article>`;
 }
 function twTaskField(idea,task,key,label,value,multiline=false){
@@ -224,7 +235,7 @@ function twBoard(idea,state,view,rows){
       ${lane.column?.description?`<p class="tw-column-note">${escHtml(lane.column.description)}</p>`:''}
       ${lane.column?.from||lane.column?.to?`<small class="tw-column-note">${[lane.column.from,lane.column.to].filter(Boolean).map(day=>escHtml(fmtDate(day))).join(' – ')}</small>`:''}
       ${view.progress&&lane.tasks.length?`<small class="tw-column-note">Ukończono ${lane.tasks.filter(task=>taskWorkspaceStatus(task).key==='done').length} z ${lane.tasks.length}</small>`:''}
-      <div class="tw-cards">${lane.tasks.map(task=>twCard(idea,task,state,true)).join('')}${add}</div></section>`;
+      <div class="tw-cards">${lane.tasks.map(task=>twCard(idea,task,state,true,view)).join('')}${add}</div></section>`;
   }).join('');
   return `<div class="tw-board-controls">${views}<button type="button" class="tw-link" onclick="twViewForm(${id})">＋ Widok</button><div class="tw-board-options">${grouping}${options}</div></div>
     <div class="tw-board" tabindex="0" aria-label="Kolumny tablicy">${columns}${group==='custom'&&canEdit?`<button class="tw-add-column" type="button" onclick="twColumnForm(${id})">＋ Dodaj kolumnę</button>`:''}</div>`;
@@ -266,11 +277,16 @@ function twRefresh(id,focusSearch=false){
   if(!root)return taskWorkspaceRefresh(id);
   const selectors=['.tw-list-scroll','.tw-detail-scroll','.tw-board','.tw-modal'];
   const offsets=selectors.map(selector=>{const el=root.querySelector(selector);return [el?.scrollLeft||0,el?.scrollTop||0];});
+  const columnScroll=new Map([...root.querySelectorAll('.tw-column')].map(column=>[column.dataset.lane,column.querySelector('.tw-cards')?.scrollTop||0]));
   const position=root.querySelector('.tw-search')?.selectionStart;
   const filtersOpen=!!root.querySelector('.tw-filter-popover[open]');
   root.outerHTML=twRender(idea,id);
   const next=twRoot(id);
   selectors.forEach((selector,index)=>{const el=next.querySelector(selector);if(el){el.scrollLeft=offsets[index][0];el.scrollTop=offsets[index][1];}});
+  next.querySelectorAll('.tw-column').forEach(column=>{
+    const cards=column.querySelector('.tw-cards');
+    if(cards)cards.scrollTop=columnScroll.get(column.dataset.lane)||0;
+  });
   if(filtersOpen){const filter=next.querySelector('.tw-filter-popover');if(filter)filter.open=true;}
   if(focusSearch){const search=next.querySelector('.tw-search');search?.focus({preventScroll:true});if(position!=null)search?.setSelectionRange(position,position);}
 }
@@ -476,8 +492,9 @@ function twDropBefore(event,id,next){
   if(view)twMove(id,tid,view.group,key,String(next));
 }
 function twMovePicker(id,tid){
-  const {idea,t}=twFindTask(id,tid);if(!t||!isActiveProjectMember(idea))return;
+  const {idea,t}=twFindTask(id,tid);if(!t||!canAccessTw(idea))return;
   const view=twView(idea),group=twMode(id)==='board'?view.group:'project';
+  if(!isActiveProjectMember(idea)&&!(group==='custom'&&view.private&&twCanStructure(idea,view)))return;
   appModal(`<h3>Przenieś zadanie</h3><div class="tw-form">${twLanesFor(idea,twRows(idea,view),view,group).filter(lane=>group!=='deadline'||lane.id!=='pastDone').map(lane=>twOption(lane.name,`closeAppModal();twMove(${twArgs(id,tid,group,lane.id)})`)).join('')}</div>`);
 }
 function twMove(id,tid,group,key,before=''){
@@ -485,7 +502,7 @@ function twMove(id,tid,group,key,before=''){
   if(!t||!canAccessTw(idea)||!Object.hasOwn(twGroups,group)||group==='deadline'&&key==='pastDone')return;
   const view=twView(idea);
   if(group==='custom'&&view.private)return twApplyMove(idea,t,view,group,key,before);
-  if(!isActiveProjectMember(idea))return;
+  if(!taskWorkspaceCanEdit(idea))return;
   if(!twCanChange(idea,t)){
     if(t.ukonczone&&group!=='custom')return;
     if(group==='deadline')return twOpenDate(id,tid,key,true);
@@ -496,6 +513,7 @@ function twMove(id,tid,group,key,before=''){
 }
 function twApplyMove(idea,task,view,group,key,before=''){
   const id=idea.id,tid=task.id;
+  if(!twCanChange(idea,task)&&!(group==='custom'&&view.private&&twCanStructure(idea,view)))return;
   const lane=twLanesFor(idea,[task],view,group).find(item=>item.id===key);
   if(!lane||group==='deadline'&&key==='pastDone')return;
   if(group==='custom'){
@@ -512,7 +530,7 @@ function twApplyMove(idea,task,view,group,key,before=''){
     return;
   }
   if(task.ukonczone)return;
-  if(before&&lane.tasks.includes(task)&&group!=='person'){
+  if(before&&lane.tasks.includes(task)){
     const order=[...new Set([...(view.order||[]),...(idea.tasks||[]).map(item=>String(item.id))])].filter(item=>item!==String(tid));
     const index=order.indexOf(before);order.splice(index<0?order.length:index,0,String(tid));
     if(twCanStructure(idea,view))twSaveView(idea,{...view,order});else if(!view.private)twSharedPosition(idea,{...view,order});
@@ -533,13 +551,12 @@ function twApplyMove(idea,task,view,group,key,before=''){
     queuePersistence();twRefresh(id);toast('Wysłano zaproszenie do fazy.','ok');return;
   }
   if(group==='status'){
-    if(twStatusKey(task)===key)return;
+    if(taskWorkspaceStatus(task).key===key)return;
     if(key==='done')return finishWorkspaceTask(id,tid);
     if(key==='progress'&&twUnclaimed(task))return appModal(`<h3>Rozpocząć pracę nad zadaniem?</h3><p>Dołączysz do wolnej fazy jako wykonawca.</p><div class="app-modal-actions"><button class="inv-secondary" onclick="closeAppModal()">Anuluj</button><button class="inv-primary" onclick="closeAppModal();twJoinProgress(${twArgs(id,tid)})">Dołącz do fazy</button></div>`);
     openWorkspaceTaskStatus(id,tid);
   }
 }
-function twStatusKey(task){return taskWorkspaceStatus(task).key;}
 function twJoinProgress(id,tid){
   const {idea,t}=twFindTask(id,tid);
   if(!t||!twCanChange(idea,t)||!twUnclaimed(t))return;
@@ -547,7 +564,7 @@ function twJoinProgress(id,tid){
   if(phase){joinTaskPhase(id,tid,phase.id);queuePersistence();twRefresh(id);}
 }
 function twSharedPosition(idea,view){
-  if(!isActiveProjectMember(idea)||view.private)return false;
+  if(!taskWorkspaceCanEdit(idea)||view.private)return false;
   const source=(idea.taskBoardViews||[]).find(item=>item.id===view.id)||(view.id==='default'?twBlank():null);
   if(!source)return false;
   idea.taskBoardViews=[...(idea.taskBoardViews||[]).filter(item=>item.id!==view.id),{...source,positions:view.positions,order:view.order}];
@@ -576,7 +593,7 @@ function twAnswer(id,tid,key,accept){
 }
 function twOpenDate(id,tid,group='',proposal=false){
   const {idea,t}=twFindTask(id,tid);
-  if(group==='pastDone'||!t||t.ukonczone||!isActiveProjectMember(idea)||!proposal&&!twCanChange(idea,t))return;
+  if(group==='pastDone'||!t||t.ukonczone||!taskWorkspaceCanEdit(idea)||!proposal&&!twCanChange(idea,t))return;
   const today=workspaceDateKey(new Date()),bounds=group?twLaneDays(group,today):null;
   if(group==='none'){
     return appModal(`<h3>Usunąć termin zadania?</h3><div class="app-modal-actions"><button class="inv-secondary" onclick="closeAppModal()">Anuluj</button><button class="inv-primary" onclick="twChooseDate(${twArgs(id,tid,'',proposal,group)})">${proposal?'Zaproponuj zmianę':'Usuń termin'}</button></div>`);
@@ -606,7 +623,7 @@ function twDateMonth(offset){
 }
 function twChooseDate(id,tid,day,proposal,group=''){
   const {idea,t}=twFindTask(id,tid);
-  if(!t||!isActiveProjectMember(idea)||t.ukonczone||!proposal&&!twCanChange(idea,t)||day&&workspaceDateKey(day)!==day)return;
+  if(!t||!taskWorkspaceCanEdit(idea)||t.ukonczone||!proposal&&!twCanChange(idea,t)||day&&workspaceDateKey(day)!==day)return;
   if(group==='none'&&day||group&&group!=='none'&&(!day||twDeadGroup({...t,deadline:day},workspaceDateKey(new Date()))!==group))return;
   closeAppModal();
   if(proposal)return twPropose(idea,t,{group:'date',key:day,viewId:twView(idea).id});
@@ -617,7 +634,38 @@ function twSaveDeadline(idea,t,day){
 }
 let twCreateTarget=null;
 const twCreateBefore=openWorkspaceTaskCreate;
-openWorkspaceTaskCreate=function(...args){twCreateTarget=null;return twCreateBefore(...args);};
+function twReplaceSelect(id,label){
+  const select=document.getElementById(id);
+  if(!select)return;
+  const choices=[...select.options].map(option=>[option.value,option.text]);
+  const input=document.createElement('input');
+  Object.assign(input,{type:'hidden',id,value:select.value});
+  select.replaceWith(input);
+  const component=document.createElement('div');component.className='tw-modal-select';
+  component.innerHTML=twDropdown(label,input.value,choices,value=>`twChooseModalOption(this,${twArgs(id,value)})`);
+  input.after(component);
+}
+function twChooseModalOption(button,id,value){
+  const input=document.getElementById(id);
+  if(!input)return;
+  input.value=value;
+  const details=button.closest('details'),summary=details.querySelector('summary');
+  details.querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  summary.querySelector('b').textContent=button.textContent;
+  details.open=false;summary.focus();
+}
+openWorkspaceTaskCreate=function(...args){
+  twCreateTarget=null;
+  const result=twCreateBefore(...args);
+  twReplaceSelect('workspace-task-project','Projekt');
+  return result;
+};
+const twTaskMaterialBefore=openWorkspaceTaskMaterial;
+openWorkspaceTaskMaterial=function(...args){
+  const result=twTaskMaterialBefore(...args);
+  twReplaceSelect('itw-task-document','Dokument');
+  return result;
+};
 function twCreateIn(id,group,key){
   const idea=ideas.find(idea=>idea.id===id);if(!idea||!taskWorkspaceCanEdit(idea))return;
   openWorkspaceTaskCreate(id,group==='project'?key:'');
@@ -651,7 +699,8 @@ function twMessages(idea,task){
   const visit=(thread,posts)=>{for(const post of posts||[]){
     const date=parsePlDateTime(post.kiedy),time=String(post.kiedy||'').match(/(?:^|\s)([0-2]?\d):([0-5]\d)/);
     if(date&&time)date.setHours(Number(time[1]),Number(time[2]));
-    legacy.push({id:'legacy:'+thread.id+':'+post.id,by:post.osoba,text:post.tekst||'',at:date?.toISOString()||'',files:post.pliki||[],reactions:post.reakcje||{}});
+    const id='legacy:'+thread.id+':'+post.id;
+    legacy.push({id,by:post.osoba,text:post.tekst||'',at:date?.toISOString()||'',files:post.pliki||[],reactions:post.reakcje||{},...task.workspaceLegacyChatMeta?.[id]});
     visit(thread,post.odpowiedzi);
   }};
   for(const thread of task.watki||[])visit(thread,thread.posty);
@@ -690,17 +739,22 @@ persistChatMessages=function(contact,rows){
   if(contact.type!=='idea-task')return twPersistChatBefore(contact,rows);
   const record=twChatRecord(contact.key);
   if(!record||record.t.ukonczone)return;
-  record.t.workspaceMessages=rows.filter(row=>!String(row.id).startsWith('legacy:'));queuePersistence();
+  const metadata=record.t.workspaceLegacyChatMeta||={};
+  for(const row of rows.filter(row=>String(row.id).startsWith('legacy:'))){
+    metadata[row.id]={reactions:row.reactions||{},readBy:row.readBy||[],readAt:row.readAt||{}};
+  }
+  record.t.workspaceMessages=rows.filter(row=>!String(row.id).startsWith('legacy:')).map(row=>row.id?row:{...row,id:crypto.randomUUID()});
+  queuePersistence();
 };
 const twProjectSettingsBefore=renderProjectSettingsTab;
 renderProjectSettingsTab=function(idea,id){
   const html=twProjectSettingsBefore(idea,id);
-  if(!taskWorkspaceCanEdit(idea))return html;
+  if(!twCanSetStructure(idea))return html;
   return html+`<section class="tw-settings"><h3>Wspólna tablica zadań</h3><label class="tw-check"><input type="checkbox" ${idea.taskBoardMemberStructure?'checked':''} onchange="twSetStructure(${id},this.checked)"> Członkowie pomysłu mogą zarządzać wspólnymi widokami i kolumnami</label></section>`;
 };
 function twSetStructure(id,value){
   const idea=ideas.find(idea=>idea.id===id);
-  if(idea&&taskWorkspaceCanEdit(idea)){idea.taskBoardMemberStructure=!!value;queuePersistence();}
+  if(twCanSetStructure(idea)){idea.taskBoardMemberStructure=!!value;queuePersistence();}
 }
 renderIdeaTaskWorkspace=twRender;
 const twLegacySelect=taskWorkspaceSelect;
@@ -708,21 +762,27 @@ taskWorkspaceSelect=function(id,tid){
   if(!twRoot(id))return twLegacySelect(id,tid);
   if(String(tid).startsWith('project:'))return twSelectProject(id,String(tid).slice(8));
   if(tid)return twOpenTask(id,tid);
+  const state=taskWorkspaceState(id);
+  if(String(state.selected).startsWith('project:')){state.selected='';return twRefresh(id);}
   twCloseTask(id);
 };
 
 
-const twFollowBefore=followWorkspaceTaskLink;
-followWorkspaceTaskLink=function(){
-  const match=location.hash.match(/^#idea\/(\d+)\/zadania\?task=([^&]+)/);
-  if(!match)return twFollowBefore();
-  let tid;try{tid=decodeURIComponent(match[2]);}catch{return;}
-  const id=Number(match[1]),{t}=twFindTask(id,tid);
-  if(!t)return twFollowBefore();
-  const result=twFollowBefore();
-  requestAnimationFrame(()=>twOpenTask(id,tid));
-  return result;
+const twLegacyDiscussionToggle=toggleTaskDiscussion;
+toggleTaskDiscussion=function(id,tid){
+  const {idea,t}=twFindTask(id,tid);
+  if(t&&idea&&twRoot(id)&&twChatRecord(twChatContact(idea,t).key))return twOpenChat(id,tid);
+  return twLegacyDiscussionToggle(id,tid);
 };
+const twLegacyThreadLink=openTaskThreadFromDiscussion;
+openTaskThreadFromDiscussion=function(id,tid,threadId){
+  const {idea,t}=twFindTask(id,tid);
+  if(t&&idea&&twChatRecord(twChatContact(idea,t).key))return twOpenChat(id,tid);
+  return twLegacyThreadLink(id,tid,threadId);
+};
+const twLegacyRefresh=taskWorkspaceRefresh;
+taskWorkspaceRefresh=function(id){return twRoot(id)?twRefresh(id):twLegacyRefresh(id);};
+
 const twInitialRoute=parseAppRoute();
 if(document.getElementById('s-idea')?.classList.contains('on')&&twInitialRoute.tab==='zadania'&&!twRoot(twInitialRoute.ideaId)){
   openIdea(twInitialRoute.ideaId,true,{fromRoute:true});

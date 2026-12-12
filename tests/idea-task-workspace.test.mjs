@@ -9,10 +9,10 @@ function context(){
   const env=vm.createContext({
     Date,Intl,crypto,MY_NAME:'Anna',currentUserSubject:()=> 'anna',canOpenPrivateIdeaDraft:()=>false,isPrivateIdeaDraft:idea=>idea.private,
     localStorage:{getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)},parsePlDateTime:value=>new Date(value),
-    taskWorkspaceCanEdit:idea=>!!idea.manager,isActiveProjectMember:idea=>!!idea.member,
+    taskWorkspaceCanEdit:idea=>!!idea.member&&!idea.locked,authorOf:idea=>({name:idea.manager?'Anna':'Inna osoba'}),isActiveProjectMember:idea=>!!idea.member,
     taskWorkspacePeople:task=>task.people||[],taskWorkspaceStatus:task=>({key:task.done?'done':'open',label:task.done?'Gotowe':'Do podjęcia'}),
     taskWorkspaceProjects:idea=>idea.projects||[],participantsOf:()=>['Anna'],taskWorkspaceState:id=>states.get(id)||states.set(id,{view:'list',search:''}).get(id),
-    openWorkspaceTaskCreate(){},addTask(){},discoverChatContacts:()=>[],discoverChatMessages:()=>[],persistChatMessages(){},
+    openWorkspaceTaskCreate(){},openWorkspaceTaskMaterial(){},taskWorkspaceRefresh(){},openTaskThreadFromDiscussion(){},toggleTaskDiscussion(){},addTask(){},discoverChatContacts:()=>[],discoverChatMessages:()=>[],persistChatMessages(){},
     renderProjectSettingsTab:()=>'',taskWorkspaceSelect(){},followWorkspaceTaskLink(){},parseAppRoute:()=>({}),
     document:{getElementById:()=>null},ideas:[],queuePersistence(){},migrateTaskModel(){},processTaskCompletion(){},
     escHtml:String,escAttr:String,IC:{cal:'<svg></svg>'},dictionaryEntries:()=>[],duRecord:()=>null,
@@ -59,4 +59,31 @@ test('list selects the first visible task and the board only renders details ins
   env.taskWorkspaceState(1).modalTask=task.id;
   const board=env.twRender(idea,1);
   assert.match(board,/tw-board[\s\S]*role="dialog"[\s\S]*tw-detail-content/);
+});
+
+test('private views are visible only for their author and shared placement cannot replace structure',()=>{
+  const env=context(),idea={id:1,tasks:[],member:true,manager:false};
+  const personal={id:'mine',name:'Moje etapy',owner:'anna',private:true,group:'custom',columns:[],positions:{}};
+  assert.equal(env.twSaveView(idea,personal),true);
+  assert.equal(env.twViews(idea).some(view=>view.id==='mine'),true);
+  assert.equal(idea.taskBoardViews,undefined);
+  env.currentUserSubject=()=> 'inny-uzytkownik';
+  assert.equal(env.twViews(idea).some(view=>view.id==='mine'),false);
+  assert.equal(env.twSaveView(idea,personal),false);
+  assert.equal(env.twSaveView(idea,{id:'shared',group:'custom'}),false);
+  env.twSharedPosition(idea,{id:'default',group:'custom',positions:{t:'a'},order:['t']});
+  assert.equal(idea.taskBoardViews[0].group,'status');
+  assert.equal(idea.taskBoardViews[0].positions.t,'a');
+});
+
+test('legacy discussion and replies are retained in the task chat',()=>{
+  const env=context(),task={id:'t',title:'Zadanie',watki:[{id:'one',posty:[{id:'p',osoba:'Anna',tekst:'Wątek',kiedy:'2026-12-10',odpowiedzi:[{id:'reply',osoba:'Marta',tekst:'Odpowiedź',kiedy:'2026-12-11'}]}]}]};
+  const idea={id:1,tasks:[task],member:true};env.ideas.push(idea);
+  const c=env.twChatContact(idea,task),legacy=JSON.stringify(task.watki);
+  assert.deepEqual(Array.from(env.discoverChatMessages(c),row=>row.text),['Wątek','Odpowiedź']);
+  env.persistChatMessages(c,[...env.discoverChatMessages(c),{by:'Anna',text:'Nowa wiadomość',at:'2026-12-12T10:00:00Z'}]);
+  assert.equal(task.workspaceMessages.length,1);
+  assert.equal(JSON.stringify(task.watki),legacy);
+  idea.member=false;
+  assert.equal(env.discoverChatMessages(c).length,0);
 });
