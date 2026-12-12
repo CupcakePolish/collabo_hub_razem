@@ -466,10 +466,11 @@ function rePlaceOptions(query){
 }
 function reOverview(row,editing,preview){
   const term=duRecord(row.termId);
-  const location=[...new Set([(duRecord(row.locationTermId)?.name||row.location),row.locationDetail].filter(Boolean))].join(' · ');
+  const [location,locationDetail]=[...new Set([(duRecord(row.locationTermId)?.name||row.location),row.locationDetail].filter(Boolean))];
+  const place=`<span class="re-location">${catalogResourceIcon('pin')}<span><b>${escHtml(location||'Dodaj lokalizację')}</b>${locationDetail?`<small>${escHtml(locationDetail)}</small>`:''}</span></span>`;
   const long=row.description?.length>330;
   const description=long?row.description.slice(0,330).replace(/\s+\S*$/,'')+'…':row.description;
-  const locationMenu=editing?reMenu('Edytuj lokalizację',`<span class="re-location">${catalogResourceIcon('pin')} <b>${escHtml(location||'Dodaj lokalizację')}</b></span>`,
+  const locationMenu=editing?reMenu('Edytuj lokalizację',place,
     `<input type="search" aria-label="Szukaj miejsc w słowniku" placeholder="Szukaj miasta lub regionu…" oninput="this.nextElementSibling.innerHTML=rePlaceOptions(this.value)"><div class="re-term-options">${rePlaceOptions('')}</div>
     ${reInline('locationDetail',row.locationDetail,'Szczegóły odbioru')}
     ${rcType(row,term)==='service'?`<label class="rc-check"><input type="checkbox" name="remote" ${row.remote?'checked':''} onchange="reInput(this,true)"> Usługa zdalna</label>`:''}`):'';
@@ -477,11 +478,11 @@ function reOverview(row,editing,preview){
       ${rdGallery(row,{editing,preview})}
       <div class="re-intro-copy">
         ${editing?`<div>${reInline('description',row.description,'Dodaj opis zasobu…',{multiline:true,display:reText(description)})}</div>`:description?`<p>${reText(description)}</p>`:''}
-        ${editing?locationMenu:location?`<p class="re-location">${catalogResourceIcon('pin')} <b>${escHtml(location)}</b></p>`:''}
+        ${editing?locationMenu:location?place:''}
+        ${rePeople(row,editing)}
       </div>
       ${long?`<details class="re-long-description re-disclosure"><summary>${reChevron()} Pokaż więcej</summary><p>${reText(row.description)}</p></details>`:''}
     </div>
-    ${rePeople(row,editing)}
     ${reTerms(row,editing)}
     ${reFactsSection(row,term,editing)}
     ${reFiles(row,editing,preview)}`;
@@ -522,7 +523,7 @@ function reFactsSection(row,term,editing){
   return `<section class="re-section re-facts" id="re-edit-facts"><header><h2>Parametry i wyposażenie</h2></header>${facts}
     ${editing?`<div class="re-fact-actions">${choices.length?reMenu('Dodaj parametr','＋ Dodaj parametr',choices.map(([key,label])=>`<button type="button" data-id="${escAttr(row.id)}" data-key="${escAttr(key)}" onclick="reEnableFact(this.dataset.id,this.dataset.key)">${escHtml(label)}</button>`).join('')):''}${!shown.some(item=>item[3]==='accessories')&&!keys.has('accessories')?`<button type="button" class="rd-text" data-id="${escAttr(row.id)}" onclick="reEnableFact(this.dataset.id,'accessories')">＋ Dodaj wyposażenie</button>`:''}</div>${reError('facts')}`:''}</section>`;
 }
-const reScheduleLabels={always:'Dostępność stała',period:'Wybrany okres',weekly:'Dostępność cykliczna',negotiable:'Do uzgodnienia'};
+const reScheduleLabels={always:'Dostępność stała',period:'Wybrany okres',weekly:'Dostępność cykliczna',selected:'Tylko zaznaczone dni',negotiable:'Do uzgodnienia'};
 function reSchedule(row){
   const schedule=row.schedule||{mode:'always',exceptions:[]};
   const dayNames=['Niedziela','Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota'];
@@ -559,18 +560,6 @@ function reLinkIdea(){
 function reChevron(){
   return '<svg class="re-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 }
-function reMoveMonth(offset){
-  const state=rdState(),month=new Date((state.overviewMonth||state.day.slice(0,7))+'-01T12:00Z');
-  month.setUTCMonth(month.getUTCMonth()+offset);
-  state.overviewMonth=month.toISOString().slice(0,7);
-  rdRefreshBooking();
-  document.querySelector(`[data-re-month="${offset}"]`)?.focus();
-}
-function rePickBookingDay(day){
-  if(!rdBookingRow())return;
-  rdSelect(day);
-  document.querySelector(`[data-re-day="${day}"]`)?.focus();
-}
 function reMinutes(time){const [hours,minutes]=time.split(':').map(Number);return hours*60+minutes;}
 function reHour(minute){return String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');}
 function reTimeChoice(button){
@@ -594,26 +583,218 @@ function reTimeControls(state){
 function reBookingDate(key,label,day,fallback=day){
   return `<div class="re-date-option"><span>${label}</span><details class="re-disclosure" data-booking-date="${key}" onkeydown="if(event.key==='Escape'){event.preventDefault();this.open=false;this.querySelector('summary').focus()}"><summary aria-label="${escAttr(label)}">${reChevron()} ${day?rdFormat(day,{day:'numeric',month:'long',year:'numeric'}):'Wybierz dzień'}</summary><div class="re-cal">${reDateGrid(day||fallback)}</div></details></div>`;
 }
-function reSmallCalendar(row){
-  const state=rdState(row),start=(state.overviewMonth||state.day.slice(0,7))+'-01',month=new Date(start+'T12:00Z');
+function reRangeDays(first,last){
+  const count=Math.round((Date.parse(last)-Date.parse(first))/86400000)+1;
+  return count>0&&count<=367?Array.from({length:count},(_,index)=>rdDayAdd(first,index)):[];
+}
+function reRangeLabel(state){
+  const {rangeStart:first,rangeEnd:last}=state;
+  if(!first)return 'Wybierz termin';
+  if(first===last)return rdFormat(first,{weekday:'long',day:'numeric',month:'long'});
+  const dates=new Intl.DateTimeFormat('pl-PL',{day:'numeric',month:'long',...(first.slice(0,4)!==last.slice(0,4)?{year:'numeric'}:{}),timeZone:'UTC'});
+  return dates.formatRange(new Date(first+'T12:00Z'),new Date(last+'T12:00Z'))+' · '+reRangeDays(first,last).length+' dni';
+}
+function reMoveMonth(offset,paint=false){
+  const state=rdState(),month=new Date(((paint?state.paint?.month:state.overviewMonth)||state.day.slice(0,7))+'-01T12:00Z');
+  month.setUTCMonth(month.getUTCMonth()+offset);
+  if(paint)state.paint.month=month.toISOString().slice(0,7);
+  else state.overviewMonth=month.toISOString().slice(0,7);
+  rdRefreshBooking();
+  document.querySelector(`[data-re-calendar="${paint?'paint':'booking'}"] [data-re-month="${offset}"]`)?.focus({preventScroll:true});
+}
+function reRangeFocus(day,paint){
+  document.querySelector(`[data-re-calendar="${paint?'paint':'booking'}"] [data-re-day="${day}"]`)?.focus({preventScroll:true});
+}
+function reRangePick(day,paint=false,dragStart=''){
+  const row=rdBookingRow();
+  if(!row)return;
+  const state=rdState(row),selection=paint?state.paint:state;
+  if(!selection)return;
+  const anchor=dragStart||selection.rangeAnchor;
+  const first=anchor&&anchor<day?anchor:day,last=anchor&&anchor>day?anchor:day;
+  const days=reRangeDays(first,last);
+  if(!days.length)return toast('Wybierz zakres do 367 dni.','warn');
+  if(paint){
+    if(!rePaintDays(row,days))return;
+    Object.assign(selection,{rangeStart:first,rangeEnd:last,rangeAnchor:anchor?'':day});
+  }else{
+    if(!state.fullDay&&state.from)state.singleHours={from:state.from,to:state.to};
+    const hours=state.singleHours||{};
+    const slot=rdDaySelection(row,{...state,from:hours.from||'',to:hours.to||''},first);
+    Object.assign(state,slot,{day:first,week:rdWeek(first),rangeStart:first,rangeEnd:last,rangeAnchor:anchor?'':day,fullDay:first!==last,scrollToSelection:true});
+    if(state.fullDay)Object.assign(state,{from:rdEnd(first,'00:00'),to:rdEnd(last,'24:00'),endDay:last});
+  }
+  rdRefreshBooking();
+  reRangeFocus(day,paint);
+}
+function reFullDay(enabled){
+  const row=rdBookingRow(),state=rdState(row);
+  if(enabled)state.singleHours={from:state.from,to:state.to};
+  Object.assign(state,enabled?{from:rdEnd(state.day,'00:00'),to:rdEnd(state.day,'24:00'),endDay:state.day}:rdDaySelection(row,{...state,...state.singleHours},state.day),{fullDay:enabled});
+  rdRefreshBooking();
+}
+function reClearBooking(){
+  Object.assign(rdState(),{rangeStart:'',rangeEnd:'',rangeAnchor:'',from:'',to:'',fullDay:false,singleHours:null});
+  rdRefreshBooking();
+}
+function reCalendarPreview(grid,day,anchor){
+  for(const cell of grid.querySelectorAll('[data-cal-day]')){
+    const value=cell.dataset.calDay;
+    cell.dataset.preview=day&&anchor&&value>=(day<anchor?day:anchor)&&value<=(day>anchor?day:anchor)?'true':'false';
+  }
+}
+let reCalendarPointer=null;
+function reCalendarDown(event,grid){
+  const button=event.target.closest('[data-re-day]');
+  if(event.button!==0||!button)return;
+  reCalendarPointer={id:event.pointerId,start:button.dataset.reDay,last:button.dataset.reDay};
+  grid.setPointerCapture(event.pointerId);
+}
+function reCalendarMove(event,grid){
+  const paint=grid.closest('[data-re-calendar]').dataset.reCalendar==='paint';
+  const state=rdState(),selection=paint?state.paint:state;
+  const pointer=reCalendarPointer;
+  const button=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-re-day]');
+  const day=button&&grid.contains(button)?button.dataset.reDay:'';
+  if(pointer?.id===event.pointerId&&day)pointer.last=day;
+  reCalendarPreview(grid,day,pointer?.start||selection?.rangeAnchor);
+}
+function reCalendarUp(event,grid){
+  const pointer=reCalendarPointer;
+  reCalendarPointer=null;
+  if(!pointer||event.pointerId!==pointer.id)return;
+  if(event.type==='pointercancel')return reCalendarPreview(grid,'','');
+  reRangePick(pointer.last,grid.closest('[data-re-calendar]').dataset.reCalendar==='paint',pointer.start===pointer.last?'':pointer.start);
+}
+function reSmallCalendar(row,paint=false,paintState=null){
+  const state=paintState?rdState():rdState(row),selection=paintState||state;
+  const selectedMode=paint?'paint':'booking';
+  const start=((paint?selection.month:state.overviewMonth)||state.day.slice(0,7))+'-01',month=new Date(start+'T12:00Z');
   const pad=(month.getUTCDay()+6)%7;
   month.setUTCMonth(month.getUTCMonth()+1);
   const days=(month-Date.parse(start+'T12:00Z'))/86400000;
-  return `<div class="re-cal"><header><button type="button" data-re-month="-1" aria-label="Poprzedni miesiąc" onclick="reMoveMonth(-1)">‹</button><b>${rdFormat(start,{month:'long',year:'numeric'})}</b><button type="button" data-re-month="1" aria-label="Następny miesiąc" onclick="reMoveMonth(1)">›</button></header>
-   <div class="re-cal-days">${['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(day=>`<small>${day}</small>`).join('')}${'<i></i>'.repeat(pad)}${Array.from({length:days},(_,index)=>{
+  return `<div class="re-cal re-range-calendar" data-re-calendar="${selectedMode}"><header><button type="button" data-re-month="-1" aria-label="Poprzedni miesiąc" onclick="reMoveMonth(-1,${paint})">‹</button><b>${rdFormat(start,{month:'long',year:'numeric'})}</b><button type="button" data-re-month="1" aria-label="Następny miesiąc" onclick="reMoveMonth(1,${paint})">›</button></header>
+   <div class="re-cal-days" onpointerdown="reCalendarDown(event,this)" onpointermove="reCalendarMove(event,this)" onpointerup="reCalendarUp(event,this)" onpointercancel="reCalendarUp(event,this)" onpointerleave="reCalendarPreview(this,'','')">${['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(day=>`<small>${day}</small>`).join('')}${'<i></i>'.repeat(pad)}${Array.from({length:days},(_,index)=>{
     const day=rdDayAdd(start,index),slots=rdSlots(row,day);
-    const hasGap=rdOccurrences(row,day).length||slots.some(slot=>slot.capacity<(Number(row.capacity)||1))||slots.length>1;
-    const status=!slots.length?'unavailable':hasGap?'partial':'available';
+    const status=!slots.length?'unavailable':slots.length!==1||slots[0].from!=='00:00'||slots[0].to!=='24:00'||slots[0].capacity<(Number(row.capacity)||1)?'partial':'available';
     const title={available:'Dostępny',partial:'Częściowo dostępny',unavailable:'Niedostępny'}[status];
-    return `<button type="button" class="${status}" aria-pressed="${day===state.day}" aria-current="${day===rcDay()?'date':'false'}" aria-label="${rdFormat(day,{day:'numeric',month:'long'})}, ${title}" data-re-day="${day}" onclick="rePickBookingDay(this.dataset.reDay)">${index+1}</button>`;
+    const {rangeStart:first,rangeEnd:last}=selection;
+    const endpoint=day===first||day===last;
+    const range=day===first&&day!==last?'start':day===last&&day!==first?'end':day>first&&day<last?'middle':'';
+    const exception=paint?row.schedule?.dayOverrides?.[day]:null;
+    return `<div class="re-cal-cell" data-cal-day="${day}" data-range="${range}" data-exception="${exception?.kind||''}"><button type="button" class="${status}" aria-pressed="${endpoint||range==='middle'}" data-endpoint="${endpoint}" aria-current="${day===rcDay()?'date':'false'}" aria-label="${rdFormat(day,{day:'numeric',month:'long'})}, ${title}${exception?', wyjątek harmonogramu':''}" title="${title}" data-re-day="${day}" onclick="if(!event.detail)reRangePick(this.dataset.reDay,${paint})" onfocus="reCalendarPreview(this.closest('.re-cal-days'),this.dataset.reDay,rdState()${paint?'.paint':''}?.rangeAnchor)">${index+1}</button></div>`;
    }).join('')}</div>
    <div class="re-cal-legend"><span class="available">Dostępny</span><span class="partial">Częściowo dostępny</span><span class="unavailable">Niedostępny</span></div></div>`;
+}
+function rePaintState(row){
+  const state=rdState(row);
+  return state.paint||={tool:'available',start:'09:00',end:'17:00',changes:{},undo:[],redo:[]};
+}
+function rePaintSchedule(schedule,changes){
+  const updated={mode:'always',...duClone(schedule||{})};
+  updated.dayOverrides||={};
+  updated.exceptions||=[];
+  for(const [day,value] of Object.entries(changes)){
+    if(value){
+      updated.dayOverrides[day]=value;
+      continue;
+    }
+    delete updated.dayOverrides[day];
+    const start=rdEnd(day,'00:00'),end=rdEnd(day,'24:00');
+    updated.exceptions=updated.exceptions.flatMap(period=>{
+      if(period.to<=start||period.from>=end)return [period];
+      return [
+        ...(period.from<start?[{...period,to:start}]:[]),
+        ...(period.to>end?[{...period,id:period.from<start?period.id+':'+day:period.id,from:end}]:[])
+      ];
+    });
+  }
+  return updated;
+}
+function rePaintDays(row,days){
+  if(!reContext()&&!rdEditor(row))return false;
+  const state=rePaintState(row),kind=state.tool;
+  if(kind==='limited'&&(!state.start||!state.end||state.start>=state.end)){
+    toast('Wybierz prawidłowy przedział godzin.','warn');
+    return false;
+  }
+  const value=kind==='erase'?null:kind==='limited'?{kind,start:state.start,end:state.end}:{kind};
+  const next={...state.changes};
+  for(const day of days){
+    const previous=row.schedule?.dayOverrides?.[day]||null;
+    const legacy=row.schedule?.exceptions?.some(period=>period.from<rdEnd(day,'24:00')&&period.to>rdEnd(day,'00:00'));
+    if(JSON.stringify(previous)===JSON.stringify(value)&&!(legacy&&!value))delete next[day];
+    else next[day]=value;
+  }
+  if(JSON.stringify(next)!==JSON.stringify(state.changes)){
+    state.undo.push(state.changes);
+    state.redo=[];
+    state.changes=next;
+  }
+  return true;
+}
+function rePaintControl(key,value){
+  const row=rdBookingRow();
+  if(!row||(!reContext()&&!rdEditor(row)))return;
+  const state=rePaintState(row);
+  state[key]=value;
+  if(key==='tool'){state.rangeAnchor='';rdRefreshBooking();}
+}
+function rePaintUndo(redo){
+  const row=rdBookingRow();
+  if(!row||(!reContext()&&!rdEditor(row)))return;
+  const state=rePaintState(row),source=redo?state.redo:state.undo,destination=redo?state.undo:state.redo;
+  if(!source.length)return;
+  destination.push(state.changes);
+  state.changes=source.pop();
+  state.rangeAnchor=state.rangeStart=state.rangeEnd='';
+  rdRefreshBooking();
+}
+function rePaintFinish(save){
+  const row=rdBookingRow(),context=reContext();
+  if(!row||(!context&&!rdEditor(row)))return;
+  const state=rePaintState(row);
+  if(save){
+    const target=context?.row||row,previous=target.schedule;
+    target.schedule=rePaintSchedule(previous,state.changes);
+    if(context){
+      reSaveField(target,context.draft,false);
+      if(reSaveFailed)return;
+    }else if(!persistNow()){
+      target.schedule=previous;
+      return;
+    }
+  }
+  Object.assign(state,{changes:{},undo:[],redo:[],rangeAnchor:'',rangeStart:'',rangeEnd:''});
+  rdRefreshBooking();
+}
+function rePaintCalendar(row){
+  const state=rePaintState(row),changed=Object.keys(state.changes).sort();
+  const schedule=rePaintSchedule(row.schedule,state.changes);
+  const updated={...row,schedule};
+  const conflicts=changed.filter(day=>rdOccurrences(row,day).some(record=>{
+    const from=new Date(Math.max(record.start,Date.parse(rdEnd(day,'00:00'))));
+    const to=new Date(Math.min(record.end,Date.parse(rdEnd(day,'24:00'))));
+    const local=date=>day+'T'+date.toTimeString().slice(0,5);
+    return !rdScheduled(updated,local(from),Number(to)===Date.parse(rdEnd(day,'24:00'))?rdEnd(day,'24:00'):local(to));
+  }));
+  return `<section class="re-section re-paint">
+    <h2>Wyjątki w kalendarzu</h2>
+    <div class="re-paint-tools" role="group" aria-label="Narzędzia dostępności">${[['available','Dostępny'],['unavailable','Niedostępny'],['limited','Ograniczone godziny'],['erase','Przywróć harmonogram']].map(([key,label])=>`<button type="button" class="inv-secondary" data-tool="${key}" aria-pressed="${state.tool===key}" onclick="rePaintControl('tool','${key}')">${key==='erase'?'⌫ ':''}${label}</button>`).join('')}
+    <button type="button" class="inv-secondary" ${state.undo.length?'':'disabled'} onclick="rePaintUndo(false)">Cofnij</button><button type="button" class="inv-secondary" ${state.redo.length?'':'disabled'} onclick="rePaintUndo(true)">Ponów</button></div>
+    ${state.tool==='limited'?`<div class="re-hours">${[['start','Od'],['end','Do']].map(([key,label])=>reChoiceField(key,label,Array.from({length:48},(_,index)=>[reHour(index*30),reHour(index*30)]),state[key],"rePaintControl(this.dataset.name,this.dataset.value);this.closest('details').open=false")).join('')}</div>`:''}
+    ${reSmallCalendar(updated,true,state)}
+    <p role="status">Zmienione dni: ${changed.length}</p>
+    ${conflicts.length?`<p>Istniejące rezerwacje poza nową dostępnością: ${conflicts.map(day=>rdFormat(day)).join(', ')}.</p><button class="rd-text" type="button" onclick="reTab('reservations',false)">Przejdź do rezerwacji</button>`:''}
+    <div class="re-paint-tools"><button type="button" class="inv-primary" ${changed.length?'':'disabled'} onclick="rePaintFinish(true)">Zapisz zmiany</button><button type="button" class="inv-secondary" onclick="rePaintFinish(false)">Anuluj</button></div>
+  </section>`;
 }
 function reRight(row,editing,preview,tab){
   const type=rcType(row,duRecord(row.termId));
   const configurable=rdBookable(row)||['service','consumable'].includes(type);
-  if((editing&&rdBookable(row))||((!preview||row.termId)&&rdBookable(row)&&(row.schedule?.mode!=='negotiable'||row.schedule.exceptions?.some(item=>item.kind==='available'))&&!row.paused)){
-    return `<section class="re-right-card" ${preview?'inert':''}><header class="re-reservation-heading"><h2>${IC.cal} Rezerwacja</h2>${editing&&tab==='overview'?reMenu('Konfiguruj rezerwację',profileGearIcon(),reSchedule(row),reSection==='schedule',true) :''}</header>${tab==='availability'?'':reSmallCalendar(row)}${rdPanel(row,tab!=='availability',editing||preview)}</section>`;
+  if((editing&&rdBookable(row))||((!preview||row.termId)&&rdBookable(row)&&(row.schedule?.mode!=='negotiable'||row.schedule.exceptions?.some(item=>item.kind==='available')||Object.values(row.schedule.dayOverrides||{}).some(item=>item.kind!=='unavailable'))&&!row.paused)){
+    const state=rdState(row);
+    return `<section class="re-right-card" ${preview?'inert':''}>${state.detailsOpen?'':`<header class="re-reservation-heading"><h2>${IC.cal} Rezerwacja</h2>${editing&&tab==='overview'?`<button type="button" class="rd-text" aria-label="Konfiguruj dostępność" onclick="reTab('availability',${reContext()?.draft===true})">${profileGearIcon()}</button>`:''}</header>`}${rdPanel(row,true,editing||preview)}</section>`;
   }
   if(editing&&configurable)return `<section class="re-right-card"><header class="re-reservation-heading"><h2>Dostępność</h2>${tab==='overview'?reMenu('Konfiguruj dostępność',profileGearIcon(),reSchedule(row),reSection==='schedule',true):''}</header></section>`;
   if(row.paused)return '<section class="re-right-card"><h2>Udostępnianie wstrzymane</h2></section>';
@@ -670,7 +851,6 @@ function reHeading(row,draft,editing,preview,sectionTitle){
   ${editing?`<div class="re-term-options re-title-suggestions" id="re-title-suggestions" aria-label="Sugestie słownikowe"></div>${reError('title')}`:''}</div>${toolbar}</div>
   <div class="re-heading-meta">${reTermCaption(row,editing)}${draft&&editing?`<small role="status" id="re-save-status">${reSaveFailed?'Nie zapisano zmiany':'✓ Zapisano'}</small>`:''}</div></header>`;
 }
-let reBookingObserver=null;
 function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='overview'}={}){
   const type=rcType(row,duRecord(row.termId)),manage=!preview&&(editing||!draft&&rdEditor(row));
   const bookable=(!draft||row.termId)&&rdBookable(row)||editing&&!row.termId;
@@ -687,7 +867,7 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
   const average=reviews.length?catalogRatingLabel(reviews.reduce((sum,item)=>sum+Number(item.rating||0),0)/reviews.length):'';
   const content={
     overview:()=>reOverview(row,editing,preview),
-    availability:()=>`${rdBookable(row)?rdAvailability(row):''}${editing?reSchedule(row):''}`,
+    availability:()=>`${manage?rePaintCalendar(row):''}${editing?reSchedule(row):rdBookable(row)?rdAvailability(row):''}`,
     reservations:()=>rdHistory(row,true),
     ideas:()=>reRelatedIdeas(row),
     opinions:()=>catalogResourceOpinionsViewV2(row,{showHeading:false}),
@@ -699,19 +879,9 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
     ? reRight(row,editing,preview,tab)
     : '';
   const reserveAside=!!right||(draft&&preview&&!row.termId&&tab==='overview');
-  const previousRail=host.querySelector('.re-right');
-  const railScroll=previousRail?.dataset.resourceId===row.id?previousRail.scrollTop:0;
   host.innerHTML=`<div class="rd-resource re-layout${reserveAside?'':' re-no-aside'}" ${rdSample?'data-booking-sample':''}><nav class="idea-section-nav" aria-label="Sekcje zasobu">${tabs.map(([key,label,icon])=>`<button class="idea-section-link ${key===tab?'on':''}" type="button" ${key===tab?'aria-current="page"':''} onclick="reTab('${key}',${draft})"><span aria-hidden="true">${icon==='calendar'?IC.cal:catalogResourceIcon(icon)}</span>${label}${key==='opinions'&&average?` <small>${average} ★</small>`:''}</button>`).join('')}</nav>
   <div class="re-main">${reHeading(row,draft,editing,preview,tab==='overview'?'':activeTab[1])}${content[tab]()}</div>
-  ${right?`<aside class="re-right" data-resource-id="${escAttr(row.id)}" aria-label="${editing?'Zasady dostępności':'Dostępność i rezerwacje'}">${right}</aside>`:''}${!draft&&!editing&&!preview&&right.includes('id="rd-booking-submit"')?`<button type="button" class="re-booking-jump inv-primary" onclick="document.getElementById('rd-booking-submit')?.scrollIntoView({block:'center'});document.getElementById('rd-booking-submit')?.focus({preventScroll:true})">Przejdź do rezerwacji</button>`:''}</div>`;
-  const rail=host.querySelector('.re-right');
-  if(rail&&railScroll)rail.scrollTop=railScroll;
-  reBookingObserver?.disconnect();
-  const submit=host.querySelector('#rd-booking-submit'),jump=host.querySelector('.re-booking-jump');
-  if(submit&&jump){
-    reBookingObserver=new IntersectionObserver(([entry])=>{jump.hidden=entry.isIntersecting;},{threshold:0.65});
-    reBookingObserver.observe(submit);
-  }
+  ${right?`<aside class="re-right" data-resource-id="${escAttr(row.id)}" aria-label="${editing?'Zasady dostępności':'Dostępność i rezerwacje'}">${right}</aside>`:''}</div>`;
   const titleField=host.querySelector('#re-resource-name');
   if(titleField)reGrowInline(titleField);
   rdUpdateStatus();

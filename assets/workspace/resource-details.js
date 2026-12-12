@@ -56,14 +56,15 @@ function rdOccurrences(row,day,buffer=0){
 function rdScheduled(row,from,to){
   if(row.paused||['unavailable','maintenance','broken','service'].includes(row.status))return false;
   const schedule=row.schedule;
+  const day=from.slice(0,10),override=schedule?.dayOverrides?.[day];
+  if(override)return override.kind==='available'||override.kind==='limited'&&from>=rdEnd(day,override.start)&&to<=rdEnd(day,override.end);
   const exceptions=schedule?.exceptions||[];
   if(exceptions.some(period=>period.kind!=='available'&&from<period.to&&period.from<to))return false;
   if(exceptions.some(period=>period.kind==='available'&&from>=period.from&&to<=period.to))return true;
-  if(schedule?.mode==='negotiable')return false;
+  if(['negotiable','selected'].includes(schedule?.mode))return false;
   if(!schedule&&row.status==='reserved'&&!rdBookings(row).length)return false;
   if(schedule?.mode==='period')return from>=schedule.from&&to<=schedule.to;
   if(schedule?.mode==='weekly'){
-    const day=from.slice(0,10);
     return schedule.days?.includes(new Date(day+'T12:00Z').getUTCDay())&&from>=day+'T'+schedule.start&&to<=rdEnd(day,schedule.end);
   }
   return true;
@@ -116,8 +117,8 @@ function rdDaySelection(row,state,day,now=Date.now()){
 }
 function rdSelect(day,from='',to=''){
   const row=rdBookingRow(),state=rdState(row);
-  const selection=from&&to?{from:rdEnd(day,from),to:rdEnd(day,to),endDay:rdEnd(day,to).slice(0,10)}:rdDaySelection(row,state,day);
-  Object.assign(state,{day,week:rdWeek(day),calendarMonth:day.slice(0,7),overviewMonth:day.slice(0,7),scrollToSelection:true,...selection});
+  const selection=from&&to?{from:rdEnd(day,from),to:rdEnd(day,to),endDay:rdEnd(day,to).slice(0,10)}:rdDaySelection(row,state.fullDay?{...state,from:'',to:''}:state,day);
+  Object.assign(state,{day,rangeStart:day,rangeEnd:day,rangeAnchor:'',fullDay:false,week:rdWeek(day),calendarMonth:day.slice(0,7),overviewMonth:day.slice(0,7),scrollToSelection:true,...selection});
   rdRefreshBooking();
 }
 function rdNavigate(amount){
@@ -323,32 +324,45 @@ function rdApprover(row){
   const owner=rdResourceOwner(row),caretaker=rdResourceCaretaker(row);
   const name=team?.name||(row.approval==='owner'&&owner!=='Organizacja'?owner:caretaker||owner);
   const identity=team?rdPerson(name):rdPerson(name,row.approval==='owner'&&name===owner?row.ownerId:row.caretakerId,{avatar:true});
-  return `<div class="re-approval-note"><b>Wymagana akceptacja rezerwacji</b>${identity?`<div class="re-approver">${identity}</div>`:''}<small>Termin zostanie potwierdzony po akceptacji.</small></div>`;
+  return `<div class="re-approver"><span>Zatwierdza</span> ${identity||'opiekun zasobu'}</div>`;
 }
-function rdPanel(row,compact=false,sample=false){
+function rdPanel(row,showCalendar=true,sample=false){
   const state=rdState(row),scope=state.scope;
   const idea=scope==='idea'?ideas.find(idea=>String(idea.id)===state.target):null;
   const needs=idea?rcNeeds().filter(item=>item.idea.id===idea.id&&item.term.id===row.termId):[];
   const targets=rdTargets(scope);
   const bookingLabel=state.edit?'Zapisz zmianę terminu':row.approval==='automatic'?'Zarezerwuj':'Poproś o rezerwację';
   const remoteTarget=state.targetQuery||targets.find(([id])=>String(id)===state.target)?.[1]||'';
-  return `<section class="rd-panel rd-your-slot">
-    <h3 id="rd-selected-day">${rdFormat(state.day,{weekday:'long',day:'numeric',month:'long'})}</h3>
-    ${reTimeControls(state)}
-    ${Number(row.capacity)>1?`<label class="re-field">Ilość<input type="number" min="1" step="1" value="${Number(state.quantity)||1}" onchange="rdChange('quantity',Number(this.value))"></label>`:''}
+  const multi=state.rangeStart&&state.rangeEnd>state.rangeStart;
+  return `<section class="rd-panel rd-your-slot ${state.detailsOpen?'re-booking-detail':''}">
+    ${state.detailsOpen?`<button type="button" class="rd-text" onclick="rdBookingStage(false)">← Wróć do kalendarza</button>
+    <h2 tabindex="-1" id="re-booking-stage">Szczegóły rezerwacji</h2>
+    <div class="re-booking-summary">${IC.cal}<div><b>${reRangeLabel(state)}</b>${state.from&&state.to&&!state.fullDay?`<br>${rdClock(state.from)} – ${rdClock(state.to)} · ${rdDuration((Date.parse(state.to)-Date.parse(state.from))/60000)}`:''}</div><button type="button" class="rd-text" onclick="rdBookingStage(false)">Zmień</button></div>
     <p id="rd-status" role="status"></p><div id="rd-alternatives"></div>
-    <details class="re-booking-options re-disclosure" ${state.detailsOpen?'open':''} ontoggle="rdRememberDisclosure(this,'detailsOpen')"><summary>${reChevron()} Szczegóły rezerwacji</summary>
-      <div class="re-scope" role="group" aria-label="Dla kogo?"><b>Dla kogo?</b><div>${[['individual','Indywidualnie','person'],['idea','Pomysł','idea'],['team','Zespół','team']].map(([key,label,icon])=>`<button type="button" aria-pressed="${scope===key}" ${(key==='individual'?row.allowIndividual===false:!rdTargets(key).length)?'disabled':''} onclick="rdChooseScope('${key}')">${rdIcon(icon)}${label}</button>`).join('')}</div></div>
+      <div class="re-scope" role="group" aria-label="Dla kogo?"><b>Dla kogo?</b><div>${[['individual','Dla mnie','person'],['idea','Pomysł','idea'],['team','Zespół','team']].map(([key,label,icon])=>`<button type="button" aria-pressed="${scope===key}" ${(key==='individual'?row.allowIndividual===false:!rdTargets(key).length)?'disabled':''} onclick="rdChooseScope('${key}')">${rdIcon(icon)}${label}</button>`).join('')}</div></div>
       ${scope==='individual'?'':`<label>${scope==='idea'?'Pomysł':'Zespół'}<input type="search" value="${escAttr(remoteTarget)}" oninput="rdTargetQuery(this)"></label><div id="rd-target-results" class="rc-suggestions"></div>`}
       ${idea?reChoiceField('linked','Powiązana potrzeba lub zadanie',[['','Bez powiązania'],...needs.map(item=>['need:'+item.need.id,item.displayName]),...(idea.tasks||[]).map(task=>['task:'+task.id,task.tytul||task.title])],state.linked,'rdLink(this.dataset.value)'):''}
-      ${!compact?reBookingDate('endDay','Dzień zakończenia',state.endDay||state.day):''}
-      ${row.location||row.locationDetail?`<p><b>Odbiór i zwrot</b> · ${escHtml(row.locationDetail||row.location)}</p>`:''}
       <label>Wiadomość do opiekuna<textarea oninput="rdChange('note',this.value)">${escHtml(state.note)}</textarea></label>
-      <details class="re-repeat re-disclosure" ${state.repeatOpen?'open':''} ontoggle="rdRememberDisclosure(this,'repeatOpen')"><summary>${reChevron()} Powtarzaj co tydzień</summary>${reBookingDate('repeatUntil','Powtarzaj do',state.repeatUntil,state.day)}${state.repeatUntil?`<button type="button" class="rd-text" onclick="rdChange('repeatUntil','',true)">Wyczyść cykl</button>`:''}</details>
-    </details>
-    ${row.conditions||row.requirements?`<p>${escHtml([row.conditions,row.requirements].filter(Boolean).join(' · '))}</p><label><input type="checkbox" ${state.consent?'checked':''} onchange="rdChange('consent',this.checked)"> Akceptuję warunki korzystania</label>`:''}
+      <label class="re-repeat-switch"><input type="checkbox" ${state.repeatOpen?'checked':''} onchange="rdToggleRepeat(this.checked)"> Powtarzaj co tydzień</label>
+      ${state.repeatOpen?reBookingDate('repeatUntil','Powtarzaj do',state.repeatUntil,state.day):''}`:`
+    ${showCalendar?reSmallCalendar(row):''}
+    <h3 id="re-booking-stage" tabindex="-1">${reRangeLabel(state)}</h3>
+    ${state.rangeStart?`<button type="button" class="rd-text" onclick="reClearBooking()">Wyczyść wybór</button>`:''}
+    ${!multi&&state.rangeStart?`<label class="rc-check"><input type="checkbox" ${state.fullDay?'checked':''} onchange="reFullDay(this.checked)"> Cały dzień</label>${state.fullDay?'':reTimeControls(state)}`:''}
+    ${Number(row.capacity)>1?`<label class="re-field">Ilość<input type="number" min="1" step="1" value="${Number(state.quantity)||1}" onchange="rdChange('quantity',Number(this.value))"></label>`:''}
+    <p id="rd-status" role="status"></p><div id="rd-alternatives"></div>
+    <button type="button" class="re-booking-options rd-text" onclick="rdBookingStage(true)">${reChevron()} Szczegóły rezerwacji</button>`}
+    ${row.conditions||row.requirements?`<label class="rc-check"><input type="checkbox" ${state.consent?'checked':''} onchange="rdChange('consent',this.checked)"> Akceptuję warunki korzystania</label>`:''}
     ${rdApprover(row)}
-    <div class="re-booking-action"><button type="button" class="inv-primary" id="rd-booking-submit" ${sample?'disabled aria-disabled="true"':'onclick="rdSubmit()"'}>${sample?'Podgląd rezerwacji':bookingLabel}</button></div></section>`;
+    <div class="re-booking-action"><button type="button" class="inv-primary" id="rd-booking-submit" onclick="rdSubmit()">${sample?'Przetestuj rezerwację':bookingLabel}</button></div></section>`;
+}
+function rdBookingStage(open){
+  rdChange('detailsOpen',open,true);
+  document.getElementById('re-booking-stage')?.focus({preventScroll:true});
+}
+function rdToggleRepeat(open){
+  if(!open)rdChange('repeatUntil','');
+  rdChange('repeatOpen',open,true);
 }
 function rdChooseScope(scope){
   rdChange('scope',scope,true);
@@ -370,7 +384,8 @@ function rdUpdateStatus(){
   const state=rdState(row),minutes=Math.round((Date.parse(state.to)-Date.parse(state.from))/60000);
   const capacity=rdCapacity(row,state.from,state.to,state.edit);
   const valid=minutes>0&&Date.parse(state.from)>=Date.now();
-  output.textContent=!state.from||!state.to?'Wybierz początek i koniec terminu.':!valid?'Wybierz poprawny termin w przyszłości.':capacity>=state.quantity?`Termin wolny · ${rdDuration(minutes)}`:capacity>0?`Częściowa dostępność · ${capacity} ${row.unit||'szt.'}`:'Termin zajęty lub poza dostępnością.';
+  const conflict=state.fullDay&&state.rangeStart&&state.rangeEnd?reRangeDays(state.rangeStart,state.rangeEnd).find(day=>rdCapacity(row,rdEnd(day,'00:00'),rdEnd(day,'24:00'),state.edit)<state.quantity):'';
+  output.textContent=conflict?`Niedostępny dzień: ${rdFormat(conflict)}.`:!state.rangeStart&&!state.from?'Wybierz dzień lub zakres.':!state.from||!state.to?'Wybierz początek i koniec terminu.':!valid?'Wybierz poprawny termin w przyszłości.':capacity>=state.quantity?`Termin wolny · ${rdDuration(minutes)}`:capacity>0?`Częściowa dostępność · ${capacity} ${row.unit||'szt.'}`:'Termin zajęty lub poza dostępnością.';
   output.classList.toggle('available',valid&&capacity>=state.quantity);
   const alternatives=document.getElementById('rd-alternatives');
   if(alternatives)alternatives.innerHTML=valid&&capacity<state.quantity?`<button class="rd-text" onclick="rdFindAlternative()">Znajdź najbliższy wolny termin</button>${rdActiveSample()?'':'<button class="rd-text" onclick="rdWatch()">Powiadom o dostępności</button>'}`:'';
@@ -415,10 +430,9 @@ function rdPersist(row,snapshot){
   Object.assign(row,snapshot);return false;
 }
 function rdSubmit(){
-  if(rdActiveSample())return;
-  const row=rdRow();if(!row)return;
+  const sample=rdActiveSample(),row=sample||rdRow();if(!row)return;
   const state=rdState(row),{from,to,quantity,scope,target,linked,repeatUntil}=state;
-  if(!rdBookable(row)||!rcVisible(row)||row.paused)return;
+  if(!rdBookable(row)||(!sample&&!rcVisible(row))||row.paused)return;
   if(!rcEnabledTerms().some(([key])=>key===(row.sharing||'free')))return toast('Warunki tej oferty są wyłączone.','warn');
   if(Date.parse(from)<Date.now()||!Number.isInteger(quantity)||quantity<1||row.limit&&quantity>row.limit||rdCapacity(row,from,to,state.edit)<quantity)return toast('Sprawdź termin i dostępną ilość.','warn');
   if(scope==='individual'?row.allowIndividual===false:!rdTargets(scope).some(([id])=>id===target))return toast('Wybierz uprawniony pomysł lub zespół.','warn');
@@ -431,6 +445,7 @@ function rdSubmit(){
       if(rdCapacity(row,rdDayAdd(first,i)+from.slice(10),rdDayAdd(first,i+durationDays)+to.slice(10),state.edit)<quantity)return toast('Co najmniej jeden termin cyklu jest zajęty.','warn');
     }
   }
+  if(sample)return toast('Rezerwacja testowa przeszła weryfikację.','ok');
   const approval=row.approval||'caretaker',existing=state.edit&&rdBookings(row).find(booking=>booking.id===state.edit);
   if(state.edit&&(!existing||existing.by!==MY_NAME||!['pending','confirmed'].includes(existing.status)))return;
   const snapshot={reservations:duClone(row.reservations||[]),resourceHistory:duClone(row.resourceHistory||[])};
