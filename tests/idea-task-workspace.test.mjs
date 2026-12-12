@@ -87,3 +87,56 @@ test('legacy discussion and replies are retained in the task chat',()=>{
   idea.member=false;
   assert.equal(env.discoverChatMessages(c).length,0);
 });
+
+test('phase participation grants phase editing and list visibility without task editing',()=>{
+  const env=context(),phase={id:'review',tytul:'Weryfikacja',wlasciciele:['Anna'],stan:'w_toku'};
+  const task={id:'task',createdBy:'Marta',assignedTo:'Marta',people:['Marta','Anna'],fazy:[phase]};
+  const idea={id:1,member:true,tasks:[task]};
+  env.ideas.push(idea);
+  env.taskWorkspaceState(1).mine=true;
+  assert.equal(env.twRows(idea,{order:[]})[0],task);
+  assert.equal(env.twCanChange(idea,task),false);
+  assert.equal(env.twPhaseContext(1,'task','review').work,true);
+  assert.equal(env.twPhaseContext(1,'task','review').structure,false);
+});
+
+test('dependencies block unfinished work and indirect cycles are rejected',()=>{
+  const env=context(),first={id:'first',tytul:'Szkic'},second={id:'second',dependencies:['first']},third={id:'third',dependencies:['second']};
+  const task={fazy:[first,second,third]};
+  assert.equal(env.twCanDepend(task,first,'third'),false);
+  assert.equal(env.twCanDepend(task,third,'first'),true);
+  assert.equal(env.twPhaseStatus(task,second)[0],'blocked');
+  first.stan='zrobiona';
+  assert.equal(env.twPhaseStatus(task,second)[0],'open');
+  second.stan='w_toku';
+  assert.equal(env.twProgress(task).done,1);
+});
+
+test('configured phase support is filled and reopens without assigning the whole task',()=>{
+  const env=context(),phase={id:'review',wlasciciele:['Marta'],stan:'nieobsadzona',support:{enabled:true,count:2}};
+  const task={fazy:[phase]};
+  assert.equal(env.twSupportTarget(task).phase,phase);
+  env.twAddWorker(task,phase,'Anna');
+  assert.equal(env.twSupportSlots(phase,true),0);
+  assert.equal(env.twTaskOwners(task).length,0);
+  phase.wspolpracownicy=[];
+  assert.equal(env.twSupportSlots(phase,true),1);
+});
+
+test('list and modal share a timeline with legacy phase labels and independent disclosures',()=>{
+  const env=context(),task={id:'task',tytul:'Projekt',createdBy:'Marta',people:['Anna'],fazy:[
+    {id:'one',tytul:'Szkic',stan:'zrobiona',wlasciciele:['Anna']},
+    {id:'two',tytul:'Recenzja',stan:'w_toku',wlasciciele:['Anna']}
+  ]};
+  const idea={id:1,member:true,tasks:[task]};
+  env.ideas.push(idea);
+  env.twExpanded(idea,task).add('one');
+  env.twExpanded(idea,task).add('two');
+  for(const html of [env.twDetail(idea,task),env.twModal(idea,task)]){
+    assert.match(html,/Przebieg pracy/);
+    assert.match(html,/1 z 2 ukończonych/);
+    assert.equal((html.match(/<details open ontoggle="twRememberPhase/g)||[]).length,2);
+    assert.doesNotMatch(html,/w_toku|Pełny widok faz|Pojedyncze zadanie/);
+  }
+  assert.equal(env.workspaceDeadline('2026-07-12',{today:'2026-12-12'}).label,'5 miesięcy po terminie');
+});

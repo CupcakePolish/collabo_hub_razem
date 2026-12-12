@@ -164,7 +164,8 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-section-heading>span,.tw-assignee small{color:var(--txs);font-size:12px}
 .tw-timeline ol{list-style:none;margin:0;padding:0}
 .tw-timeline li{position:relative;display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px}
-.tw-timeline li:not(:last-child)::before{position:absolute;content:'';border-inline-start:1px solid var(--bdr);inset:18px auto -12px 10px}
+.tw-timeline li.tw-phase-insertion{display:block}
+.tw-timeline li:not(.tw-phase-insertion):not(:last-child)::before{position:absolute;content:'';border-inline-start:1px solid var(--bdr);inset:18px auto -12px 10px}
 .tw-timeline li>.tw-status-icon{z-index:1;margin-top:12px;width:21px;height:21px;cursor:default}
 .tw-timeline li>.tw-status-icon.open{background:var(--surf)}
 .tw-timeline li>.tw-status-icon.progress{background:linear-gradient(90deg,var(--surf) 50%,var(--p600) 50%)}
