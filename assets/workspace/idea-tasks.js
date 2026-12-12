@@ -210,34 +210,76 @@ function twTaskField(idea,task,key,label,value,multiline=false){
   return multiline?`<textarea rows="2" ${attrs}>${escHtml(value||'')}</textarea>`:`<input ${attrs} value="${escAttr(value||'')}">`;
 }
 function twDetail(idea,task,modal=false){
-  const args=twArgs(idea.id,task.id),status=taskWorkspaceStatus(task),people=taskWorkspacePeople(task),skills=twSkills(task),mine=twCanChange(idea,task)&&!task.ukonczone;
-  const project=taskWorkspaceProjects(idea).find(item=>String(item.id)===String(task.taskProjectId));
-  const deadline=workspaceDeadline(task.deadline||task.termin),created=workspaceDeadline(task.createdAt||task.date),unread=twUnread(idea,task);
-  const check=task.checklist||[];
-  const line=(icon,label,body)=>`<div><dt>${twIcon(icon)}${label}</dt><dd>${body}</dd></div>`;
-  const phaseControls=`<details class="tw-disclosure"><summary>${twIcon('chevron')} Fazy zadania</summary>${(task.fazy||[]).map(phase=>`<p><b>${escHtml(phase.tytul||'Faza')}</b> · ${escHtml(phase.stan||'otwarta')}</p>`).join('')}<button class="tw-link" type="button" onclick="taskWorkspaceModalDetailBefore(${args})">Otwórz pełny widok faz i postępu</button></details>`;
-  return `<div class="tw-detail-content"><header><div class="tw-detail-bar"><span>${escHtml(project?.name||'Pojedyncze zadanie')}</span><div>
-    ${modal?`<button class="tw-icon" aria-label="Poprzednie zadanie" onclick="twStep(${idea.id},-1)">↑</button><button class="tw-icon" aria-label="Następne zadanie" onclick="twStep(${idea.id},1)">↓</button>`:''}
-    <button class="tw-chat" type="button" aria-label="Rozmowa o zadaniu${unread?', nieprzeczytane: '+unread:''}" onclick="twOpenChat(${args})">${twIcon('chat')}${unread||''}</button>
-    ${twMenu('Opcje zadania','⋯',twOption('Kopiuj link',`copyWorkspaceTaskLink(${args})`)+twOption('Pełny widok faz',`taskWorkspaceModalDetailBefore(${args})`)+(mine?twOption('Przenieś do…',`twMovePicker(${args})`):''))}
-    ${modal?`<button class="tw-icon" aria-label="Zamknij szczegóły" onclick="twCloseTask(${idea.id})">×</button>`:''}</div></div>
-    <h3>${twTaskField(idea,task,'title','Nazwa zadania',twTitle(task))}</h3>
+  const id=idea.id,args=twArgs(id,task.id),workArgs=twArgs(id,task.id,'');
+  const status=taskWorkspaceStatus(task),people=taskWorkspacePeople(task),skills=twSkills(task),mine=twCanChange(idea,task)&&!task.ukonczone;
+  const deadline=twTaskDeadline(task,status),created=workspaceDeadline(task.createdAt||task.date),unread=twUnread(idea,task);
+  const {total,done}=twProgress(task);
+  const edit=(label,key)=>`<button class="tw-link" type="button" onclick="twWorkEditor(${workArgs},${twArgs(key)})">${label}</button>`;
+  const line=(label,body)=>`<div><dt class="tw-visually-hidden">${label}</dt><dd>${body}</dd></div>`;
+  const taskStatus=mine?twMenu('Zmień status',status.label+' '+twIcon('chevron'),
+    twOption('W toku',`twSetWorkStatus(${args},'progress')`)+
+    (!total?twOption('Do podjęcia',`twSetWorkStatus(${args},'open')`):'')+
+    (!total||done===total?twOption('Zakończ zadanie',`twSetWorkStatus(${args},'finish')`):''),'tw-status-menu'):`<span class="tw-chip">${status.label}</span>`;
+  const support=twSupportSlots(task),supportInfo=task.support||{},supportSkill=supportInfo.skill?duRecord(supportInfo.skill)?.name:'';
+  const taskJoin=taskWorkspaceCanEdit(idea)&&!twTaskOwners(task).includes(MY_NAME)&&support;
+  const results=twWorkResult(idea,task,'result'),materials=twWorkResult(idea,task,'materials');
+  const links=twWorkLinks(idea,task),activity=taskWorkspaceActivityHTML(task);
+  return `<div class="tw-detail-content"><header><div class="tw-detail-bar">
+    <h3>${twTaskField(idea,task,'title','Nazwa zadania',twTitle(task))}</h3><div>
+    ${modal?`<button class="tw-icon" aria-label="Poprzednie zadanie" onclick="twStep(${id},-1)">↑</button><button class="tw-icon" aria-label="Następne zadanie" onclick="twStep(${id},1)">↓</button>`:''}
+    <button class="tw-chat" type="button" aria-label="Rozmowa o zadaniu${unread?', nieprzeczytane: '+unread:''}" onclick="twOpenChat(${args})">${twIcon('chat')}${unread?`<sup>${unread}</sup>`:''}</button>
+    ${twMenu('Opcje zadania','⋯',twOption('Kopiuj link',`copyWorkspaceTaskLink(${args})`)+(mine?twOption('Przenieś do…',`twMovePicker(${args})`):''))}
+    ${modal?`<button class="tw-icon" aria-label="Zamknij szczegóły" onclick="twCloseTask(${id})">×</button>`:''}</div></div>
     <p class="tw-created">Autor: <b>${escHtml(task.createdBy||'Nieznana osoba')}</b>${created?` · <time title="${escAttr(created.exact)}">${escHtml(twCreated(created))}</time>`:''}</p></header>
-    <dl class="tw-facts">
-     ${line('status','Status',`<button class="tw-chip" onclick="openWorkspaceTaskStatus(${args})">${status.label} ${twIcon('chevron')}</button>`)}
-     ${line('calendar','Termin',mine?`<button class="tw-link" onclick="twOpenDate(${args})">${escHtml(deadline?.exact||'Dodaj termin')}</button>`:escHtml(deadline?.exact||'Bez terminu'))}
-     ${line('person','Wykonawcy',people.map(name=>`<span class="tw-assignee">${memberAvatarContent(name)}${escHtml(name)}</span>`).join('')+(mine?`<button class="tw-icon" aria-label="Zaproś wykonawcę" onclick="twInvite(${args})">＋</button>`:!people.length&&twUnclaimed(task)&&taskWorkspaceCanEdit(idea)?`<button class="tw-link" onclick="taskWorkspaceJoin(${args})">Dołącz</button>`:''))}
-     ${skills.length||mine?line('skill','Kompetencje',skills.map(name=>{const term=dictionaryEntries().find(term=>term.category==='competency'&&(term.id===task.skillTermId&&name===task.skill||term.name===name));return term?`<a class="tw-chip" href="#dictionary/${encodeURIComponent(term.id)}">${escHtml(name)}</a>`:`<span class="tw-chip">${escHtml(name)}</span>`;}).join('')+(mine?`<button class="tw-icon" aria-label="Wybierz kompetencję" onclick="twSkillPicker(${args})">＋</button>`:'')):''}
-     ${project||mine?line('board','Projekt',mine?twDropdown('Projekt',String(task.taskProjectId||''),[['','Pojedyncze zadanie'],...taskWorkspaceProjects(idea).map(item=>[String(item.id),item.name])],value=>`twMove(${twArgs(idea.id,task.id,'project',value)})`):escHtml(project?.name||'Pojedyncze zadanie')):''}
+    <div data-tw-section="meta"><dl class="tw-facts">
+     ${line('Status',taskStatus)}
+     ${line('Termin',`${twIcon('calendar')}${mine?`<button class="tw-link" title="${escAttr(deadline?.exact||'')}" onclick="twOpenDate(${args})">${escHtml(deadline?.label||'Dodaj termin')}</button>`:escHtml(deadline?.label||'Bez terminu')}`)}
+     ${people.length||mine?line('Wykonawcy',people.map(name=>{
+       const phases=(task.fazy||[]).filter(phase=>twPhasePeople(phase).includes(name)).map(phase=>phase.tytul);
+       const roles=[...(twTaskOwners(task).includes(name)?['Całe zadanie']:[]),...phases].join(', ');
+       return `<span class="tw-assignee" title="${escAttr(roles)}">${memberAvatarContent(name)}${escHtml(name)}${roles?`<small>${escHtml(roles)}</small>`:''}</span>`;
+     }).join('')+(mine?twMenu('Wykonawcy','＋',twOption('Zmień wykonawców',`twWorkEditor(${workArgs},'people')`)+twOption('Szukaj wsparcia',`twWorkEditor(${workArgs},'support')`)+twOption('Zaproś wykonawcę',`twInvite(${args})`)):'')):''}
+     ${skills.length||mine?line('Kompetencje',skills.map(name=>{const term=dictionaryEntries().find(term=>term.category==='competency'&&term.name===name);return term?`<a class="tw-chip" href="#dictionary/${encodeURIComponent(term.id)}">${escHtml(name)}</a>`:`<span class="tw-chip">${escHtml(name)}</span>`;}).join('')+(mine?edit('＋ Kompetencja','skill'):'')):''}
     </dl>
-    <section class="tw-detail-section"><h4>${twIcon('status')} Cel zadania</h4>${twTaskField(idea,task,'opis','Dodaj cel zadania',task.opis||task.desc,true)}</section>
-    ${task.deliverable||task.rezultat||mine?`<section class="tw-detail-section"><h4>Oczekiwany rezultat</h4>${twTaskField(idea,task,'deliverable','Dodaj oczekiwany rezultat',task.deliverable||task.rezultat,true)}</section>`:''}
-    ${check.length||mine?`<section class="tw-detail-section"><h4>${twIcon('list')} Lista kontrolna <small>${twChecklistCount(task)}</small></h4>
-      ${check.map(item=>`<label class="tw-check"><input type="checkbox" ${item.done?'checked':''} ${mine?'':'disabled'} onchange="twChecklistToggle(${twArgs(idea.id,task.id,item.id)},this.checked)"><span>${escHtml(item.title)}</span></label>`).join('')}
-      ${mine?`<form class="tw-check-add" onsubmit="event.preventDefault();twChecklistAdd(${args},this.elements.title.value)"><input name="title" placeholder="Dodaj pozycję" aria-label="Nowa pozycja listy kontrolnej" required maxlength="160"><button type="submit" class="tw-link">Dodaj</button></form>`:''}</section>`:''}
-    <section class="tw-detail-section"><h4>${twIcon('file')} Materiały</h4>${renderTaskFileManager(idea.id,task)}${isActiveProjectMember(idea)?`<button class="tw-link" onclick="openWorkspaceTaskMaterial(${args})">＋ Dodaj materiał</button>`:''}</section>
-    <section class="tw-detail-section">${phaseControls}<details class="tw-disclosure"><summary>${twIcon('chevron')} Aktywność</summary>${taskWorkspaceActivityHTML(task)||'<p>Brak aktywności.</p>'}</details>${twProposals(idea,task)}</section>
+    ${support?`<div class="tw-task-support"><span class="tw-support">Szukamy ${support} ${support===1?'osoby':'osób'}</span> ${escHtml([supportSkill,supportInfo.estimate,supportInfo.note].filter(Boolean).join(' · '))} ${taskJoin?`<button class="inv-primary" onclick="twConfirmSupport(${workArgs})">Dołącz do zadania</button>`:''}</div>`:''}
+    ${mine?(task.joinRequests||[]).filter(request=>request.status==='pending').map(request=>`<p>${escHtml(request.person)} <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},true)">Akceptuj</button> <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},false)">Odrzuć</button></p>`).join(''):''}
+    ${!task.ukonczone&&twTaskOwners(task).includes(MY_NAME)&&taskWorkspaceCanEdit(idea)?`<button class="tw-link" onclick="twLeaveSupport(${workArgs})">Zrezygnuj z zadania</button>`:''}
+    </div>
+    ${task.opis||task.desc||mine?`<section class="tw-detail-section"><h4>${twIcon('status')} Cel zadania</h4>${twTaskField(idea,task,'opis','Dodaj cel zadania',task.opis||task.desc,true)}</section>`:''}
+    <div data-tw-section="timeline">${twPhaseTimeline(idea,task,mine)}
+      ${task.checklist?.length?`<section class="tw-detail-section">${twChecklist(idea,task,null,mine)}</section>`:mine?edit('＋ Lista kontrolna zadania','checklist'):''}
+      ${mine&&total&&done===total?`<button class="inv-primary" onclick="twSetWorkStatus(${args},'finish')">Zakończ zadanie</button>`:''}</div>
+    ${task.deliverable||task.rezultat||results||mine?`<section class="tw-detail-section" data-tw-section="result">
+      ${task.deliverable||task.rezultat||mine?`<h4>Oczekiwany rezultat</h4>${twTaskField(idea,task,'deliverable','Dodaj oczekiwany rezultat',task.deliverable||task.rezultat,true)}`:''}
+      ${results||mine?`<h4>${twIcon('file')} Rezultat pracy</h4>${results}${mine?edit('＋ Uzupełnij rezultat','result'):''}`:''}</section>`:''}
+    ${materials||taskWorkspaceMaterialCount(idea,task)||mine?`<details class="tw-detail-section tw-disclosure" data-tw-section="materials" data-tw-disclosure="materials"><summary>${twIcon('chevron')} Materiały</summary>${materials}${renderTaskFileManager(idea.id,task)}${mine?edit('＋ Dodaj materiał','materials'):''}</details>`:''}
+    ${links||mine?`<details class="tw-detail-section tw-disclosure" data-tw-section="resources" data-tw-disclosure="resources"><summary>${twIcon('chevron')} Powiązane zasoby i potrzeby</summary>${links}${mine?edit('＋ Powiąż zasób lub potrzebę','resources'):''}</details>`:''}
+    ${activity||task.removedPhases?.length?`<details class="tw-detail-section tw-disclosure" data-tw-disclosure="activity"><summary>${twIcon('chevron')} Aktywność</summary>${activity}${(task.removedPhases||[]).map(phase=>`<details class="tw-disclosure"><summary>${escHtml(phase.tytul)} (usunięta faza)</summary><p>${escHtml(phase.opis||'')}</p>${twWorkResult(idea,phase,'result')}${twWorkResult(idea,phase,'materials')}${twWorkLinks(idea,phase)}${(phase.pliki||[]).map(file=>`<button class="tw-link" onclick="twDownloadWorkFile(${twArgs(id,task.id,phase.id,file.id)})">${escHtml(file.nazwa)}</button>`).join('')}</details>`).join('')}</details>`:''}
+    ${twProposals(idea,task)}
   </div>`;
+}
+function twSetWorkStatus(id,tid,status){
+  const {structure,idea,t}=twPhaseContext(id,tid);
+  if(!structure||!['progress','open','finish'].includes(status))return;
+  const {total,done}=twProgress(t);
+  if(status==='finish'){
+    if(total!==done)return;
+    return appModal(`<h3>Zakończyć zadanie?</h3><p>Rezultat pozostanie w dotychczasowym stanie akceptacji.</p><button class="inv-secondary" onclick="closeAppModal()">Anuluj</button> <button class="inv-primary" onclick="twConfirmTaskFinish(${twArgs(id,tid)})">Zakończ zadanie</button>`);
+  }
+  t.workTimeline=true;t.workStatus=status;twWorkChanged(idea,t,null,'Zmieniono status zadania');
+}
+function twConfirmTaskFinish(id,tid){
+  const {structure,idea,t}=twPhaseContext(id,tid);
+  if(!structure||twProgress(t).done!==twProgress(t).total)return;
+  finalizeTaskCompletion(idea,t,false);closeAppModal();queuePersistence();twRefresh(id);
+}
+function twDownloadWorkFile(id,tid,pid,fileId){
+  const {idea,t}=twFindTask(id,tid);
+  if(!t||!canAccessTw(idea))return;
+  const phase=[...(t.fazy||[]),...(t.removedPhases||[])].find(item=>item.id===pid);
+  const item=phase||t,file=[...(item.pliki||[]),item.resultFile].find(record=>record?.id===fileId);
+  if(!file?.dane)return;
+  const link=document.createElement('a');link.href=file.dane;link.download=file.nazwa||'plik';link.click();
 }
 function twTaskDeadline(task,status){
   const done=status.key==='done';
@@ -274,7 +316,6 @@ function twPhaseStatus(task,phase){
 }
 function twPhaseOptions(idea,task,phase){
   const id=idea.id,args=twArgs(id,task.id,phase.id);
-  const state=taskWorkspaceState(id);
   const {structure,work}=twPhaseContext(id,task.id,phase.id);
   const parts=[['opis','Opis pracy'],['people','Wykonawcy'],['skill','Kompetencja'],['deadline','Termin'],['estymata','Szacowany czas'],['checklist','Lista kontrolna'],['materials','Materiał'],['expected','Oczekiwany rezultat'],['result','Rezultat pracy'],['dependencies','Zależności'],['resources','Zasób lub potrzeba'],['support','Szukaj wsparcia']];
   const add=work?twMenu('Dodaj do fazy','＋ Dodaj do fazy',parts.filter(([key])=>structure||!['people','dependencies','support'].includes(key)).map(([key,label])=>twOption(label,`twWorkEditor(${args},${twArgs(key)})`)).join('')):'';
@@ -427,7 +468,7 @@ function twChecklist(idea,task,phase,editable,force=false){
   const work=phase||task,rows=work.checklist||[],args=twArgs(idea.id,task.id,phase?.id||'');
   if(!rows.length&&!force)return '';
   return `<div class="tw-work-checklist"><b>Lista kontrolna <small>${rows.filter(row=>row.done).length}/${rows.length}</small></b>
-    ${rows.map((row,index)=>`<div class="tw-work-check-row"><label class="tw-check"><input type="checkbox" ${row.done?'checked':''} ${editable?'':'disabled'} onchange="twWorkCheck(${args},${twArgs(row.id)},'done',this.checked)"><span>${editable?`<input class="tw-edit-field" aria-label="Treść punktu" value="${escAttr(row.title)}" onkeydown="twEditKey(event,this)" onchange="twWorkCheck(${args},${twArgs(row.id)},'title',this.value)">`:escHtml(row.title)}</span></label>
+    ${rows.map(row=>`<div class="tw-work-check-row"><label class="tw-check"><input type="checkbox" ${row.done?'checked':''} ${editable?'':'disabled'} onchange="twWorkCheck(${args},${twArgs(row.id)},'done',this.checked)"><span>${editable?`<input class="tw-edit-field" aria-label="Treść punktu" value="${escAttr(row.title)}" onkeydown="twEditKey(event,this)" onchange="twWorkCheck(${args},${twArgs(row.id)},'title',this.value)">`:escHtml(row.title)}</span></label>
       ${editable?twMenu('Opcje punktu','⋯',twOption('Przesuń wyżej',`twWorkCheck(${args},${twArgs(row.id)},'move',-1)`)+twOption('Przesuń niżej',`twWorkCheck(${args},${twArgs(row.id)},'move',1)`)+twOption('Usuń',`twWorkCheck(${args},${twArgs(row.id)},'remove')`)):''}</div>`).join('')}
     ${editable?`<form class="tw-check-add" onsubmit="event.preventDefault();twWorkCheck(${args},'','add',this.elements.title.value)"><input name="title" class="tw-new-check" maxlength="160" placeholder="Dodaj punkt" aria-label="Nowy punkt" required><button class="tw-link">Dodaj</button></form>`:''}
     ${phase&&editable&&rows.length&&rows.every(row=>row.done)&&phase.stan!=='zrobiona'?`<button class="tw-link" onclick="twWorkEditor(${args},'complete')">Ukończ fazę</button>`:''}</div>`;
@@ -461,8 +502,18 @@ function twWorkResult(idea,work,kind){
     const state=sections.length&&sections.every(section=>section.state==='accepted')?'Zatwierdzony':sections.some(section=>['review','proposed','voting'].includes(section.state))?'Do sprawdzenia':'Wersja robocza';
     return `<div class="tw-doc-row">${twIcon('file')} <button class="tw-link" onclick="openDoc(${twArgs(idea.id,doc.did)})">${escHtml(doc.title)}</button><small>${state}</small><button class="tw-link" onclick="openDoc(${twArgs(idea.id,doc.did)})">Otwórz</button></div>`;
   }).join('');
-  const value=kind==='result'?work.result||'':'',url=safeUserUrl(value);
-  return (value?url?`<p><a href="${escAttr(url)}" rel="noopener noreferrer" target="_blank">${escHtml(value)}</a></p>`:`<p>${escHtml(value)}</p>`:'')+links;
+  const value=kind==='result'?work.result||'':'',url=value?safeUserUrl(value):'';
+  const file=kind==='result'&&work.resultFile;
+  const fileHtml=file?`<button class="tw-link" onclick="twOpenResultFile(${twArgs(idea.id,file.id)})">${twIcon('file')} ${escHtml(file.nazwa)}</button>`:'';
+  return fileHtml+(value?url?`<p><a href="${escAttr(url)}" rel="noopener noreferrer" target="_blank">${escHtml(value)}</a></p>`:`<p>${escHtml(value)}</p>`:'')+links;
+}
+function twOpenResultFile(id,fileId){
+  const idea=ideas.find(row=>row.id===id);
+  if(!canAccessTw(idea))return;
+  for(const task of idea.tasks||[]){
+    const match=[task,...(task.fazy||[]),...(task.removedPhases||[])].find(item=>item.resultFile?.id===fileId);
+    if(match)return twDownloadWorkFile(id,task.id,match===task?'':match.id,fileId);
+  }
 }
 function twWorkLinks(idea,work){
   return (work.resources||[]).map(link=>{
@@ -737,6 +788,7 @@ function twRefresh(id,focusSearch=false){
   const selectors=['.tw-list-scroll','.tw-detail-scroll','.tw-board','.tw-modal'];
   const offsets=selectors.map(selector=>{const el=root.querySelector(selector);return [el?.scrollLeft||0,el?.scrollTop||0];});
   const columnScroll=new Map([...root.querySelectorAll('.tw-column')].map(column=>[column.dataset.lane,column.querySelector('.tw-cards')?.scrollTop||0]));
+  const disclosures=[...root.querySelectorAll('[data-tw-disclosure][open]')].map(el=>el.dataset.twDisclosure);
   const position=root.querySelector('.tw-search')?.selectionStart;
   const filtersOpen=!!root.querySelector('.tw-filter-popover[open]');
   root.outerHTML=twRender(idea,id);
@@ -746,6 +798,7 @@ function twRefresh(id,focusSearch=false){
     const cards=column.querySelector('.tw-cards');
     if(cards)cards.scrollTop=columnScroll.get(column.dataset.lane)||0;
   });
+  next.querySelectorAll('[data-tw-disclosure]').forEach(el=>{el.open=disclosures.includes(el.dataset.twDisclosure);});
   if(filtersOpen){const filter=next.querySelector('.tw-filter-popover');if(filter)filter.open=true;}
   if(focusSearch){const search=next.querySelector('.tw-search');search?.focus({preventScroll:true});if(position!=null)search?.setSelectionRange(position,position);}
 }
