@@ -6,12 +6,17 @@ function rdBookable(row){return ['item','space'].includes(rcType(row,duRecord(ro
 function rdDayAdd(day,offset){return new Date(Date.parse(day+'T12:00Z')+offset*86400000).toISOString().slice(0,10);}
 function rdWeek(day){return rdDayAdd(day,-((new Date(day+'T12:00Z').getUTCDay()+6)%7));}
 function rdFormat(day,opts={day:'numeric',month:'long'}){return new Date(day+'T12:00Z').toLocaleDateString('pl-PL',{...opts,timeZone:'UTC'});}
-function rdState(row=rdRow()){
-  if(!rdStates.has(row.id)){
+let rdSample=null;
+function rdActiveSample(){return rdSample&&document.querySelector('.screen.on .re-layout[data-booking-sample]')?rdSample:null;}
+function rdBookingRow(){return rdActiveSample()||rdRow();}
+function rdRefreshBooking(){if(rdActiveSample())reRender();else renderCatalogResourceDetail();}
+function rdState(row=rdBookingRow()){
+  const key=row===rdSample?'sample:'+row.id:row.id;
+  if(!rdStates.has(key)){
     const day=rcRange()?.[0].slice(0,10)||rcDay();
-    rdStates.set(row.id,{day,week:rdWeek(day),mode:'week',from:'',to:'',endDay:day,quantity:1,scope:'individual',target:'',targetQuery:'',linked:'',note:'',repeatUntil:'',detailsOpen:false,repeatOpen:false,history:'',photo:0,consent:false});
+    rdStates.set(key,{day,week:rdWeek(day),mode:'week',from:'',to:'',endDay:day,quantity:1,scope:'individual',target:'',targetQuery:'',linked:'',note:'',repeatUntil:'',detailsOpen:false,repeatOpen:false,history:'',photo:0,consent:false});
   }
-  return rdStates.get(row.id);
+  return rdStates.get(key);
 }
 function rdEditor(row){return [row.owner,row.caretaker,row.addedBy].includes(MY_NAME);}
 function rdMayApprove(row,booking){
@@ -110,10 +115,10 @@ function rdDaySelection(row,state,day,now=Date.now()){
   return {from:'',to:'',endDay:day};
 }
 function rdSelect(day,from='',to=''){
-  const row=rdRow(),state=rdState(row);
+  const row=rdBookingRow(),state=rdState(row);
   const selection=from&&to?{from:rdEnd(day,from),to:rdEnd(day,to),endDay:rdEnd(day,to).slice(0,10)}:rdDaySelection(row,state,day);
   Object.assign(state,{day,week:rdWeek(day),calendarMonth:day.slice(0,7),overviewMonth:day.slice(0,7),scrollToSelection:true,...selection});
-  renderCatalogResourceDetail();
+  rdRefreshBooking();
 }
 function rdNavigate(amount){
   const state=rdState();
@@ -123,13 +128,13 @@ function rdNavigate(amount){
     date.setUTCMonth(date.getUTCMonth()+amount);
     state.calendarMonth=date.toISOString().slice(0,7);
   }else state.week=rdDayAdd(state.week,amount*7);
-  renderCatalogResourceDetail();
+  rdRefreshBooking();
 }
 function rdChange(key,value,rerender=false){
   const state=rdState();
   if(key==='scope'&&state.scope!==value){state.target='';state.targetQuery='';state.linked='';}
   state[key]=value;
-  if(rerender)renderCatalogResourceDetail();else rdUpdateStatus();
+  if(rerender)rdRefreshBooking();else rdUpdateStatus();
 }
 function rdTab(tab){
   const row=rdRow();
@@ -176,7 +181,11 @@ function rdPhoto(index,zoom=false){
   if(!zoom)return renderCatalogResourceDetail();
   appModal(`<div class="rd-lightbox"><img src="${escAttr(photos[rdState(row).photo])}" alt="${escAttr(row.name)}"><div><button onclick="rdPhoto(${rdState(row).photo-1},true)">‹ Poprzednie</button><button onclick="rdPhoto(${rdState(row).photo+1},true)">Następne ›</button><button onclick="closeAppModal();renderCatalogResourceDetail()">Zamknij</button></div></div>`);
 }
-function rdGallery(row){
+function rdGallery(row,{editing=false,preview=false}={}){
+  if(editing||preview){
+    const term=duRecord(row.termId),image=term||row.photo?rcImage(row,term):rdIcon('box');
+    return `<div class="rd-gallery re-photo"><div class="rc-thumb" id="${editing?'re-crop-preview':''}">${image}</div>${editing?rePhotoControls(row):''}</div>`;
+  }
   const photos=rdPhotos(row),index=rdState(row).photo;
   return photos.length?`<div class="rd-gallery"><button class="rd-main-photo" aria-label="Powiększ zdjęcie" onclick="rdPhoto(${index},true)">${index===0&&photos[0]===row.photo&&row.photoFormat?competencyFormattedIcon(photos[0],row.photoFormat):`<img src="${escAttr(photos[index]||photos[0])}" alt="${escAttr(row.name)}">`}</button>${photos.length>1?`<div class="rd-thumbnails">${photos.map((src,i)=>`<button aria-label="Zdjęcie ${i+1}" aria-pressed="${index===i}" onclick="rdPhoto(${i})"><img src="${escAttr(src)}" alt=""></button>`).join('')}</div>`:''}</div>`:`<div class="rd-gallery rd-placeholder">${rcImage(row,duRecord(row.termId))}</div>`;
 }
@@ -196,20 +205,28 @@ function rdIcon(kind){
   };
   return paths[kind]?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]}</svg>`:catalogResourceIcon('box');
 }
-function rdFacts(row){
+function rdFactValues(row){
   const term=duRecord(row.termId),used=new Set();
   const values=(term?.parameters||[]).flatMap(parameter=>{
     const value=rcParameterText(row.parameterValues?.[parameter.id]);
     if(!value)return [];
     used.add(duNorm(parameter.name));
-    return [[parameter.name,[value,parameter.unit].filter(Boolean).join(' '),'tag']];
+    return [[parameter.name,[value,parameter.unit].filter(Boolean).join(' '),'tag',parameter]];
   });
   const type=rcType(row,term);
   const quantityLabel={item:'Liczba egzemplarzy',space:'Liczba przestrzeni',consumable:'Ilość materiału',service:'Liczba realizacji'}[type];
-  const legacy=[['Zasilanie',row.power,'power'],['Wyposażenie',row.accessories,'box'],['Nr inwentarzowy',row.code,'tag'],[quantityLabel,row.quantity||(Number(row.capacity)>1?row.capacity+' '+(term?.unit||'szt.'):'') ,'box'],['Wersja',row.version,'tag'],['Stan techniczny',row.condition,'check']];
-  for(const [key,value,icon] of legacy)if(key&&value&&value!=='—'&&!used.has(duNorm(key)))values.push([key,value,icon]);
+  const legacy=[['Zasilanie',row.power,'power','power'],['Wyposażenie',row.accessories,'box','accessories'],['Nr inwentarzowy',row.code,'tag','code'],[quantityLabel,row.quantity||(Number(row.capacity)>0?row.capacity+' / '+row.capacity+' '+(term?.unit||'szt.'):'') ,'box','capacity'],['Wersja',row.version,'tag','version'],['Stan techniczny',row.condition,'check','condition']];
+  for(const [key,value,icon,field] of legacy)if(key&&value&&value!=='—'&&!used.has(duNorm(key)))values.push([key,value,icon,field]);
+  return values;
+}
+function rdFacts(row,editing=false){
+  const values=rdFactValues(row);
+  if(editing)reAdditionalFacts(row,values);
   const tone=['broken','maintenance','service'].includes(row.status)?'attention':/dobr|sprawn|gotow/i.test(row.condition||'')?'positive':'neutral';
-  return values.length?`<dl class="rd-facts">${values.map(([key,value,icon])=>`<dt>${rdIcon(icon)}${escHtml(key)}</dt><dd>${icon==='check'?`<span class="re-condition ${tone}">${escHtml(value)}</span>`:escHtml(value)}</dd>`).join('')}</dl>`:'';
+  return values.length?`<dl class="rd-facts">${values.map(([key,value,icon,field])=>{
+    const display=icon==='check'&&value?`<span class="re-condition ${tone}">${escHtml(value)}</span>`:escHtml(value);
+    return `<dt>${rdIcon(icon)}${escHtml(key)}</dt><dd>${editing?reFactControl(row,key,field,display):display}</dd>`;
+  }).join('')}</dl>`:'';
 }
 function rdResourceOwner(row){
   const organization=(row.source||'organization')==='organization';
@@ -268,7 +285,7 @@ function rdPointerEnd(event,track){
     if(rdDrag?.track!==track)return;
     rdPointerMove(event,track);rdDrag=null;
   }
-  renderCatalogResourceDetail();
+  rdRefreshBooking();
 }
 function rdPickMinutes(day,start,end){
   const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
@@ -291,14 +308,14 @@ function rdSuggest(input){
   const q=duNorm(input.value);
   document.getElementById('rd-target-results').innerHTML=rdTargets(rdState().scope).filter(([,label])=>duNorm(label).includes(q)).slice(0,8).map(([id,label])=>`<button type="button" data-id="${escAttr(id)}" onclick="rdChooseTarget(this.dataset.id)">${escHtml(label)}</button>`).join('');
 }
-function rdChooseTarget(id){Object.assign(rdState(),{target:id,targetQuery:'',linked:''});renderCatalogResourceDetail();}
+function rdChooseTarget(id){Object.assign(rdState(),{target:id,targetQuery:'',linked:''});rdRefreshBooking();}
 function rdLink(value){
   const state=rdState();state.linked=value;
   const need=ideas.find(idea=>String(idea.id)===state.target)?.materialResources?.find(item=>'need:'+item.id===value);
   if(need?.neededFrom&&need.neededFrom>=rcDay()){
     return rdSelect(need.neededFrom.slice(0,10));
   }
-  renderCatalogResourceDetail();
+  rdRefreshBooking();
 }
 function rdApprover(row){
   if(row.approval==='automatic')return '';
@@ -308,7 +325,7 @@ function rdApprover(row){
   const identity=team?rdPerson(name):rdPerson(name,row.approval==='owner'&&name===owner?row.ownerId:row.caretakerId,{avatar:true});
   return `<div class="re-approval-note"><b>Wymagana akceptacja rezerwacji</b>${identity?`<div class="re-approver">${identity}</div>`:''}<small>Termin zostanie potwierdzony po akceptacji.</small></div>`;
 }
-function rdPanel(row,compact=false){
+function rdPanel(row,compact=false,sample=false){
   const state=rdState(row),scope=state.scope;
   const idea=scope==='idea'?ideas.find(idea=>String(idea.id)===state.target):null;
   const needs=idea?rcNeeds().filter(item=>item.idea.id===idea.id&&item.term.id===row.termId):[];
@@ -331,7 +348,7 @@ function rdPanel(row,compact=false){
     </details>
     ${row.conditions||row.requirements?`<p>${escHtml([row.conditions,row.requirements].filter(Boolean).join(' · '))}</p><label><input type="checkbox" ${state.consent?'checked':''} onchange="rdChange('consent',this.checked)"> Akceptuję warunki korzystania</label>`:''}
     ${rdApprover(row)}
-    <div class="re-booking-action"><button type="button" class="inv-primary" id="rd-booking-submit" onclick="rdSubmit()">${bookingLabel}</button></div></section>`;
+    <div class="re-booking-action"><button type="button" class="inv-primary" id="rd-booking-submit" ${sample?'disabled aria-disabled="true"':'onclick="rdSubmit()"'}>${sample?'Podgląd rezerwacji':bookingLabel}</button></div></section>`;
 }
 function rdChooseScope(scope){
   rdChange('scope',scope,true);
@@ -343,20 +360,20 @@ function rdTargetQuery(field){
   rdSuggest(field);
 }
 function rdRememberDisclosure(element,key){
-  if(element.isConnected&&rdRow()&&document.getElementById('s-resource')?.classList.contains('on'))rdChange(key,element.open);
+  if(element.isConnected&&rdBookingRow())rdChange(key,element.open);
 }
 function rdDuration(minutes){
   return [minutes>=60?Math.floor(minutes/60)+' godz.':'',minutes%60?minutes%60+' min':''].filter(Boolean).join(' ');
 }
 function rdUpdateStatus(){
-  const output=document.getElementById('rd-status'),row=rdRow();if(!output||!row)return;
+  const output=document.getElementById('rd-status'),row=rdBookingRow();if(!output||!row)return;
   const state=rdState(row),minutes=Math.round((Date.parse(state.to)-Date.parse(state.from))/60000);
   const capacity=rdCapacity(row,state.from,state.to,state.edit);
   const valid=minutes>0&&Date.parse(state.from)>=Date.now();
   output.textContent=!state.from||!state.to?'Wybierz początek i koniec terminu.':!valid?'Wybierz poprawny termin w przyszłości.':capacity>=state.quantity?`Termin wolny · ${rdDuration(minutes)}`:capacity>0?`Częściowa dostępność · ${capacity} ${row.unit||'szt.'}`:'Termin zajęty lub poza dostępnością.';
   output.classList.toggle('available',valid&&capacity>=state.quantity);
   const alternatives=document.getElementById('rd-alternatives');
-  if(alternatives)alternatives.innerHTML=valid&&capacity<state.quantity?`<button class="rd-text" onclick="rdFindAlternative()">Znajdź najbliższy wolny termin</button><button class="rd-text" onclick="rdWatch()">Powiadom o dostępności</button>`:'';
+  if(alternatives)alternatives.innerHTML=valid&&capacity<state.quantity?`<button class="rd-text" onclick="rdFindAlternative()">Znajdź najbliższy wolny termin</button>${rdActiveSample()?'':'<button class="rd-text" onclick="rdWatch()">Powiadom o dostępności</button>'}`:'';
   document.querySelectorAll('.rd-day-track').forEach(track=>{
     const selection=track.querySelector('.rd-selection'),day=track.dataset.day;
     const start=Date.parse(day+'T00:00'),end=Date.parse(rdDayAdd(day,1)+'T00:00'),from=Math.max(start,Date.parse(state.from)),to=Math.min(end,Date.parse(state.to));
@@ -365,7 +382,7 @@ function rdUpdateStatus(){
   });
 }
 function rdFindAlternative(){
-  const row=rdRow(),state=rdState(row),duration=Date.parse(state.to)-Date.parse(state.from);
+  const row=rdBookingRow(),state=rdState(row),duration=Date.parse(state.to)-Date.parse(state.from);
   for(let offset=0;offset<31;offset++){
     const day=rdDayAdd(state.day,offset);
     for(const slot of rdSlots(row,day)){
@@ -380,6 +397,7 @@ function rdFindAlternative(){
   toast('Brak pasującego terminu w ciągu 30 dni.','warn');
 }
 function rdWatch(){
+  if(rdActiveSample())return;
   const row=rdRow(),state=rdState(row);
   const watches=row.availabilityWatches||(row.availabilityWatches=[]);
   if(watches.some(watch=>watch.by===MY_NAME&&watch.from===state.from&&watch.to===state.to))return toast('Obserwujesz już ten termin.','ok');
@@ -397,6 +415,7 @@ function rdPersist(row,snapshot){
   Object.assign(row,snapshot);return false;
 }
 function rdSubmit(){
+  if(rdActiveSample())return;
   const row=rdRow();if(!row)return;
   const state=rdState(row),{from,to,quantity,scope,target,linked,repeatUntil}=state;
   if(!rdBookable(row)||!rcVisible(row)||row.paused)return;
