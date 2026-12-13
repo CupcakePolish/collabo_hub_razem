@@ -14,7 +14,7 @@ function rdState(row=rdBookingRow()){
   const key=row===rdSample?'sample:'+row.id:row.id;
   if(!rdStates.has(key)){
     const day=rcRange()?.[0].slice(0,10)||rcDay();
-    rdStates.set(key,{day,week:rdWeek(day),mode:'week',from:'',to:'',endDay:day,quantity:1,scope:'individual',target:'',targetQuery:'',linked:'',note:'',repeatUntil:'',detailsOpen:false,repeatOpen:false,history:'',photo:0,consent:false});
+    rdStates.set(key,{day,week:rdWeek(day),mode:'week',from:'',to:'',endDay:day,quantity:1,scope:'individual',target:'',targetQuery:'',linked:'',note:'',repeatUntil:'',repeatOpen:false,history:'',photo:0,consent:false});
   }
   return rdStates.get(key);
 }
@@ -239,13 +239,17 @@ function rdResourceOwner(row){
 function rdResourceCaretaker(row){
   return row.caretaker||(row.owner&&row.owner!==rdResourceOwner(row)?row.owner:row.owner!=='Organizacja'?row.owner:'');
 }
-function rdPerson(name,id,{avatar=false}={}){
+function rdPerson(name,id){
   if(!name)return '';
   const person=members.find(person=>id!=null&&String(person.id)===String(id))||members.find(person=>person.name===name);
   const team=projectTeams.find(team=>team.name===name);
-  if(person)return `<a href="#member/${encodeURIComponent(person.id)}">${memberAvatarContent(person.name)} ${escHtml(person.name)}</a>`;
+  if(person){
+    const link=`<a class="board-comment-author-name" href="#member/${encodeURIComponent(person.id)}">${escHtml(person.name)}</a>`;
+    const card=members.filter(item=>item.name===person.name).length===1?boardPersonHoverCardHTML(person.name):'';
+    return card?`<span class="board-person-hover-target board-comment-person-hover re-profile">${link}${card}</span>`:link;
+  }
   if(team)return `<a href="${teamHash(team.id)}">${rdIcon('team')} ${escHtml(name)}</a>`;
-  return name==='Organizacja'?'<a href="#about">Organizacja</a>':`${avatar?catalogReviewAvatar(name):''}${escHtml(name)}`;
+  return name==='Organizacja'?'<a href="#about">Organizacja</a>':escHtml(name);
 }
 function rdWeekGrid(row,state){
   const days=Array.from({length:7},(_,i)=>rdDayAdd(state.week,i));
@@ -317,7 +321,7 @@ function rdApprover(row){
   const team=row.approval==='team'?projectTeams.find(item=>item.id===row.approvalTeamId):null;
   const owner=rdResourceOwner(row),caretaker=rdResourceCaretaker(row);
   const name=team?.name||(row.approval==='owner'&&owner!=='Organizacja'?owner:caretaker||owner);
-  const identity=team?rdPerson(name):rdPerson(name,row.approval==='owner'&&name===owner?row.ownerId:row.caretakerId,{avatar:true});
+  const identity=team?rdPerson(name):rdPerson(name,row.approval==='owner'&&name===owner?row.ownerId:row.caretakerId);
   return `<div class="re-approver"><span>Zatwierdza</span> ${identity||'opiekun zasobu'}</div>`;
 }
 function rdPanel(row,showCalendar=true,sample=false){
@@ -328,31 +332,25 @@ function rdPanel(row,showCalendar=true,sample=false){
   const bookingLabel=state.edit?'Zapisz zmianę terminu':row.approval==='automatic'?'Zarezerwuj':'Poproś o rezerwację';
   const remoteTarget=state.targetQuery||targets.find(([id])=>String(id)===state.target)?.[1]||'';
   const multi=state.rangeStart&&state.rangeEnd>state.rangeStart;
-  return `<section class="rd-panel rd-your-slot ${state.detailsOpen?'re-booking-detail':''}">
+  return `<section class="rd-panel rd-your-slot">
     ${showCalendar?reSmallCalendar(row):''}
-    ${state.detailsOpen?`
-    <h2 tabindex="-1" id="re-booking-stage">Szczegóły rezerwacji</h2>
-    <div class="re-booking-summary">${IC.cal}<div><b>${reRangeLabel(state)}</b>${state.from&&state.to&&!state.fullDay?`<br>${rdClock(state.from)} – ${rdClock(state.to)} · ${rdDuration((Date.parse(state.to)-Date.parse(state.from))/60000)}`:''}</div><button type="button" class="rd-text" onclick="rdBookingStage(false)">Zmień</button></div>
+    <h2 class="re-details-title">Szczegóły rezerwacji</h2>
+    <div class="re-date-summary">
+    <h3 id="re-booking-stage" tabindex="-1">${reRangeLabel(state)}</h3>
+    ${state.rangeStart?`<button type="button" class="rd-text" onclick="reClearBooking()">Wyczyść wybór</button>`:''}
+    </div>
+    ${!multi&&state.rangeStart?`<label class="rc-check"><input type="checkbox" ${state.fullDay?'checked':''} onchange="reFullDay(this.checked)"> Cały dzień</label>${state.fullDay?'':reTimeControls(state)}`:''}
+    ${Number(row.capacity)>1?`<label class="re-field">Ilość<input type="number" min="1" step="1" value="${Number(state.quantity)||1}" onchange="rdChange('quantity',Number(this.value))"></label>`:''}
     <p id="rd-status" role="status"></p><div id="rd-alternatives"></div>
       <div class="re-scope" role="group" aria-label="Dla kogo?"><b>Dla kogo?</b><div>${[['individual','Dla mnie','person'],['idea','Pomysł','idea'],['team','Zespół','team']].map(([key,label,icon])=>`<button type="button" aria-pressed="${scope===key}" ${(key==='individual'?row.allowIndividual===false:!rdTargets(key).length)?'disabled':''} onclick="rdChooseScope('${key}')">${rdIcon(icon)}${label}</button>`).join('')}</div></div>
       ${scope==='individual'?'':`<label>${scope==='idea'?'Pomysł':'Zespół'}<input type="search" value="${escAttr(remoteTarget)}" oninput="rdTargetQuery(this)"></label><div id="rd-target-results" class="rc-suggestions"></div>`}
       ${idea?reChoiceField('linked','Powiązana potrzeba lub zadanie',[['','Bez powiązania'],...needs.map(item=>['need:'+item.need.id,item.displayName]),...(idea.tasks||[]).map(task=>['task:'+task.id,task.tytul||task.title])],state.linked,'rdLink(this.dataset.value)'):''}
       <label>Wiadomość do opiekuna<textarea oninput="rdChange('note',this.value)">${escHtml(state.note)}</textarea></label>
       <label class="re-repeat-switch"><input type="checkbox" ${state.repeatOpen?'checked':''} onchange="rdToggleRepeat(this.checked)"> Powtarzaj co tydzień</label>
-      ${state.repeatOpen?reBookingDate('repeatUntil','Powtarzaj do',state.repeatUntil,state.day):''}`:`
-    <h3 id="re-booking-stage" tabindex="-1">${reRangeLabel(state)}</h3>
-    ${state.rangeStart?`<button type="button" class="rd-text" onclick="reClearBooking()">Wyczyść wybór</button>`:''}
-    ${!multi&&state.rangeStart?`<label class="rc-check"><input type="checkbox" ${state.fullDay?'checked':''} onchange="reFullDay(this.checked)"> Cały dzień</label>${state.fullDay?'':reTimeControls(state)}`:''}
-    ${Number(row.capacity)>1?`<label class="re-field">Ilość<input type="number" min="1" step="1" value="${Number(state.quantity)||1}" onchange="rdChange('quantity',Number(this.value))"></label>`:''}
-    <p id="rd-status" role="status"></p><div id="rd-alternatives"></div>
-    <button type="button" class="re-booking-options rd-text" onclick="rdBookingStage(true)">${reChevron()} Szczegóły rezerwacji</button>`}
+      ${state.repeatOpen?reBookingDate('repeatUntil','Powtarzaj do',state.repeatUntil,state.day):''}
     ${row.conditions||row.requirements?`<label class="rc-check"><input type="checkbox" ${state.consent?'checked':''} onchange="rdChange('consent',this.checked)"> Akceptuję warunki korzystania</label>`:''}
     ${rdApprover(row)}
     <div class="re-booking-action"><button type="button" class="inv-primary" id="rd-booking-submit" onclick="rdSubmit()">${sample?'Przetestuj rezerwację':bookingLabel}</button></div></section>`;
-}
-function rdBookingStage(open){
-  rdChange('detailsOpen',open,true);
-  document.getElementById('re-booking-stage')?.focus({preventScroll:true});
 }
 function rdToggleRepeat(open){
   if(!open)rdChange('repeatUntil','');
@@ -466,7 +464,7 @@ function rdOperate(id,action){
   if(action==='edit'&&own&&['pending','confirmed'].includes(item.status)){
     const first=item.from.slice(0,10),last=item.to.slice(0,10);
     const fullDay=rdClock(item.from)==='00:00'&&rdClock(item.to)==='00:00'&&last>first;
-    Object.assign(rdState(row),{...item,rangeStart:first,rangeEnd:fullDay?rdDayAdd(last,-1):first,rangeAnchor:'',fullDay,overviewMonth:first.slice(0,7),edit:item.id,day:item.from.slice(0,10),endDay:item.to.slice(0,10),scrollToSelection:true,detailsOpen:true,repeatOpen:!!item.repeatUntil,week:rdWeek(item.from.slice(0,10))});return rdTab('overview');
+    Object.assign(rdState(row),{...item,rangeStart:first,rangeEnd:fullDay?rdDayAdd(last,-1):first,rangeAnchor:'',fullDay,overviewMonth:first.slice(0,7),edit:item.id,day:item.from.slice(0,10),endDay:item.to.slice(0,10),scrollToSelection:true,repeatOpen:!!item.repeatUntil,week:rdWeek(item.from.slice(0,10))});return rdTab('overview');
   }
   const next=action==='approve'&&editor&&item.status==='pending'?'confirmed':action==='cancel'&&(editor||own)&&['pending','confirmed'].includes(item.status)?'cancelled':action==='issue'&&editor&&item.status==='confirmed'?(rcType(row,duRecord(row.termId))==='consumable'?'consumed':'issued'):action==='return'&&editor&&item.status==='issued'?'returned':'';
   if(!next)return;

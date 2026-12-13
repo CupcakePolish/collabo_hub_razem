@@ -3,7 +3,7 @@
 .re-layout{
   display:grid;
   --re-sidebar-width:clamp(155px,15vw,260px);
-  grid-template-columns:var(--re-sidebar-width) minmax(0,1fr) clamp(380px,29vw,420px);
+  grid-template-columns:var(--re-sidebar-width) minmax(0,1fr) clamp(320px,26vw,340px);
   align-items:start;
   background:var(--surf);
 }
@@ -37,7 +37,7 @@
 .re-camera{position:absolute;top:7px;right:7px;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--surf);color:var(--p700)}
 .re-camera svg{width:21px;height:21px}
 .re-long-description{grid-column:1/-1}
-.re-long-description summary,.re-booking-options summary{color:var(--p700);cursor:pointer;font-weight:650}
+.re-long-description summary{color:var(--p700);cursor:pointer;font-weight:650}
 .re-long-description p{line-height:1.55;overflow-wrap:anywhere}
 .re-location{display:flex;align-items:flex-start;gap:7px}
 .re-location svg{flex:none}
@@ -50,8 +50,6 @@
 .re-people>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:16px}
 .re-people>div:first-child>div{display:grid;gap:3px}
 .re-people small{color:var(--txs)}
-.re-people a{display:inline-flex;align-items:center;gap:7px;color:var(--txt);text-decoration:none}
-.re-people :is(a,.re-person-inline) :is(img,svg){width:36px;height:36px;border-radius:50%;object-fit:cover}
 .re-term-badge,.re-draft-badge{background:var(--p100);color:var(--p800);border-radius:18px;padding:4px 10px;font-size:13px;font-weight:750}
 .re-pencil{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:var(--p100);color:var(--p700);cursor:pointer;font-size:19px}
 .re-pencil:hover,.re-pencil:focus-visible{background:var(--p200)}
@@ -96,8 +94,6 @@
 .re-choice button{background:transparent;border:0;border-radius:6px;padding:6px}
 .re-choice button:is(:hover,[aria-pressed=true]){background:var(--p100);color:var(--p700)}
 .re-hours{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.re-booking-options{padding:8px 0}
-.re-booking-options>*+*{margin-top:8px}
 .re-cal header{display:grid;grid-template-columns:30px 1fr 30px;align-items:center;text-align:center;margin-bottom:10px}
 .re-cal header button,.re-cal-days button{border:0;background:transparent;color:var(--txt);cursor:pointer;font:inherit}
 .re-cal header button{color:var(--p700);font-size:26px}
@@ -155,7 +151,6 @@
 .re-disclosure summary::-webkit-details-marker{display:none}
 .re-chevron{width:17px;height:17px;flex:none;color:var(--p700);transition:transform .15s ease}
 details[open]>summary>.re-chevron{transform:rotate(180deg)}
-.re-booking-options{display:flex;align-items:center;gap:6px;border-top:1px solid var(--bdr);padding:10px 0;text-align:start}
 .re-repeat,.re-date-option{margin-top:10px}
 .re-repeat>summary,.re-date-option>details>summary{color:var(--p700);padding:7px 0}
 .re-date-option>details>.re-cal{padding:8px;border:1px solid var(--bdr);border-radius:8px}
@@ -165,9 +160,6 @@ details[open]>summary>.re-chevron{transform:rotate(180deg)}
 .re-scope button svg{width:18px;height:18px;color:var(--p700)}
 .re-scope button:is(:hover,[aria-pressed=true]):enabled{background:var(--p100);border-color:var(--p400);color:var(--p800)}
 .re-scope button:disabled{opacity:.55;cursor:default}
-.re-approver{display:flex;align-items:center;gap:7px;border-top:1px solid var(--bdr);padding-top:9px}.re-approver a{display:contents}.re-approver img,.re-approver svg{order:-1}
-.re-approver a{color:inherit;text-decoration:none;font-weight:650}
-.re-approver img,.re-approver svg{width:27px;height:27px;border-radius:50%;object-fit:cover}
 .re-booking-action{padding-top:6px}
 #rd-booking-submit{min-height:44px;background:var(--p700);color:white;box-shadow:none}
 #rd-booking-submit{width:100%}
@@ -290,11 +282,6 @@ summary.re-inline-value{cursor:pointer}
 .re-cal-cell button[data-endpoint=true]{background:var(--p600);color:#fff}
 .re-cal-cell[data-conflict=true] button{outline:2px dashed #ce5763;outline-offset:-2px}
 .re-cal-cell button.unavailable::after{content:'';width:6px;height:6px;border-radius:50%;background:#a9a4b8}
-.re-booking-detail{animation:re-booking-in 140ms ease-out}
-.re-booking-summary{display:flex;align-items:center;gap:10px;padding:12px;border-radius:9px;background:var(--p100)}
-.re-booking-summary svg{width:24px;height:24px;flex:none;color:var(--p700)}
-.re-booking-summary button{margin-inline-start:auto}
-.re-booking-detail h2{margin:4px 0;font-size:20px}
 .re-repeat-switch{display:flex;align-items:center;gap:8px}
 .re-paint-tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .re-paint-tools button[aria-pressed=true]{border-color:var(--p600);background:var(--p100)}
@@ -304,10 +291,7 @@ summary.re-inline-value{cursor:pointer}
 .re-paint-tools [data-tool=limited],.re-range-calendar[data-tool=limited],.re-cal-cell[data-exception=limited]{--tool-color:#d68e17}
 .re-paint .re-cal-cell{min-height:44px}
 .re-paint .re-cal-cell[data-preview=true]::before{background:color-mix(in srgb,var(--tool-color,var(--txs)) 20%,var(--surf))}
-.re-booking-detail>button:first-child{text-align:start;justify-self:start}
 
-@keyframes re-booking-in{from{opacity:.6;transform:translateX(4px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.re-booking-detail{animation:none}}
 
 /* Reserve the collapsed communicator width on all resource screens. */
 body:has(#discover-chats .dc-rail) :is(#s-resources,#s-resource,#s-resource-new).on{
@@ -336,9 +320,25 @@ body:has(#discover-chats .dc-rail) :is(#s-resources,#s-resource,#s-resource-new)
 .re-right .re-cal-legend{justify-content:center;gap:4px 8px;margin:6px 0}
 .re-right .rd-your-slot>:is(#rd-status,#rd-alternatives):empty{display:none}
 .re-right .rd-your-slot :is(h3,#re-booking-stage){font-size:16px;margin:0}
-.re-right .re-booking-options{width:100%;padding:8px 0;justify-content:flex-start}
 .re-right .re-booking-action{padding-top:2px}
 .re-right .re-booking-action button{width:100%}
 @media(pointer:coarse){
   .re-right .re-range-calendar .re-cal-days button{inline-size:min(100%,36px)}
+}
+
+.re-right .rd-your-slot{font-size:14px;line-height:1.4}
+.re-right .rd-your-slot .re-details-title{margin:2px 0 0;padding-top:10px;border-top:1px solid var(--bdr);font-size:16px}
+.re-date-summary,.re-approver{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
+.re-right .rd-your-slot .re-date-summary #re-booking-stage{font-size:14px;font-weight:500;text-transform:none}
+.re-date-summary .rd-text{margin-inline-start:auto;font-size:12px;padding:2px 0}
+.re-right .rd-your-slot .re-repeat-switch{display:flex;align-items:center}
+.re-approver{padding-top:8px;border-top:1px solid var(--bdr);font-size:13px;color:var(--txs)}
+.re-role-value{font-size:14px;font-weight:600}
+:is(.re-role-value,.re-approver)>a,:is(.re-role-value,.re-approver)>.re-profile>.board-comment-author-name{
+  display:inline-flex;align-items:center;gap:5px;color:var(--txt);font-size:inherit;font-weight:600;text-decoration:none
+}
+:is(.re-role-value,.re-approver)>a>svg{width:16px;height:16px}
+:is(.re-role-value,.re-approver)>.re-profile{font-size:inherit}
+:is(.re-role-value,.re-approver)>.re-profile>.board-comment-author-name:is(:hover,:focus-visible){
+  color:var(--p700);text-decoration:underline;text-underline-offset:3px
 }

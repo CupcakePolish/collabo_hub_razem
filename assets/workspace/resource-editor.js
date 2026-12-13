@@ -435,8 +435,8 @@ function rePeople(row,editing){
     provider:()=>reChoiceField('providerKey','Udostępnia w imieniu',providers,row.providerKey)+reChoiceField('offerer','Osoba oferująca',names,row.offerer)
   };
   return roles.size?`<section class="re-section re-people" id="re-edit-people"><div>${[...roles.values()].map(({name,labels,keys,id})=>{
-    const identity=rdPerson(name,id);
-    return `<div><small>${labels.join(' · ')}</small><b>${editing?reMenu(labels.join(', '),identity.replace(/<a\b[^>]*>/g,'<span class="re-person-inline">').replace(/<\/a>/g,'</span>')||'Wybierz osobę',keys.map(key=>controls[key]()).join('')):identity}</b></div>`;
+    const identity=editing?escHtml(name||'Wybierz osobę'):rdPerson(name,id);
+    return `<div><small>${labels.join(' · ')}</small><div class="re-role-value">${editing?reMenu(labels.join(', '),identity,keys.map(key=>controls[key]()).join('')):identity}</div></div>`;
   }).join('')}</div>${editing?reError('people'):''}</section>`:'';
 }
 function reFiles(row,editing,preview){
@@ -553,7 +553,6 @@ function reRelatedIdeas(row){
   return (ideas.filter(idea=>!isPrivateIdeaDraft(idea)&&!projectIsArchived(idea)&&(ids.has(String(idea.id))||(idea.resourceReservations||[]).some(item=>item.catalogId===row.id&&rdMayRead(row,item)))).map(idea=>`<p><a href="#idea/${encodeURIComponent(idea.id)}">${escHtml(idea.title)}</a></p>`).join(''))||rdEmpty('idea','Brak powiązanych pomysłów','Powiąż zasób z pomysłem podczas rezerwacji.',rdBookable(row)?'Powiąż z pomysłem':'Porozmawiaj o zasobie',rdBookable(row)?'reLinkIdea()':'rdChat()');
 }
 function reLinkIdea(){
-  const state=rdState();state.detailsOpen=true;
   if(rdTargets('idea').length)rdChange('scope','idea');
   rdTab('overview');
 }
@@ -794,8 +793,7 @@ function reRight(row,editing,preview,tab){
   const type=rcType(row,duRecord(row.termId));
   const configurable=rdBookable(row)||['service','consumable'].includes(type);
   if((editing&&rdBookable(row))||((!preview||row.termId)&&rdBookable(row)&&(row.schedule?.mode!=='negotiable'||row.schedule.exceptions?.some(item=>item.kind==='available')||Object.values(row.schedule.dayOverrides||{}).some(item=>item.kind!=='unavailable'))&&!row.paused)){
-    const state=rdState(row);
-    return `<section class="re-right-card">${state.detailsOpen?'':`<header class="re-reservation-heading"><h2>${IC.cal} Rezerwacja</h2>${editing&&tab==='overview'?`<button type="button" class="rd-text" aria-label="Konfiguruj dostępność" onclick="reTab('availability',${reContext()?.draft===true})">${profileGearIcon()}</button>`:''}</header>`}${rdPanel(row,tab!=='availability'||editing,editing||preview)}</section>`;
+    return `<section class="re-right-card"><header class="re-reservation-heading"><h2>${IC.cal} Rezerwacja</h2>${editing&&tab==='overview'?`<button type="button" class="rd-text" aria-label="Konfiguruj dostępność" onclick="reTab('availability',${reContext()?.draft===true})">${profileGearIcon()}</button>`:''}</header>${rdPanel(row,tab!=='availability'||editing,editing||preview)}</section>`;
   }
   if(editing&&configurable)return `<section class="re-right-card"><header class="re-reservation-heading"><h2>Dostępność</h2>${tab==='overview'?reMenu('Konfiguruj dostępność',profileGearIcon(),reSchedule(row),reSection==='schedule',true):''}</header></section>`;
   if(row.paused)return '<section class="re-right-card"><h2>Udostępnianie wstrzymane</h2></section>';
