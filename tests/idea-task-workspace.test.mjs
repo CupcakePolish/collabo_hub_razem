@@ -142,7 +142,7 @@ test('list and modal share a timeline with legacy phase labels and independent d
   env.twExpanded(idea,task).add('one');
   env.twExpanded(idea,task).add('two');
   for(const html of [env.twDetail(idea,task),env.twModal(idea,task)]){
-    assert.match(html,/Przebieg pracy/);
+    assert.match(html,/<h4>Fazy<\/h4>/);
     assert.match(html,/1 z 2 faz/);
     assert.equal((html.match(/<details open ontoggle="twRememberPhase/g)||[]).length,2);
     assert.doesNotMatch(html,/w_toku|Pełny widok faz|Pojedyncze zadanie/);

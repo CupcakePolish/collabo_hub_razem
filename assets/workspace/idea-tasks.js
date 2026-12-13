@@ -557,6 +557,198 @@ function twCloseDescriptionEmoji(){
   document.querySelectorAll?.('body > .emoji-panel.on[id^="epanel-task-description-"]').forEach(closeEmojiPanel);
 }
 
+const twWorkModuleTypes={
+  checklist:['Checklista','violet'],poll:['Sondaż','green'],note:['Notatka','amber'],
+  materials:['Materiały','blue'],resources:['Potrzeba zasobu','blue'],block:['Blokada','red'],
+  consultation:['Konsultacja','violet'],support:['Wsparcie','teal'],dependency:['Zależność','pink'],
+  deadline:['Termin','violet'],result:['Rezultat','blue']
+};
+function twWorkModuleIcon(type){
+  const paths={
+    checklist:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/>',
+    poll:'<rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>',
+    materials:'<path d="M3 19V5h7l3 3h8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    block:'<path d="M4 22V3m0 1c6-5 10 5 16 0v12c-6 5-10-5-16 0"/>',
+    support:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m6 6 3 3m6 6 3 3M6 18l3-3m6-6 3-3"/>',
+    consultation:'<circle cx="8" cy="7" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M2 21v-2a6 6 0 0 1 12 0v2m1-6a5 5 0 0 1 7 4v2"/>',
+    dependency:'<path d="m9 15 6-6m-7 3-3 3a4 4 0 1 0 6 6l3-3m-4-12 3-3a4 4 0 1 1 6 6l-3 3"/>',
+    blockMenu:'<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>'
+  };
+  return paths[type]?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[type]}</svg>`:twIcon(({resources:'box',deadline:'calendar'})[type]||'document');
+}
+function twCanLiveWork(idea,task){
+  return !!task&&!task.ukonczone&&canAccessTw(idea)&&taskWorkspaceCanEdit(idea)&&taskWorkspacePeople(task).includes(MY_NAME);
+}
+function twWorkTile(type,title,body,actions='',attrs=''){
+  return `<section class="tw-work-tile" data-tone="${twWorkModuleTypes[type][1]}" ${attrs}>
+    <header class="tw-work-tile-head"><h5>${twWorkModuleIcon(type)}${escHtml(title)}</h5>${actions}</header>${body}
+  </section>`;
+}
+function twWorkModuleTile(idea,task,row,editable){
+  const type=row.type,args=twArgs(idea.id,task.id,row.id);
+  if(!Object.hasOwn(twWorkModuleTypes,type))return '';
+  const menu=editable?twMenu('Opcje elementu',twActionIcon('more'),
+    twOption('Edytuj',`twEditModule(${args})`)+twOption('Usuń',`twRemoveModule(${args})`),'tw-action-menu'):'';
+  const text=`<p>${escHtml(row.text||'')}</p>`;
+  let body=text;
+  if(type==='poll'){
+    const votes=Object.values(row.votes||{});
+    const selected=(row.votes||{})[currentUserSubject()];
+    body+=`<div class="tw-poll-options">${(row.options||[]).map((option,index)=>{
+      const count=votes.filter(vote=>vote===index).length;
+      return `<button type="button" class="inv-secondary" aria-pressed="${selected===index}" ${editable?`onclick="twVoteModule(${args},${index})"`:'disabled'}>${escHtml(option)}${count?` <small>${count}</small>`:''}</button>`;
+    }).join('')}</div>`;
+  }
+  if(type==='block'){
+    const linked=row.needId?twWorkLinks(idea,{resources:[{id:row.needId,kind:'material'}]},twPhaseItem):'';
+    body+=linked+(editable?`<button type="button" class="inv-secondary tw-resolve-block" onclick="twResolveModule(${args})">${row.resolved?'Otwórz ponownie':'Rozwiązano?'}</button>`:'');
+  }
+  if(type==='consultation'||type==='support'){
+    body+=`<button type="button" class="tw-link" onclick="twOpenChat(${twArgs(idea.id,task.id)})">Otwórz rozmowę zadania</button>`;
+  }
+  if(type==='deadline'){
+    const deadline=workspaceDeadline(row.day,{done:!!task.ukonczone});
+    body=(deadline?twDateMarkup(deadline):'')+(row.text?text:'');
+  }
+  if(type==='dependency'){
+    const target=(idea.tasks||[]).find(item=>String(item.id)===String(row.target));
+    body=(target?twPhaseItem(taskWorkspaceStatus(target).label,twTitle(target),
+      `href="#idea/${idea.id}/zadania?task=${encodeURIComponent(target.id)}"`,'a','list'):'<p>Zadanie niedostępne.</p>')+(row.text?text:'');
+  }
+  return twWorkTile(type,type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0],body,menu,row.resolved?'data-resolved="true"':'');
+}
+function twTaskWorkArea(idea,task,{editable=false,historical=false,phaseEditable=false,materials='',links='',hasResults=false,legacyTask=task}={}){
+  const args=twArgs(idea.id,task.id);
+  const items=[];
+  if(task.workChecklist||task.checklist?.length){
+    const rows=task.checklist||[],done=rows.filter(row=>row.done).length;
+    items.push(twWorkTile('checklist','Do zrobienia',twChecklist(idea,task,null,editable,true,true),
+      `<small aria-label="${done} z ${rows.length} punktów ukończonych">${done}/${rows.length}</small>`,'data-work-checklist'));
+  }
+  if(materials)items.push(twWorkTile('materials','Materiały',materials,'','data-tw-section="materials"'));
+  if(links)items.push(twWorkTile('resources','Zasoby i potrzeby',links,'','data-tw-section="resources"'));
+  for(const row of task.workElements||[])items.push(twWorkModuleTile(idea,task,row,editable));
+  const linksMarkup=(task.links||[]).flatMap(link=>{
+    const url=safeUserUrl(link.url);
+    return /^https?:\/\//i.test(url)?[twPhaseItem('Link',link.title||url,`href="${escAttr(url)}" target="_blank" rel="noopener noreferrer"`,'a')]:[];
+  }).join('');
+  if(linksMarkup)items.push(twWorkTile('materials','Linki',linksMarkup));
+  const phases=legacyTask.fazy?.length?twPhaseTimeline(idea,legacyTask,phaseEditable,historical):'';
+  if(historical&&!items.length&&!phases)return '';
+  const menu=editable?twMenu('Dodaj element',`${twIcon('plus')}<span>Dodaj element</span>`,
+    [...Object.entries(twWorkModuleTypes),['link',['Link','pink']]].map(([key,[label,tone]])=>
+      `<button type="button" data-tone="${tone}" onclick="twAddModule(${args},${twArgs(key)},this)">${twWorkModuleIcon(key==='block'?'blockMenu':key==='link'?'dependency':key)}${label}</button>`).join(''),
+    'tw-work-add-menu','',{hint:false}):'';
+  return `<section class="tw-work-area" data-tw-section="timeline">
+    ${items.length||phases||hasResults?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${menu}</div>`:
+      `<div class="tw-work-empty"><p>${editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p>${menu}</div>`}
+    <div data-tw-section="add-work"></div>
+    ${items.length?`<div class="tw-work-grid">${items.join('')}</div>`:''}
+    ${phases?`<div class="tw-work-legacy">${phases}</div>`:''}
+  </section>`;
+}
+function twAddModule(id,tid,type,trigger){
+  const {idea,t}=twFindTask(id,tid);
+  if(!twCanLiveWork(idea,t))return;
+  const menu=trigger?.closest('details');
+  if(menu)menu.open=false;
+  if(type==='checklist'){
+    if(!t.workChecklist&&!t.checklist?.length){
+      t.workChecklist=true;
+      twWorkChanged(idea,t,null,'Dodano checklistę');
+    }
+    const root=twRoot(id),panel=root?.querySelector('.tw-modal')||root?.querySelector('.tw-selected-detail');
+    panel?.querySelector('[data-work-checklist] .tw-new-check')?.focus();
+    return;
+  }
+  if(['materials','resources','result','link'].includes(type))return twWorkEditor(id,tid,'',type,trigger);
+  twEditModule(id,tid,'',type);
+}
+function twWorkNeeds(idea){
+  const needs=new Map((idea.materialResources||[]).map(need=>[String(need.id),need]));
+  for(const vote of idea.votes||[]){
+    if(vote.kind==='material-need-add'&&vote.newMaterial&&vote.open&&!needs.has(String(vote.newMaterial.id))){
+      needs.set(String(vote.newMaterial.id),vote.newMaterial);
+    }
+  }
+  return needs;
+}
+function twEditModule(id,tid,key,type){
+  const {idea,t}=twFindTask(id,tid);
+  if(!twCanLiveWork(idea,t))return;
+  const row=key?(t.workElements||[]).find(item=>item.id===key):null;
+  if(key&&!row)return;
+  type=row?.type||type;
+  if(!['poll','note','block','consultation','support','dependency','deadline'].includes(type))return;
+  const args=twArgs(id,tid,key,type);
+  const label={poll:'Pytanie',note:'Treść notatki',block:'Co blokuje pracę?',consultation:'Co chcesz skonsultować?',support:'Jakiego wsparcia potrzebujesz?',deadline:'Opis terminu',dependency:'Opis zależności'}[type];
+  const options=type==='poll'?`<label>Opcje, każda w osobnym wierszu<textarea name="options" required maxlength="600" rows="3">${escHtml((row?.options||[]).join('\n'))}</textarea></label>`:'';
+  const day=type==='deadline'?reTemporalField('day','Termin','date',row?.day||'',''):'';
+  const dependency=type==='dependency'?`<label>Zadanie<select name="target" required><option value="">Wybierz zadanie</option>${(idea.tasks||[]).filter(task=>task!==t).map(task=>`<option value="${escAttr(task.id)}" ${String(task.id)===row?.target?'selected':''}>${escHtml(twTitle(task))}</option>`).join('')}</select></label>`:'';
+  const needs=type==='block'?`<label>Powiązana potrzeba zasobu <select name="need"><option value="">Bez powiązania</option>${[...twWorkNeeds(idea).values()].map(need=>`<option value="${escAttr(need.id)}" ${String(need.id)===row?.needId?'selected':''}>${escHtml(need.name)}</option>`).join('')}</select></label>`:'';
+  appModal(`<h3>${twWorkModuleTypes[type][0]}</h3><form class="tw-form" onsubmit="event.preventDefault();twSaveModule(${args},this)">
+    ${dependency}${day}<label>${label}<textarea name="value" maxlength="1600" rows="3" ${day||dependency?'':'required'}>${escHtml(row?.text||'')}</textarea></label>${options}${needs}
+    <div class="app-modal-actions"><button type="button" class="inv-secondary" onclick="closeAppModal()">Anuluj</button><button type="submit" class="inv-primary">Zapisz</button></div>
+  </form>`);
+}
+function twSaveModule(id,tid,key,type,form){
+  const {idea,t}=twFindTask(id,tid);
+  if(!twCanLiveWork(idea,t)||!['poll','note','block','consultation','support','dependency','deadline'].includes(type))return;
+  const row=key?(t.workElements||[]).find(item=>item.id===key&&item.type===type):null;
+  if(key&&!row)return;
+  const data=new FormData(form),text=String(data.get('value')||'').trim().slice(0,1600);
+  if(!text&&!['deadline','dependency'].includes(type))return;
+  const patch={text};
+  if(type==='deadline'){
+    const day=String(data.get('day')||'');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||workspaceDateKey(day)!==day)return toast('Wybierz poprawny termin.','warn');
+    patch.day=day;
+  }
+  if(type==='dependency'){
+    const target=String(data.get('target')||'');
+    if(!(idea.tasks||[]).some(task=>task!==t&&String(task.id)===target))return;
+    patch.target=target;
+  }
+  if(type==='block'){
+    const need=String(data.get('need')||'');
+    patch.needId=twWorkNeeds(idea).has(need)||need===row?.needId?need:'';
+  }
+  if(type==='poll'){
+    const options=[...new Set(String(data.get('options')||'').split('\n').map(option=>option.trim()).filter(Boolean))];
+    if(options.length<2||options.length>8)return toast('Podaj od 2 do 8 różnych opcji.','warn');
+    patch.options=options;
+    patch.votes=Object.fromEntries(Object.entries(row?.votes||{}).flatMap(([person,choice])=>{
+      const index=options.indexOf(row.options[choice]);return index<0?[]:[[person,index]];
+    }));
+  }
+  if(row)Object.assign(row,patch);
+  else (t.workElements||=[]).push({id:crypto.randomUUID(),type,...patch});
+  closeAppModal();twWorkChanged(idea,t,null,row?'Zmieniono element pracy':'Dodano element pracy');
+}
+function twVoteModule(id,tid,key,index){
+  const {idea,t}=twFindTask(id,tid),row=t?.workElements?.find(item=>item.id===key&&item.type==='poll');
+  if(!twCanLiveWork(idea,t)||!row||!Number.isInteger(index)||!row.options?.[index])return;
+  const voter=currentUserSubject(),votes=row.votes||={};
+  if(Object.hasOwn(votes,voter)&&votes[voter]===index)delete votes[voter];
+  else row.votes={...votes,[voter]:index};
+  queuePersistence();twRefresh(id);
+}
+function twResolveModule(id,tid,key){
+  const {idea,t}=twFindTask(id,tid),row=t?.workElements?.find(item=>item.id===key&&item.type==='block');
+  if(!twCanLiveWork(idea,t)||!row)return;
+  row.resolved=!row.resolved;
+  twWorkChanged(idea,t,null,row.resolved?'Rozwiązano blokadę':'Ponownie otwarto blokadę');
+}
+function twRemoveModule(id,tid,key,confirmed=false){
+  const {idea,t}=twFindTask(id,tid),row=t?.workElements?.find(item=>item.id===key);
+  if(!twCanLiveWork(idea,t)||!row)return;
+  if(!confirmed)return appModal(`<h3>Usunąć element pracy?</h3><div class="app-modal-actions">
+    <button type="button" class="inv-secondary" onclick="closeAppModal()">Anuluj</button>
+    <button type="button" class="ch-btn-danger" onclick="twRemoveModule(${twArgs(id,tid,key)},true)">Usuń</button></div>`);
+  t.workElements=t.workElements.filter(item=>item!==row);
+  closeAppModal();twWorkChanged(idea,t,null,'Usunięto element pracy');
+}
+
 function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}={}){
   const id=idea.id,args=twArgs(id,task.id),workArgs=twArgs(id,task.id,'');
   const status=taskWorkspaceStatus(task),people=historical&&!task.fazy?.length?task.assignees||[]:taskWorkspacePeople(task),mine=!historical&&twCanChange(idea,task)&&!task.ukonczone;
@@ -569,7 +761,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
     :`<span class="tw-task-confirm-space" aria-hidden="true"></span>`+twAction('Edytuj założenia zadania','gear',`twStartTaskEdit(${args})`)}</div>`:'';
   const deadline=draft?workspaceDeadline(draft.values.deadline??(task.deadline||task.termin)):historical?workspaceDeadline(task.deadline):twTaskDeadline(task,status),created=workspaceDeadline(task.createdAt||task.date),unread=twUnread(idea,task);
   const {total,done}=twProgress(task);
-  const edit=(label,key)=>twAction(label,'plus',`twWorkEditor(${workArgs},${twArgs(key)})`);
+  const liveWork=!historical&&twCanLiveWork(idea,task);
   const line=(label,body)=>`<div><dt>${label}</dt><dd>${body}</dd></div>`;
   const statusMarkForDetail=twStatusIndicator(status.key);
   const completedLabel='Zakończone',statusLabel=status.key==='done'?completedLabel:status.label;
@@ -585,25 +777,20 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const support=!setup.fazy.length&&task.support?.enabled?twSupportSlots(task):0,supportInfo=task.support||{},supportSkill=supportInfo.skill?duRecord(supportInfo.skill)?.name:'';
   const taskJoin=!historical&&!setup.fazy.length&&canAccessTw(idea)&&taskWorkspaceCanEdit(idea)&&twJoinTargets(task).includes(null);
   const pendingJoin=!historical&&!setup.fazy.length&&(task.joinRequests||[]).some(request=>request.person===MY_NAME&&request.status==='pending');
-  const results=twWorkResult(idea,task,'result'),materials=twWorkResult(idea,task,'materials');
+  const results=twWorkResult(idea,task,'result'),materials=twWorkResult(idea,task,'materials',twPhaseItem);
   const resources=[...new Map([task,...(task.fazy||[])].flatMap(work=>work.resources||[]).map(link=>[link.kind+':'+link.id,link])).values()];
-  const links=twWorkLinks(idea,{resources});
+  const links=twWorkLinks(idea,{resources},twPhaseItem);
   const linkedDocs=new Set([...(task.materialDocs||[]),...[task,...(task.fazy||[]),...(task.removedPhases||[])].flatMap(work=>[...(work.materialDocs||[]),...twResultItems(work).filter(row=>row.kind==='document').map(row=>row.id)])]);
   const looseDocs=(idea.docs||[]).filter(doc=>doc.taskId===task.id&&!linkedDocs.has(doc.did)).map(doc=>doc.did);
-  const looseMaterials=looseDocs.length?twWorkResult(idea,{materialDocs:looseDocs},'materials'):'';
-  const taskFiles=(task.pliki||[]).filter(file=>!file.descriptionAttachment).map(file=>twResultCard('Plik',file.nazwa||file.name||'Plik',`onclick="twDownloadWorkFile(${twArgs(id,task.id,'',file.id)})"`)).join('');
+  const looseMaterials=looseDocs.length?twWorkResult(idea,{materialDocs:looseDocs},'materials',twPhaseItem):'';
+  const taskFiles=(task.pliki||[]).filter(file=>!file.descriptionAttachment).map(file=>twPhaseItem('Plik',file.nazwa||file.name||'Plik',`onclick="twDownloadWorkFile(${twArgs(id,task.id,'',file.id)})"`)).join('');
   const expected=twExpected(task);
   const oldPhases=task.fazy||[];
   const draftAssignments=editSession?{...setup,fazy:setup.fazy.map(phase=>({...phase}))}:null;
   if(draftAssignments)twCarryTaskAssignments(draftAssignments,oldPhases);
   const displayedPeople=draftAssignments?taskWorkspacePeople(draftAssignments):people;
   const take=taskJoin?`<button type="button" class="tw-take-task" onclick="twJoinTask(${args})">Dołącz do zadania</button>`:'';
-  const showResults=!!(expected||results||draft),showMaterials=!!(materials||looseMaterials||taskFiles),showResources=!!links;
-  const missingActions=mine?[
-    !showResults&&twOption('Dodaj rezultat',`twWorkEditor(${workArgs},'result')`),
-    !showMaterials&&twOption('Dodaj materiał',`twWorkEditor(${workArgs},'materials')`),
-    !showResources&&twOption('Powiąż zasób lub potrzebę',`twWorkEditor(${workArgs},'resources')`)
-  ].filter(Boolean).join(''):'';
+  const showResults=!!(expected||results||draft);
   const directSkills=historicSkills??twWorkSkills(setup);
   const phaseSkills=[...new Set(setup.fazy.flatMap(twWorkSkills))].filter(name=>!directSkills.includes(name));
   const displayedSkills=[...directSkills,...phaseSkills];
@@ -621,7 +808,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
     ${historical?'':`
     <button class="tw-chat" type="button" ${twHint("Rozmowa o zadaniu"+(unread?', nieprzeczytane: '+unread:''))} onclick="twOpenChat(${args})">${twIcon('chat')}${unread?`<sup>${unread}</sup>`:''}</button>
     <button class="tw-history-trigger" type="button" ${twHint('Historia zmian')} aria-expanded="${historyOpen}" onclick="twToggleHistory(${args})">${twIcon('history')}</button>
-    <div class="tw-edit-menu">${twMenu('Opcje zadania',twActionIcon('more'),(modal?twOption('Poprzednie zadanie',`twStep(${id},-1)`)+twOption('Następne zadanie',`twStep(${id},1)`):'')+twOption('Kopiuj link',`copyWorkspaceTaskLink(${args})`)+(mine?twOption('Przenieś do…',`twMovePicker(${args})`):'')+(mine?twOption(task.checklist?.length?'Zarządzaj checklistą':'Dodaj listę kontrolną',`twOpenTaskChecklist(${args})`):'')+(canLeave?twOption('Zrezygnuj z zadania',`twLeaveSupport(${workArgs})`):''),'tw-task-options tw-action-menu')}</div>
+    <div class="tw-edit-menu">${twMenu('Opcje zadania',twActionIcon('more'),(modal?twOption('Poprzednie zadanie',`twStep(${id},-1)`)+twOption('Następne zadanie',`twStep(${id},1)`):'')+twOption('Kopiuj link',`copyWorkspaceTaskLink(${args})`)+(mine?twOption('Przenieś do…',`twMovePicker(${args})`):'')+(liveWork?twOption(task.checklist?.length?'Zarządzaj checklistą':'Dodaj listę kontrolną',`twOpenTaskChecklist(${args})`):'')+(canLeave?twOption('Zrezygnuj z zadania',`twLeaveSupport(${workArgs})`):''),'tw-task-options tw-action-menu')}</div>
     ${modal?`<button class="tw-icon" aria-label="Zamknij szczegóły" onclick="twCloseTask(${id})">${twActionIcon('close')}</button>`:''}`}</div></div>
     <p class="tw-created">Utworzył(a) ${task.createdBy?twPerson(task.createdBy):authorName}${created?` · ${twDateMarkup(created,twCreated(created))}`:''}</p></header>
     <div data-tw-section="meta"><dl class="tw-facts">
@@ -640,17 +827,13 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
       ${task.opis||task.desc||twDescriptionFiles(task).length||draft?`<section class="tw-detail-section" data-tw-section="goal"><h4>Opis zadania</h4>${draft
         ?twDescriptionEditor(idea,task,draft,draft.values.opis??task.opis??task.desc)
         :`<div class="tw-description-copy">${typeof mdRender==='function'?mdRender(task.opis||task.desc||''):escHtml(task.opis||task.desc||'')}</div>${twDescriptionFiles(task).length?`<div class="project-card-attachments tw-description-files">${twDescriptionFiles(task).map(file=>twDescriptionDownload(idea,task,file)).join('')}</div>`:''}`}</section>`:''}
-      <div data-tw-section="timeline">${twPhaseTimeline(idea,draftAssignments||setup,!!draft,historical)}
-        ${task.checklist?.length?`<section class="tw-detail-section">${twChecklist(idea,task,null,mine)}</section>`:''}
-        ${canSetStatus&&mine&&total&&done===total?`<button class="inv-primary" onclick="twSetWorkStatus(${args},'finish')">Zakończ zadanie</button>`:''}</div>
+      ${twTaskWorkArea(idea,task,{editable:liveWork,historical,phaseEditable:!!draft,legacyTask:draftAssignments||setup,materials:materials+looseMaterials+taskFiles,links,hasResults:!!results})}
       ${showResults?`<section class="tw-detail-section tw-result" data-tw-section="result">
-        <div class="tw-section-heading"><h4>Rezultat zadania</h4>${mine?edit('Dodaj rezultat','result'):''}</div>
+        <div class="tw-section-heading"><h4>Rezultat zadania</h4>${liveWork?twAction('Dodaj rezultat','plus',`twWorkEditor(${workArgs},'result')`):''}</div>
         ${expected||draft?`<div class="tw-result-expected"><b>Oczekiwany rezultat</b> ${historical?escHtml(expected):twTaskField(idea,task,'deliverable','Oczekiwany rezultat',expected,true)}</div>`:''}
         ${results?`<div class="tw-delivered"><b>Dostarczone rezultaty</b>${results}</div>`:''}
       </section>`:''}
-      ${showMaterials?`<section class="tw-detail-section" data-tw-section="materials"><div class="tw-section-heading"><h4>Materiały</h4>${mine?edit('Dodaj materiał','materials'):''}</div>${materials}${looseMaterials}${taskFiles}</section>`:''}
-      ${showResources?`<section class="tw-detail-section" data-tw-section="resources"><div class="tw-section-heading"><h4>Zasoby i potrzeby</h4>${mine?edit('Powiąż zasób lub potrzebę','resources'):''}</div>${links}</section>`:''}
-      ${missingActions?`<div class="tw-empty-add" data-tw-section="add-work">${twMenu('Dodaj materiał, zasób lub rezultat',twIcon('plus'),missingActions,'tw-action-menu')}</div>`:''}
+
     </div>
     ${historical?'':twProposals(idea,task)}
   </div>`;
@@ -701,9 +884,9 @@ function twSetDetailTab(id,tid,section){
   panel?.querySelector(`[data-tw-section="${section}"]`)?.scrollIntoView({block:'start'});
 }
 function twOpenTaskChecklist(id,tid){
-  const {t}=twFindTask(id,tid);
-  if(!t)return;
-  twWorkEditor(id,tid,'','checklist');
+  const {idea,t}=twFindTask(id,tid);
+  if(!twCanLiveWork(idea,t))return;
+  twAddModule(id,tid,'checklist');
 }
 function twCanSetWorkStatus(idea,task){
   return !!task&&twCanChange(idea,task);
@@ -753,7 +936,7 @@ function twTaskDeadline(task,status){
 function twPhaseContext(id,tid,pid){
   const {idea,t}=twFindTask(id,tid),phase=t?.fazy?.find(item=>item.id===pid);
   const structure=!!t&&twCanChange(idea,t)&&!t.ukonczone;
-  const work=structure||!!phase&&!t.ukonczone&&taskWorkspaceCanEdit(idea)&&twPhasePeople(phase).includes(MY_NAME);
+  const work=pid?(structure||!!phase&&!t.ukonczone&&taskWorkspaceCanEdit(idea)&&twPhasePeople(phase).includes(MY_NAME)):twCanLiveWork(idea,t);
   const draft=twSetupDraft(idea,t);
   const setupPhase=draft&&pid?twDraftPhases(t,draft).find(item=>item.id===pid):phase;
   return {idea,t,phase,structure,work:work&&(!pid||!!phase),draft,setupPhase};
@@ -864,7 +1047,7 @@ function twPhaseTimeline(idea,task,editable,historical=false){
   const create=editable&&!historical?taskWorkspaceState(id).newPhase:null;
   const form=create?.task===task.id?`<form class="tw-phase-create" onsubmit="event.preventDefault();twSavePhase(${args},this.elements.title.value)" onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twCancelPhase(${id})}"><input name="title" aria-label="Nazwa nowej fazy" maxlength="160" required>${twAction('Anuluj dodawanie fazy','close',`twCancelPhase(${id})`)}${twAction('Dodaj fazę do szkicu','check','',{primary:true,submit:true})}</form>`:'';
   return total||editable?`<section class="tw-detail-section tw-timeline">
-    <div class="tw-section-heading"><h4>Przebieg pracy</h4>${total?`<span>Ukończono ${done} z ${total} faz</span>`:''}${editable?twAction('Dodaj fazę','plus',`twStartPhase(${args})`):''}</div>
+    <div class="tw-section-heading"><h4>Fazy</h4>${total?`<span>Ukończono ${done} z ${total} faz</span>`:''}${editable?twAction('Dodaj fazę','plus',`twStartPhase(${args})`):''}</div>
     ${total?`<progress aria-label="Ukończone fazy" max="${total}" value="${done}"></progress>`:''}
     <ol>${(task.fazy||[]).map(phase=>{
       const [status,label]=twPhaseStatus(task,phase),phaseArgs=twArgs(id,task.id,phase.id),people=twPhasePeople(phase);
@@ -981,13 +1164,13 @@ function twPhaseTransition(id,tid,pid,next,summary='',doc=''){
     for(const person of twPhasePeople(item))notifyDemoPerson(person,'Możesz rozpocząć fazę: '+item.tytul,id,'zadania','tasks',{taskId:tid,phaseId:item.id});
   twWorkChanged(idea,t,phase,{done:'Ukończono fazę',progress:'Rozpoczęto fazę',paused:'Wstrzymano fazę'}[next]);
 }
-function twChecklist(idea,task,phase,editable,force=false){
+function twChecklist(idea,task,phase,editable,force=false,compact=false){
   const rows=(phase||task).checklist||[],args=twArgs(idea.id,task.id,phase?.id||'');
   const editRows=editable&&(!!phase||force);
   if(!rows.length&&!force&&!editRows)return '';
   const count=rows.filter(row=>row.done).length;
   return `<section class="tw-work-checklist" ${rows.length||force?'':'hidden'}>
-    <div class="tw-phase-section-heading">${force?'':'<h5>Checklista</h5>'}<small aria-label="${count} z ${rows.length} punktów ukończonych">${count}/${rows.length}</small></div>
+    ${compact?'':`<div class="tw-phase-section-heading">${force?'':'<h5>Checklista</h5>'}<small aria-label="${count} z ${rows.length} punktów ukończonych">${count}/${rows.length}</small></div>`}
     ${rows.map((row,index)=>{
       const rowArgs=twArgs(row.id);
       const option=(label,action)=>twOption(label,`twWorkCheck(${args},${rowArgs},${action},this)`);
@@ -1067,14 +1250,8 @@ function twWorkCheck(id,tid,pid,key,action,value,control){
   if(phase)twExpanded(idea,t).add(pid);
   twWorkChanged(idea,t,phase,'Zmieniono listę kontrolną');
   const panel=twRoot(id)?.querySelector(inModal?'.tw-modal':'.tw-selected-detail');
-  if(!phase){
-    if(['add','title','move','remove'].includes(action)){
-      twWorkEditor(id,tid,'','checklist');
-      panel?.querySelector('.tw-work-editor .tw-new-check')?.focus({preventScroll:true});
-    }
-    return;
-  }
-  const owner=[...(panel?.querySelectorAll('[data-tw-phase]')||[])].find(item=>item.dataset.twPhase===String(pid));
+  const owner=phase?[...(panel?.querySelectorAll('[data-tw-phase]')||[])].find(item=>item.dataset.twPhase===String(pid)):
+    panel?.querySelector('[data-work-checklist]');
   const list=owner?.querySelector('.tw-work-checklist');
   if(!list)return;
   list.hidden=false;
@@ -1176,8 +1353,9 @@ function twWorkLinks(idea,work,render){
   return (work.resources||[]).map(link=>{
     const isNeed=link.kind==='material',row=(isNeed?idea.materialResources:idea.sharedResources)?.find(item=>item.id===link.id);
     if(!row&&isNeed){
-      const vote=(idea.votes||[]).find(item=>item.kind==='material-need-add'&&item.newMaterial?.id===link.id);
-      if(vote&&render)return render(vote.open?'Głosowanie':'Potrzeba nie została przyjęta',vote.newMaterial.name,'','div','box');
+      const vote=(idea.votes||[]).find(item=>item.kind==='material-need-add'&&String(item.newMaterial?.id)===String(link.id));
+      if(vote&&render)return render(vote.open?'Zgłoszona potrzeba':'Potrzeba nie została przyjęta',vote.newMaterial.name,
+        vote.open?`onclick="openVote(${twArgs(idea.id,vote.id)})"`:'',vote.open?'button':'div','box');
       if(vote)return `<div class="tw-doc-row"><span>${escHtml(vote.newMaterial.name)}</span><small>${vote.open?'Głosowanie':'Potrzeba nie została przyjęta'}</small></div>`;
     }
     if(!row)return '';
@@ -1238,7 +1416,7 @@ function twWorkEditor(id,tid,pid,field,trigger){
   const root=twRoot(id),panel=trigger?.closest('.tw-detail-content')||
     root?.querySelector('.tw-modal .tw-detail-content')||root?.querySelector('.tw-selected-detail .tw-detail-content');
   const phaseRow=pid&&[...(panel?.querySelectorAll('[data-tw-phase]')||[])].find(el=>el.dataset.twPhase===pid);
-  const owner=trigger?.closest('[data-tw-section=meta]')||phaseRow?.querySelector('.tw-phase-body')||panel?.querySelector('[data-tw-section="'+({result:'result',materials:'materials',resources:'resources',checklist:'timeline'}[field]||'meta')+'"]')||
+  const owner=trigger?.closest('[data-tw-section=meta]')||phaseRow?.querySelector('.tw-phase-body')||(!pid&&!setup?panel?.querySelector('[data-tw-section=add-work]'):null)||panel?.querySelector('[data-tw-section="'+({result:'result',materials:'materials',resources:'resources',checklist:'timeline'}[field]||'meta')+'"]')||
     (['result','materials','resources'].includes(field)?panel?.querySelector('[data-tw-section="add-work"]'):null);
   if(!owner)return;
   panel.querySelector('.tw-work-editor')?.remove();

@@ -508,3 +508,57 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-description-editor .project-card-pending-file{max-width:100%;overflow-wrap:anywhere}
 .tw-description-editor .project-card-pending-file .tw-action{margin-inline-start:4px;inline-size:26px;block-size:26px;min-inline-size:26px;min-block-size:26px}
 .tw-description-editor .project-card-pending-file .tw-action svg{width:14px;height:14px}
+
+.tw-work-area{margin:12px 0 6px}
+.tw-work-area-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.tw-work-area h4{margin:0;font:750 20px/1.2 'DM Sans',sans-serif}
+.tw-work-empty{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:13px;border:1px dashed var(--bdr);border-radius:11px;color:var(--txs)}
+.tw-work-empty p{margin:0}
+.tw-work-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(230px,calc((100% - 10px)/2))),1fr));gap:10px;align-items:start}
+.tw-work-tile{min-width:0;padding:11px 12px;border:1px solid var(--p200,var(--bdr));border-radius:11px;background:var(--surf)}
+.tw-work-tile-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px}
+.tw-work-tile-head h5{display:flex;align-items:center;gap:7px;min-width:0;margin:0;font:750 16px/1.25 'DM Sans',sans-serif}
+.tw-work-tile-head small,.tw-poll-options small{color:var(--txs);font-size:12px}
+.tw-work-tile p{margin:4px 0 7px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tw-work-tile p:last-child{margin-bottom:0}
+.tw-work-area [data-tone=violet]{--tw-work-icon:var(--p700)}
+.tw-work-area [data-tone=green]{--tw-work-icon:#138456}
+.tw-work-area [data-tone=amber]{--tw-work-icon:#a86704}
+.tw-work-area [data-tone=blue]{--tw-work-icon:#216acc}
+.tw-work-area [data-tone=red]{--tw-work-icon:#bc391a}
+.tw-work-area [data-tone=teal]{--tw-work-icon:#137e88}
+.tw-work-area [data-tone=pink]{--tw-work-icon:#b13482}
+.theme-dark .tw-work-area [data-tone=green]{--tw-work-icon:#68dca4}
+.theme-dark .tw-work-area [data-tone=amber]{--tw-work-icon:#ffc36a}
+.theme-dark .tw-work-area [data-tone=blue]{--tw-work-icon:#8abcff}
+.theme-dark .tw-work-area [data-tone=red]{--tw-work-icon:#ff956e}
+.theme-dark .tw-work-area [data-tone=teal]{--tw-work-icon:#6ddad9}
+.theme-dark .tw-work-area [data-tone=pink]{--tw-work-icon:#ff9bd1}
+.tw-work-tile-head svg,.tw-work-add-menu .tw-menu-content svg{color:var(--tw-work-icon)}
+.tw-work-tile[data-tone=red]:not([data-resolved]){border-color:var(--tw-work-icon);background:color-mix(in srgb,var(--tw-work-icon) 6%,var(--surf))}
+.tw-work-tile[data-tone=red]:not([data-resolved]) h5{color:var(--tw-work-icon)}
+.tw-resolve-block{width:100%;margin-top:5px}
+.tw-poll-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tw-poll-options button{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.tw-poll-options button[aria-pressed=true]{border-color:var(--p600);background:var(--p100);color:var(--p700)}
+.tw-work-add-menu>summary{justify-content:center;min-height:34px;background:var(--p700);border-color:var(--p700);color:white;font-weight:700}
+.tw-work-add-menu>summary:is(:hover,:active){background:var(--p800);border-color:var(--p800);color:white}
+.tw-work-add-menu .tw-menu-content{grid-template-columns:repeat(2,minmax(0,1fr));width:max-content}
+.tw-work-add-menu .tw-menu-content button{display:flex;align-items:center;gap:7px;white-space:normal}
+.tw-work-add-menu .tw-menu-content button:hover{background:var(--surf2);color:var(--txt)}
+.tw-work-area [data-tw-section=add-work]:empty{display:none}
+.tw-work-area [data-tw-section=add-work]:not(:empty){margin:0 0 10px}
+.tw-work-legacy{margin-top:10px}
+.tw-work-tile .tw-work-check-row{border-bottom-color:transparent}
+.tw-work-tile .tw-check-add{border-top:1px solid var(--bdr);padding-top:6px}
+.tw-work-tile .tw-check-add input{border-color:transparent;background:transparent}
+.tw-work-tile .tw-check input:checked{background:var(--p700);border-color:var(--p700)}
+
+.tw-work-tile[data-tone=green]>.tw-work-tile-head{--tw-work-icon:var(--p700)}
+.tw-work-tile[data-tone=red]:not([data-resolved]) .tw-resolve-block{
+  --ch-button-text:var(--tw-work-icon);
+  --ch-button-border:var(--tw-work-icon);
+  --ch-button-hover:color-mix(in srgb,var(--tw-work-icon) 9%,var(--surf));
+  color:var(--tw-work-icon);
+  border-color:var(--tw-work-icon)
+}
