@@ -18993,9 +18993,25 @@ function boardRelativeDateLabel(value,time='',referenceNow=Date.now()){
 function boardExactDateLabel(value,time=''){
   const date=boardDateFromValue(value,time);if(!date)return'';const dateLabel=new Intl.DateTimeFormat('pl-PL',{timeZone:APP_TIME_ZONE,weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(date),timeLabel=new Intl.DateTimeFormat('pl-PL',{timeZone:APP_TIME_ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);return `${dateLabel} o ${timeLabel}`;
 }
-let boardDateTooltipTimer=null;
-function hideBoardDateTooltip(){clearTimeout(boardDateTooltipTimer);boardDateTooltipTimer=null;document.getElementById('board-date-tooltip-portal')?.remove();}
-function showBoardDateTooltip(anchor){hideBoardDateTooltip();const title=anchor?.dataset?.dateTooltip;if(!title)return;boardDateTooltipTimer=setTimeout(()=>{if(!anchor.isConnected)return;const tip=document.createElement('div');tip.id='board-date-tooltip-portal';tip.className='board-date-tooltip-portal';tip.textContent=title;tip.setAttribute('role','tooltip');document.body.append(tip);const a=anchor.getBoundingClientRect(),r=tip.getBoundingClientRect(),pad=12,gap=7,left=Math.max(pad,Math.min(window.innerWidth-r.width-pad,a.left+(a.width-r.width)/2)),below=a.bottom+gap,above=a.top-r.height-gap,top=below+r.height<=window.innerHeight-pad?below:Math.max(pad,above);tip.style.left=`${left}px`;tip.style.top=`${top}px`;tip.classList.add('on');},300);}
+let boardDateTooltipTimer=null,boardTooltipAnchor=null;
+const boardTooltipObserver=new MutationObserver(()=>{
+  if(!boardTooltipAnchor?.isConnected)hideBoardDateTooltip();
+});
+function checkBoardTooltip(event){
+  const anchor=boardTooltipAnchor;
+  if(anchor&&(!anchor.isConnected||!anchor.contains(event.target)))hideBoardDateTooltip();
+}
+document.addEventListener('pointerover',checkBoardTooltip,true);
+document.addEventListener('pointerdown',hideBoardDateTooltip,true);
+window.addEventListener('blur',hideBoardDateTooltip);
+window.addEventListener('scroll',hideBoardDateTooltip,true);
+function hideBoardDateTooltip(){boardTooltipObserver.disconnect();boardTooltipAnchor=null;clearTimeout(boardDateTooltipTimer);boardDateTooltipTimer=null;document.getElementById('board-date-tooltip-portal')?.remove();}
+function showBoardDateTooltip(anchor){hideBoardDateTooltip();const title=anchor?.dataset?.dateTooltip;if(!title||!anchor.matches(':hover,:focus-visible'))return;
+boardTooltipAnchor=anchor;
+boardDateTooltipTimer=setTimeout(()=>{
+if(!anchor.isConnected||!anchor.matches(':hover,:focus-visible'))return hideBoardDateTooltip();
+boardTooltipObserver.observe(document.body,{childList:true,subtree:true});
+const tip=document.createElement('div');tip.id='board-date-tooltip-portal';tip.className='board-date-tooltip-portal';tip.textContent=title;tip.setAttribute('role','tooltip');document.body.append(tip);const a=anchor.getBoundingClientRect(),r=tip.getBoundingClientRect(),pad=12,gap=7,left=Math.max(pad,Math.min(window.innerWidth-r.width-pad,a.left+(a.width-r.width)/2)),below=a.bottom+gap,above=a.top-r.height-gap,top=below+r.height<=window.innerHeight-pad?below:Math.max(pad,above);tip.style.left=`${left}px`;tip.style.top=`${top}px`;tip.classList.add('on');},300);}
 function boardRelativeTimeHTML(label,title,className='board-relative-time'){return `<time class="${className}"${title?` aria-label="${escAttr(title)}" data-date-tooltip="${escAttr(title)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()" tabindex="0"`:''}>${escHtml(label||'Teraz')}</time>`;}
 function boardPostDateLabel(post,index=0,referenceNow=Date.now()){const stamp=discoverPostTime(post,index,referenceNow);return Number.isFinite(stamp)?boardRelativeDateLabel(new Date(stamp),'',referenceNow):String(post?.date||'Teraz');}
 function boardPostDateTitle(post,index=0,referenceNow=Date.now()){const stamp=discoverPostTime(post,index,referenceNow);return Number.isFinite(stamp)?boardExactDateLabel(new Date(stamp)):'';}
@@ -26733,7 +26749,7 @@ mountResourceSharedChat=function(force=false){
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898" integrity="sha256-NfSR3YiY8Spq3IfSpcuR9leofpFdZmohC5WwB74o38k="></script>
 <link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=c8c5b5581b8b" integrity="sha256-yMW1WBuL7bY7HnQrnXHhR4zbrUlwDNeAPcYzYeOOLxc=">
 <script src="assets/workspace/task-history.js?v=17cf220ba64b" integrity="sha256-F88iC6ZLKDtb0TrDQxnKMxpRvi7KJZmxF8tf2OV6Q68="></script>
-<script src="assets/workspace/idea-tasks.js?v=0c4f2e8c0124" integrity="sha256-DE8ujAEkPCnXtBbLm9s3NJyWoY9Ils+3ted8FOpegUk="></script>
+<script src="assets/workspace/idea-tasks.js?v=c6557e735e98" integrity="sha256-xlV+c16Yzw4fxQlVXMITePdzgsjU4eaEIgkfM0Bf8iI="></script>
 <script>
 thCaptureAll(true);
 </script>
