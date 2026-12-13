@@ -1738,7 +1738,10 @@ function twWorkResult(idea,work,kind,render=twResultCard){
       const doc=(idea.docs||[]).find(item=>item.did===row.id);
       if(!doc)return row.title?render('Dokument niedostępny',row.title,'','div'):'';
       const action=row.voteId?`sdOpenOfficial(${twArgs(idea.id,doc.did,row.voteId)})`:`openDoc(${twArgs(idea.id,doc.did)})`;
-      return render(row.voteId?'Wersja oficjalna':'Dokument',doc.title,`onclick="${action}"`);
+      const style=render===twResultCard?'tw-doc-card':'tw-phase-item';
+      return `<button type="button" class="${style} document-row" onclick="${action}">
+        ${documentRowContent(doc.title,row.voteId?'Wersja oficjalna':'')}
+      </button>`;
     }
     if(row.kind==='file'){
       return row.id?render('Plik',row.title||'Załącznik',`onclick="twOpenResultFile(${twArgs(idea.id,row.id)})"`):render('Plik niedostępny',row.title||'Załącznik','','div');

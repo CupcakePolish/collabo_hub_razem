@@ -13210,11 +13210,19 @@ function projectMemberNeedsHTML(idea,name){
 function projectMemberJoinedText(idea,m){
   return m.joined||m.date||idea.date||'brak daty';
 }
+function documentRowContent(title,meta=''){
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6"/>
+  </svg><span><span class="document-row-title">${escHtml(title)}</span>${meta?`<small>${escHtml(meta)}</small>`:''}</span>`;
+}
 function memberIdeaActivityHTML(idea,name){
   const w=rolePersonWorkSummary(idea,name);
   const logs=(idea.log||[]).filter(l=>String(l.text||'').includes(name)||String(l.detail||'').includes(name)).slice(-4).reverse();
   const taskCards=w.tasks.slice(0,4).map(t=>`<article class="member-activity-card"><span class="member-activity-kind">Zadanie</span><b>${escHtml(t.tytul||t.title||'Zadanie')}</b><small>${escHtml(taskStatusLabel(t.status||t.stan||'otwarte'))}${(t.deadline||t.termin)?' · termin '+escHtml(dmyDate(t.deadline||t.termin)):''}</small></article>`).join('');
-  const docCards=w.docs.slice(0,3).map(d=>`<article class="member-activity-card"><span class="member-activity-kind">Dokument</span><b>${escHtml(d.title||'Dokument')}</b><small>${escHtml(d.state||d.status||'współtworzony')}</small></article>`).join('');
+  const docCards=w.docs.slice(0,3).map(d=>`<button type="button" class="member-activity-card document-row"
+    onclick="openDoc(${escAttr(JSON.stringify(idea.id))},${escAttr(JSON.stringify(d.did))})">
+    ${documentRowContent(d.title||'Dokument',d.state||d.status||'współtworzony')}
+  </button>`).join('');
   const timeline=logs.map(l=>`<div class="member-timeline-row"><time>${dmyDate(l.date||'')}</time><span>${escHtml(activityText(l.text||'Wpis rejestru'))}</span></div>`).join('');
   if(!taskCards&&!docCards&&!timeline)return '<section class="member-activity-section"><div class="member-section-head"><div><b>Aktywność</b><span>Nie ma jeszcze zadań, dokumentów ani wpisów rejestru przypisanych do tej osoby.</span></div><strong class="member-section-count">0</strong></div></section>';
   const total=w.tasks.length+w.docs.length+logs.length;
@@ -26725,7 +26733,7 @@ mountResourceSharedChat=function(force=false){
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898" integrity="sha256-NfSR3YiY8Spq3IfSpcuR9leofpFdZmohC5WwB74o38k="></script>
 <link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=cf3f83aa2e0c" integrity="sha256-zz+Dqi4MqF0zLbt7xsTAJzzG+gmKUDDbqJkI3crvniI=">
 <script src="assets/workspace/task-history.js?v=17cf220ba64b" integrity="sha256-F88iC6ZLKDtb0TrDQxnKMxpRvi7KJZmxF8tf2OV6Q68="></script>
-<script src="assets/workspace/idea-tasks.js?v=4d3ca054e66b" integrity="sha256-TTygVOZr3zZCqDZxiCrACXtC+rScYQpceoikvBHfORU="></script>
+<script src="assets/workspace/idea-tasks.js?v=868536a7e2ae" integrity="sha256-hoU2p+KumrujuR/wnbaHI3He1oHWtEA+NR0a8g2BE3g="></script>
 <script>
 thCaptureAll(true);
 </script>
@@ -26937,7 +26945,7 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 html.theme-dark #s-voting{background:var(--bg)}
 html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 </style>
-<link rel="stylesheet" href="assets/ui/controls.css?v=d9d65dc6e01b" integrity="sha256-2dZdxuAbvcCrts56KTKfn8J18cXPMGcOS+fA0SE+SiU=">
+<link rel="stylesheet" href="assets/ui/controls.css?v=f56946df3da8" integrity="sha256-9WlG3z2oVZusEOPR88Iaf/CheaC5J/u8tYMTpt+TS8g=">
 <script id="app-ready-script">
 (()=>{
   let started=false;

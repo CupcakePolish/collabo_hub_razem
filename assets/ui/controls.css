@@ -183,3 +183,21 @@ label:has(input:is([type=checkbox],[type=radio]):disabled) {
 :is(#app-modal .ch-modal-close, #app-modal .member-action-close):active {
   background: var(--ch-action-tint-active);
 }
+
+/* Dokument w zadaniu i aktywności osoby */
+body button.document-row{
+  display:flex;align-items:center;gap:10px;width:100%;min-width:0;box-sizing:border-box;
+  text-align:left;cursor:pointer;white-space:normal;
+  --ch-button-hover:transparent;--ch-button-active:transparent;
+}
+body button.document-row.member-activity-card,body button.document-row.tw-doc-card{--document-surface:var(--surf)}
+html.theme-dark button.document-row.member-activity-card{--document-surface:#242323}
+body button.document-row:is(:hover,:active,:focus-visible){
+  background:var(--document-surface,transparent)!important;box-shadow:none!important;text-decoration:none!important
+}
+body button.document-row>svg{width:24px;height:24px;flex:none;color:#1468df!important}
+body button.document-row>span{min-width:0;overflow-wrap:anywhere}
+body button.document-row .document-row-title{color:var(--txt);font-weight:500;transition:color .14s ease}
+body button.document-row:is(:hover,:focus-visible) .document-row-title{color:var(--p700)}
+body button.document-row small{display:block;color:var(--txs)}
+body button.document-row:focus-visible{outline:2px solid var(--p600)!important;outline-offset:2px}
