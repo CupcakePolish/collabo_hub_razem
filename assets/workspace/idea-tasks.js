@@ -640,7 +640,7 @@ function twToggleWorkEdit(id,tid,open){
   const state=taskWorkspaceState(id);
   if(open){
     const data=twWorkDraftData(t);
-    state.workSectionDraft={taskId:tid,actor:currentUserSubject(),revision:twWorkRevision(t),data,removed:[],reading:0};
+    state.workSectionDraft={taskId:tid,actor:currentUserSubject(),revision:twWorkRevision(t),data,removed:[],restoredCount:0,reading:0};
   }else if(twActiveWorkDraft(id,tid))delete state.workSectionDraft;
   twRefresh(id);
   twWorkAreaFocus(id,open?'[data-work-save]':'[data-work-edit]');
@@ -673,23 +673,19 @@ function twRestoreRemovedTile(data,removed){
   data.workElements.splice(following>=0?following:preceding+1,0,removed.row);
 }
 function twUndoWorkTile(id,tid){
-  const {idea,t}=twFindTask(id,tid);
-  if(!twCanLiveWork(idea,t))return;
-  const draft=twActiveWorkDraft(id,tid);
-  if(draft){
-    const removed=draft.removed.pop();
+  const context=twWorkDraftContext(id,tid);
+  if(!context)return;
+  const {draft}=context;
+  let removed=draft.removed.pop();
+  if(!removed){
+    removed=twWorkUndoStack(id,tid)?.at(-1-draft.restoredCount);
     if(!removed)return;
-    twRestoreRemovedTile(draft.data,removed);
-    twRefresh(id);twWorkAreaFocus(id,'[data-work-save]');
-    return;
+    draft.restoredCount++;
+    if(removed.row)removed={...removed,row:structuredClone(removed.row)};
   }
-  const removed=twWorkUndoStack(id,tid)?.pop();
-  if(!removed)return;
-  const data={hidden:t.workHiddenTiles||[],workElements:t.workElements||[]};
-  twRestoreRemovedTile(data,removed);
-  Object.assign(t,{workHiddenTiles:data.hidden,workElements:data.workElements});
-  twWorkChanged(idea,t,null,'Przywrócono kafelek');
-  twWorkAreaFocus(id,'[data-work-undo]:not(:disabled)');
+  twRestoreRemovedTile(draft.data,removed);
+  twRefresh(id);
+  twWorkAreaFocus(id,'[data-work-undo]:not(:disabled),[data-work-save]');
 }
 function twWorkRemoval(key,row,rows){
   const index=row?rows.indexOf(row):-1;
@@ -702,6 +698,11 @@ function twSaveWorkSection(id,tid){
   const context=twWorkDraftContext(id,tid);
   if(!context)return;
   const {idea,t,draft}=context,data=draft.data;
+  const pending=twWorkAreaElement(id)?.querySelector('.tw-work-create');
+  if(pending){
+    pending.querySelector('[name=title]')?.focus();
+    return toast('Najpierw dodaj albo anuluj nowy kafelek.','warn');
+  }
   if(draft.reading)return toast('Trwa wczytywanie załączników.','warn');
   if(twWorkRevision(t)!==draft.revision)return toast('Elementy zmieniły się w trakcie edycji. Anuluj edycję i otwórz ją ponownie.','warn');
   const preserveChecks=(rows,live)=>rows.filter(row=>row.title.trim()).map(row=>({...row,title:row.title.trim(),done:live?.find(item=>item.id===row.id)?.done??row.done}));
@@ -728,9 +729,10 @@ function twSaveWorkSection(id,tid){
       next.url=url;
     }
     if(row.type==='checklist')next.rows=preserveChecks(row.rows||[],live?.rows);
-    if(row.type==='block')next.resolved=live?.resolved;
+    if(row.type==='block'&&live)next.resolved=live.resolved;
     workElements.push(next);
   }
+  if(draft.restoredCount)twWorkUndoStack(id,tid)?.splice(-draft.restoredCount);
   if(draft.removed.length){
     const live=t.workElements||[];
     const stack=twWorkUndoStack(id,tid,true);
@@ -759,7 +761,7 @@ function twWorkDraftField(id,tid,key,field,value){
   if(!context)return;
   const {t,draft:{data}}=context,row=twWorkRow(data,key);
   if(row){
-    if(row.type==='poll'&&twPollLocked((t.workElements||[]).find(item=>item.id===row.id)))return;
+    if(row.type==='poll'&&(twPollLocked(row)||twPollLocked((t.workElements||[]).find(item=>item.id===row.id))))return;
     if(['name','text','optionText','url'].includes(field))row[field]=value;
   }else if(field==='name'&&['checklist','materials','resources','links'].includes(key))data.names[key]=value;
 }
@@ -850,14 +852,22 @@ function twWorkMaterialsEditor(idea,work,args,looseDocs=[]){
   </div>`;
 }
 function twWorkCreatedMarkup(row){
+  const author=row?.createdBy?thProfile({by:row.createdBy,actorId:row.createdById}):'';
   const exact=row?.createdAt&&boardExactDateLabel(row.createdAt);
-  if(!exact)return '';
-  const relative=boardRelativeDateLabel(row.createdAt);
-  return `<footer class="tw-work-created">Utworzono ${boardRelativeTimeHTML(relative==='teraz'?'przed chwilą':relative+' temu',exact)}</footer>`;
+  let date='';
+  if(exact){
+    const relative=boardRelativeDateLabel(row.createdAt);
+    const day=workspaceDeadline(new Date(row.createdAt));
+    const label=day?.delta===-1?'wczoraj':day?.delta<=-2&&day.delta>=-6?twCreated(day):
+      relative==='teraz'?'przed chwilą':relative+' temu';
+    date=boardRelativeTimeHTML(label,exact);
+  }
+  const metadata=[author,date].filter(Boolean).join('<span aria-hidden="true">·</span>');
+  return metadata?`<footer class="tw-work-created">${author?'':'Utworzono '}${metadata}</footer>`:'';
 }
 function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[]){
   const data=draft.data,row=twWorkRow(data,key),args=twArgs(idea.id,task.id,key);
-  const locked=row?.type==='poll'&&twPollLocked((task.workElements||[]).find(item=>item.id===row.id));
+  const locked=row?.type==='poll'&&(twPollLocked(row)||twPollLocked((task.workElements||[]).find(item=>item.id===row.id)));
   const title=`<input aria-label="Nazwa kafelka" placeholder="${escAttr(label)}" maxlength="100" value="${escAttr((row?row.name:data.names[key])||label)}" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'name',this.value)">`;
   const controls=twAction('Usuń kafelek','close',`twWorkDraftRemove(${args})`);
   if(type==='checklist')body=twWorkChecklistEditor(args,row?.rows||data.checklist);
@@ -964,20 +974,21 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
   }
   const tiles=[...items.values()].join('');
   if(historical&&!tiles)return '';
-  const menu=editable&&!draft?twMenu('Dodaj element',`${twIcon('plus')}<span>Dodaj element</span>`,
+  const menu=editable?twMenu('Dodaj element',`${twIcon('plus')}<span>Dodaj element</span>`,
     Object.entries(twWorkModuleTypes).map(([key,[label,tone]])=>
       `<button type="button" data-tone="${tone}" onclick="twAddModule(${args},${twArgs(key)},this)">${twWorkModuleIcon(key==='block'?'blockMenu':key==='link'?'dependency':key)}${label}</button>`).join(''),
     'tw-work-add-menu','',{hint:false}):'';
-  const canUndo=(draft?.removed||twWorkUndoStack(idea.id,task.id))?.length>0;
-  const undo=editable?`<button type="button" class="tw-action inv-secondary" data-work-undo
+  const canUndo=draft&&(draft.removed.length>0||(twWorkUndoStack(idea.id,task.id)?.length||0)>draft.restoredCount);
+  const undo=draft?`<button type="button" class="tw-action inv-secondary" data-work-undo
     ${twHint('Cofnij usunięcie kafelka')} ${canUndo?'':'disabled'} onclick="twUndoWorkTile(${args})">${twIcon('undo')}</button>`:'';
   const actions=draft?`<div class="tw-work-section-actions">${undo}
     <button type="button" class="inv-secondary" onclick="twToggleWorkEdit(${args},false)">${twActionIcon('close')} Anuluj</button>
     <button type="button" class="inv-primary" data-work-save onclick="twSaveWorkSection(${args})">${twIcon('check')} Zapisz</button>
-  </div>`:editable?`<div class="tw-work-section-actions">${undo}<button type="button" class="tw-action inv-secondary" data-work-edit
+    ${menu}
+  </div>`:editable?`<div class="tw-work-section-actions"><button type="button" class="tw-action inv-secondary" data-work-edit
     ${twHint('Edytuj elementy pracy')} onclick="twToggleWorkEdit(${args},true)">${twActionIcon('gear')}</button>${menu}</div>`:'';
   const heading=tiles||hasResults||draft||editable?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:'';
-  return `<section class="tw-work-area" data-tw-section="timeline" data-work-task="${escAttr(task.id)}" ${editable&&!draft?'data-work-add-available':''}
+  return `<section class="tw-work-area" data-tw-section="timeline" data-work-task="${escAttr(task.id)}" ${editable?`data-work-add-available="${draft?'draft':'live'}"`: ''}
     ${draft?`onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twToggleWorkEdit(${args},false)}"`:''}>
     ${heading}
     ${!tiles&&!hasResults?`<div class="tw-work-empty"><p>${draft?'W tej sekcji nie ma już kafelków.':editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p></div>`:''}
@@ -986,7 +997,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
 }
 function twAddModule(id,tid,type,trigger){
   const {idea,t}=twFindTask(id,tid);
-  if(!twCanLiveWork(idea,t)||twActiveWorkDraft(id,tid)||!Object.hasOwn(twWorkModuleTypes,type))return;
+  if(!twCanLiveWork(idea,t)||!Object.hasOwn(twWorkModuleTypes,type))return;
   const menu=trigger?.closest('details');
   if(menu)menu.open=false;
   twCreateModule(id,tid,type);
@@ -1021,10 +1032,11 @@ function twCreateModule(id,tid,type){
   const checklist=type==='checklist'?'<label>Pierwszy krok <input name="point" maxlength="160" placeholder="Opcjonalnie"></label>':'';
   const [name,tone]=twWorkModuleTypes[type];
   grid.insertAdjacentHTML('beforeend',`<section class="tw-work-tile tw-work-create" data-tone="${tone}">
-    <header class="tw-work-tile-head"><h5>${twWorkModuleIcon(type)}${escHtml(name)}</h5></header>
     <form class="tw-form" onsubmit="event.preventDefault();twSaveModule(${args},this)"
       onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twCancelModule(this)}">
-    <label>Nazwa <input name="title" maxlength="100" placeholder="${escAttr(type==='checklist'?'Do zrobienia':twWorkModuleTypes[type][0])}"></label>
+    <header class="tw-work-tile-head"><h5>${twWorkModuleIcon(type)}
+      <input name="title" aria-label="Nazwa kafelka" maxlength="100" placeholder="${escAttr(name)}"
+        value="${escAttr(type==='checklist'?'Do zrobienia':name)}"></h5></header>
     ${dependency}${day}${label?`<label>${label}<textarea name="value" maxlength="1600" rows="3" ${day||dependency||type==='result'?'':'required'}></textarea></label>`:''}${options}${needs}${material}${checklist}
     ${type==='resources'?`<button type="button" class="tw-link" onclick="twCreateWorkNeed(${twArgs(id,tid,'')})">Zgłoś nową potrzebę zasobu</button>`:''}
     <div class="tw-work-create-actions"><button type="button" class="inv-secondary" onclick="twCancelModule(this)">Anuluj</button><button type="submit" class="inv-primary">Dodaj</button></div>
@@ -1038,7 +1050,10 @@ function twCancelModule(control){
 }
 async function twSaveModule(id,tid,type,form){
   const {idea,t}=twFindTask(id,tid);
-  if(!twCanLiveWork(idea,t)||twActiveWorkDraft(id,tid)||!Object.hasOwn(twWorkModuleTypes,type)||form.dataset.saving)return;
+  if(!twCanLiveWork(idea,t)||!Object.hasOwn(twWorkModuleTypes,type)||form.dataset.saving)return;
+  const draft=twActiveWorkDraft(id,tid),actor=currentUserSubject(),author=MY_NAME;
+  const matches=members.filter(member=>member.name===author);
+  const authorId=matches.length===1?matches[0].id:null;
   const data=new FormData(form),text=String(data.get('value')||'').trim().slice(0,1600);
   if(!text&&['poll','note','block','consultation','support','link'].includes(type))return;
   const patch={name:String(data.get('title')||'').trim().slice(0,100),text};
@@ -1091,10 +1106,16 @@ async function twSaveModule(id,tid,type,form){
       finally{delete form.dataset.saving;}
     }
   }
-  if(twActiveWorkDraft(id,tid))return;
-  (t.workElements||=[]).push({id:crypto.randomUUID(),type,createdAt:new Date().toISOString(),...patch});
+  if(!form.isConnected||actor!==currentUserSubject()||draft!==twActiveWorkDraft(id,tid))return;
+  const row={id:crypto.randomUUID(),type,createdAt:new Date().toISOString(),createdBy:author,createdById:authorId,...patch};
   form.closest('.tw-work-create')?.remove();
-  twWorkChanged(idea,t,null,'Dodano element pracy');
+  if(draft){
+    draft.data.workElements.push(row);
+    twRefresh(id);
+  }else{
+    (t.workElements||=[]).push(row);
+    twWorkChanged(idea,t,null,'Dodano element pracy');
+  }
   twWorkAreaFocus(id,'.tw-work-add-menu>summary');
 }
 function twVoteModule(id,tid,key,index){
@@ -2030,12 +2051,13 @@ function twRefresh(id,focusSearch=false){
   const position=root.querySelector('.tw-search')?.selectionStart;
   const filtersOpen=!!root.querySelector('.tw-filter-popover[open]');
   twCloseDescriptionEmoji();
-  const creating=root.querySelector('.tw-work-create'),creatingTask=creating?.closest('[data-work-task]')?.dataset.workTask;
+  const creating=root.querySelector('.tw-work-create');
+  const creatingArea=creating?.closest('[data-work-task]')?.dataset;
   root.outerHTML=twRender(idea,id);
   const next=twRoot(id);
   if(creating){
     const area=twWorkAreaElement(id);
-    if(area?.dataset.workTask===creatingTask&&area.hasAttribute('data-work-add-available')){
+    if(area&&creatingArea&&area.dataset.workTask===creatingArea.workTask&&area.dataset.workAddAvailable===creatingArea.workAddAvailable){
       area.querySelector('.tw-work-grid')?.append(creating);
     }
   }

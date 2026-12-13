@@ -584,8 +584,14 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-work-grid{counter-reset:work-tile}
 .tw-work-grid:empty,.tw-work-area:has(.tw-work-create) .tw-work-empty{display:none}
 .tw-work-grid>.tw-work-tile{counter-increment:work-tile}
-.tw-work-grid>.tw-work-tile>.tw-work-tile-head h5::before{
+.tw-work-grid>.tw-work-tile .tw-work-tile-head h5::before{
   content:counter(work-tile) ".";color:var(--txs);font-size:12px;font-weight:600
 }
 .tw-work-create-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
-.tw-work-created{margin-top:8px;color:var(--txs);font-size:12px}
+.tw-work-create .tw-work-tile-head{margin:0}
+.tw-work-tile.tw-work-create .tw-work-tile-head input{
+  padding:2px 5px;border-color:transparent;background:transparent;font:inherit
+}
+.tw-work-tile.tw-work-create .tw-work-tile-head input:hover{background:var(--bg)}
+.tw-work-tile.tw-work-create .tw-work-tile-head input:focus{background:transparent;border-color:var(--p500)}
+.tw-work-created{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;margin-top:8px;color:var(--txs);font-size:12px}
