@@ -7176,6 +7176,29 @@ function ideaCompetencyPersonButton(name){
   if(!member)return `<span class="idea-competency-person" data-person="${escAttr(name)}" aria-label="${escAttr(name)}"><span>${memberAvatarContent(name,initials)}</span></span>`;
   return `<span class="board-person-hover-target competency"><button type="button" class="idea-competency-person" data-person="${escAttr(name)}" aria-label="Otwórz profil: ${escAttr(name)}" onclick="event.stopPropagation();openMember(${member.id})"><span>${memberAvatarContent(name,initials)}</span></button>${boardPersonHoverCardHTML(name)}</span>`;
 }
+function ideaRoleDictionaryEntry(role,primary){
+  const id=primary.termId||role.termId;
+  const byId=id&&(typeof duRecord==='function'?duRecord(id):dictionaryEntries().find(term=>term.id===id));
+  if(byId?.category==='competency')return byId;
+  const name=platformCompetencyName(primary.name).trim().toLocaleLowerCase('pl');
+  return dictionaryEntries().find(term=>term.category==='competency'&&term.status!=='archived'&&
+    [term.name,...(term.synonyms||[])].some(label=>platformCompetencyName(label).trim().toLocaleLowerCase('pl')===name));
+}
+function ideaRoleTaskStats(idea,name){
+  if(typeof twSkills!=='function')return '';
+  const normalize=value=>platformCompetencyName(value).trim().toLocaleLowerCase('pl');
+  const key=normalize(name),counts={open:0,progress:0,done:0};
+  for(const task of idea.tasks||[]){
+    if(twSkills(task).some(skill=>normalize(skill)===key))counts[taskWorkspaceStatus(task).key]++;
+  }
+  return Object.entries(counts).filter(([,count])=>count).map(([status,count])=>{
+    const label={open:'Do podjęcia',progress:'W toku',done:'Ukończone'}[status];
+    return `<span tabindex="0" ${ideaTeamHint(label+': '+count)}><i class="tw-status-icon ${status}" aria-hidden="true">${status==='done'?IC.check:''}</i>${count}</span>`;
+  }).join('');
+}
+function ideaTeamHint(label){
+  return `aria-label="${escAttr(label)}" data-date-tooltip="${escAttr(label)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()"`;
+}
 function renderRoleRequirements(idea,ideaId){
   const roles=idea.roleRequirements||[];
   const buildRow=(r,idx)=>{
@@ -7213,10 +7236,12 @@ function renderRoleRequirements(idea,ideaId){
     const needState=ok?'ok':(cands.length?'candidate':'missing');
     const statusBadge=`<span class="need-status ${needState}">${coverage}</span>`;
     const primary=needPrimaryCapability(r);
-    const inviteButton='';
+    const term=ideaRoleDictionaryEntry(r,primary),name=term?.name||primary.name;
+    const icon=term&&typeof duEntryIcon==='function'?duEntryIcon(term):dictionarySkillIcon(name);
+    const taskStats=ideaRoleTaskStats(idea,name);
     return `<article class="idea-competency-row need-${needState}">
-      <div class="idea-competency-tile-top"><span class="idea-competency-tile-icon">${ideaCompetencyTileIcon(primary.name)}</span>${kebab}</div><div class="idea-competency-copy"><strong>${escHtml(primary.name)}</strong>${idea?.roleEditIndex===idx?`<textarea class="competency-description-editor" id="role-edit-task-${ideaId}" rows="4" maxlength="3000" aria-label="Opis kompetencji w projekcie">${escHtml(r.task||'')}</textarea><div class="competency-description-actions"><button type="button" class="inv-secondary" onclick="cancelEditRole(${ideaId})">Anuluj</button><button type="button" class="inv-primary" onclick="submitEditRole(${ideaId},${idx})">${isPrivateIdeaDraft(idea)?'Zapisz opis':'Wyślij pod głosowanie'}</button></div>`:`<p>${escHtml(r.task||'Ta kompetencja jest potrzebna do rozwijania pomysłu.')}</p>`}</div>
-      <div class="idea-competency-actions">${statusBadge}<div class="idea-competency-people">${filled}</div>${inviteButton}</div>
+      <div class="idea-competency-tile-top"><span class="idea-competency-tile-icon">${icon}</span><strong>${escHtml(name)}</strong>${kebab}</div><div class="idea-competency-copy">${idea?.roleEditIndex===idx?`<textarea class="competency-description-editor" id="role-edit-task-${ideaId}" rows="4" maxlength="3000" aria-label="Opis kompetencji w projekcie">${escHtml(r.task||'')}</textarea><div class="competency-description-actions"><button type="button" class="inv-secondary" onclick="cancelEditRole(${ideaId})">Anuluj</button><button type="button" class="inv-primary" onclick="submitEditRole(${ideaId},${idx})">${isPrivateIdeaDraft(idea)?'Zapisz opis':'Wyślij pod głosowanie'}</button></div>`:`<p>${escHtml(r.task||'')}</p>`}</div>
+      <div class="idea-competency-actions">${statusBadge}<div class="idea-competency-people">${filled}</div>${taskStats?`<div class="idea-competency-task-stats" aria-label="Zadania według statusu">${taskStats}</div>`:}</div>
       <div class="idea-competency-details">${ongoingHtml}${candHtml}${joinPanel}${invitePanel}${revokePanel}</div>
     </article>`;
   };
@@ -7226,7 +7251,7 @@ function renderRoleRequirements(idea,ideaId){
 
 function ideaCompetencyTileIcon(name){const approved=approvedCompetencyIcon(name);if(approved!==null)return approved;const key=String(name).toLocaleLowerCase('pl'),paths=key.includes('mandat')?'<path d="M3 21h18M5 18V10m5 8V10m4 8V10m5 8V10M3 9h18M6 9a6 6 0 0 1 12 0M12 3V1h3"/>':key.includes('weryfik')?'<path d="m12 2 8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5l8-3Z"/><path d="m8 11 3 3 5-6"/>':key.includes('praw')?'<path d="M12 3v18M6 21h12M3 7h18M6 7l-4 9h8L6 7Zm12 0-4 9h8l-4-9Z"/>':key.includes('research')||key.includes('źród')?'<circle cx="14" cy="11" r="6"/><path d="m18 16 4 5M2 3h11M2 8h3M2 13h3M2 18h5M2 23h11"/>':key.includes('koordyn')?'<circle cx="12" cy="4" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><path d="M8 10 5 13m11-3 3 3M9 8h6M2 23v-2a3 3 0 0 1 6 0v2m8 0v-2a3 3 0 0 1 6 0v2"/>':key.includes('redakc')?'<path d="m4 16 12-12 4 4L8 20H4v-4ZM13 7l4 4M3 23h18"/>':null;return paths?`<svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`:competencyChosenIcon(name);}
 function renderTeamAddActions(ideaId){
-  return `<div class="team-add-actions"><button class="prop-btn" onclick="startRoleForm(${ideaId})">+ Dodaj kompetencję</button></div>`;
+  return `<div class="team-add-actions"><button type="button" class="idea-team-add" ${ideaTeamHint('Dodaj kompetencję')} onclick="startRoleForm(${ideaId})">${IC.plus}</button></div>`;
 }
 
 let platformVoteView={section:'dictionary',status:'active',query:'',category:'',selected:null,tab:'description',editing:false};
@@ -7421,23 +7446,23 @@ function renderIdeaParticipantsCard(idea,ideaId){
   const active=ensureProjectMembers(idea).filter(row=>row.status==='active');
   const rows=active.map(row=>{
     const member=members.find(person=>person.name===row.name),context=projectParticipantContext(idea,row.name),votes=projectVoteParticipation(idea,row),quorum=projectMemberQuorumInfo(idea,row);
-    const chat=member&&row.name!==MY_NAME?`<button type="button" class="idea-participant-chat" aria-label="Napisz do ${escAttr(row.name)}" title="Otwórz lub zamknij rozmowę" onclick="event.stopPropagation();toggleDiscoverChat('person:${member.id}')">${chatPersonActionIcon('message')}</button>`:'';
-    const menuButton=isActiveProjectMember(idea)?`<button type="button" class="idea-participant-more" aria-label="Więcej opcji: ${escAttr(row.name)}" title="Więcej" onclick="toggleProjectParticipantMenu(event,${ideaId},'${escAttr(row.name)}')">⋮</button>`:'';
+    const chat=member&&row.name!==MY_NAME?`<button type="button" class="idea-participant-chat" ${ideaTeamHint('Napisz do '+row.name)} onclick="event.stopPropagation();toggleDiscoverChat('person:${member.id}')">${chatPersonActionIcon('message')}</button>`:'';
+    const menuButton=isActiveProjectMember(idea)?`<button type="button" class="idea-participant-more" ${ideaTeamHint('Więcej opcji: '+row.name)} onclick="toggleProjectParticipantMenu(event,${ideaId},'${escAttr(row.name)}')">${typeof twActionIcon==='function'?twActionIcon('more'):IC.info}</button>`:'';
     const menu=idea._participantMenu===row.name?`<div class="idea-participant-menu" onclick="event.stopPropagation()">${row.name===MY_NAME?`<button type="button" onclick="openHeaderLeaveProject(${ideaId})">Opuść pomysł</button>`:`<button type="button" onclick="openProjectRemovalProposal(${ideaId},'${escAttr(row.name)}')">Zaproponuj usunięcie z pomysłu</button>`}</div>`:'';
     const joined=ideaDateTime(projectMemberJoinedText(idea,row));
     const activity=projectParticipantLastActivity(idea,row.name);
     const tasks=(idea.tasks||[]).filter(task=>taskWorkspacePeople(task).includes(row.name)).length;
     const relative=date=>date?polishRelative(date).replace(/\s+temu$/,'').replace(/(\d+) min$/,'$1 min.'):'—';
     const fact=(icon,label,value,tooltip)=>`<div class="idea-participant-fact participant-date" tabindex="0" data-tooltip="${escAttr(tooltip)}" aria-label="${escAttr(tooltip)}">${icon}<span><small>${label}</small><b>${escHtml(value)}</b></span></div>`;
-    const work=(icon,label,value,tab)=>`<button type="button" class="idea-participant-fact participant-work" data-person="${escAttr(row.name)}" onclick="event.stopPropagation();openParticipantWork(${ideaId},this.dataset.person,'${tab}')">${icon}<span><small>${label}</small><b>${value}</b></span><i aria-hidden="true">›</i></button>`;
+    const work=(icon,label,value,tab)=>`<button type="button" class="idea-participant-fact participant-work" data-person="${escAttr(row.name)}" onclick="event.stopPropagation();openParticipantWork(${ideaId},this.dataset.person,'${tab}')">${icon}<span><small>${label}</small><b>${value}</b></span></button>`;
     return `<article class="idea-participant-tile" role="button" tabindex="0" aria-label="Otwórz profil ${escAttr(row.name)} w tym pomyśle" onclick="openProjectParticipantProfile(${ideaId},'${escAttr(row.name)}')" onkeydown="if(event.target!==this)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openProjectParticipantProfile(${ideaId},'${escAttr(row.name)}')}"><header><span class="idea-participant-avatar">${memberAvatarContent(row.name,member?.ini||memberInitials(row.name))}</span><div class="idea-participant-main"><div class="participant-identity"><button type="button" class="idea-participant-name" title="Profil ogólny" onclick="event.stopPropagation();openMember(${Number(member?.id)||0})">${escHtml(row.name)}</button>${row.name!==MY_NAME?`<button type="button" class="idea-participant-follow ${followedMemberProfiles.has(Number(member?.id))?'on':''}" aria-label="Obserwuj profil ${escAttr(row.name)}" aria-pressed="${followedMemberProfiles.has(Number(member?.id))}" title="${followedMemberProfiles.has(Number(member?.id))?'Przestań obserwować':'Obserwuj'}" onclick="toggleIdeaParticipantFollow(this,'${escAttr(row.name)}',event)">${profileStarIcon()}</button>`:''}</div><p class="idea-participant-role">${escHtml(context.roleDescription)}</p><div class="participant-skills">${context.competencies.map(skill=>`<span>${escHtml(skill)}</span>`).join('')}</div></div><div class="idea-participant-actions"><span class="idea-participant-quorum ${quorum.counts?'in':'out'}" role="img" tabindex="0" aria-label="${escAttr(quorum.reason)}" data-tooltip="${escAttr(quorum.reason)}">${projectQuorumGavelIcon()}</span>${chat}${menuButton}</div>${menu}</header><div class="idea-participant-facts">
-      ${fact(IC.users,'W zespole od',relative(joined),joined?'Data dołączenia: '+createdLabel(projectMemberJoinedText(idea,row)):'Brak daty dołączenia')}
+      ${fact(IC.users,'W zespole',relative(joined),joined?'Data dołączenia: '+createdLabel(projectMemberJoinedText(idea,row)):'Brak daty dołączenia')}
       ${work(IC.check,'Zadania',tasks,'zadania')}
       ${work(projectVoteGavelIcon(),'Głosowania',votes.participated+' / '+votes.total,'glosowania')}
-      ${fact(IC.clock,'Ostatnia aktywność',relative(activity),preciseActivityLabel(activity))}
+      ${fact(IC.clock,'Aktywność',activity?polishRelative(activity):'—',preciseActivityLabel(activity))}
     </div></article>`;
   }).join('');
-  return `<section class="idea-participants-card"><div class="idea-participants-head"><div><h3>Uczestnicy pomysłu</h3></div><div class="idea-participants-head-actions"><span>${active.length}</span>${renderProjectInviteAction(ideaId)}</div></div><div class="idea-participants-list">${rows||'<div class="idea-competency-empty">Nikt jeszcze nie dołączył.</div>'}</div></section>`;
+  return `<section class="idea-participants-card"><div class="idea-participants-head"><div><h3>Uczestnicy pomysłu <span>${active.length}</span></h3></div><div class="idea-participants-head-actions">${renderProjectInviteAction(ideaId,true)}</div></div><div class="idea-participants-list">${rows||'<div class="idea-competency-empty">Nikt jeszcze nie dołączył.</div>'}</div></section>`;
 }
 function projectParticipantFeedback(idea,name){return (idea.participantFeedback||[]).filter(row=>row.target===name);}
 let projectParticipantFeedbackDraft={ideaId:null,target:'',text:'',files:[]};
@@ -7564,8 +7589,9 @@ function renderIdeaContributionIntro(idea,ideaId){
   if(isActiveProjectMember(idea))return '';
   return `<section class="idea-team-intro"><div><h2>Wnieś swoje kompetencje</h2><p>Zobacz, czego potrzeba przy tym pomyśle, i zgłoś, w czym możesz pomóc jako osoba.</p></div><button type="button" onclick="openJoinProjectModal(${ideaId})">Dołącz</button></section>`;
 }
-function renderProjectInviteAction(ideaId){
+function renderProjectInviteAction(ideaId,compact=false){
   const idea=ideas.find(i=>i.id===ideaId);
+  if(compact)return canManageProjectMembers(idea)?`<button type="button" class="idea-team-add" ${ideaTeamHint('Zaproś osobę')} onclick="openProjectInviteModal(${ideaId})">${IC.users}</button>`:'';
   return canManageProjectMembers(idea)?`<button type="button" class="prop-btn" onclick="event.stopPropagation();openProjectInviteModal(${ideaId})">+ Zaproś osobę</button>`:'';
 }
 function projectInviteCandidates(idea){
@@ -8727,14 +8753,14 @@ function openIdea(id,preserveScroll=false,opts={}){
   const partsBlock=renderIdeaParticipantsCard(idea,id);
   const tabZespol=`
     ${renderIdeaContributionIntro(idea,id)}
-    <div class="idea-team-layout">
+    <div class="idea-team-cards"><div class="idea-team-layout">
       <main class="sc team-needs-card idea-competencies-card">
-        <div class="team-needs-head"><div><div class="sc-title">Nasze kompetencje</div><div class="hint">Kompetencje potrzebne do rozwijania tego pomysłu oraz osoby, które już je wnoszą.</div></div><div class="team-needs-tools">${renderTeamAddActions(id)}</div></div>
+        <div class="team-needs-head"><div><h3>Nasze kompetencje</h3></div><div class="team-needs-tools">${renderTeamAddActions(id)}</div></div>
         ${renderRoleRequirements(idea,id)}
       </main>
       ${ideaCompetencyCreate[id]?.open?renderIdeaCompetencyCreate(idea):''}
     </div>
-    ${partsBlock}
+    ${partsBlock}</div>
     ${renderPendingRejoinInvites(idea,id)}
     ${renderProjectJoinApplications(idea,id)}
     ${renderInvitationTeamProtocol(idea)}`;
@@ -26435,6 +26461,50 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
   .discover-post-author b, .board-post-person-trigger b){
   color:var(--p700)!important;text-decoration:underline!important;text-underline-offset:3px;
 }
+</style>
+<style>
+/* Team cards inside an idea. */
+#s-idea .idea-team-cards{container-type:inline-size;padding:clamp(12px,2vw,24px);background:var(--p050,var(--surf2));border-radius:16px}
+#s-idea .idea-team-cards .idea-team-layout{margin-bottom:22px}
+#s-idea .idea-team-cards :is(.idea-competencies-card,.idea-participants-card){background:transparent;border:0;box-shadow:none;padding:0;margin:0}
+#s-idea .idea-team-cards :is(.team-needs-head,.idea-participants-head){display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:0;margin:0 0 14px;border:0;gap:12px}
+#s-idea .idea-team-cards h3{margin:0;color:var(--txt);font-size:clamp(18px,2vw,24px);font-weight:750}
+#s-idea .idea-participants-head h3 span{display:inline-grid;place-items:center;min-width:24px;padding:2px 6px;margin-inline-start:5px;border-radius:20px;background:var(--p100);color:var(--p700);font-size:12px;vertical-align:middle}
+#s-idea .idea-team-add{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:var(--p600);color:white;cursor:pointer}
+#s-idea .idea-team-add:hover{background:var(--p700)}
+#s-idea .idea-team-add:focus-visible{outline:2px solid var(--p600);outline-offset:3px}
+#s-idea .idea-team-add svg{width:20px;height:20px}
+#s-idea .idea-team-cards .idea-competency-list{padding:0;gap:10px}
+#s-idea .idea-team-cards .idea-competency-list>.idea-competency-row{padding:12px 14px!important}
+#s-idea .idea-team-cards .idea-competency-tile-top{display:grid!important;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;margin-bottom:6px!important}
+#s-idea .idea-team-cards .idea-competency-tile-top strong{overflow-wrap:anywhere;font-size:16px;line-height:1.25;color:var(--txt)}
+#s-idea .idea-team-cards .idea-competency-tile-top .kwrap{align-self:center;justify-self:end}
+#s-idea .idea-team-cards .idea-competency-tile-icon{width:42px;height:42px;overflow:hidden}
+#s-idea .idea-team-cards .idea-competency-tile-icon .dictionary-row-icon{width:100%;height:100%;margin:0}
+#s-idea .idea-team-cards .idea-competency-tile-icon svg{width:26px;height:26px}
+#s-idea .idea-team-cards .idea-competency-copy p{margin:0;color:var(--txs);line-height:1.45}
+#s-idea .idea-team-cards .idea-competency-copy p:empty{display:none}
+#s-idea .idea-team-cards .idea-competency-actions{gap:7px;min-height:34px!important;margin-top:10px!important;padding-top:8px!important}
+#s-idea .idea-competency-task-stats{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px 9px;margin-inline-start:auto}
+#s-idea .idea-competency-task-stats>span{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700}
+#s-idea .idea-competency-task-stats .tw-status-icon{display:inline-grid;place-items:center;width:14px;height:14px;border:1.5px solid var(--p600);border-radius:50%;color:var(--p700)}
+#s-idea .idea-competency-task-stats .progress{background:linear-gradient(90deg,transparent 50%,var(--p500) 50%)}
+#s-idea .idea-competency-task-stats .done{border-color:var(--green,#238454);color:var(--green,#238454)}
+#s-idea .idea-competency-task-stats svg{width:10px;height:10px}
+#s-idea .idea-team-cards .idea-participants-list{gap:10px}
+#s-idea .idea-team-cards .idea-participant-tile{min-height:0;border-radius:14px}
+#s-idea .idea-team-cards .idea-participant-tile>header{grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 12px}
+#s-idea .idea-team-cards .idea-participant-avatar{width:44px;height:44px;border:0}
+#s-idea .idea-team-cards .idea-participant-main{padding:0;border:0}
+#s-idea .idea-team-cards .idea-participant-role{margin:2px 0;color:var(--txs)}
+#s-idea .idea-team-cards .participant-skills{margin-top:4px;gap:3px 6px}
+#s-idea .idea-team-cards .participant-skills>span{padding:0;border:0;background:transparent;color:var(--txs)}
+#s-idea .idea-team-cards .idea-participant-tile>.idea-participant-facts:last-child{margin-inline:12px;padding:7px 0 9px;gap:4px}
+#s-idea .idea-team-cards .idea-participant-tile .idea-participant-fact{padding:3px;gap:4px;background:transparent}
+#s-idea .idea-team-cards .idea-participant-tile .participant-work:hover{background:var(--p100)}
+@container(max-width:850px){#s-idea .idea-team-cards .idea-competency-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:510px){#s-idea .idea-team-cards :is(.idea-competency-list,.idea-participants-list){grid-template-columns:minmax(0,1fr)}}
+@container(max-width:380px){#s-idea .idea-team-cards .idea-participant-tile>header{grid-template-columns:38px minmax(0,1fr)}#s-idea .idea-team-cards .idea-participant-actions{grid-column:2}}
 </style>
 </body>
 </html>
