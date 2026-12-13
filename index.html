@@ -8568,30 +8568,17 @@ function renderIdeaBreadcrumb(idea,d=null,previewMode=false){
 }
 
 
-let ideaDecisionListObserver;
 function fitIdeaDecisionList(list,previousList,previousScroll){
-  ideaDecisionListObserver?.disconnect();
-  ideaDecisionListObserver=null;
-  if(!list||list.children.length<=4)return;
-
-  const cards=Array.from(list.children).slice(0,4);
-  list.classList.add('idc-scroll-list');
-  list.tabIndex=0;
+  if(!list)return;
   list.setAttribute('role','region');
   list.setAttribute('aria-label','Lista decyzji');
-  const fit=()=>{
-    const first=cards[0].getBoundingClientRect();
-    const fourth=cards[3].getBoundingClientRect();
-    if(fourth.height)list.style.maxHeight=Math.ceil(fourth.bottom-first.top)+'px';
-  };
-  fit();
-  if(previousList?.firstElementChild?.getAttribute('onclick')===cards[0].getAttribute('onclick')){
+  if(previousList?.firstElementChild?.getAttribute('onclick')===list.firstElementChild?.getAttribute('onclick')){
     list.scrollTop=previousScroll;
+  }else{
+    const active=list.querySelector('.on');
+    if(active)list.scrollTop=Math.max(0,active.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight/3);
   }
-  ideaDecisionListObserver=new ResizeObserver(fit);
-  cards.forEach(card=>ideaDecisionListObserver.observe(card));
 }
-
 function openIdea(id,preserveScroll=false,opts={}){
   if(draftEditSession&&id!==draftEditSession.id&&guardDraftExit(()=>openIdea(id,preserveScroll,opts)))return;
   const documentWindowScroll=preserveScroll&&document.querySelector('.doc-fullscreen')?{top:window.scrollY,left:window.scrollX}:null;
@@ -25896,7 +25883,7 @@ function castIdeaDecisionVote(button,id,vid,choice){
     segment.animate([{width:previous[index]+'px'},{width:segment.style.width}],{duration:300,easing:'ease-out'});
   });
 }
-function renderIdeaDecisionBallot(idea,v){if(v.did&&v.sectionSnapshots?.length&&typeof sdBallot==='function'){const doc=idea.docs?.find(item=>item.did===v.did);if(doc)return sdBallot(idea,doc,{...sdView(idea.id,doc.did),voteId:v.id,newBallot:false,inDecisions:true});}const c=ideaDecisionCounts(idea,v),own=c.ballots[MY_NAME],allowed=v.open&&canCurrentUserVote(idea,v),pct=n=>c.eligible?Math.min(100,n/c.eligible*100):0;return `<section class="idc-ballot"><div class="idc-ballot-heading"><h3>Głosowanie</h3><div class="idc-quorum">${renderIdeaDecisionDeadline(v)}${renderIdeaQuorumIndicator(idea,v,c)}</div></div><div class="idc-turnout" role="img" aria-label="Zagłosowało ${c.total} z ${c.eligible}; kworum ${c.required}">${['yes','abstain','no'].map(key=>`<span class="${key}" style="width:${pct(c[key])}%"></span>`).join('')}</div><div class="idc-vote-options">${[['yes','Za'],['abstain','Mam wątpliwości'],['no','Przeciw']].map(([key,label])=>`<div class="idc-vote-choice ${key} ${own===key?'selected':''}"><button class="idc-cast" aria-pressed="${own===key}"${allowed?'':' disabled'} onclick="castIdeaDecisionVote(this,${idea.id},'${escAttr(v.id)}','${key}')">${key==='abstain'?resourcePolishIcon('info'):resourcePolishIcon(key)}${label}</button><button class="idc-count" aria-label="Pokaż głosy: ${label}" onclick="openIdeaDecisionElectorate(this,'${key}')">${c[key]}</button></div>`).join('')}</div>${v.open&&own?'':`<p style="font-size:12px;color:var(--txs)">${v.open?(allowed?'Wybierz stanowisko, aby oddać głos.':''):escHtml(voteVerdict(idea,v).replace(/<[^>]*>/g,''))}</p>`}${allowed?`<div class="demo-strip"><span class="demo-strip-label">Demo wyniku</span><button type="button" class="demo-btn ok" onclick="demoConsensus(${idea.id},'${escAttr(v.id)}')">✓ Konsensus demo</button><button type="button" class="demo-btn no" onclick="demoObjection(${idea.id},'${escAttr(v.id)}')">✗ Odmowa demo</button></div>`:''}${renderIdeaDecisionElectorate(idea,v)}</section>`;}
+function renderIdeaDecisionBallot(idea,v){if(v.did&&v.sectionSnapshots?.length&&typeof sdBallot==='function'){const doc=idea.docs?.find(item=>item.did===v.did);if(doc)return sdBallot(idea,doc,{...sdView(idea.id,doc.did),voteId:v.id,newBallot:false,inDecisions:true});}const c=ideaDecisionCounts(idea,v),own=c.ballots[MY_NAME],allowed=v.open&&canCurrentUserVote(idea,v),pct=n=>c.eligible?Math.min(100,n/c.eligible*100):0;return `<section class="idc-ballot"><div class="idc-ballot-heading"><h3>Głosowanie</h3><div class="idc-quorum">${renderIdeaDecisionDeadline(v)}${renderIdeaQuorumIndicator(idea,v,c)}</div></div><div class="idc-turnout" role="img" aria-label="Zagłosowało ${c.total} z ${c.eligible}; kworum ${c.required}">${['yes','abstain','no'].map(key=>`<span class="${key}" style="width:${pct(c[key])}%"></span>`).join('')}</div><div class="idc-vote-options">${[['yes','Za'],['abstain','Mam wątpliwości'],['no','Przeciw']].map(([key,label])=>`<div class="idc-vote-choice ${key} ${own===key?'selected':''}"><button class="idc-cast" aria-pressed="${own===key}"${allowed?'':' disabled'} onclick="castIdeaDecisionVote(this,${idea.id},'${escAttr(v.id)}','${key}')">${key==='abstain'?resourcePolishIcon('info'):resourcePolishIcon(key)}${label}</button><button class="idc-count" aria-label="Pokaż głosy: ${label}" onclick="openIdeaDecisionElectorate(this,'${key}')">${c[key]}</button></div>`).join('')}</div>${v.open&&own?'':`<p style="font-size:12px;color:var(--txs)">${v.open?(allowed?'Wybierz stanowisko, aby oddać głos.':''):escHtml(voteVerdict(idea,v).replace(/<[^>]*>/g,''))}</p>`}${renderIdeaDecisionElectorate(idea,v)}${allowed?`<details class="idc-demo"><summary>Demo wyniku</summary><div class="demo-strip"><button type="button" class="demo-btn ok" onclick="demoConsensus(${idea.id},'${escAttr(v.id)}')">✓ Konsensus demo</button><button type="button" class="demo-btn no" onclick="demoObjection(${idea.id},'${escAttr(v.id)}')">✗ Odmowa demo</button></div></details>`:''}</section>`;}
 function ideaDecisionEgg(eligible){
   return `<img class="idc-quorum-egg${eligible?'':' excluded'}" src="assets/quorum-egg.png" alt="${eligible?'Liczy się do kworum':'Nie liczy się do kworum'}" width="22" height="26">`;
 }
@@ -25906,23 +25893,23 @@ function renderIdeaDecisionElectorate(idea,v){
   const options=[['all','Wszystkie'],['yes','Za'],['no','Przeciw'],['abstain','Mam wątpliwości'],['pending','Brak głosu']];
   const labels=Object.fromEntries(options);
   const state=ideaDecisionState(idea.id);
-  return `<details class="idc-electorate" ${state.electorateOpen===v.id?'open':''} ontoggle="if(!this.open)hidePlatformAuthorCard(true);ideaDecisionState(${idea.id}).electorateOpen=this.open?'${escAttr(v.id)}':''">
+  return `<details class="idc-electorate" ${state.electorateOpen!==false?'open':''} ontoggle="if(!this.open)hidePlatformAuthorCard(true);ideaDecisionState(${idea.id}).electorateOpen=this.open">
     <summary><strong>Uczestnicy głosowania (${names.length})</strong>
       <span class="idc-electorate-summary"><span>${ideaDecisionEgg(true)} W kworum: <b>${eligible.size}</b></span><span>${ideaDecisionEgg(false)} Poza kworum: <b>${names.length-eligible.size}</b></span></span>
       <svg class="idc-electorate-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
-    <div class="idc-electorate-filters">
+    <details class="idc-person-filter"><summary>Filtruj uczestników</summary><div class="idc-electorate-filters">
       <label class="idc-electorate-search">${resourceWorkspaceIcon('search')}<input type="search" placeholder="Szukaj osoby…" aria-label="Szukaj osoby" oninput="filterIdeaDecisionElectorate(this.closest('.idc-electorate'))"></label>
       <div class="idc-electorate-filter"><b aria-hidden="true">Głos:</b>${renderIdeaDecisionDropdown(idea.id,'ballot','Głos',options,'all','selectIdeaElectorateDropdown')}</div>
       <div class="idc-electorate-filter"><b aria-hidden="true">Kworum:</b>${renderIdeaDecisionDropdown(idea.id,'quorum','Kworum',[['all','Wszyscy'],['included','W kworum'],['excluded','Poza kworum']],'all','selectIdeaElectorateDropdown')}</div>
     </div>
-    <div class="idc-electorate-people" aria-live="polite">
+    </details><div class="idc-electorate-people" aria-live="polite">
       ${names.map(name=>{
         const counts=eligible.has(name),key=isVoteStance(ballots[name])?ballots[name]:'pending',stamp=Number(v.ballotTimes?.[name]),person=personProfileByName(name);
         const nameHTML=person?.id?`<button type="button" class="pv-electorate-person-name idc-electorate-name" data-person-name="${escAttr(name)}" onmouseenter="showPlatformAuthorCard(this,this.dataset.personName)" onmouseleave="hidePlatformAuthorCard()" onfocus="showPlatformAuthorCard(this,this.dataset.personName)" onblur="hidePlatformAuthorCard()" onclick="hidePlatformAuthorCard(true);openMember(${Number(person.id)})">${escHtml(name)}</button>`:`<b class="idc-electorate-name">${escHtml(name)}</b>`;
         return `<div class="pv-voter-person" data-name="${escAttr(name.toLocaleLowerCase('pl'))}" data-ballot="${key}" data-quorum="${counts?'included':'excluded'}">
           ${platformVoteAuthorAvatar(name)}${nameHTML}
-          <span class="idc-electorate-stance ${key}">${labels[key]}</span>
+          <span class="idc-electorate-stance ${key}">${key==='pending'&&v.open?'Czeka na głos':labels[key]}</span>
           <span class="idc-electorate-time">${key!=='pending'&&stamp?`<time datetime="${new Date(stamp).toISOString()}">${IC.clock}${escHtml(platformVoteTimeAgo(stamp).replace(/\s+temu$/,''))}</time>`:''}</span>
           <span class="idc-electorate-egg idc-hover-label" tabindex="0" data-tooltip="${counts?'Liczy się do kworum':'Nie liczy się do kworum'}">${ideaDecisionEgg(counts)}</span>
         </div>`;
@@ -25960,6 +25947,7 @@ function selectIdeaElectorateDropdown(id,key,option){
 function openIdeaDecisionElectorate(button,choice){
   const panel=button.closest('.idc-ballot').querySelector('.idc-electorate');
   panel.open=true;
+  panel.querySelector('.idc-person-filter').open=true;
   const filter=panel.querySelector(`[data-filter-key="ballot"] [data-value="${choice}"]`);
   if(filter)selectIdeaElectorateDropdown(null,'ballot',filter);
   panel.scrollIntoView({block:'nearest'});
@@ -25991,7 +25979,7 @@ function renderIdeaDecisionPreview(idea,v){
       </article>`;
   }
   const before=currentVoteText(idea,v),after=proposedVoteText(idea,v);if(before&&after)return `<h3>Porównanie przed i po</h3><div class="vote-change-compare"><section class="vote-change-side"><h4>Obecna wersja (przed zmianą)</h4>${mdRender(before)}</section><section class="vote-change-side new"><h4>Proponowana wersja (po zmianie)</h4>${mdRender(after)}</section></div>`;return renderVoteContent(idea,v);}
-function renderIdeaDecisionsWorkspace(idea){const id=idea.id,state=ideaDecisionState(id),votes=[...(idea.votes||[])];if(!votes.length)return '<div class="idc-empty">Brak decyzji w tym pomyśle.</div>';const selected=votes.find(v=>v.id===state.selected)||votes[0];state.selected=selected.id;const content=state.tab==='discussion'?`<div>${(selected.thread||[]).map(c=>renderComment(c,id,0)).join('')||'<p>Brak wiadomości.</p>'}${commentBox('vote-'+selected.id,`addVoteThreadComment(${id},'${selected.id}')`,'Napisz w dyskusji…')}</div>`:state.tab==='history'?`<div class="idc-history"><article>Propozycję zgłosił(a): ${escHtml(selected.proposedBy||'')}<small>${escHtml(selected.date||'')}</small></article>${(selected.thread||[]).map(c=>`<article><b>${escHtml(c.who||'')}</b> ${escHtml(c.re||c.text||'')}<small>${escHtml([c.date,c.time].filter(Boolean).join(' '))}</small></article>`).join('')}${!selected.open?`<article>${escHtml(voteVerdict(idea,selected).replace(/<[^>]*>/g,''))}</article>`:''}</div>`:`<div class="idc-content">${renderIdeaDecisionPreview(idea,selected)}</div>${renderIdeaDecisionBallot(idea,selected)}`;return `<section class="idc-layout"><div class="idc-list">${votes.map(v=>`<button class="idc-list-card ${v.id===selected.id?'on':''}" onclick="selectIdeaDecision(${id},'${escAttr(v.id)}')"><span class="idc-visual">${ideaDecisionIcon(v)}</span><span class="idc-list-copy"><span class="idc-list-meta"><small>${escHtml(decisionSourceForVote(v))}</small></span><b>${escHtml(decisionShortVoteTitle(idea,v))}</b><small>${escHtml(v.proposedBy||'')} · ${escHtml(v.date||'')}</small></span></button>`).join('')}</div><article class="idc-detail"><header><span class="idc-visual">${ideaDecisionIcon(selected)}</span><div class="idc-heading-copy"><small>${escHtml(decisionSourceForVote(selected))}</small><h2>${escHtml(decisionShortVoteTitle(idea,selected))}</h2></div>${selected.proposedBy?platformVoteAuthorAvatar(selected.proposedBy):''}</header><nav class="idc-tabs">${[['preview','Podgląd'],['discussion','Dyskusja'],['history','Historia']].map(([tab,label])=>`<button class="${state.tab===tab?'on':''}" onclick="selectIdeaDecision(${id},'${escAttr(selected.id)}','${tab}')">${label}</button>`).join('')}</nav>${content}</article></section>`;}
+function renderIdeaDecisionsWorkspace(idea){const id=idea.id,state=ideaDecisionState(id),votes=[...(idea.votes||[])];if(!votes.length)return '<div class="idc-empty">Brak decyzji w tym pomyśle.</div>';const selected=votes.find(v=>v.id===state.selected)||votes[0];state.selected=selected.id;const content=state.tab==='discussion'?`<div>${(selected.thread||[]).map(c=>renderComment(c,id,0)).join('')||'<p>Brak wiadomości.</p>'}${commentBox('vote-'+selected.id,`addVoteThreadComment(${id},'${selected.id}')`,'Napisz w dyskusji…')}</div>`:state.tab==='history'?`<div class="idc-history"><article>Propozycję zgłosił(a): ${escHtml(selected.proposedBy||'')}<small>${escHtml(selected.date||'')}</small></article>${(selected.thread||[]).map(c=>`<article><b>${escHtml(c.who||'')}</b> ${escHtml(c.re||c.text||'')}<small>${escHtml([c.date,c.time].filter(Boolean).join(' '))}</small></article>`).join('')}${!selected.open?`<article>${escHtml(voteVerdict(idea,selected).replace(/<[^>]*>/g,''))}</article>`:''}</div>`:`<div class="idc-content">${renderIdeaDecisionPreview(idea,selected)}</div>${renderIdeaDecisionBallot(idea,selected)}`;return `<section class="idc-layout"><div class="idc-list">${votes.map(v=>`<button class="idc-list-card ${v.id===selected.id?'on':''}" onclick="selectIdeaDecision(${id},'${escAttr(v.id)}')"><span class="idc-visual">${ideaDecisionIcon(v)}</span><span class="idc-list-copy"><span class="idc-list-meta"><small>${escHtml(decisionSourceForVote(v))}</small></span><b>${escHtml(decisionShortVoteTitle(idea,v))}</b><small>${escHtml([v.proposedBy,decisionDisplayDate(v)].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div><article class="idc-detail"><header><span class="idc-visual">${ideaDecisionIcon(selected)}</span><div class="idc-heading-copy"><small>${escHtml(decisionSourceForVote(selected))}</small><h2>${escHtml(decisionShortVoteTitle(idea,selected))}</h2></div>${selected.proposedBy?platformVoteAuthorAvatar(selected.proposedBy):''}</header><nav class="idc-tabs">${[['preview','Podgląd'],['discussion','Dyskusja'],['history','Historia']].map(([tab,label])=>`<button class="${state.tab===tab?'on':''}" onclick="selectIdeaDecision(${id},'${escAttr(selected.id)}','${tab}')">${label}</button>`).join('')}</nav>${content}</article></section>`;}
 </script>
 
 <style>.idc-proposal-preview{padding:20px;border:1px solid var(--p200);border-radius:14px}.idc-proposal-preview .idc-visual{width:75px;height:75px}.idc-proposal-preview h3{font-size:18px}.idc-proposal-preview p{white-space:pre-wrap}.idc-content .vote-change-compare{display:grid;grid-template-columns:1fr 1fr;gap:20px}.idc-content .vote-change-side{border:1px solid var(--bdr);border-radius:13px;padding:20px}.idc-content .vote-change-side.new{border-color:var(--p300)}@media(max-width:600px){.idc-content .vote-change-compare{grid-template-columns:1fr}}</style>
@@ -26047,6 +26035,10 @@ renderTeamInvitationCard=function(idea,inv){const shell=document.createElement('
 </style>
 <script id="idea-decisions-filter-chat-script">
 function ideaDecisionNeedsAttention(idea,v){return !!v.open&&canCurrentUserVote(idea,v)&&!ensureVoteBallots(idea,v)[MY_NAME];}
+function decisionDisplayDate(v){
+  const date=boardDateFromValue(v.date)||new Date(ideaDecisionTimestamp(v)||NaN);
+  return Number.isNaN(date.getTime())?'':date.toLocaleDateString('pl-PL',{day:'numeric',month:'short',year:'numeric',timeZone:APP_TIME_ZONE});
+}
 function ideaDecisionTimestamp(v){
   const createdAt=String(v.createdAt??'').trim();
   const exactTime=/^\d{13}$/.test(createdAt)?Number(createdAt):/^\d{4}-\d{2}-\d{2}T/.test(createdAt)?Date.parse(createdAt):0;
@@ -26107,6 +26099,7 @@ function ideaDecisionCardOutcome(idea,v){
 const decisionRenderBeforeFilters=renderIdeaDecisionsWorkspace;
 renderIdeaDecisionsWorkspace=function(idea){const state=ideaDecisionState(idea.id),rows=filterIdeaDecisionRows(idea,state),all=idea.votes;let html;if(!rows.length)html='<section class="idc-layout"><div class="idc-list"></div><article class="idc-detail"><p>Brak decyzji pasujących do filtrów.</p></article></section>';else{const selected=rows.find(v=>v.id===state.selected)||rows[0];state.selected=selected.id;const oldTab=state.tab;state.tab='preview';try{html=decisionRenderBeforeFilters({...idea,votes:rows});}finally{state.tab=oldTab;}}const statuses=[['attention','Do rozpatrzenia'],['active','Aktywne'],['closed','Zakończone']];
 const toolbar=`<div class="idc-toolbar">
+  <h2>Decyzje <span>${all?.length||0}</span></h2>
   <div class="idc-search-row">
     <label class="idc-search-field">${catalogResourceIcon('search')}<input id="idc-search-${idea.id}" type="search" placeholder="Szukaj decyzji…" aria-label="Szukaj decyzji" value="${escAttr(state.query||'')}" oninput="setIdeaDecisionFilter(${idea.id},'query',this.value)"></label>
     ${renderIdeaDecisionDropdown(idea.id,'area','Obszar decyzji',[['','Obszar'],...[...new Set((all||[]).map(decisionSourceForVote))].map(area=>[area,area])],state.area)}
@@ -26117,7 +26110,12 @@ const toolbar=`<div class="idc-toolbar">
     const count=filterIdeaDecisionRows(idea,{...state,status:key}).length;
     return `<button type="button" class="${selected?'on':''}" aria-pressed="${selected}" onclick="setIdeaDecisionFilter(${idea.id},'status','${selected?'all':key}')"><span>${label}</span><b>${count}</b></button>`;
   }).join('')}</div>
-</div>`;const shell=document.createElement('div');shell.innerHTML=html;const list=shell.querySelector('.idc-list');if(list){const wrapper=document.createElement('div');wrapper.className='idc-list-shell';list.before(wrapper);wrapper.innerHTML=toolbar;wrapper.append(list);}shell.querySelector('.idc-tabs')?.remove();const selected=(all||[]).find(v=>v.id===state.selected),header=shell.querySelector('.idc-detail>header');if(header&&selected){const tools=document.createElement('div');tools.className='idc-detail-header-tools';const author=header.querySelector(':scope>.pv-author');if(author)tools.append(author);tools.insertAdjacentHTML('beforeend',`<button class="idc-open-chat" aria-label="Otwórz rozmowę o decyzji" onclick="openIdeaDecisionChat(${idea.id},'${escAttr(selected.id)}')">${resourcePolishIcon('discussion')}</button>`);header.append(tools);const inactive=selected.open&&!projectAllowsVote(idea,selected);const detailStatus=inactive?'Nieaktywne':!selected.open?'Zakończone':ideaDecisionNeedsAttention(idea,selected)?'Do rozpatrzenia':'Aktywne';if(detailStatus)tools.insertAdjacentHTML('afterbegin',`<span class="idc-state${inactive?' idc-hover-label':''}" ${inactive?`tabindex="0" data-tooltip="${escAttr(ideaInactiveVoteReason)}" aria-label="${escAttr(ideaInactiveVoteReason)}"`:''}>${detailStatus}</span>`);}shell.querySelectorAll('.idc-list-card').forEach((card,index)=>{
+</div>`;const shell=document.createElement('div');shell.innerHTML=html;const list=shell.querySelector('.idc-list');if(list){const wrapper=document.createElement('div');wrapper.className='idc-list-shell';list.before(wrapper);wrapper.innerHTML=toolbar;wrapper.append(list);}shell.querySelector('.idc-tabs')?.remove();const selected=(all||[]).find(v=>v.id===state.selected),header=shell.querySelector('.idc-detail>header');if(header&&selected){const tools=document.createElement('div');tools.className='idc-detail-header-tools';const author=header.querySelector(':scope>.pv-author');const byline=document.createElement('div');
+byline.className='idc-byline';
+if(author)byline.append(author);
+byline.append([selected.proposedBy,decisionDisplayDate(selected)].filter(Boolean).join(' · '));
+header.querySelector('.idc-heading-copy').append(byline);
+tools.insertAdjacentHTML('beforeend',`<button class="idc-open-chat" aria-label="Otwórz rozmowę o decyzji" onclick="openIdeaDecisionChat(${idea.id},'${escAttr(selected.id)}')">${resourcePolishIcon('discussion')}</button>`);header.append(tools);const inactive=selected.open&&!projectAllowsVote(idea,selected);const detailStatus=inactive?'Nieaktywne':!selected.open?'Zakończone':ideaDecisionNeedsAttention(idea,selected)?'Do rozpatrzenia':'Aktywne';if(detailStatus)tools.insertAdjacentHTML('afterbegin',`<span class="idc-state${inactive?' idc-hover-label':''}" ${inactive?`tabindex="0" data-tooltip="${escAttr(ideaInactiveVoteReason)}" aria-label="${escAttr(ideaInactiveVoteReason)}"`:''}>${detailStatus}</span>`);}shell.querySelectorAll('.idc-list-card').forEach((card,index)=>{
   const v=rows[index];
   if(!v)return;
   const own=ensureVoteBallots(idea,v)[MY_NAME];
@@ -26890,6 +26888,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=7812b2d9998a" integrity="sha256-eBKy2ZmKpZv9RQYkqVWg0V5aPhQSlgcDMcjecDxV6Hw=">
 <script src="assets/workspace/resource-editor.js?v=7dba230341b5" integrity="sha256-fbojA0G1QKDkuo8tURIrSRk4yse4r33+SbIxyVyiyiQ="></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898" integrity="sha256-NfSR3YiY8Spq3IfSpcuR9leofpFdZmohC5WwB74o38k="></script>
+<link rel="stylesheet" href="assets/workspace/idea-decisions.css?v=7b93b62993cb" integrity="sha256-e5O2KZPL9thfae1yabG6szZlDUe8IL7F8+TYimzqcAs=">
 <link rel="stylesheet" href="assets/workspace/idea-library.css?v=ca0bd852bbe4" integrity="sha256-ygvYUrvkBySeMP9vm37FtRmHIA2YDeNfRo3kmgjJqxo=">
 <link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=173cb5677c77" integrity="sha256-Fzy1Z3x3bvbVPJ18KriRqHKqVFh2z0VGuH5KRgFbVtU=">
 <script src="assets/workspace/task-history.js?v=17cf220ba64b" integrity="sha256-F88iC6ZLKDtb0TrDQxnKMxpRvi7KJZmxF8tf2OV6Q68="></script>
