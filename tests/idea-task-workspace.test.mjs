@@ -16,7 +16,7 @@ function context(){
     openWorkspaceTaskCreate(){},openWorkspaceTaskMaterial(){},taskWorkspaceRefresh(){},openTaskThreadFromDiscussion(){},toggleTaskDiscussion(){},addTask(){},discoverChatContacts:()=>[],discoverChatMessages:()=>[],persistChatMessages(){},
     renderProjectSettingsTab:()=>'',taskWorkspaceSelect(){},followWorkspaceTaskLink(){},parseAppRoute:()=>({}),
     document:{getElementById:()=>null},ideas:[],queuePersistence(){},migrateTaskModel(){},processTaskCompletion(){},
-    escHtml:String,escAttr:String,IC:{cal:'<svg></svg>'},dictionaryEntries:()=>[],duRecord:()=>null,
+    escHtml:String,escAttr:String,profileGearIcon:()=>'<svg></svg>',draftHeaderIcon:()=>'<svg></svg>',IC:{cal:'<svg></svg>'},dictionaryEntries:()=>[],duRecord:()=>null,
     taskWorkspaceMaterialCount:()=>0,chatSetting:()=>null,memberAvatarContent:()=>'<img alt="">',
     renderTaskFileManager:()=>'',taskWorkspaceActivityHTML:()=>'',fmtDate:String
   });

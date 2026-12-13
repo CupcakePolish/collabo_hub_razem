@@ -279,9 +279,9 @@ function thRenderPanel(idea,task,state){
   const dateInput=(key,label)=>`<button class="tw-link th-date-filter" type="button" onclick="thOpenDate(${twArgs(idea.id,key)})">${twIcon('calendar')} ${label}: ${escHtml(workspaceDeadline(filters[key])?.exact||'dowolnie')}</button>`;
   const filterCount=Object.values(filters).filter(Boolean).length;
   return `<aside class="tw-history-panel" aria-label="Historia zmian" onkeydown="if(event.key==='Escape'){event.stopPropagation();twToggleHistory(${args})}">
-    <header><h2>Historia zmian</h2><button class="tw-icon tw-history-close" type="button" aria-label="Zamknij historię zmian" onclick="twToggleHistory(${args})">×</button></header>
+    <header><h2>Historia zmian</h2><button class="tw-icon tw-action tw-history-close" type="button" ${twHint('Zamknij historię zmian')} onclick="twToggleHistory(${args})">${twActionIcon('close')}</button></header>
     <div class="tw-history-tools">${dropdown('kind','Rodzaj',thKinds)}${(task.changeLog||[]).some(row=>row.batchId!==task.changeLog[0].batchId)?twMenu('Wersje','Wersje',twOption('Porównaj dwie wersje',`thCompare(${args})`)):''}</div>
-    <details class="th-filters" ${filterCount?'open':''}><summary>${twIcon('filter')} Filtry ${filterCount||''} ${twIcon('chevron')}</summary>
+    <details class="th-filters ${filterCount?'tw-action-active':''}" ${filterCount?'open':''}><summary class="tw-icon tw-action" ${twHint(filterCount?`Filtry historii · aktywne: ${filterCount}`:'Filtry historii')}>${twIcon('filter')}${filterCount?`<small class="tw-filter-count">${filterCount}</small>`:''}</summary>
       <form class="th-search" onsubmit="event.preventDefault();thSetFilter(${twArgs(idea.id,'query')},this.elements.query.value)"><input name="query" aria-label="Szukaj w historii" placeholder="Szukaj w historii" value="${escAttr(filters.query||'')}"><button class="tw-icon" aria-label="Szukaj">${twIcon('search')}</button></form>
       <div class="th-filter-grid">${dropdown('person','Osoba',[['','Wszystkie osoby'],...people])}${dropdown('phase','Faza',[['','Wszystkie fazy'],...phases])}
       ${dateInput('from','Od')}${dateInput('to','Do')}</div>
@@ -303,7 +303,7 @@ function thEntry(idea,task,session){
     (!row.legacy?twOption('Zobacz zadanie w tym momencie',`thPreview(${args})`)+twOption('Kopiuj link do zmiany',`thCopy(${args})`):'')+
     (thCanRestore(idea,task,row)?twOption(eventDetails?'Przywróć fazę':'Przywróć poprzednią wartość',`thRestore(${args})`):'');
   return `<li data-th-event="${escAttr(row.id)}"><span class="tw-history-mark ${escAttr(row.type)}">${twIcon(icon)}</span><div class="tw-history-entry">
-    <div class="th-entry-head">${thProfile(row)}${thTime(row)}${menu?twMenu('Opcje zdarzenia','⋯',menu):''}</div>
+    <div class="th-entry-head">${thProfile(row)}${thTime(row)}${menu?twMenu('Opcje zdarzenia',twActionIcon('more'),menu,'tw-action-menu'):''}</div>
     <p>${escHtml(thLabel(row))}</p>
     ${row.phaseTitle?target?`<button class="tw-link" onclick="thJump(${args})">${escHtml(row.phaseTitle)}</button>`:eventDetails?`<button class="tw-link" onclick="thRemoved(${args})">${escHtml(row.phaseTitle)}</button>`:`<small>${escHtml(row.phaseTitle)}</small>`:''}
     ${text?`<details class="th-change" ontoggle="thExpand(this,${args})"><summary>${session.length>1?`${thTime(session.at(-1),Date.now(),true)}–${thTime(row,Date.now(),true)} · ${session.length} ${session.length%10>=2&&session.length%10<=4&&!(session.length%100>=12&&session.length%100<=14)?'zmiany':'zmian'}`:'Rozwiń zmianę'} ${twIcon('chevron')}</summary><div data-th-diff data-th-ids="${escAttr(session.map(item=>item.id).join(','))}"></div></details>`:
@@ -385,8 +385,7 @@ function thRestore(id,tid,eventId,confirmed=false){
   const {idea,task,row}=thGet(id,tid,eventId);
   if(!thCanRestore(idea,task,row))return;
   if(!confirmed)return appModal(`<h3>Przywrócić poprzednią wartość?</h3><p>${escHtml(thLabel(row))}. Pozostałe wartości zostaną zachowane.</p>
-    <div class="app-modal-actions"><button class="inv-secondary" onclick="closeAppModal()">Anuluj</button>
-    <button class="inv-primary" onclick="thRestore(${twArgs(id,tid,eventId)},true)">Przywróć</button></div>`);
+    <div class="app-modal-actions">${twAction('Anuluj przywracanie','close','closeAppModal()')}${twAction('Potwierdź przywrócenie','check',`thRestore(${twArgs(id,tid,eventId)},true)`,{primary:true})}</div>`);
   thCapture(idea,task);
   if(row.field==='phase'){
     const old=task.removedPhases.find(item=>item.id===row.phaseId);
