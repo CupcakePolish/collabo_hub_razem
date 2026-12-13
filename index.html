@@ -25060,15 +25060,16 @@ selectResourceWorkspaceMoney=function(id,bid,tab='overview'){if(tab==='history')
 </style>
 <script id="single-dictionary-resource-script">
 function resourceLinkedDictionaryTerm(id,name){
-  const term=id
-    ?(typeof duRecord==='function'?duRecord(id):dictionaryEntries().find(entry=>entry.id===id))
-    :(typeof duFind==='function'?duFind(name,'resource'):dictionaryEntries().find(entry=>entry.category==='resource'&&entry.name===name));
-  return term?.category==='resource'?term:undefined;
+  const linked=id?(typeof duRecord==='function'?duRecord(id):dictionaryEntries().find(entry=>entry.id===id)):null;
+  if(linked?.category==='resource')return linked;
+  if(!name)return undefined;
+  return typeof duFind==='function'?duFind(name,'resource'):dictionaryEntries().find(entry=>entry.category==='resource'&&entry.name===name);
 }
 function resourceDictionaryTerm(need){
-  return resourceLinkedDictionaryTerm(need.termId,need.name)
+  return resourceLinkedDictionaryTerm(need.termId)
     ||need.requiredResources?.map(row=>resourceLinkedDictionaryTerm(row.termId)).find(Boolean)
-    ||(!need.termId?resourceNeedRequirements(need)[0]?.term:undefined);
+    ||resourceLinkedDictionaryTerm('',need.name)
+    ||resourceNeedRequirements(need)[0]?.term;
 }
 function resourceDictionaryPicture(term){const src=term?.icon||term?.photo||term?.image;return `<span class="irw-dictionary-icon">${typeof src==='string'&&/^(https?:|data:image\/|blob:|\/)/.test(src)?`<img src="${escAttr(src)}" alt="">`:resourceRequirementIcon(term)}</span>`;}
 function normalizeSingleResourceNeeds(idea){let changed=false;const out=[];for(const need of idea.materialResources||[]){if(need.singleDictionaryResource){const term=resourceDictionaryTerm(need);if(term)need.name=term.name;out.push(need);continue;}const rows=resourceNeedRequirements(need);if(!rows.length){out.push(need);continue;}const snapshot=JSON.parse(JSON.stringify(need)),assigned=new Set();rows.forEach((row,index)=>{const item=index===0?need:{...snapshot,id:need.id+'-term-'+row.termId,offers:[],memberFeedback:[],taskId:need.taskId};item.legacyBundleId=snapshot.id;item.legacyBundleSnapshot=index===0?snapshot:undefined;item.termId=row.termId;item.name=row.term.name;item.quantity=Number(row.quantity||1);item.neededFrom=row.neededFrom||snapshot.neededFrom||'';item.neededTo=row.neededTo||snapshot.neededTo||'';item.hours=row.hours??'';item.requirements=row.description||snapshot.requirements||'';item.requiredResources=[{...row,term:undefined}];item.singleDictionaryResource=true;item.offers=(snapshot.offers||[]).filter(o=>{if(assigned.has(o.id))return false;const match=resourceOfferMatchesRequirement(o,row,rows);if(match)assigned.add(o.id);return match;});out.push(item);});const first=out.find(n=>n.id===snapshot.id);first.offers.push(...(snapshot.offers||[]).filter(o=>!assigned.has(o.id)));changed=true;}if(changed){idea.materialResources=out;queuePersistence();}}
@@ -26017,9 +26018,10 @@ body:has(#s-idea.on .irw-reference):has(.dc-rail.expanded){--resource-rail-width
 #s-idea .irw.irw-reference:has(>.irw-detail,>.irw-catalog){grid-template-columns:minmax(300px,40%) minmax(0,60%)}
 #s-idea .irw-reference>.irw-main,#s-idea .irw-reference>.irw-detail,#s-idea .irw-reference>.irw-catalog{
   position:relative;inset:auto;align-self:stretch;width:100%;height:100%;min-height:0;min-width:0;
-  box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;scrollbar-gutter:auto;
   border:0;border-radius:0;box-shadow:none;background:var(--surf)
 }
+#s-idea .irw-reference>:is(.irw-main,.irw-detail,.irw-catalog)::-webkit-scrollbar{display:none}
 #s-idea .irw-reference>.irw-main{border-right:1px solid var(--bdr)}
 #s-idea .irw-reference .irw-head{min-height:0;align-items:center;gap:10px;padding:20px 18px 16px}
 #s-idea .irw-reference .irw-head h2{font-size:28px;font-weight:750;margin:0;line-height:1.2}
@@ -26116,14 +26118,12 @@ body:has(#s-idea.on .irw-reference):has(.dc-rail.expanded){--resource-rail-width
 #s-idea .irw-reference-columns>section>p{font-size:13px;line-height:1.5;margin:7px 0 12px}
 .irw-reference-notice{margin:10px 0;padding:9px 12px;line-height:1.4;background:var(--p100);border-radius:8px;font-size:12px;color:var(--p700)}
 .irw-reference-links{border-bottom:1px solid var(--bdr);padding:10px 0}
-.irw-reference-links summary{list-style:none;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700;cursor:pointer}
-.irw-reference-links summary::-webkit-details-marker{display:none}
-.irw-reference-links summary>span{display:flex;align-items:center;gap:10px}
-.irw-reference-links summary svg{width:22px;height:22px;color:var(--p600)}
-.irw-reference-links summary::after{content:'＋';color:var(--p600);font-size:21px;font-weight:400}
-.irw-reference-links[open] summary::after{content:'−'}
-.irw-reference-links .irw-btn{margin-top:8px}
-.irw-reference-links p{margin:8px 0}
+.irw-reference-links header,.irw-reference-links h4{display:flex;align-items:center;gap:10px}
+.irw-reference-links header{justify-content:space-between}
+.irw-reference-links h4{margin:0;font-size:14px}
+.irw-reference-links svg{width:20px;height:20px;flex:none;color:var(--p600)}
+.irw-reference-link-card{display:flex;align-items:center;gap:10px;width:100%;margin-top:7px;padding:8px 10px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);color:var(--txt);text-align:left;font:inherit;cursor:pointer}
+.irw-reference-link-card:hover{background:var(--p050);color:var(--p700)}
 #s-idea .irw-reference.grid-view .irw-reference-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;padding:10px}
 #s-idea .irw-reference.grid-view .irw-need{border:1px solid var(--bdr);border-radius:10px}
 @media(max-width:1100px){#s-idea .irw-reference .irw-head{flex-wrap:wrap}#s-idea .irw-reference .irw-head-actions{margin-left:auto}#s-idea .irw-reference>.irw-detail{padding:20px 16px}.irw-reference-columns{grid-template-columns:1fr}.irw-reference-columns>section+section{border-left:0;border-top:1px solid var(--bdr);padding:12px 0 0}#s-idea .irw-reference .irw-detail-tabs button{font-size:12px;gap:3px}#s-idea .irw-reference .irw-detail-tabs svg{width:16px;height:16px}}
@@ -26159,12 +26159,12 @@ function resourceReferenceArt(name){
   return `<svg class="irw-duotone" viewBox="-2 -1 34 34" fill="none" stroke="var(--art-primary)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${art[kind]}</svg>`;
 }
 function resourceReferencePhoto(term){
-  return [term?.photo,term?.image,term?.photoData,term?.imageData,term?.icon].map(value=>typeof value==='string'?safeUserUrl(value,'image'):'').find(Boolean)||'';
+  return [term?.icon,term?.photo,term?.image,term?.photoData,term?.imageData].map(value=>typeof value==='string'?safeUserUrl(value,'image'):'').find(Boolean)||'';
 }
 function resourceReferencePicture(term,name=''){
   const label=term?.name||name;
-  const src=safeUserUrl(term?.icon,'image')||resourceReferencePhoto(term);
-  const art=src?competencyFormattedIcon(src,term.iconFormat):resourceReferenceArt(label);
+  const src=resourceReferencePhoto(term);
+  const art=term&&typeof duEntryIcon==='function'?duEntryIcon(term):src?competencyFormattedIcon(src,term.iconFormat):resourceReferenceArt(label);
   return `<span class="irw-dictionary-icon irw-art-${resourceReferencePurpose(label)}">${art}</span>`;
 }
 function resourceReferenceControlIcon(kind){
@@ -26181,17 +26181,29 @@ function resourceReferenceFunding(idea,need){
     `${resourceReferenceProgress(cost)}<p>Brakuje ${Math.max(0,Number(cost.amount)-budgetRaised(cost)).toLocaleString('pl-PL')} zł</p><button class="irw-btn" onclick="selectResourceWorkspaceMoney(${idea.id},'${escAttr(cost.bid)}','funding')">Wesprzyj</button>`:
     `<button class="irw-btn" onclick="resourceWorkspaceSet(${idea.id},'tab','finance')">Otwórz finansowanie</button>`);
 }
+function resourceReferenceTasks(idea,need){
+  return (idea.tasks||[]).filter(task=>String(task.id)===String(need.taskId)||
+    [task,...(task.fazy||[])].some(item=>item.resources?.some(link=>link.kind==='material'&&String(link.id)===String(need.id))));
+}
+function resourceReferenceRelations(idea,need){
+  const tasks=resourceReferenceTasks(idea,need);
+  const docIds=[need.docId,need.documentId,...(need.documentIds||[])].filter(Boolean).map(String);
+  const docs=(idea.docs||[]).filter(doc=>docIds.includes(String(doc.did)));
+  const canLink=resourceNeedAuthor(idea,need)===MY_NAME&&isActiveProjectMember(idea);
+  const taskCards=tasks.map(task=>`<button type="button" class="irw-reference-link-card" onclick="switchIdeaTab(${idea.id},'zadania');taskWorkspaceSelect(${idea.id},'${escAttr(task.id)}')">${resourceOverviewIcon('calendar')}${escHtml(task.tytul||task.title)}</button>`).join('');
+  const docCards=docs.map(doc=>`<button type="button" class="irw-reference-link-card" onclick="openDoc(${idea.id},'${escAttr(doc.did)}')">${resourceReferenceControlIcon('document')}${escHtml(doc.title)}</button>`).join('');
+  return `<section class="irw-reference-links"><header><h4>${resourceOverviewIcon('calendar')} Powiązane zadania</h4>${canLink?`<button type="button" class="irw-btn" onclick="openNeedTaskLink(${idea.id},'${escAttr(need.id)}')">${need.taskId?'Zmień powiązanie':'＋ Powiąż zadanie'}</button>`:''}</header>${taskCards}</section>
+  <section class="irw-reference-links"><header><h4>${resourceReferenceControlIcon('document')} Dokumenty</h4></header>${docCards}</section>`;
+}
 resourceOverviewPolished=function(idea,need){
   const offer=(need.offers||[]).find(o=>o.state==='accepted')||(need.offers||[]).find(o=>o.state!=='rejected');
-  const docs=(idea.docs||[]).filter(d=>[need.docId,need.documentId].includes(d.did));
   return `<section class="irw-reference-purpose"><h4>Cel</h4><p>${escHtml((need.why||need.description||'').split(' · Potrzebne:')[0]||'Cel nie został jeszcze opisany.')}</p>${need.requirements?`<p><b>Wymogi:</b> ${escHtml(need.requirements)}</p>`:''}</section>
     <div class="irw-reference-columns"><section><h4>${resourcePolishIcon('offers')} Oferta rzeczowa</h4>${offer?
       `<div class="irw-reference-person"><span class="irw-offer-avatar">${memberAvatarContent(offer.person||'Osoba')}</span><div><b>${escHtml(offer.person||'Osoba')}</b><p>${escHtml(offer.note||'Zobacz warunki oferty.')}</p></div></div><button class="irw-btn primary" onclick="openMaterialOfferDetails(${idea.id},'${escAttr(need.id)}','${escAttr(offer.id)}')">Zobacz ofertę</button>`:
       `<p>Nie ma jeszcze ofert dla tej potrzeby.</p>${isActiveProjectMember(idea)?`<button class="irw-btn primary" onclick="openMaterialOfferModal(${idea.id},'${escAttr(need.id)}')">Złóż ofertę</button>`:''}`}
     </section><section>${resourceReferenceFunding(idea,need)}</section></div>
     ${offer&&resourceReferenceCost(idea,need)?'<div class="irw-reference-notice">Przyjęcie oferty wymaga uzgodnienia zespołu. Warunki finansowania znajdziesz w powiązanym koszcie.</div>':''}
-    <details class="irw-reference-links"><summary><span>${resourceOverviewIcon('calendar')} Powiązane zadania</span></summary>${resourceNeedTaskSection(idea,need)}</details>
-    <details class="irw-reference-links"><summary><span>${resourceReferenceControlIcon('document')} Dokumenty</span></summary>${docs.map(d=>`<button class="irw-btn" onclick="openDoc(${idea.id},'${escAttr(d.did)}')">${escHtml(d.title)}</button>`).join('')||'<p>Brak powiązanych dokumentów.</p>'}</details>`;
+    ${resourceReferenceRelations(idea,need)}`;
 };
 function resourceReferenceTabs(idea,need,tab,money=false){
   const id=money?need.bid:need.id,select=money?'selectResourceWorkspaceMoney':'selectResourceWorkspaceDetail';
@@ -26302,7 +26314,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/organization-balance.css">
 <script src="assets/workspace/organization-balance.js"></script>
 <link rel="stylesheet" href="assets/workspace/dictionary-unified.css">
-<script src="assets/workspace/dictionary-unified.js?v=915c57b78bb8"></script>
+<script src="assets/workspace/dictionary-unified.js?v=18098555ce68"></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css">
 <script src="assets/about/seasonal-map.js"></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=d31319b7a72c">
@@ -26312,8 +26324,8 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=49cbe8adadd4">
 <script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=d9a35349c2f4">
-<script src="assets/workspace/idea-tasks.js?v=93f945fa147b"></script>
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=9c560457606c">
+<script src="assets/workspace/idea-tasks.js?v=9c1a73958138"></script>
 <script id="app-ready-script">
 (()=>{
   const refreshVisibleView=()=>{

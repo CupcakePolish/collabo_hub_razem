@@ -13,9 +13,9 @@ function context(extra={}){
     resourceThreads:idea=>idea.threads||[],...extra});
   vm.runInContext(source,ctx);return ctx;
 }
-test('dictionary photos take priority over icons and allow local asset photos',()=>{
+test('current dictionary artwork takes priority and legacy local photos still work',()=>{
   const ctx=context();
-  assert.equal(ctx.resourceReferencePhoto({photo:'assets/resources/projector.jpg',icon:'https://example.com/icon.png'}),'assets/resources/projector.jpg');
+  assert.equal(ctx.resourceReferencePhoto({photo:'assets/resources/projector.jpg',icon:'https://example.com/icon.png'}),'https://example.com/icon.png');
   assert.equal(ctx.resourceReferencePhoto({icon:'camera',image:'https://example.com/photo.png'}),'https://example.com/photo.png');
   assert.equal(ctx.resourceReferencePhoto({photo:'javascript:alert(1)',icon:'camera'}),'');
   assert.match(ctx.resourceReferencePicture({photo:'assets/resources/projector.jpg',name:'Projektor'}),/<img/);
@@ -72,4 +72,23 @@ test('idea resource thumbnails display the configured dictionary icon and crop',
   const picture=ctx.resourceReferencePicture(term);
   assert.match(picture,/projector\.webp" data-zoom="130"/);
   assert.doesNotMatch(picture,/legacy\.jpg/);
+});
+
+test('resource thumbnails delegate to the same artwork renderer as the dictionary',()=>{
+  const term={id:'resource-example',category:'resource',name:'Projektor'};
+  const ctx=context({duEntryIcon:row=>{
+    assert.equal(row,term);
+    return '<img src="assets/resources/dictionary-photo.webp">';
+  }});
+  assert.match(ctx.resourceReferencePicture(term),/dictionary-photo\.webp/);
+});
+
+test('linked task and document cards are visible without expanding their sections',()=>{
+  const ctx=context({MY_NAME:'Anna',resourceNeedAuthor:()=> 'Anna',isActiveProjectMember:()=>true,resourceOverviewIcon:()=>''});
+  const need={id:'need',documentIds:['doc']};
+  const idea={id:1,tasks:[{id:'task',title:'Ustawić projektor',fazy:[{resources:[{id:'need',kind:'material'}]}]}],docs:[{did:'doc',title:'Instrukcja.pdf'}]};
+  const html=ctx.resourceReferenceRelations(idea,need);
+  assert.match(html,/Ustawić projektor/);
+  assert.match(html,/Instrukcja\.pdf/);
+  assert.doesNotMatch(html,/<details|<summary/);
 });

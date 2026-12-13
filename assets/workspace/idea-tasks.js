@@ -212,7 +212,6 @@ function twCard(idea,task,state,board,view){
       ${total?`<span title="Ukończone fazy">${twIcon('check')}${done}/${total}</span>`:check?`<span title="Lista kontrolna">${twIcon('check')}${check}</span>`:''}
       ${twUnclaimed(task)?`<button class="tw-support" type="button" onclick="twOpenSupport(${args})">${twIcon('person')} Szukamy wsparcia</button>`:''}</div>
       ${total?`<progress class="tw-card-progress" aria-label="Postęp faz" max="${total}" value="${done}"></progress>`:''}`}</div>
-    ${!board?`<span class="tw-list-deadline ${date?.tone||''}" title="${escAttr(date?.exact||'')}">${twIcon('calendar')}${dateText}</span>`:''}
     ${board?`<div class="tw-card-end">${twAvatars(idea,task)}${mayMove?twMenu('Opcje zadania','⋯',twOption('Przenieś do…',`twMovePicker(${args})`)+(canEdit?twOption('Zmień termin',`twOpenDate(${args})`)+twOption('Zaproś wykonawcę',`twInvite(${args})`):'')) :''}</div>`:''}
   </article>`;
 }

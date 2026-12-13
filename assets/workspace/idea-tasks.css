@@ -25,7 +25,7 @@
 .tw-add>summary:hover{background:var(--p800);color:white}
 .tw-menu-content .tw-menu-content{inset:100% 0 auto auto}
 .tw-list-layout{display:grid;grid-template-columns:minmax(250px,33fr) minmax(0,67fr);flex:1;min-height:0}
-.tw-list-scroll,.tw-detail-scroll{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.tw-list-scroll,.tw-detail-scroll{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;scrollbar-gutter:auto}
 .tw-list-scroll{border-right:1px solid var(--bdr);padding:0 12px 16px}
 .tw-quick{flex-wrap:wrap}
 .tw-quick button{position:relative;background:transparent;border-radius:0;padding:0 6px;min-height:40px}
@@ -41,9 +41,8 @@
 .tw-group-title h3{font-size:14px;margin:0}
 .tw-group-title small,.tw-column header small,.tw-detail-section h4 small{color:var(--txs);font-size:12px;font-weight:500}
 .tw-card{position:relative;display:grid;grid-template-columns:23px minmax(0,1fr) auto;align-items:start;gap:8px;padding:11px 9px;border-bottom:1px solid var(--bdr);min-width:0;background:var(--surf);cursor:pointer}
-.tw-list-scroll .tw-card{grid-template-columns:24px minmax(0,1fr);align-items:center;gap:12px;padding:7px 8px;min-height:55px}
-.tw-list-scroll .tw-card.on{background:var(--p100);border-radius:5px;border-color:transparent;margin-inline:-12px;padding-inline:20px}
-.tw-list-scroll .tw-card.on::before{content:'';position:absolute;inset:0 auto 0 0;border-left:3px solid var(--p600);border-radius:6px}
+.tw-list-scroll .tw-card{grid-template-columns:24px minmax(0,1fr);align-items:center;gap:12px;min-height:72px;margin-inline:-12px;padding:11px 18px}
+.tw-list-scroll .tw-card.on{background:var(--p050);box-shadow:inset 4px 0 var(--p600)}
 .tw-card:hover{background:var(--surf2)}
 .tw-card-copy{min-width:0}
 .tw-card-title,.tw-link,.tw-card-meta button,.tw-icon{border:0;background:none;color:inherit;padding:0;font:inherit;cursor:pointer;text-align:left}
@@ -68,14 +67,14 @@
 .tw-link{color:var(--p700);border-radius:6px;padding:3px 4px}
 .tw-board-controls{display:flex;align-items:center;gap:10px;padding:9px clamp(14px,2vw,26px);border-bottom:1px solid var(--bdr);position:relative;z-index:4}
 .tw-board-options{display:flex;gap:8px;margin-inline-start:auto}
-.tw-board{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(280px,24%,330px);align-items:stretch;gap:10px;overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:17px min(2vw,22px);background:var(--surf2);scrollbar-width:thin}
+.tw-board{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(280px,24%,330px);align-items:stretch;gap:10px;overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:17px min(2vw,22px);background:var(--surf2);scrollbar-width:none;scrollbar-gutter:auto}
 .tw-column{display:flex;flex-direction:column;min-height:0;min-width:0;border:1px solid var(--bdr);border-top:5px solid var(--tw-tone);border-radius:12px;background:color-mix(in srgb,var(--tw-tone) 5%,var(--surf));}
 .tone-purple{--tw-tone:#9661da}.tone-green{--tw-tone:#35b67e}.tone-blue{--tw-tone:#4696dc}.tone-orange{--tw-tone:#e88e65}.tone-gray{--tw-tone:#9893a7}
 .tw-column>header{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:10px;flex:none}
 .tw-column h3{margin:0;min-width:0;font-size:17px;font-weight:700;overflow-wrap:anywhere}
 .tw-column h3 small{white-space:nowrap;margin-left:4px}
 .tw-column-note{display:block;color:var(--txs);margin:0 10px 6px}
-.tw-cards{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 6px 8px;scrollbar-width:thin}
+.tw-cards{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 6px 8px;scrollbar-width:none;scrollbar-gutter:auto}
 .tw-board .tw-card{grid-template-columns:19px minmax(0,1fr);gap:6px;border:1px solid var(--bdr);border-radius:10px;margin-bottom:7px}
 .tw-board .tw-card.on{border-color:var(--p500)}
 .tw-board .tw-card-end{grid-column:2;justify-self:end}
@@ -216,7 +215,7 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-status-menu>summary .tw-status-icon,.tw-chip .tw-status-icon{margin:0}
 .tw-task-options>summary,.tw-person-options>summary{border-radius:50%;width:32px;min-height:32px;padding:0;justify-content:center}
 .tw-person-options svg,.tw-competency-add svg{width:15px;height:15px}
-.tw-detail-tabs{display:flex;align-items:stretch;gap:clamp(7px,3vw,46px);border-bottom:1px solid var(--bdr);overflow-x:auto;scrollbar-width:thin}
+.tw-detail-tabs{display:flex;align-items:stretch;gap:clamp(7px,3vw,46px);border-bottom:1px solid var(--bdr);overflow-x:auto;scrollbar-width:none;scrollbar-gutter:auto}
 .tw-detail-tabs button{display:inline-flex;align-items:center;gap:7px;padding:10px 8px 9px;border:0;border-bottom:3px solid transparent;background:none;color:var(--txt);font:inherit;white-space:nowrap;cursor:pointer}
 .tw-detail-tabs button[aria-pressed=true]{color:var(--p700);border-color:var(--p700);font-weight:750}
 .tw-detail-tabs small{border-radius:12px;padding:0 7px;background:var(--p100);color:var(--p700);font-weight:750}
@@ -246,12 +245,6 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-list-tools .itw-search{flex:1;min-width:0;margin:0;background:var(--p050,var(--surf2))}
 .tw-list-tools .itw-search input{min-width:0}
 .tw-list-tools .tw-list-group summary,.tw-list-tools .tw-filter-popover>summary{border:1px solid var(--bdr);min-height:34px;background:var(--surf)}
-.tw-list-scroll .tw-card{grid-template-columns:24px minmax(0,1fr) auto;min-height:68px}
-.tw-list-scroll .tw-card.on{margin-inline:0;padding-inline:8px}
-.tw-list-deadline{display:flex;align-items:center;gap:5px;color:var(--txs);white-space:nowrap;font-size:12px}
-.tw-list-deadline svg{width:15px;height:15px}
-.tw-with-history .tw-list-deadline,.tw-with-history .tw-list-meta>.late,.tw-with-history .tw-list-meta>span:not(:first-child){display:none}
-.tw-with-history .tw-list-scroll .tw-card{grid-template-columns:24px minmax(0,1fr)}
 .tw-title-status{display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:8px;flex-wrap:wrap}
 .tw-detail-bar>.tw-title-status{flex:1}
 .tw-title-status h3{flex:0 1 auto}
@@ -325,3 +318,6 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-phase-link>svg{color:#168788}
 .tw-phase-pdf>svg{color:#c9384b}
 .tw-doc-art>b{color:white;background:#3274db;border-radius:4px;padding:2px 6px}
+
+.tw :is(.tw-list-scroll,.tw-detail-scroll,.tw-history-panel,.tw-board,.tw-cards,.tw-modal)::-webkit-scrollbar{display:none}
+.tw :is(.tw-history-panel,.tw-modal){scrollbar-width:none;scrollbar-gutter:auto}

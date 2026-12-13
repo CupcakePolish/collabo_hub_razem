@@ -147,7 +147,13 @@ renderCompetencyEditableHero=function(item){
   if(right&&!right.querySelector('.dictionary-category-editor'))right.insertAdjacentHTML('beforeend',renderDictionaryCategoryEditor(d));
   return template.innerHTML;
 };
-function duEntryIcon(item){return item.icon?competencyFormattedIcon(item.icon,item.iconFormat):item.photo?competencyFormattedIcon(item.photo,item.iconFormat):item.category==='competency'?dictionarySkillIcon(item.name):item.category==='resource'?resourceReferenceArt(item.name):dictionaryIcon(item.category);}
+function duEntryIcon(item){
+  if(item.category==='resource'){
+    const photo=resourceReferencePhoto(item);
+    return photo?competencyFormattedIcon(photo,item.iconFormat):resourceReferenceArt(item.name);
+  }
+  return item.icon?competencyFormattedIcon(item.icon,item.iconFormat):item.photo?competencyFormattedIcon(item.photo,item.iconFormat):item.category==='competency'?dictionarySkillIcon(item.name):dictionaryIcon(item.category);
+}
 async function duSubmitDraft(event,isNew=false){
   event.preventDefault();const d=competencyChangeDraft;if(!d)return;
   try{
