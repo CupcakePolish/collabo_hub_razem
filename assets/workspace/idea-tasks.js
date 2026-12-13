@@ -2829,8 +2829,21 @@ if(twWorkResize&&typeof MutationObserver==='function')new MutationObserver(recor
 }).observe(document.documentElement,{childList:true,subtree:true});
 twWorkObserve();
 
+// A block of text can span the whole tile even when its last line is short.
+function twWorkOverText(event){
+  const range=document.createRange();
+  const walker=document.createTreeWalker(event.target,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    if(!walker.currentNode.textContent.trim())continue;
+    range.selectNodeContents(walker.currentNode);
+    for(const rect of range.getClientRects()){
+      if(event.clientX>=rect.left&&event.clientX<=rect.right&&event.clientY>=rect.top&&event.clientY<=rect.bottom)return true;
+    }
+  }
+  return false;
+}
 function twWorkHold(event,grid,id,tid){
-  if(!event.isPrimary||event.button!==0||event.target.closest('button,a,input,select,textarea,label,summary,time,[contenteditable],p,h5,small,.tw-work-created,.tw-work-position'))return;
+  if(!event.isPrimary||event.button!==0||event.target.closest('button,a,input,select,textarea,summary,time,[contenteditable],[role=button]:not([data-work-unit]),.tw-work-tile [onclick],.tw-phase-item,.tw-work-position,.tw-material-add,.tw-check')||twWorkOverText(event))return;
   const source=event.target.closest('[data-work-unit]');
   if(!source||source.parentElement!==grid||grid.closest('.tw-work-area').querySelector('.tw-work-confirm'))return;
   const original=twWorkUnits(grid),pointer=event.pointerId,startX=event.clientX,startY=event.clientY;
@@ -2846,13 +2859,31 @@ function twWorkHold(event,grid,id,tid){
   function start(){
     if(!source.isConnected)return finish();
     const rect=source.getBoundingClientRect();
-    ghost=source.cloneNode(true);
-    ghost.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
-    ghost.classList.add('tw-work-ghost');
+    ghost=document.createElement('div');
+    ghost.className='tw-work-ghost';
+    ghost.classList.toggle('is-narrow',grid.classList.contains('is-narrow'));
     ghost.setAttribute('aria-hidden','true');ghost.inert=true;
-    ghost.style.width=rect.width+'px';
-    ghost.style.top=rect.top+'px';ghost.style.left=rect.left+'px';
-    document.body.append(ghost);
+    const copy=source.cloneNode(true);
+    copy.removeAttribute('data-work-unit');
+    copy.removeAttribute('style');
+    copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+    const controls=source.querySelectorAll('input,textarea,select');
+    copy.querySelectorAll('input,textarea,select').forEach((node,i)=>{
+      node.removeAttribute('name');
+      if(node.type!=='file')node.value=controls[i].value;
+    });
+    ghost.append(copy);
+    Object.assign(ghost.style,{width:rect.width+'px',height:rect.height+'px',top:rect.top+'px',left:rect.left+'px',
+      transformOrigin:(startX-rect.left)+'px '+(startY-rect.top)+'px'});
+    // Stay in the task's style context while escaping scrolling/clipping ancestors.
+    if(ghost.showPopover){
+      ghost.popover='manual';
+      grid.after(ghost);
+      ghost.showPopover();
+    }else document.body.append(ghost);
+    copy.querySelectorAll('textarea,input,select').forEach((node,i)=>{
+      node.scrollTop=controls[i].scrollTop;node.scrollLeft=controls[i].scrollLeft;
+    });
     source.classList.add('is-work-dragging');
     grid.classList.add('is-work-sorting');
     active=true;
@@ -2861,7 +2892,11 @@ function twWorkHold(event,grid,id,tid){
   function track(){
     if(!source.isConnected)return finish();
     ghost.style.transform=`translate3d(${x-startX}px,${y-startY}px,0)`;
-    const under=document.elementFromPoint(x,y),direct=under?.closest('[data-work-unit]');
+    // Hit-test final slots, independent of the animation of their contents.
+    const direct=twWorkUnits(grid).find(unit=>{
+      const r=unit.getBoundingClientRect();
+      return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
+    });
     const gridBox=grid.getBoundingClientRect();
     if(x<gridBox.left||x>gridBox.right||y<gridBox.top-10||y>gridBox.bottom+10){clearMerge();return;}
     const candidates=twWorkUnits(grid).filter(unit=>unit!==source);
@@ -2886,8 +2921,18 @@ function twWorkHold(event,grid,id,tid){
     const before=ry<=.24||(ry<.76&&rx<.5);
     const anchor=before?target:target.nextElementSibling;
     if(anchor!==source&&source.nextElementSibling!==anchor){
+      const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const moving=animate?candidates.map(unit=>unit.querySelector('.tw-work-unit-content')):[];
+      const previous=moving.map(node=>node.getBoundingClientRect());
       grid.insertBefore(source,anchor);
       twWorkPlace(grid);
+      moving.forEach(node=>node.getAnimations().filter(animation=>animation.id==='tw-slide').forEach(animation=>animation.cancel()));
+      const current=moving.map(node=>node.getBoundingClientRect());
+      moving.forEach((node,i)=>{
+        const dx=previous[i].left-current[i].left,dy=previous[i].top-current[i].top;
+        if(dx||dy)node.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],
+          {id:'tw-slide',duration:180,easing:'cubic-bezier(.2,.75,.3,1)'});
+      });
     }
   }
   function scroll(){
@@ -2931,6 +2976,7 @@ function twWorkHold(event,grid,id,tid){
   }
   function finish(){
     clearTimeout(hold);clearMerge();cancelAnimationFrame(frame);
+    window.removeEventListener('blur',finish);
     document.removeEventListener('pointermove',move);
     document.removeEventListener('pointerup',release);
     document.removeEventListener('pointercancel',release);
@@ -2944,6 +2990,7 @@ function twWorkHold(event,grid,id,tid){
       twWorkPlace(grid);
     }
   }
+  window.addEventListener('blur',finish);
   document.addEventListener('pointermove',move,{passive:false});
   document.addEventListener('pointerup',release);
   document.addEventListener('pointercancel',release);
