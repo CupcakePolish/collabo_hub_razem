@@ -203,7 +203,11 @@ function twCarryTaskAssignments(task,previousPhases){
 function twArchiveTaskPhases(task){
   const phases=task.fazy||[];
   if(!phases.length)return;
-  const merge=(existing,added,key)=>[...new Map([...added,...(existing||[])].map(item=>[key(item),item])).values()];
+  const merge=(existing,added,key)=>{
+    const entries=new Map((existing||[]).map(item=>[key(item),item]));
+    for(const item of added)if(!entries.has(key(item)))entries.set(key(item),item);
+    return [...entries.values()];
+  };
   const people=taskWorkspacePeople(task);
   const skills=[...twTaskCompetencyIds(task)];
   const phaseResults=phases.flatMap(twResultItems);
@@ -1094,13 +1098,12 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const displayedPeople=draft?.setup.assignees??people;
   const take=taskJoin?`<button type="button" class="tw-take-task" onclick="twJoinTask(${args})">Dołącz do zadania</button>`:'';
   const showResults=!!(expected||results||draft);
-  const directSkills=historicSkills??twWorkSkills(setup);
-  const displayedSkills=directSkills;
+  const displayedSkills=historicSkills??twWorkSkills(setup);
   const dateValue=deadline?escHtml(deadline.label):'<span class="tw-field-placeholder">Wybierz termin</span>';
   const dateTooltip=deadline?twHint(deadline.exact):'';
   const dateField=draft?`<button type="button" class="tw-edit-trigger tw-detail-deadline" ${dateTooltip||'aria-label="Wybierz termin"'} onclick="twOpenTaskEditDate(${args})">${twIcon('calendar')}${dateValue}</button>`
     :`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}</span>`;
-  const skillField=draft?`${twSkillPicker(setup,workArgs,true)}`:twSkillNames(displayedSkills);
+  const skillField=draft?twSkillPicker(setup,workArgs,true):twSkillNames(displayedSkills);
   const historyOpen=taskWorkspaceState(id).historyTask===task.id;
   const authorName=escHtml(task.createdBy||'Nieznana osoba');
   const canLeave=!task.ukonczone&&twTaskOwners(task).includes(MY_NAME)&&taskWorkspaceCanEdit(idea);

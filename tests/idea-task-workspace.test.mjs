@@ -122,10 +122,10 @@ test('dependencies block unfinished work and indirect cycles are rejected',()=>{
   assert.equal(env.twProgress(task).done,1);
 });
 
-test('configured phase support is filled and reopens without assigning the whole task',()=>{
+test('legacy phase support keeps its stored capacity without offering a phase join',()=>{
   const env=context(),phase={id:'review',wlasciciele:['Marta'],stan:'nieobsadzona',support:{enabled:true,count:2}};
   const task={fazy:[phase]};
-  assert.equal(env.twSupportTarget(task).phase,phase);
+  assert.equal(env.twSupportTarget(task),null);
   env.twAddWorker(task,phase,'Anna');
   assert.equal(env.twSupportSlots(phase,true),0);
   assert.equal(env.twTaskOwners(task).length,0);
