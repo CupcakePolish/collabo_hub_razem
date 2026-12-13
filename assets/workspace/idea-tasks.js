@@ -110,11 +110,19 @@ function twFindTask(id,tid){
   return {idea,t:idea?.tasks?.find(task=>String(task.id)===String(tid))};
 }
 function twTitle(task){return task.tytul||task.title||'Zadanie bez nazwy';}
+function twSkillTerm(value,terms){
+  const legacy=typeof LEGACY_PLATFORM_SKILL_ALIASES==='undefined'?null:LEGACY_PLATFORM_SKILL_ALIASES[duNorm(duUnlevel(value))];
+  return duFind(value,'competency',terms)||(legacy?duFind(legacy,'competency',terms):null);
+}
 function twWorkSkills(work){
-  const ids=[...new Set([...(work.skillTermIds||[]),work.skillTermId].filter(Boolean))];
-  const terms=ids.flatMap(id=>{const term=duRecord(id);return term?.category==='competency'?[term.name]:[];});
-  const legacy=work.kompetencja||work.skill;
-  return terms.length?terms:legacy?[legacy.replace(/\s+[Pp]\d+$/, '')]:[];
+  const refs=Array.isArray(work.skillTermIds)?work.skillTermIds:[work.skillTermId,work.competencyId];
+  const names=[...new Set(refs.filter(Boolean).flatMap(id=>{
+    const term=duRecord(id);
+    return term?.category==='competency'?[term.name]:[];
+  }))];
+  if(names.length)return names;
+  const legacy=duUnlevel(work.kompetencja||work.skill);
+  return legacy?[twSkillTerm(legacy)?.name||legacy]:[];
 }
 function twSkills(task){return [...new Set([twWorkSkills(task),...(task.fazy||[]).map(twWorkSkills)].flat())];}
 function twTaskCompetencyIds(task,catalog=duCatalog()){
@@ -129,9 +137,9 @@ function twTaskCompetencyIds(task,catalog=duCatalog()){
     const refs=[work.skillTermId,work.competencyId,...(Array.isArray(work.competencyIds)?work.competencyIds:[])];
     const linked=refs.filter(Boolean).map(byId).filter(Boolean);
     linked.forEach(add);
-    if(!linked.length)add(duFind(work.kompetencja||work.skill||work.umiejetnosc,'competency',terms));
+    if(!linked.length)add(twSkillTerm(work.kompetencja||work.skill||work.umiejetnosc,terms));
     const legacy=[work.skills,work.competencies].flatMap(entries=>Array.isArray(entries)?entries:[]);
-    for(const entry of legacy)add(byId(entry?.termId||entry?.id||entry)||duFind(entry,'competency',terms));
+    for(const entry of legacy)add(byId(entry?.termId||entry?.id||entry)||twSkillTerm(entry,terms));
   }
   return ids;
 }
@@ -354,7 +362,7 @@ function twSkillNames(skills){
   if(!skills.length)return '';
   const terms=dictionaryEntries();
   return `<span class="tw-skill-names">${skills.map(name=>{
-    const term=duFind(name,'competency',terms);
+    const term=twSkillTerm(name,terms);
     if(!term)return escHtml(name);
     const description=term.definition||'Brak opisu w słowniku.';
     return `<span class="board-person-hover-target tw-skill-preview" onkeydown="if(event.key==='Escape'&&this.classList.contains('board-person-hover-open')){event.stopPropagation();cancelBoardPersonHover(this)}">
@@ -382,7 +390,7 @@ function twTaskField(idea,task,key,label,value,multiline=false,placeholder=label
 }
 function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}={}){
   const id=idea.id,args=twArgs(id,task.id),workArgs=twArgs(id,task.id,'');
-  const status=taskWorkspaceStatus(task),people=historical?task.assignees||[]:taskWorkspacePeople(task),skills=historicSkills||twSkills(task),mine=!historical&&twCanChange(idea,task)&&!task.ukonczone;
+  const status=taskWorkspaceStatus(task),people=historical?task.assignees||[]:taskWorkspacePeople(task),mine=!historical&&twCanChange(idea,task)&&!task.ukonczone;
   const canEditSetup=!historical&&twCanSetup(idea,task);
   const editSession=canEditSetup?twTaskDraft(id,task.id):null;
   const draft=mine?editSession:null;
@@ -420,12 +428,12 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
     !showMaterials&&twOption('Dodaj materiał',`twWorkEditor(${workArgs},'materials')`),
     !showResources&&twOption('Powiąż zasób lub potrzebę',`twWorkEditor(${workArgs},'resources')`)
   ].filter(Boolean).join(''):'';
-  const displayedSkills=draft?twWorkSkills(setup):skills;
+  const displayedSkills=historicSkills??twWorkSkills(setup);
   const dateValue=deadline?escHtml(deadline.label):'<span class="tw-field-placeholder">Wybierz termin</span>';
   const dateTooltip=deadline?`data-date-tooltip="${escAttr(deadline.exact)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()"`:'';
   const dateField=draft?`<button type="button" class="tw-edit-trigger tw-detail-deadline" aria-label="${escAttr(deadline?'Zmień termin: '+deadline.exact:'Wybierz termin')}" ${dateTooltip} onclick="twOpenTaskEditDate(${args})">${twIcon('calendar')}${dateValue}</button>`
     :`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}</span>`;
-  const skillField=draft?`<button type="button" class="tw-edit-trigger" aria-label="${escAttr(displayedSkills.length?'Zmień kompetencje: '+displayedSkills.join(', '):'Wybierz kompetencje')}" onclick="twWorkEditor(${workArgs},'skill',this)">${displayedSkills.length?displayedSkills.map(name=>`<span class="tw-chip">${escHtml(name)}</span>`).join(''):'<span class="tw-field-placeholder">Wybierz kompetencje</span>'}</button>`:twSkillNames(displayedSkills);
+  const skillField=draft?`<button type="button" class="tw-edit-trigger tw-task-skill-trigger" aria-label="${escAttr(displayedSkills.length?'Zmień kompetencje: '+displayedSkills.join(', '):'Wybierz kompetencje')}" onclick="twWorkEditor(${workArgs},'skill',this)">${displayedSkills.length?escHtml(displayedSkills.join(', ')):'<span class="tw-field-placeholder">Wybierz kompetencje</span>'}</button>`:twSkillNames(displayedSkills);
   const historyOpen=taskWorkspaceState(id).historyTask===task.id;
   const authorName=escHtml(task.createdBy||'Nieznana osoba');
   const canLeave=!task.ukonczone&&twTaskOwners(task).includes(MY_NAME)&&taskWorkspaceCanEdit(idea);
@@ -670,7 +678,8 @@ function twPhaseTimeline(idea,task,editable,historical=false){
       const [status,label]=twPhaseStatus(task,phase),phaseArgs=twArgs(id,task.id,phase.id),people=twPhasePeople(phase);
       const dateValue=phase.deadline||phase.support?.deadline,need=twSupportSlots(phase,true);
       const completed=status==='done'&&phase.completedAt?twPhaseDeadlineInfo(phase.completedAt,true):null;
-      const skills=[...new Set([...twWorkSkills(phase),phase.support?.skill?duRecord(phase.support.skill)?.name:''].filter(Boolean))];
+      const skills=twWorkSkills(phase);
+      const supportSkill=phase.support?.enabled&&phase.support.skill?duRecord(phase.support.skill)?.name:'';
       return `${create?.before===phase.id?`<li class="tw-phase-insertion">${form}</li>`:''}<li data-tw-phase="${escAttr(phase.id)}" ${editable?`ondragover="if(twPhaseDrag?.task===${twArgs(task.id)})event.preventDefault()" ondrop="twPhaseDrop(event,${phaseArgs})"`:''}>
         <span class="tw-status-icon ${status}" role="img" aria-label="${label}">${status==='done'?twIcon('check'):''}</span>
         <div class="tw-phase-main"><details ${historical||twExpanded(idea,task).has(phase.id)?'open':''} ${historical?'':`ontoggle="twRememberPhase(this,${phaseArgs})"`}>
@@ -680,9 +689,10 @@ function twPhaseTimeline(idea,task,editable,historical=false){
           </summary>
         </details>
         <div class="tw-phase-meta">${dateValue?twPhaseDeadline(dateValue,status==='done'):''}${completed?twDateMarkup(completed,'Ukończono '+twCreated(completed)):''}${phase.estymata?`<span class="tw-phase-estimate">${twIcon('clock')} ${escHtml(phase.estymata)}</span>`:''}${twPhaseBlock(task,phase)?`<small>${escHtml(twPhaseBlock(task,phase))}</small>`:''}</div>
-        ${people.length||skills.length?`<dl class="tw-phase-facts">
+        ${people.length||skills.length||supportSkill?`<dl class="tw-phase-facts">
           ${people.length?`<div><dt>${people.length===1?'Wykonawca fazy':'Wykonawcy fazy'}</dt><dd>${people.map(twPerson).join(', ')}</dd></div>`:''}
           ${skills.length?`<div><dt>${skills.length===1?'Wymagana kompetencja':'Wymagane kompetencje'}</dt><dd>${twSkillNames(skills)}</dd></div>`:''}
+          ${supportSkill&&!skills.includes(supportSkill)?`<div><dt>Kompetencja do wsparcia</dt><dd>${twSkillNames([supportSkill])}</dd></div>`:''}
         </dl>`:''}
         <div class="tw-phase-header-actions">${twPhaseActions(idea,task,phase,editable,historical)}</div>${twPhaseOptions(idea,task,phase,historical)}</div></li>`;
     }).join('')}</ol>
@@ -997,7 +1007,7 @@ function twStageWorkCompetencies(id,tid,pid,picker){
   const names=picker.value.split(',').map(name=>name.trim()).filter(Boolean);
   const current=twWorkSkills(setupPhase||{...t,...draft.setup});
   const catalog=dictionaryEntries().filter(term=>term.category==='competency');
-  const terms=names.map(name=>duFind(name,'competency',catalog))
+  const terms=names.map(name=>twSkillTerm(name,catalog))
     .filter(term=>term&&(term.status==='active'||current.includes(term.name)));
   const patch={skillTermIds:[...new Set(terms.map(term=>term.id))],skillTermId:terms[0]?.id||'',
     [pid?'kompetencja':'skill']:terms[0]?.name||names.find(name=>current.includes(name))||''};
@@ -1010,7 +1020,7 @@ function twWorkEditor(id,tid,pid,field,trigger){
   const setup=twSetupFields.has(field);
   if(setup?!twCanStageField(context,pid,field):(!work||pid&&!phase))return;
   const item=setup?(setupPhase||{...t,...draft.setup}):(phase||t),args=twArgs(id,tid,pid,field);
-  const title={tytul:'Nazwa fazy',opis:'Opis pracy',people:'Wykonawcy',skill:'Kompetencje',deadline:'Termin',estymata:'Szacowany czas',checklist:'Checklista',materials:'Materiał pomocniczy',link:'Dodaj link',expected:'Oczekiwany rezultat',result:'Rezultat pracy',dependencies:'Zależności',resources:'Zasób lub potrzeba',support:'Szukaj wsparcia',blockReason:'Przyczyna blokady',complete:'Ukończ fazę'}[field];
+  const title={tytul:'Nazwa fazy',opis:'Opis pracy',people:'Wykonawcy',skill:pid?'Kompetencje fazy':'Kompetencje zadania',deadline:'Termin',estymata:'Szacowany czas',checklist:'Checklista',materials:'Materiał pomocniczy',link:'Dodaj link',expected:'Oczekiwany rezultat',result:'Rezultat pracy',dependencies:'Zależności',resources:'Zasób lub potrzeba',support:'Szukaj wsparcia',blockReason:'Przyczyna blokady',complete:'Ukończ fazę'}[field];
   if(!title)return;
   const docs=(idea.docs||[]).map(doc=>[doc.did,doc.title]);
   const competencies=field==='skill'||field==='support'

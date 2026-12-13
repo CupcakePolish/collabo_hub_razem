@@ -119,7 +119,10 @@
 .tw-edit-field{width:100%;box-sizing:border-box;min-width:0;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;resize:vertical}
 .tw-edit-trigger{display:flex;align-items:center;flex-wrap:wrap;gap:5px;width:100%;min-width:0;min-height:32px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;text-align:start}
 .tw-edit-field,.tw-edit-trigger{transition:background-color var(--ch-action-motion,150ms) ease}
-.tw-edit-field:is(:hover,:focus-visible),.tw-edit-trigger:is(:hover,:focus-visible){background:var(--ch-action-tint-hover,var(--surf2))}
+.tw-edit-field:hover:not(:focus),.tw-edit-trigger:hover:not(:focus,:active){background:var(--ch-action-tint-hover,var(--surf2))}
+.tw-edit-trigger{--ch-button-active:transparent}
+.tw-edit-field:focus,.tw-edit-trigger:is(:focus,:active),
+.tw-detail-content:has(.tw-work-editor[data-tw-skill-phase=""]) .tw-task-skill-trigger:hover{background:transparent}
 .tw-edit-field:focus-visible,.tw-edit-trigger:focus-visible{outline:2px solid var(--ch-action-focus,var(--p600));outline-offset:2px}
 .tw-field-placeholder,.tw-edit-field::placeholder{color:var(--txs);font-weight:400;opacity:1}
 .tw-facts .tw-edit-field{min-height:32px}
