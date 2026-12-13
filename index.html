@@ -26273,6 +26273,21 @@ body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace)):has(.dc-rail.expan
 #s-idea .irw-reference .irw-tab-attention{margin-left:0;min-width:17px;font-size:11px;padding:1px 3px;box-sizing:border-box}
 #s-idea .irw-reference .irw-detail-body{padding:12px 0 0}
 #s-idea .irw-reference h4{font-size:17px;line-height:1.3}
+#s-idea .irw-reference .irw-head-actions .irw-add-need{display:grid;place-items:center;width:36px;height:36px;padding:0}
+.irw-reference :is(.irw-fulfillment,.irw-received-offer,.irw-linked-funding){padding-block:12px}
+#s-idea .irw-reference :is(.irw-fulfillment,.irw-received-offer)>h4{margin:0 0 9px;font-size:17px}
+.irw-fulfillment-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
+#s-idea .irw-reference .irw-fulfillment-actions .irw-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border-color:var(--p200);background:var(--p050,var(--surf2));color:var(--p700)}
+#s-idea .irw-reference .irw-fulfillment-actions .irw-btn:hover{background:var(--p100)}
+.irw-fulfillment-actions svg,.irw-received-offer-card>svg{width:18px;height:18px;flex:none}
+.irw-received-offer{border-top:1px solid var(--bdr)}
+.irw-received-offer-card{display:grid;grid-template-columns:42px minmax(0,1fr) 18px;align-items:center;gap:12px;width:100%;padding:7px 10px;border:1px solid var(--bdr);border-radius:11px;background:var(--surf);color:var(--txt);text-align:start;font:inherit;cursor:pointer}
+.irw-received-offer-card:hover{background:var(--p050,var(--surf2));border-color:var(--p200)}
+.irw-received-offer-card .irw-offer-avatar{width:42px;height:42px;border-radius:9px;overflow:hidden}
+.irw-received-offer-card b,.irw-received-offer-card>span>span{display:block;overflow-wrap:anywhere}
+.irw-received-offer-card>span>span{color:var(--txs)}
+.irw-received-offer-card>svg{color:var(--p700);transform:rotate(-90deg)}
+
 .irw-reference-purpose{padding-bottom:12px;border-bottom:1px solid var(--bdr)}
 #s-idea .irw-reference .irw-reference-purpose h4{font-size:17px;margin:0 0 4px}
 #s-idea .irw-reference .irw-reference-purpose p{font-size:13px;line-height:1.5;margin:0}
@@ -26369,13 +26384,20 @@ function resourceReferenceRelations(idea,need){
 }
 resourceOverviewPolished=function(idea,need){
   const offer=(need.offers||[]).find(o=>o.state==='accepted')||(need.offers||[]).find(o=>o.state!=='rejected');
+  const id=idea.id,key=escAttr(need.id),mayOffer=isActiveProjectMember(idea);
+  const title=resourceDictionaryTerm(need)?.resourceType==='service'||need.resourceType==='service'?'Jak zapewnić usługę?':'Jak zapewnić zasób?';
   return `<section class="irw-reference-purpose"><h4>Cel</h4><p>${escHtml((need.why||need.description||'').split(' · Potrzebne:')[0]||'Cel nie został jeszcze opisany.')}</p>${need.requirements?`<p><b>Wymogi:</b> ${escHtml(need.requirements)}</p>`:''}</section>
-    <div class="irw-reference-columns"><section><h4>${resourcePolishIcon('offers')} Oferta rzeczowa</h4>${offer?
-      `<div class="irw-reference-person"><span class="irw-offer-avatar">${memberAvatarContent(offer.person||'Osoba')}</span><div><b>${escHtml(offer.person||'Osoba')}</b><p>${escHtml(offer.note||'Zobacz warunki oferty.')}</p></div></div><button class="irw-btn primary" onclick="openMaterialOfferDetails(${idea.id},'${escAttr(need.id)}','${escAttr(offer.id)}')">Zobacz ofertę</button>`:
-      `<p>Nie ma jeszcze ofert dla tej potrzeby.</p>${isActiveProjectMember(idea)?`<button class="irw-btn primary" onclick="openMaterialOfferModal(${idea.id},'${escAttr(need.id)}')">Złóż ofertę</button>`:''}`}
-    </section><section>${resourceReferenceFunding(idea,need)}</section></div>
-    ${offer&&resourceReferenceCost(idea,need)?'<div class="irw-reference-notice">Przyjęcie oferty wymaga uzgodnienia zespołu. Warunki finansowania znajdziesz w powiązanym koszcie.</div>':''}
-    ${resourceReferenceRelations(idea,need)}`;
+    <section class="irw-fulfillment"><h4>${title}</h4><div class="irw-fulfillment-actions">
+      <button type="button" class="irw-btn" onclick="resourceWorkspaceShowCatalog(${id},'${key}')">${resourceReferenceControlIcon('catalog')} Wybierz z katalogu</button>
+      ${mayOffer?`<button type="button" class="irw-btn" onclick="openMaterialOfferModal(${id},'${key}')">${resourcePolishIcon('offers')} ${need.resourceType==='service'?'Zaoferuj usługę':'Zaoferuj własny'}</button>`:''}
+    </div></section>
+    ${resourceReferenceCost(idea,need)?`<section class="irw-linked-funding">${resourceReferenceFunding(idea,need)}</section>`:''}
+    ${resourceReferenceRelations(idea,need)}
+    ${offer?`<section class="irw-received-offer"><h4>Otrzymana oferta</h4>
+      <button type="button" class="irw-received-offer-card" onclick="openMaterialOfferDetails(${id},'${key}','${escAttr(offer.id)}')">
+        <span class="irw-offer-avatar">${memberAvatarContent(offer.person||'Osoba')}</span><span><b>${escHtml(offer.person||'Osoba')}</b>${offer.note?`<span>${escHtml(offer.note)}</span>`:''}</span>
+        ${twIcon('chevron')}
+      </button></section>`:''}`;
 };
 function resourceReferenceTabs(idea,need,tab,money=false){
   const id=money?need.bid:need.id,select=money?'selectResourceWorkspaceMoney':'selectResourceWorkspaceDetail';
@@ -26439,8 +26461,7 @@ renderResources=function(idea,id){
   const header=root.querySelector('.irw-head');let actions=header?.querySelector('.irw-head-actions');
   if(header&&!actions){actions=document.createElement('div');actions.className='irw-head-actions';header.append(actions);}
   if(actions){
-    const buttons=actions.innerHTML;
-    actions.innerHTML=`${buttons?`<details class="irw-add-menu"><summary class="irw-btn primary">＋ Dodaj ⌄</summary><div>${buttons}</div></details>`:''}`;
+    actions.innerHTML=isActiveProjectMember(idea)?`<button type="button" class="irw-btn primary irw-add-need" ${ideaTeamHint('Zgłoś potrzebę')} onclick="openResourceCreatePanel(${id})">${IC.plus}</button>`:'';
   }
   const filters=root.querySelector('.irw-filters');
   if(filters){
