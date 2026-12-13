@@ -1,5 +1,6 @@
 const ideaLibrary=(()=>{
   const views=new WeakMap();
+  const args=(...values)=>values.map(v=>escAttr(JSON.stringify(v))).join(',');
   const tabs=['Wszystkie','Dokumenty','Pliki','Linki','Kosz'];
   function state(i){
     if(!views.has(i))views.set(i,{tab:0,q:'',folder:'',author:'',sort:'date',selected:'',list:false});
@@ -38,16 +39,16 @@ const ideaLibrary=(()=>{
       const versions=[...(d.versions||[]),...(d.sections||[]).flatMap(s=>s.versions||[])];
       const by=d.by||d.kto||d.osoba||'';
       const created=d.createdAt||d.date||d.kiedy;
-      const edited=[created,d.updatedAt,d.editedAt,d.adoptedDate,...versions.map(v=>v.at||v.date),...(d.sections||[]).map(s=>s.updatedAt)].filter(Boolean).sort((a,b)=>stamp(b)-stamp(a))[0];
+      const edited=[created,d.updatedAt,d.editedAt,d.adoptedDate,...versions.map(v=>v.at||v.date),...(d.sections||[]).map(s=>s.lastSaved||s.updatedAt)].filter(Boolean).sort((a,b)=>stamp(b)-stamp(a))[0];
       const status=type===1?(d.adopted?'Uchwalony':d.voting?'W głosowaniu':'Roboczy'):task?'Z zadania':type===3?'Link':d.wip?'Roboczy':'Końcowy';
       rows.push({key,type,d,task,action,versions,by,created,edited,status,title:title||d.title||d.name||'Bez nazwy',
         badge:type===1?'DOC':type===3?'URL':({DOCX:'DOC',XLSX:'XLS',JPEG:'JPG'}[ext]||ext||'PLIK'),meta:i.library?.meta?.[key]||{}});
     }
-    i.docs.forEach(d=>add('doc:'+d.did,1,d,`openDoc(${sdArgs(i.id,d.did)})`));
+    i.docs.forEach(d=>add('doc:'+d.did,1,d,`openDoc(${args(i.id,d.did)})`));
     i.files.forEach((f,n)=>add('file:'+(f.id||JSON.stringify([f.name,f.date,f.by,n])),2,f,`downloadFile(${i.id},${n})`));
     taskFiles.forEach(({source:p,task:t,title,action})=>add('task:'+JSON.stringify([t.id,p.id||action]),2,p,action,t,title));
     if(canAccessTw(i))for(const t of i.tasks||[])for(const w of t.workElements||[])for(const p of w.pliki||[]){
-      if(p.id&&!rows.some(r=>r.task===t&&r.d.id===p.id))add('work:'+t.id+':'+p.id,2,p,`twDownloadWorkFile(${sdArgs(i.id,t.id,'',p.id)})`,t,p.nazwa||p.name);
+      if(p.id&&!rows.some(r=>r.task===t&&r.d.id===p.id))add('work:'+t.id+':'+p.id,2,p,`twDownloadWorkFile(${args(i.id,t.id,'',p.id)})`,t,p.nazwa||p.name);
     }
     for(const l of i.library?.links||[])if(/^https?:\/\//i.test(l.url))add('link:'+l.id,3,l);
     return rows;
@@ -90,13 +91,13 @@ const ideaLibrary=(()=>{
     const related=[];
     const relation=(label,name,action)=>related.push(`<button onclick="${action}">${label} · ${escHtml(name)}</button>`);
     for(const t of i.tasks||[])if(t===r.task||doc&&(d.taskId===t.id||t.materialDocs?.includes(d.did)||t.workElements?.some(w=>w.materialDocs?.includes(d.did))))
-      relation('Zadanie',t.tytul||t.title,`openLinkedTaskFromDoc(${sdArgs(id,t.id)})`);
+      relation('Zadanie',t.tytul||t.title,`openLinkedTaskFromDoc(${args(id,t.id)})`);
     if(doc){
-      for(const v of i.votes||[])if(v.did===d.did)relation('Decyzja',v.title||v.question||r.title,`openVote(${sdArgs(id,v.id)})`);
-      for(const m of i.meetings||[])if(m.agendaItems?.some(a=>a.documentId===d.did))relation('Spotkanie',m.title||m.name,`openMeetingPage('idea',${sdArgs(id,m.id)})`);
+      for(const v of i.votes||[])if(v.did===d.did)relation('Decyzja',v.title||v.question||r.title,`openVote(${args(id,v.id)})`);
+      for(const m of i.meetings||[])if(m.agendaItems?.some(a=>a.documentId===d.did))relation('Spotkanie',m.title||m.name,`openMeetingPage('idea',${args(id,m.id)})`);
     }
-    const others=doc?sdParticipants(d).filter(x=>x!==r.by):[];
-    const download=doc?`sdExport(${sdArgs(id,d.did)})`:r.action;
+    const others=doc?[...new Set([...(d.collaborators||[]),...r.versions.map(v=>v.by)].filter(x=>x&&x!==r.by))]:[];
+    const download=doc?`sdExport(${args(id,d.did)})`:r.action;
     const open=link?`<a href="${escAttr(d.url)}" target="_blank" rel="noopener noreferrer">Otwórz</a>`:
       doc?`<button class="primary" onclick="${r.action}">Otwórz</button>`:
       /^data:(image\/(png|jpeg|webp|gif)|application\/pdf);base64,/i.test(d.img||d.data||d.dane)?btn('open','Otwórz','','','primary'):'';
@@ -108,7 +109,7 @@ const ideaLibrary=(()=>{
       ${field('Autor',escHtml(r.by||'—'))}${others.length?field('Współtwórcy',escHtml(others.join(', '))):''}
       ${field('Utworzono',date(r.created))}${field('Edytowano',date(r.edited))}${field('Status',r.status)}
       ${r.versions.length?`<details><summary>Historia wersji (${r.versions.length})</summary>${r.versions.slice().reverse().map(v=>field(escHtml(v.by||'—'),date(v.at||v.date)+' '+escHtml(v.reason||v.note))).join('')}</details>`:''}
-      ${d.adopted?field('Uchwalono',date(d.adoptedDate)+` · ${d.adoptCount||1}× · Sekcje: ${d.adoptedSectionIds?.length||0}`)+(pending?'Trwa głosowanie nad obaleniem':editable(i)?`<button onclick="startDocUnadopt(${sdArgs(id,d.did)})">Wnioskuj o obalenie</button>`:''):''}
+      ${d.adopted?field('Uchwalono',date(d.adoptedDate)+` · ${d.adoptCount||1}× · Sekcje: ${d.adoptedSectionIds?.length||0}`)+(pending?'Trwa głosowanie nad obaleniem':editable(i)?`<button onclick="startDocUnadopt(${args(id,d.did)})">Wnioskuj o obalenie</button>`:''):''}
       ${related.length?'<h2>Powiązania</h2>'+related.join(''):''}
       ${editable(i)?`<div class="il-actions">${r.meta.trash?btn('trash','Przywróć'):btn('pin',r.meta.pinned?'Odepnij':'Przypnij','pin')+btn('trash','Do kosza')}</div>
       ${!r.meta.trash&&i.library?.folders?.length?`<label>Folder <select data-field="move"><option value="">Bez folderu</option>${i.library.folders.map(f=>option(f.id,f.title,r.meta.folder)).join('')}</select></label>`:''}`:''}
@@ -211,9 +212,13 @@ const ideaLibrary=(()=>{
       }
     }
     const top=root.scrollTop;
+    const form=root.querySelector(".doc-create-panel");
     openIdea(i.id,true);
     const next=document.querySelector('.il-library');
-    if(next)next.scrollTop=top;
+    if(next){
+      next.scrollTop=top;
+      if(form)next.querySelector(".doc-create-panel")?.replaceWith(form);
+    }
   });
   document.addEventListener('input',e=>{
     if(!e.target.matches('.il-tools input'))return;
@@ -237,15 +242,26 @@ const ideaLibrary=(()=>{
     e.preventDefault();
     const i=project(root);
     if(event!=='drop'||!editable(i))return;
-    const files=[...e.dataTransfer.files];
+    await upload(i,[...e.dataTransfer.files]);
+  });
+  async function upload(i,files,{desc='',wip=true}={}){
+    if(!editable(i))return;
+    let count=0;
     for(const f of files){
       if(f.size>BOARD_POST_DOCUMENT_FILE_LIMIT){toast('Za duży plik: '+f.name,'warn');continue;}
       const data=await fileAsData(f);
       if(!data||!editable(i))continue;
-      i.files.push({id:crypto.randomUUID(),title:f.name,name:f.name,by:MY_NAME,date:new Date().toISOString(),data,mime:f.type,wip:true,likes:0,reactions:{},comments:[]});
+      i.files.push({id:crypto.randomUUID(),title:f.name,name:f.name,desc,by:MY_NAME,date:new Date().toISOString(),data,mime:f.type,wip,likes:0,reactions:{},comments:[]});
       if(!persistNow()){i.files.pop();break;}
+      count++;
+      i.log.push({text:MY_NAME+' dodaje plik: '+f.name,date:TODAY,time:NOW_TIME(),type:'plik'});
+      maybeNotify(i,'Nowy plik: '+f.name);
     }
-    if(root.isConnected){select(i,'');openIdea(i.id,true);}
-  });
-  return {render,select};
+    if(!count)return;
+    i.docCreate=false;
+    queuePersistence();
+    const root=document.querySelector('.il-library');
+    if(root&&project(root)===i){select(i,'');openIdea(i.id,true);}
+  }
+  return {render,select,upload};
 })();
