@@ -12130,7 +12130,7 @@ function taskContributors(t){return [...new Set((t.fazy||[]).flatMap(f=>[...(f.w
 function taskPhaseCanContribute(f,name=MY_NAME){return (f.wlasciciele||[])[0]===name||(f.wspolpracownicy||[]).includes(name);}
 function taskPersonPlain(name){const m=members.find(x=>x.name===name);const open=m?` role="button" tabindex="0" title="Przejdź do profilu" onclick="event.stopPropagation();openMember(${m.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();openMember(${m.id})}"`:'';return `<span class="task-person-plain${m?' clickable':''}"${open}><span class="mini-av">${memberAvatarContent(name,memberInitials(name))}</span>${escHtml(name)}</span>`;}
 function taskPhaseReady(t,f){if(f.stan!=='nieobsadzona')return false;return (t.fazy||[]).filter(x=>x.kolejnosc<f.kolejnosc).some(x=>x.ruszyla||x.stan==='w_toku'||x.stan==='zrobiona');}
-function taskActivity(t,text){t.aktywnosc=t.aktywnosc||[];t.aktywnosc.push({text,date:TODAY,time:NOW_TIME()});t.history=t.aktywnosc;t.status=taskComputedStatus(t);}
+function taskActivity(t,text,change={}){t.aktywnosc=t.aktywnosc||t.history||[];t.aktywnosc.push({text,date:TODAY,time:NOW_TIME(),by:MY_NAME,at:new Date().toISOString(),...change});t.history=t.aktywnosc;t.status=taskComputedStatus(t);}
 function touchTaskPhase(f){if(f)f.ostatniaAktywnosc=TODAY+' '+NOW_TIME();}
 function taskStatusLabel(st){return st==='w_toku'?'w toku':st;}
 function renderTaskCardV2(idea,ideaId,t){
