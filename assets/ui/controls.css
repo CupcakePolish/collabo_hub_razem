@@ -1,0 +1,118 @@
+:root {
+  --ch-action-primary: #633fae;
+  --ch-action-primary-hover: #573598;
+  --ch-action-primary-active: #4c2f8d;
+  --ch-action-primary-text: #fff;
+  --ch-action-danger: #ad3049;
+  --ch-action-danger-hover: #95283e;
+  --ch-action-danger-active: #7e2235;
+  --ch-action-danger-text: #fff;
+  --ch-action-tint: color-mix(in srgb, var(--p600) 9%, var(--surf));
+  --ch-action-tint-hover: color-mix(in srgb, var(--p600) 15%, var(--surf));
+  --ch-action-tint-active: color-mix(in srgb, var(--p600) 22%, var(--surf));
+  --ch-action-focus: var(--p600);
+  --ch-action-motion: 150ms;
+  --ch-work-font: 'DM Sans', system-ui, sans-serif;
+}
+
+.theme-dark {
+  --ch-action-primary-hover: #704bbb;
+  --ch-action-primary-active: #59399b;
+  --ch-action-danger: #ad3853;
+  --ch-action-danger-hover: #bb4560;
+  --ch-action-danger-active: #952d46;
+  --ch-action-focus: #c3adff;
+}
+
+/* Shared variants. Legacy names remain aliases while module markup is migrated. */
+:is(.ch-btn, .btn-p, .btn-g, .inv-primary, .inv-secondary, .ch-btn-primary, .ch-btn-secondary, .ch-btn-ghost, .ch-btn-danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font: 650 14px/1.35 var(--ch-work-font);
+  border: 1px solid var(--ch-button-border, var(--bdr));
+  border-radius: 8px;
+  background: var(--ch-button-bg, var(--surf));
+  color: var(--ch-button-text, var(--txt));
+  box-shadow: none;
+  cursor: pointer;
+}
+
+:is(.ch-btn-primary, .btn-p, .inv-primary) {
+  --ch-button-bg: var(--ch-action-primary);
+  --ch-button-hover: var(--ch-action-primary-hover);
+  --ch-button-active: var(--ch-action-primary-active);
+  --ch-button-text: var(--ch-action-primary-text);
+  --ch-button-border: transparent;
+}
+
+:is(.ch-btn-secondary, .btn-g, .inv-secondary) {
+  --ch-button-bg: var(--surf);
+  --ch-button-hover: var(--ch-action-tint-hover);
+  --ch-button-active: var(--ch-action-tint-active);
+  --ch-button-text: var(--p700);
+  --ch-button-border: var(--bdr);
+}
+
+.ch-btn-ghost {
+  --ch-button-bg: transparent;
+  --ch-button-hover: var(--ch-action-tint-hover);
+  --ch-button-active: var(--ch-action-tint-active);
+  --ch-button-text: var(--p700);
+  --ch-button-border: transparent;
+}
+
+.ch-btn-danger {
+  --ch-button-bg: var(--ch-action-danger);
+  --ch-button-hover: var(--ch-action-danger-hover);
+  --ch-button-active: var(--ch-action-danger-active);
+  --ch-button-text: var(--ch-action-danger-text);
+  --ch-button-border: transparent;
+}
+
+:is(.ch-btn-primary, .btn-p, .inv-primary, .ch-btn-secondary, .btn-g, .inv-secondary, .ch-btn-ghost, .ch-btn-danger):hover:not(:disabled,[aria-disabled=true]) {
+  background: var(--ch-button-hover);
+  color: var(--ch-button-text);
+}
+
+:is(.ch-btn-primary, .btn-p, .inv-primary, .ch-btn-secondary, .btn-g, .inv-secondary, .ch-btn-ghost, .ch-btn-danger):active:not(:disabled,[aria-disabled=true]) {
+  background: var(--ch-button-active);
+  color: var(--ch-button-text);
+}
+
+:where(button, a[href], summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=radio], [role=switch], label:has(input:is([type=checkbox],[type=radio]))) {
+  transition: background-color var(--ch-action-motion) ease, border-color var(--ch-action-motion) ease,
+    color var(--ch-action-motion) ease, opacity var(--ch-action-motion) ease;
+}
+
+:where(button, a[href], summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=radio], [role=switch], label:has(input:is([type=checkbox],[type=radio]))):not(:disabled,[aria-disabled=true],[inert] *) {
+  cursor: pointer;
+}
+
+:where(button, summary, [role=button], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=radio], [role=switch]):not(:disabled,[aria-disabled=true]):hover {
+  background-color: var(--ch-button-hover, var(--ch-action-tint));
+}
+
+:where(button, summary, [role=button], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=radio], [role=switch]):not(:disabled,[aria-disabled=true]):active {
+  background-color: var(--ch-button-active, var(--ch-action-tint-active));
+}
+
+:where(a[href]):hover:not([aria-disabled=true]) { color: var(--p700); }
+:where(a[href]):active:not([aria-disabled=true]) { color: var(--p800); }
+
+:is(button, a[href], summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=radio], [role=switch]):focus-visible {
+  outline: 2px solid var(--ch-action-focus);
+  outline-offset: 2px;
+}
+
+:is(button, input[type=button], input[type=submit], [role=button], [role=tab], [role=menuitem], [role=option], a[href], summary):is(:disabled,[aria-disabled=true]) {
+  opacity: .58;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ch-action-motion: 0ms; }
+}

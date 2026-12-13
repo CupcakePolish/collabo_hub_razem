@@ -148,7 +148,7 @@
 .re-cal header button:hover,.rd-calendar-toolbar>button:hover{background:var(--p100);color:var(--p800)}
 .re-cal-days{row-gap:1px;justify-items:center}
 .re-cal-days button{inline-size:min(100%,33px);block-size:auto;aspect-ratio:1;min-height:0;padding:0 0 5px}
-.re-cal-days button[aria-current=date]{box-shadow:inset 0 0 0 1.5px var(--p500)}
+
 .re-cal-legend{font-size:12px;gap:6px 12px;margin:9px 0}
 .re-cal-legend span::before{width:7px;height:7px;margin-right:6px}
 .re-disclosure summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer}
@@ -305,6 +305,6 @@ summary.re-inline-value{cursor:pointer}
 .re-paint .re-cal-cell{min-height:44px}
 .re-paint .re-cal-cell[data-preview=true]::before{background:color-mix(in srgb,var(--tool-color,var(--txs)) 20%,var(--surf))}
 .re-booking-detail>button:first-child{text-align:start;justify-self:start}
-.re-cal-cell[data-exception]:not([data-exception=""]) button{box-shadow:inset 0 0 0 2px var(--tool-color)}
+
 @keyframes re-booking-in{from{opacity:.6;transform:translateX(4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.re-booking-detail{animation:none}}
