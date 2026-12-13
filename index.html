@@ -26036,6 +26036,8 @@ document.addEventListener('click',event=>{
   --idea-workspace-nav-width:clamp(190px,12.4vw,220px);
   --idea-workspace-list-min:300px;
   --idea-workspace-list-width:40%;
+  --idea-workspace-heading-size:28px;
+  --idea-workspace-item-title-size:18px;
   --idea-workspace-detail-title-size:28px;
   --idea-workspace-detail-title-weight:750;
   --idea-workspace-detail-title-leading:1.15;
@@ -26062,7 +26064,7 @@ body:has(#s-idea.on .irw-reference):has(.dc-rail.expanded){--resource-rail-width
 #s-idea .irw-reference>:is(.irw-main,.irw-detail,.irw-catalog)::-webkit-scrollbar{display:none}
 #s-idea .irw-reference>.irw-main{border-right:1px solid var(--bdr)}
 #s-idea .irw-reference .irw-head{min-height:0;align-items:center;gap:10px;padding:20px 18px 16px}
-#s-idea .irw-reference .irw-head h2{font-size:28px;font-weight:750;margin:0;line-height:1.2}
+#s-idea .irw-reference .irw-head h2{font-size:var(--idea-workspace-heading-size);font-weight:750;margin:0;line-height:1.2}
 #s-idea .irw-reference .irw-head p,#s-idea .irw-reference .irw-summary{display:none}
 #s-idea .irw-reference .irw-head-actions{flex-direction:row;align-items:center;gap:7px;flex-wrap:nowrap;margin:0}
 #s-idea .irw-reference .irw-head-actions .irw-btn{width:auto;min-height:35px;padding:7px 10px;font-size:13px;border-radius:8px}
@@ -26089,7 +26091,7 @@ body:has(#s-idea.on .irw-reference):has(.dc-rail.expanded){--resource-rail-width
 #s-idea .irw-reference .irw-need.on{background:var(--p050);box-shadow:inset 4px 0 var(--p600)}
 .irw-row-copy{display:grid;align-content:center;gap:6px;min-width:0}
 .irw-row-heading{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
-#s-idea .irw-reference .irw-row-heading strong{min-width:0;overflow-wrap:anywhere;font-size:18px;line-height:1.2}
+#s-idea .irw-reference .irw-row-heading strong{min-width:0;overflow-wrap:anywhere;font-size:var(--idea-workspace-item-title-size);line-height:1.2}
 #s-idea .irw-reference .irw-chip{font-size:11px;padding:3px 8px;display:inline-flex;align-items:center;gap:4px;width:fit-content;max-width:100%;white-space:nowrap}
 #s-idea .irw-reference .irw-chip svg{width:14px;height:14px}
 #s-idea .irw-reference .irw-chip.offers{background:#e5edff;color:#2544ed}
@@ -26362,7 +26364,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=49cbe8adadd4">
 <script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=8b1c5c5b4ba2">
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=860a848cf6f6">
 <script src="assets/workspace/task-history.js?v=991d69905702"></script>
 <script src="assets/workspace/idea-tasks.js?v=8fa193ffef21"></script>
 <script>

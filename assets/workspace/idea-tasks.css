@@ -10,7 +10,7 @@
 .tw{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;width:100%;font:400 14px/1.45 'DM Sans',sans-serif;color:var(--txt);background:var(--surf)}
 .tw svg{width:18px;height:18px;flex:none;vertical-align:middle}
 .tw-toolbar{position:relative;z-index:5;display:flex;align-items:center;gap:clamp(10px,1.6vw,27px);padding:9px clamp(13px,1.3vw,23px);border-bottom:1px solid var(--bdr);background:var(--surf2)}
-.tw-toolbar h2{margin:0;font:750 22px/1.2 'DM Sans',sans-serif}
+.tw-toolbar h2{margin:0;font:750 var(--idea-workspace-heading-size)/1.2 'DM Sans',sans-serif}
 .tw-toolbar .itw-search{flex:1;min-width:110px;width:auto}
 .tw-mode,.tw-quick{display:flex;align-items:center;gap:5px}
 .tw-mode{padding:2px;border:1px solid var(--bdr);border-radius:11px}
@@ -46,7 +46,7 @@
 .tw-card:hover{background:var(--surf2)}
 .tw-card-copy{min-width:0}
 .tw-card-title,.tw-link,.tw-card-meta button,.tw-icon{border:0;background:none;color:inherit;padding:0;font:inherit;cursor:pointer;text-align:left}
-.tw-card-title{font-size:15px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;display:block;width:100%}
+.tw-card-title{font-size:var(--idea-workspace-item-title-size);font-weight:700;line-height:1.2;overflow-wrap:anywhere;display:block;width:100%}
 .tw-card-meta{display:flex;align-items:center;gap:6px 9px;flex-wrap:wrap;margin-top:3px;color:var(--txs);font-size:12px}
 .tw-card-meta :is(button,span){display:inline-flex;align-items:center;gap:4px;border-radius:4px}
 .tw-card-meta svg{width:15px;height:15px}
@@ -128,7 +128,6 @@
   #s-idea.on:has(.tw){display:flex;flex-direction:column}
   #s-idea:has(.tw)>#idea-body{flex:1;min-height:0}
   .tw-toolbar{flex-wrap:wrap;gap:7px}
-  .tw-toolbar h2{font-size:23px}
 }
 @media(max-width:680px){
   .tw-list-layout{display:block;overflow:hidden}
@@ -305,7 +304,6 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-modal:has(.tw-history-panel){width:min(1120px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,32%);gap:12px}
 @media(max-width:1100px){
   .tw-list-scroll .tw-toolbar{flex-wrap:nowrap}
-  .tw-list-scroll .tw-toolbar h2{font-size:19px}
   .tw-list-scroll .tw-toolbar .tw-mode button{padding-inline:4px}
   .tw-list-scroll .tw-toolbar .tw-mode button svg{display:none}
 }
