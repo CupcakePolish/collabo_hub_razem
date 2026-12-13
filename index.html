@@ -10236,38 +10236,154 @@ function projectWorkScore(state){return state.scores.length?Math.round(state.sco
 function projectWorkEvaluationStage(idea,state){const lifecycle=projectLifecycleStatus(idea);if(state.allocationStatus==='approved'||state.scoringClosed)return 3;if(lifecycle==='evaluation'||lifecycle==='evaluation_completed')return 2;return 1;}
 function projectWorkEvaluationSteps(stage){const labels=[['Przygotowanie','Materiały i decyzja zespołu'],['Ocena projektu','Oceny i uzasadnienia'],['Punkty pracy','Podział według wkładu']];return `<div class="work-eval-steps">${labels.map(([title,copy],index)=>{const step=index+1,state=step<stage?'done':step===stage?'current':'locked';return `<div class="work-eval-step ${state}"><span>${state==='done'?'✓':step}</span><div><b>${title}</b><small>${copy}</small></div></div>${step<labels.length?'<i></i>':''}`;}).join('')}</div>`;}
 function projectEvaluationMaterials(idea){
-  const docs=(idea.docs||[]).map(row=>({title:row.title||'Dokument projektu',meta:`Dokument · ${row.adopted?'wersja przyjęta':'wersja robocza'}`,action:`openDoc(${idea.id},'${escAttr(row.did)}')`})),files=(idea.files||[]).map((row,index)=>({title:row.title||row.name||'Plik projektu',meta:`Plik · ${row.wip?'wersja robocza':'wersja końcowa'}`,action:`downloadFile(${idea.id},${index})`})),results=(idea.tasks||[]).filter(row=>row.result).map(row=>({title:row.tytul||row.title||'Rezultat zadania',meta:'Udokumentowany rezultat zadania',action:`openTaskDetail(${idea.id},'${escAttr(row.id)}')`}));
-  return [...docs,...files,...results].slice(0,5);
+  const args=(...values)=>values.map(v=>escAttr(JSON.stringify(v))).join(',');
+  const docs=(idea.docs||[]).map(d=>({title:d.title||'Dokument projektu',meta:d.adopted?'Wersja przyjęta':'Wersja robocza',action:`openDoc(${args(idea.id,d.did)})`}));
+  const files=(idea.files||[]).map((f,i)=>({title:f.title||f.name||'Plik projektu',meta:f.name&&f.title&&f.title!==f.name?f.name:f.wip?'Wersja robocza':'Plik projektu',action:`downloadFile(${idea.id},${i})`}));
+  const results=(idea.tasks||[]).flatMap(t=>{
+    const action=`switchIdeaTab(${idea.id},'zadania');taskWorkspaceSelect(${args(idea.id,t.id)})`;
+    const title=t.tytul||t.title||'Zadanie';
+    const rows=(t.workElements||[]).filter(p=>p.type==='result').map(p=>({title:p.name||'Rezultat',meta:title,action}));
+    if((t.result||t.results?.length||t.resultFile||t.resultDoc)&&!t.workHiddenTiles?.includes('result'))rows.unshift({title,meta:'Rezultat zadania',action});
+    return rows;
+  });
+  return [...docs,...files,...results];
+}
+function peSummary(idea){
+  const evaluation=idea.projectEvaluation;
+  return evaluation.summary??(evaluation.updatedAt?evaluation.outcome.detail||evaluation.outcome.title:idea.desc||idea.description||idea.shortDesc||'');
+}
+function peEditSummary(id){
+  const idea=ideas.find(row=>row.id===id);
+  if(!isActiveProjectMember(idea))return;
+  appModal(`<form class="pe-card" onsubmit="event.preventDefault();peSaveSummary(${id},this)">
+    <label class="pe-label">Podsumowanie projektu<textarea name="summary" rows="6" required>${escHtml(peSummary(idea))}</textarea></label>
+    <footer><button type="button" onclick="closeAppModal()">Anuluj</button><button class="pe-primary">Zapisz</button></footer></form>`);
+}
+function peSaveSummary(id,form){
+  const idea=ideas.find(row=>row.id===id);
+  if(!isActiveProjectMember(idea)||projectWorkEvaluationStage(idea,ensureProjectWorkPointEvaluation(idea))!==1)return;
+  const text=form.elements.summary.value.trim();
+  if(!text)return toast('Wpisz podsumowanie projektu.','warn');
+  idea.projectEvaluation.summary=text;
+  queuePersistence();closeAppModal();openIdea(id,true);
+}
+function peReference(idea,materials,edit=false){
+  const id=idea.id,summary=peSummary(idea);
+  return `<section class="pe-card"><header><h3>Podsumowanie projektu</h3>${edit?`<button onclick="peEditSummary(${id})">Edytuj</button>`:''}</header>
+    <div class="pe-text">${escHtml(summary||'Brak podsumowania projektu.')}</div>
+    ${edit?`<button class="pe-link" onclick="openProjectEvaluation(${id})">Rezultaty i pomiary →</button>`:''}</section>
+    <section class="pe-card"><header><h3>Materiały do oceny</h3>${edit&&!projectWorkLocked(idea)?`<button onclick="switchIdeaTab(${id},'dokumenty');startFileCreate(${id})">＋ Dodaj materiał</button>`:''}</header>
+    ${materials.map(row=>`<button class="pe-file" onclick="${row.action}"><span class="pe-paper" data-format="${/\.pdf\b/i.test(row.title+' '+row.meta)?'pdf':/\.xlsx?\b/i.test(row.title+' '+row.meta)?'sheet':'doc'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h6"/></svg></span><span><b>${escHtml(row.title)}</b><small>${escHtml(row.meta)}</small></span><span aria-hidden="true">›</span></button>`).join('')||'<p>Brak materiałów do oceny.</p>'}</section>`;
+}
+function pePerson(id,row){
+  return `<button class="pe-person" data-name="${escAttr(row.name)}" onclick="openProjectParticipantProfile(${id},this.dataset.name)"><span>${memberAvatarContent(row.name,memberInitials(row.name))}</span><span>${escHtml(row.name)}${row.former?'<small>Były uczestnik</small>':''}</span></button>`;
+}
+function peCriteria(){return ['Realizacja celu','Jakość opracowania','Możliwość wdrożenia'];}
+function peStar(){
+  return '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" stroke-width="1.4" aria-hidden="true"><path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7.1L12 18l-6.3 3.5 1.2-7.1-5.1-5 7.1-1z"/></svg>';
+}
+function peNotes(state){
+  return state.scores.length?`<details class="pe-notes"><summary>Zobacz uzasadnienia (${state.scores.length})</summary>${state.scores.map(r=>`<p><b>${peNumber(r.score/20)} / 5</b> · ${escHtml(r.note||'')}</p>`).join('')}</details>`:'';
+}
+function peNumber(n){return n.toLocaleString('pl-PL',{minimumFractionDigits:1,maximumFractionDigits:1});}
+function peDraftKey(id){return 'collabohub:score-draft:'+id+':'+currentUserSubject();}
+function peDraft(id){
+  try{return JSON.parse(localStorage.getItem(peDraftKey(id))||'null');}catch{return null;}
+}
+function peRate(id,form,draft){
+  const idea=ideas.find(row=>row.id===id);
+  if(!idea||isPrivateIdeaDraft(idea))return;
+  const state=ensureProjectWorkPointEvaluation(idea);
+  if(projectWorkEvaluationStage(idea,state)!==2)return;
+  const data=new FormData(form),ratings=peCriteria().map((_,i)=>Number(data.get('rating'+i))),note=data.get('note').trim();
+  if(draft){
+    try{localStorage.setItem(peDraftKey(id),JSON.stringify({ratings,note}));}
+    catch{return toast('Nie udało się zapisać szkicu.','warn');}
+    return toast('Szkic zapisany na tym urządzeniu.','ok');
+  }
+  if(ratings.some(n=>!Number.isInteger(n)||n<1||n>5))return toast('Oceń wszystkie trzy kryteria.','warn');
+  if(note.length<12)return toast('Dodaj uzasadnienie o długości co najmniej 12 znaków.','warn');
+  const subject=currentUserSubject(),existing=state.scores.find(r=>r.subject===subject);
+  const score=Math.round(ratings.reduce((a,b)=>a+b,0)*20/ratings.length);
+  const previous=existing&&{...existing};
+  const payload={id:existing?.id||'score-'+Date.now(),subject,score,ratings,note,date:TODAY};
+  if(existing)Object.assign(existing,payload);else state.scores.push(payload);
+  (idea.log||=[]).push({text:'Dodano anonimową ocenę projektu',date:TODAY,time:NOW_TIME(),type:'ocena'});
+  if(!persistNow()){
+    idea.log.pop();
+    if(existing)state.scores[state.scores.indexOf(existing)]=previous;
+    else state.scores.pop();
+    return toast('Nie udało się zapisać oceny.','warn');
+  }
+  if(peDraft(id))localStorage.removeItem(peDraftKey(id));openIdea(id,true);toast('Ocena została zapisana anonimowo.','ok');
+}
+function renderWorkPointScoring(idea,id,state){
+  const mine=state.scores.find(row=>row.subject===currentUserSubject()),entry=peDraft(id)||mine;
+  return `<div class="pe-grid pe-score"><div class="pe-stack">${peReference(idea,projectEvaluationMaterials(idea))}</div>
+    <section class="pe-card"><header><h3>Twoja ocena</h3>${mine?`<small>Wysłano · ${peNumber(mine.score/20)} / 5</small>`:''}</header>
+    <form onsubmit="event.preventDefault();peRate(${id},this,false)">
+    ${peCriteria().map((label,i)=>{
+      const value=entry?.ratings?.[i]||0;
+      return `<div class="pe-rating" role="group" aria-label="${label}"><b>${label}</b><output>${value||'—'}/5</output><div class="pe-stars">
+      ${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating${i}" value="${n}" aria-label="${label}, ${n} z 5" ${value===n?'checked':''} onchange="this.closest('.pe-rating').querySelector('output').value=this.value+'/5'">${peStar()}</label>`).join('')}</div></div>`;
+    }).join('')}
+    <label class="pe-label">Uzasadnienie<textarea name="note" rows="4" maxlength="600" placeholder="Co działa dobrze, a co wymaga poprawy?">${escHtml(entry?.note||'')}</textarea></label>
+    <small>Ocena anonimowa · minimum 12 znaków uzasadnienia</small>
+    <footer><button type="button" onclick="peRate(${id},this.form,true)">Zapisz szkic</button><button class="pe-primary">${mine?'Zaktualizuj ocenę':'Wyślij ocenę'}</button></footer></form>
+    ${peNotes(state)}
+    ${isActiveProjectMember(idea)&&state.scores.length?`<footer><span>Średnia ${peNumber(projectWorkScore(state)/20)} / 5</span><button onclick="closeProjectWorkScoring(${id})">Zamknij ocenę i przejdź dalej</button></footer>`:''}</section></div>`;
 }
 function renderWorkPointPreparation(idea,ideaId,state){
   const lifecycle=projectLifecycleStatus(idea),materials=projectEvaluationMaterials(idea),contributors=projectWorkPointContributors(idea),pending=(idea.votes||[]).find(v=>v.open&&v.kind==='project-lifecycle'&&v.targetStatus===(lifecycle==='completed'?'evaluation':'completed')),member=isActiveProjectMember(idea);
   const action=pending?`<button type="button" class="work-eval-primary" onclick="openVote(${ideaId},'${escAttr(pending.id)}')">Otwórz decyzję zespołu</button>`:lifecycle==='completed'&&member?`<button type="button" class="work-eval-primary" onclick="confirmProjectLifecycleVote(${ideaId},'evaluation')">Przekaż projekt do oceny</button>`:lifecycle==='in_progress'&&member?`<button type="button" class="work-eval-primary" onclick="confirmProjectLifecycleVote(${ideaId},'completed')">Zakończ projekt przed oceną</button>`:'';
-  return `<div class="work-eval-state-banner"><span class="work-eval-lock">${pending?'…':'⌁'}</span><div><h2>${pending?'Decyzja zespołu jest w toku':'Ocena jeszcze się nie rozpoczęła'}</h2><p>${pending?'Po przyjęciu decyzji projekt przejdzie do kolejnego etapu.':'Przejście do oceny wymaga zakończenia pracy i decyzji zespołu.'}</p></div></div><div class="work-eval-grid prep"><section class="work-eval-card"><header><div><h3>Materiały do oceny</h3><p>Rezultaty, dokumenty i pliki, na których oprą się oceniający.</p></div><button type="button" onclick="openProjectEvaluation(${ideaId})">Uzupełnij podsumowanie</button></header><div class="work-eval-materials">${materials.length?materials.map(row=>`<button type="button" onclick="${row.action}"><span class="work-eval-file-icon">▤</span><span><b>${escHtml(row.title)}</b><small>${escHtml(row.meta)}</small></span><i>›</i></button>`).join(''):'<div class="work-eval-empty">Nie dodano jeszcze materiałów. Uzupełnij dokumenty, pliki lub rezultaty zadań.</div>'}</div></section><section class="work-eval-card decision"><header><div><h3>Czy przekazujemy projekt do oceny?</h3><p>${pending?'Zespół głosuje zgodnie z zasadami projektu.':lifecycle==='completed'?'Projekt jest zakończony i gotowy do decyzji o ocenie.':'Najpierw domknij aktywną pracę nad projektem.'}</p></div><span class="work-eval-status ${pending?'waiting':''}">${pending?'Decyzja w toku':lifecycle==='completed'?'Gotowy do decyzji':'Przygotowanie'}</span></header><div class="work-eval-decision-copy"><b>Po przyjęciu decyzji</b><span>• wersja projektu zostanie zapisana do oceny</span><span>• osoby oceniające zobaczą materiały bez edycji</span><span>• zespół otrzyma końcowy wynik i pulę punktów pracy</span></div>${action||'<div class="work-eval-note">Tylko aktywny członek zespołu może rozpocząć decyzję.</div>'}</section></div><section class="work-eval-card contributors"><header><div><h3>Współtwórcy</h3><p>${contributors.length} ${plural(contributors.length,['osoba z udokumentowanym wkładem','osoby z udokumentowanym wkładem','osób z udokumentowanym wkładem'])}</p></div><button type="button" onclick="switchIdeaTab(${ideaId},'zespol')">Sprawdź wkład →</button></header><div class="work-eval-people">${contributors.map(row=>`<span class="work-eval-person">${memberAvatarContent(row.name,memberInitials(row.name))}<b>${escHtml(row.name)}</b>${row.former?'<small>były uczestnik</small>':''}</span>`).join('')||'<span class="work-eval-empty">Brak współtwórców.</span>'}</div></section>`;
-}
-function openProjectWorkScore(ideaId){
-  const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;const state=ensureProjectWorkPointEvaluation(idea),mine=state.scores.find(row=>row.subject===currentUserSubject());
-  appModal(`<div class="work-score-modal"><span class="work-eval-kicker">Anonimowa ocena projektu</span><h3>${mine?'Zaktualizuj ocenę':'Dodaj ocenę'}</h3><p>Oceń jakość i kompletność rezultatu w skali 0–100. Autor oceny pozostaje ukryty przed uczestnikami projektu.</p><label>Wynik<input id="work-score-value" type="number" min="0" max="100" value="${Number(mine?.score??80)}"></label><label>Uzasadnienie<textarea id="work-score-note" maxlength="600" placeholder="Co działa dobrze, a co wymaga poprawy?">${escHtml(mine?.note||'')}</textarea></label><div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Anuluj</button><button class="vbtn voted-yes" onclick="saveProjectWorkScore(${ideaId})">Zapisz ocenę</button></div></div>`,'work-score-app-modal');
-}
-function saveProjectWorkScore(ideaId){
-  const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;const state=ensureProjectWorkPointEvaluation(idea),score=Number(document.getElementById('work-score-value')?.value),note=(document.getElementById('work-score-note')?.value||'').trim(),subject=currentUserSubject();if(!Number.isFinite(score)||score<0||score>100)return toast('Wynik musi mieścić się w skali 0–100.','warn');if(note.length<12)return toast('Dodaj krótkie uzasadnienie oceny.','warn');const existing=state.scores.find(row=>row.subject===subject),payload={id:existing?.id||'score-'+Date.now(),subject,score:Math.round(score),note,date:TODAY};if(existing)Object.assign(existing,payload);else state.scores.push(payload);idea.log=idea.log||[];idea.log.push({text:'Dodano anonimową ocenę projektu',date:TODAY,time:NOW_TIME(),type:'ocena'});queuePersistence();closeAppModal();openIdea(ideaId,true);toast('Ocena została zapisana anonimowo.','ok');
+  const open=(idea.tasks||[]).filter(t=>taskWorkspaceStatus(t).key!=='done').length;
+  const check=(ok,text,link='')=>`<div class="pe-check"><span class="${ok?'ok':''}">${ok?'✓':'◷'}</span>${text}${link}</div>`;
+  return `<div class="pe-grid"><div class="pe-stack">${peReference(idea,materials,member)}</div><div class="pe-stack">
+    <section class="pe-card"><h3>Gotowość do oceny</h3>
+      ${check(!!peSummary(idea),peSummary(idea)?'Podsumowanie uzupełnione':'Brak podsumowania')}
+      ${check(materials.length,materials.length+' '+plural(materials.length,['materiał','materiały','materiałów']))}
+      ${check(!open,open?open+' '+plural(open,['otwarte zadanie','otwarte zadania','otwartych zadań']):'Brak otwartych zadań',open?`<button class="pe-link" onclick="switchIdeaTab(${ideaId},'zadania')">Sprawdź zadania →</button>`:'')}
+    </section>
+    <section class="pe-card"><h3>Decyzja zespołu</h3><p>${pending?'Trwa głosowanie zespołu.':lifecycle==='completed'?'Zespół może zagłosować nad przekazaniem projektu do oceny.':'Przed oceną zespół głosuje nad zakończeniem projektu.'}</p>${action}</section></div></div>
+    <section class="pe-card pe-contributors"><h3>Współtwórcy</h3>${contributors.map(row=>pePerson(ideaId,row)).join('')}<button class="pe-link" onclick="switchIdeaTab(${ideaId},'zespol')">Sprawdź wkład →</button></section>`;
 }
 function closeProjectWorkScoring(ideaId){
   const idea=ideas.find(row=>row.id===ideaId);if(!idea||!isActiveProjectMember(idea))return toast('Tylko członek zespołu może zamknąć rundę ocen.','warn');const state=ensureProjectWorkPointEvaluation(idea);if(!state.scores.length)return toast('Potrzebna jest co najmniej jedna ważna ocena.','warn');state.scoringClosed=true;state.pool=projectWorkScore(state);state.allocation=suggestedWorkPointAllocation(idea,state.pool);state.allocationStatus='draft';state.closedAt=TODAY;idea.lifecycleStatus='evaluation_completed';createPlatformResultVote(idea);idea.stage='done';idea.log=idea.log||[];idea.log.push({text:`Zamknięto ocenę projektu: ${state.pool}/100 punktów`,date:TODAY,time:NOW_TIME(),type:'ocena',detail:`Pula punktów pracy do podziału: ${state.pool}.`});queuePersistence();openIdea(ideaId,true);toast('Ocena zamknięta. Możecie przygotować podział punktów pracy.','ok');
-}
-function renderWorkPointScoring(idea,ideaId,state){
-  const score=projectWorkScore(state),materials=projectEvaluationMaterials(idea),member=isActiveProjectMember(idea);return `<div class="work-eval-complete-head"><span>✓</span><div><h2>${state.scores.length?'Ocena projektu w toku':'Projekt czeka na pierwszą ocenę'}</h2><p>Oceny są anonimowe, a każda wymaga uzasadnienia.</p></div></div><div class="work-eval-summary"><div><b>${score || '—'}${state.scores.length?' / 100':''}</b><span>Aktualny wynik</span></div><div><b>${state.scores.length}</b><span>${plural(state.scores.length,['ważna ocena','ważne oceny','ważnych ocen'])}</span></div><div><b>${score || '—'}</b><span>Przyszła pula punktów pracy</span></div></div><div class="work-eval-grid scoring"><section class="work-eval-card"><header><div><h3>Podsumowanie ocen</h3><p>Autorzy są ukryci przed uczestnikami projektu.</p></div><button type="button" onclick="openProjectWorkScore(${ideaId})">+ ${state.scores.some(row=>row.subject===currentUserSubject())?'Zmień swoją ocenę':'Dodaj ocenę'}</button></header><div class="work-score-list">${state.scores.length?state.scores.map((row,index)=>`<article><span>Ocena ${String(index+1).padStart(2,'0')}</span><b>${Number(row.score)}/100</b><p>„${escHtml(row.note)}”</p></article>`).join(''):'<div class="work-eval-empty">Nie dodano jeszcze żadnej oceny.</div>'}</div></section><aside class="work-eval-stack"><section class="work-eval-card"><h3>Oceniane materiały</h3><p>${materials.length} ${plural(materials.length,['materiał','materiały','materiałów'])} zapisanych w projekcie.</p><button type="button" class="work-eval-secondary" onclick="switchIdeaTab(${ideaId},'dokumenty')">Otwórz materiały</button></section><section class="work-eval-card next"><h3>Następnie: punkty pracy</h3><p>Po zamknięciu rundy wynik utworzy pulę punktów do podziału według udokumentowanego wkładu.</p>${member?`<button type="button" class="work-eval-primary" onclick="closeProjectWorkScoring(${ideaId})" ${state.scores.length?'':'disabled'}>Zamknij ocenę i przejdź dalej</button>`:'<div class="work-eval-note">Rundę zamyka zespół projektu.</div>'}</section></aside></div>`;
 }
 function readWorkPointAllocation(ideaId,state){return state.allocation.map(row=>({...row,points:Math.max(0,Math.round(Number(document.getElementById(`work-point-${ideaId}-${safeId(row.name)}`)?.value||0)))}));}
 function saveWorkPointProposal(ideaId,submit=false){
   const idea=ideas.find(row=>row.id===ideaId);if(!idea||!isActiveProjectMember(idea))return toast('Tylko członek zespołu może przygotować podział.','warn');const state=ensureProjectWorkPointEvaluation(idea),allocation=readWorkPointAllocation(ideaId,state),justification=(document.getElementById(`work-point-justification-${ideaId}`)?.value||'').trim(),sum=allocation.reduce((total,row)=>total+row.points,0);state.allocation=allocation;state.justification=justification;if(!submit){queuePersistence();return toast('Propozycja podziału została zapisana.','ok');}if(sum!==state.pool)return toast(`Rozdziel dokładnie ${state.pool} punktów pracy. Teraz: ${sum}.`,'warn');if(justification.length<20)return toast('Dodaj uzasadnienie podziału (minimum 20 znaków).','warn');if((idea.votes||[]).some(v=>v.open&&v.kind==='work-point-allocation'))return toast('Podział punktów jest już w głosowaniu.','warn');const voteId='v'+Date.now();idea.votes=idea.votes||[];idea.votes.push({id:voteId,kind:'work-point-allocation',pointAllocation:allocation.map(row=>({name:row.name,points:row.points,evidence:row.evidence,former:row.former})),pointPool:state.pool,pointJustification:justification,prop:`Zatwierdzić podział ${state.pool} punktów pracy między współtwórców`,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),reasons:[{rid:'r'+Date.now(),stance:'za',author:MY_NAME,text:justification,date:TODAY,supporters:[],debunks:[]}]});state.allocationStatus='voting';idea.log=idea.log||[];idea.log.push({text:`Pod głosowanie: podział ${state.pool} punktów pracy`,date:TODAY,time:NOW_TIME(),type:'głosowanie',voteId});notifyVote(idea);queuePersistence();openVote(ideaId,voteId);
 }
 function renderWorkPointAllocation(idea,ideaId,state){
-  const member=isActiveProjectMember(idea),pending=(idea.votes||[]).find(v=>v.open&&v.kind==='work-point-allocation'),approved=state.allocationStatus==='approved',sum=state.allocation.reduce((total,row)=>total+Number(row.points||0),0);return `<div class="work-point-metrics"><section><span>☆</span><div><small>Pula projektu</small><b>${state.pool} punktów pracy</b><p>Średnia ${projectWorkScore(state)}/100 · ${state.scores.length} ${plural(state.scores.length,['ocena','oceny','ocen'])}</p></div></section><section><span>◔</span><div><small>Rozdzielono</small><b>${sum} / ${state.pool}</b><p>${sum===state.pool?'Cała pula ma przypisanie':'Pula wymaga uzupełnienia'}</p></div></section><section><span>▤</span><div><small>Status</small><b>${approved?'Podział zatwierdzony':pending?'W głosowaniu':'Propozycja podziału'}</b><p>${approved?'Punkty zapisano przy wkładzie osób.':pending?'Zespół podejmuje decyzję.':'Wymaga decyzji zespołu.'}</p></div></section></div><div class="work-point-layout"><section class="work-eval-card allocation"><header><div><h3>Współtwórcy i ${approved?'zatwierdzony':'proponowany'} podział</h3><p>Punkty odzwierciedlają rzeczywisty, udokumentowany wkład w rezultat.</p></div><span class="work-eval-status ${approved?'approved':pending?'waiting':''}">${approved?'Zatwierdzono':pending?'Decyzja w toku':'Wersja robocza'}</span></header><div class="work-point-table"><div class="work-point-table-head"><span>Osoba</span><span>Udokumentowany wkład</span><span>Punkty pracy</span></div>${state.allocation.map(row=>`<div class="work-point-row"><span class="work-point-person">${memberAvatarContent(row.name,memberInitials(row.name))}<b>${escHtml(row.name)}</b>${row.former?'<small>były uczestnik</small>':''}</span><span>${escHtml(row.evidence||'Udział w pracach zespołu')}</span><span>${approved||pending?`<b>${Number(row.points||0)}</b>`:`<input id="work-point-${ideaId}-${safeId(row.name)}" type="number" min="0" max="${state.pool}" value="${Number(row.points||0)}" oninput="updateWorkPointTotal(${ideaId})">`}</span></div>`).join('')}</div><div class="work-point-total">Rozdzielono <b id="work-point-total-${ideaId}">${sum}</b> z <b>${state.pool}</b> punktów pracy</div></section><aside class="work-eval-card work-point-reason"><h3>Uzasadnienie podziału</h3>${approved||pending?`<p class="work-point-final-reason">${escHtml(state.justification||'Brak uzasadnienia.')}</p>`:`<textarea id="work-point-justification-${ideaId}" maxlength="1000" placeholder="Wyjaśnij, jak podział wynika z zadań, rezultatów i odpowiedzialności…">${escHtml(state.justification||'')}</textarea>`}<p class="work-eval-note">Punkty pracy nie są aurą ani popularnością. Dokumentują wkład w konkretny projekt.</p>${pending?`<button type="button" class="work-eval-primary" onclick="openVote(${ideaId},'${escAttr(pending.id)}')">Otwórz decyzję i dyskusję</button>`:approved?'':member?`<div class="work-point-actions"><button type="button" class="work-eval-primary" onclick="saveWorkPointProposal(${ideaId},true)">Przekaż do zatwierdzenia</button><button type="button" class="work-eval-secondary" onclick="saveWorkPointProposal(${ideaId},false)">Zapisz propozycję</button></div>`:'<div class="work-eval-note">Podział przygotowują członkowie zespołu.</div>'}</aside></div>`;
+  const member=isActiveProjectMember(idea),pending=(idea.votes||[]).find(v=>v.open&&v.kind==='work-point-allocation'),approved=state.allocationStatus==='approved',sum=state.allocation.reduce((total,row)=>total+Number(row.points||0),0);
+  const edit=member&&!approved&&!pending,ratings=state.scores.filter(row=>row.ratings?.length===3);
+  const metrics=peCriteria().map((label,i)=>{
+    const average=ratings.length?ratings.reduce((sum,row)=>sum+row.ratings[i],0)/ratings.length:0;
+    return `<div class="pe-metric">${label}<div><progress max="5" value="${average}" aria-label="${label}"></progress><b>${ratings.length?peNumber(average):'—'}</b></div></div>`;
+  }).join('');
+  return `<div class="pe-grid pe-points"><section class="pe-card"><h3>Wynik projektu</h3>
+    <div class="pe-result">${peStar()}<strong>${peNumber(projectWorkScore(state)/20)}</strong> / 5 <small>${state.scores.length} ${plural(state.scores.length,['ocena','oceny','ocen'])}</small></div>
+    ${metrics}${ratings.length!==state.scores.length?'<small>Wyniki kryteriów obejmują tylko oceny gwiazdkowe.</small>':''}${peNotes(state)}
+    <div class="pe-pool"><h3>Pula punktów pracy</h3><strong>${state.pool} pkt</strong></div></section>
+    <section class="pe-card pe-allocation"><header><h3>${approved?'Zatwierdzony podział':pending?'Podział w głosowaniu':'Propozycja podziału'}</h3>
+    ${edit?`<button onclick="peEditPoints(this)" aria-pressed="false">Edytuj</button>`:''}</header><p>Wybierz osobę, aby sprawdzić jej wkład.</p>
+    ${state.allocation.map(row=>`<div class="pe-share"><button class="pe-contribution" data-name="${escAttr(row.name)}" onclick="openProjectParticipantProfile(${ideaId},this.dataset.name)">
+      <span>${memberAvatarContent(row.name,memberInitials(row.name))}</span><span><b>${escHtml(row.name)}</b><small>${row.former?'Były uczestnik · ':''}${escHtml(row.evidence||'Udział w pracach zespołu')}</small></span></button>
+      ${edit?`<input readonly aria-label="Punkty pracy · ${escAttr(row.name)}" id="work-point-${ideaId}-${safeId(row.name)}" type="number" min="0" max="${state.pool}" value="${Number(row.points)}" oninput="updateWorkPointTotal(${ideaId})">`:`<b>${Number(row.points)}</b>`} pkt</div>`).join('')}
+    ${edit?`<label class="pe-label">Uzasadnienie podziału<textarea rows="2" maxlength="1000" id="work-point-justification-${ideaId}" placeholder="Opisz wkład współtwórców (minimum 20 znaków)">${escHtml(state.justification||'')}</textarea></label>`:`<p>${escHtml(state.justification||'')}</p>`}
+    <footer><b>Rozdzielono <span id="work-point-total-${ideaId}">${sum}</span> z ${state.pool} pkt</b>
+    ${pending?`<button class="pe-primary" onclick="openVote(${ideaId},'${escAttr(pending.id)}')">Otwórz głosowanie</button>`:edit?`<button onclick="saveWorkPointProposal(${ideaId},false)">Zapisz szkic</button><button class="pe-primary" onclick="saveWorkPointProposal(${ideaId},true)">Poddaj podział pod głosowanie</button>`:''}</footer></section></div>`;
+}
+function peEditPoints(button){
+  const card=button.closest('.pe-allocation'),edit=button.getAttribute('aria-pressed')!=='true';
+  button.setAttribute('aria-pressed',String(edit));button.textContent=edit?'Gotowe':'Edytuj';
+  card.querySelectorAll('input').forEach(input=>input.readOnly=!edit);
+  if(edit)card.querySelector('input')?.select();
 }
 function updateWorkPointTotal(ideaId){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;const state=ensureProjectWorkPointEvaluation(idea),sum=readWorkPointAllocation(ideaId,state).reduce((total,row)=>total+row.points,0),host=document.getElementById(`work-point-total-${ideaId}`);if(host)host.textContent=String(sum);}
 function renderIdeaEvaluationTab(idea,ideaId){
   if(isPrivateIdeaDraft(idea))return `<div class="draft-locked-section"><span>Ocena nieaktywna</span><h3>Ocena ruszy po publikacji</h3><p>Po zakończeniu projektu zespół przekaże rezultat do oceny, a wynik utworzy pulę punktów dzielonych według udokumentowanego wkładu.</p></div>`;
-  const state=ensureProjectWorkPointEvaluation(idea),stage=projectWorkEvaluationStage(idea,state),body=stage===1?renderWorkPointPreparation(idea,ideaId,state):stage===2?renderWorkPointScoring(idea,ideaId,state):renderWorkPointAllocation(idea,ideaId,state);return `<div class="work-evaluation-tab">${projectWorkEvaluationSteps(stage)}${body}</div>`;
+  const state=ensureProjectWorkPointEvaluation(idea),stage=projectWorkEvaluationStage(idea,state),body=stage===1?renderWorkPointPreparation(idea,ideaId,state):stage===2?renderWorkPointScoring(idea,ideaId,state):renderWorkPointAllocation(idea,ideaId,state);return `<div class="work-evaluation-tab pe"><div class="pe-heading"><h2>Ocena projektu</h2>${escHtml(idea.title)}</div>${projectWorkEvaluationSteps(stage)}${body}</div>`;
 }
 function renderProjectRegisterTab(idea,id){const rows=(idea.log||[]).map((entry,index)=>({entry,index})).reverse();return `<section class="project-register-tab"><header class="project-register-tab-head"><div><h2>Rejestr informacji</h2><p>Chronologiczna historia decyzji, zadań, dokumentów i zmian projektu.</p></div><input class="project-register-search" placeholder="Szukaj w rejestrze…" oninput="filterProjectRegister(${id},this.value)"></header><div id="project-register-list-${id}">${rows.length?rows.map(({entry,index})=>{const text=activityText(entry?.text||String(entry||'Wpis')),detail=entry?.detail?sanitizeRichHtml(entry.detail):'',search=registerMatchText(text+' '+(entry?.type||'')+' '+(entry?.date||'')+' '+stripTags(detail));return `<article class="project-register-entry" id="preg-${id}-${index}" data-register-search="${escAttr(search)}"><button type="button" class="project-register-entry-head" onclick="toggleProjectRegisterEntry(${id},${index})"><span class="project-register-entry-num">${index+1}</span><span class="project-register-entry-main"><b>${escHtml(text)}</b><small>${escHtml(entry?.type||'wpis')}</small></span><span class="project-register-entry-meta">${escHtml(entry?.date||'')}<br>${escHtml(entry?.time||'')}</span></button><div class="project-register-entry-detail">${detail||'Brak dodatkowych szczegółów.'}<div class="register-actions">${registerEntryActionHTML(idea,entry||{})}</div></div></article>`;}).join(''):'<div class="project-register-empty">Rejestr jest jeszcze pusty.</div>'}</div></section>`;}
 function toggleProjectRegisterEntry(ideaId,index){document.getElementById(`preg-${ideaId}-${index}`)?.classList.toggle('open');}
@@ -27077,6 +27193,80 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
   position:fixed!important;inset:var(--board-person-card-top) auto auto var(--board-person-card-left)!important;
   margin:0;color:var(--txt);overflow:visible
 }
+</style>
+<style id="project-evaluation-layout">
+#s-idea:has(.work-evaluation-tab.pe) #idea-body{padding:10px clamp(14px,2vw,32px) 32px;width:100%;max-width:none;box-sizing:border-box}
+#s-idea:has(.work-evaluation-tab.pe) #idea-body>.idea-main{max-width:none;width:100%;min-width:0}
+.pe{container-type:inline-size;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.pe h2,.pe h3{margin:0;color:var(--txt);line-height:1.2;letter-spacing:-.025em}
+.pe h2{font-size:clamp(26px,2.1vw,36px);margin-bottom:5px}
+.pe h3{font-size:clamp(18px,1.4vw,24px)}
+.pe .work-eval-steps{padding:8px;gap:8px;border-radius:15px}
+.pe .work-eval-step{border-radius:24px;padding:4px 8px}
+.pe .work-eval-step small{display:none}
+.pe .work-eval-step b{font-size:15px}
+.pe .work-eval-step.current{background:var(--p050);color:var(--p700)}
+.pe .work-eval-step.current>span{background:var(--p700);color:white}
+.pe .work-eval-step.done>span,.pe-check .ok{background:#e2f6ec;color:#108055}
+.pe-grid,.pe-stack{display:grid;gap:16px;min-width:0}
+.pe-stack{align-content:start}
+.pe-grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.pe-score{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.pe-points{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);align-items:start}
+.pe-card{min-width:0;border:1px solid var(--bdr);border-radius:16px;padding:clamp(14px,1.6vw,23px);background:var(--surf);box-shadow:0 5px 16px #28195708}
+.pe-card header,.pe-card footer,.pe-contributors,.pe-check,.pe-share,.pe-result,.pe-metric div{display:flex;align-items:center;gap:10px}
+.pe-card header,.pe-card footer,.pe-contributors{flex-wrap:wrap}
+.pe-card header{justify-content:space-between;margin-bottom:12px}
+.pe-card footer{justify-content:flex-end;margin-top:18px}
+.pe-card footer>b{margin-inline-end:auto}
+.pe-text{white-space:pre-wrap}.pe-card .pe-text+.pe-link{margin-top:10px}
+.pe-card small{display:block;color:var(--txs);font-size:13px;font-weight:400}
+.pe-card button{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:7px 12px;border:1px solid var(--p200,var(--bdr));border-radius:9px;color:var(--p700);background:transparent;font:600 14px/1.35 'DM Sans',sans-serif;cursor:pointer}
+.pe-card button:hover{background:var(--p050)}
+.pe-card :is(button,input,textarea,summary):focus-visible,.pe-stars label:has(:focus-visible){outline:2px solid var(--p500);outline-offset:2px}
+.pe-card button:is(.pe-primary,.work-eval-primary){background:var(--p700);color:white;border-color:transparent;padding:10px 15px}
+.pe-card button:is(.pe-primary,.work-eval-primary):hover{background:var(--p800)}
+.pe-card .pe-file{display:flex;width:100%;text-align:left;color:var(--txt);justify-content:start;padding:9px 12px;margin-top:7px;border-color:var(--bdr)}
+.pe-file>span:last-child{margin-inline-start:auto;font-size:21px;color:var(--txs)}
+.pe-paper,.pe-check>span,.pe-person>span:first-child,.pe-contribution>span:first-child{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden}
+.pe-paper{background:#eaf1ff;color:#1766d7;border-radius:9px}
+.pe-paper[data-format=pdf]{background:#ffe9ea;color:#cf2934}
+.pe-paper[data-format=sheet]{background:#e2f6ec;color:#108055}
+.pe-paper svg{width:23px}
+.pe-check{padding-block:10px}
+.pe-check+.pe-check,.pe-rating,.pe-share,.pe-notes,.pe-pool{border-top:1px solid var(--bdr)}
+.pe-check>span{background:#fff5da;color:#bc7400;font-size:21px;font-weight:700}
+.pe-card .pe-link{margin-inline-start:auto;padding:3px;border:0}
+.pe-card :is(.pe-person,.pe-contribution){background:transparent;border:0;color:var(--txt);padding:4px;text-align:start}
+.pe-card :is(.pe-person,.pe-contribution):hover{color:var(--p700)}
+.pe-card img{width:100%;height:100%;object-fit:cover}
+.pe-contributors{gap:12px 20px}
+.pe-rating{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:center;padding:11px 0}
+.pe-rating output{color:var(--txs)}
+.pe-stars{display:flex}
+.pe-stars label{position:relative;display:grid;place-items:center;width:34px;height:34px;cursor:pointer}
+.pe-stars input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.pe-stars svg,.pe-result svg{width:26px;height:26px;color:var(--txs);fill:none}
+.pe-stars:not(:hover) label:is(:has(:checked),:has(~ label :checked)) svg,.pe-stars label:is(:hover,:has(~ label:hover)) svg,.pe-result svg{color:#f5ae08;fill:currentColor}
+.pe-label{display:grid;gap:8px;margin:15px 0 6px;font-weight:700}
+.pe-label textarea,.pe-share input{padding:10px;border:1px solid var(--bdr);background:var(--surf);color:var(--txt);border-radius:9px;font:400 15px/1.5 'DM Sans',sans-serif;box-sizing:border-box;width:100%;resize:vertical}
+.pe-notes,.pe-pool{padding-top:15px;margin-top:18px}
+.pe-notes summary{color:var(--p700);cursor:pointer;font-weight:600}
+.pe-result{margin:18px 0;font-size:21px;flex-wrap:wrap}
+.pe-result svg{width:38px;height:38px}
+.pe-result strong,.pe-pool strong{font-size:clamp(30px,3vw,46px);letter-spacing:-.04em}
+.pe-result small{border-left:1px solid var(--bdr);padding-left:12px}
+.pe-metric{margin:12px 0;font-size:14px}
+.pe-metric progress{flex:1;min-width:0;height:9px;border:0;border-radius:6px;overflow:hidden;accent-color:var(--p600);background:var(--p100)}
+.pe-metric progress::-webkit-progress-bar{background:var(--p100)}
+.pe-metric progress::-webkit-progress-value{background:var(--p600);border-radius:6px}
+.pe-share{padding:9px 0;gap:6px;font-weight:700}
+.pe-share .pe-contribution{flex:1;justify-content:flex-start;min-width:0;font-size:16px}
+.pe-share input{width:76px;text-align:right;font-weight:700;padding:6px}
+.pe-share input:read-only{appearance:textfield;border-color:transparent;background:none;padding:0;pointer-events:none}
+.pe-share input:read-only::-webkit-inner-spin-button{appearance:none}
+@container(max-width:820px){.pe-grid{grid-template-columns:minmax(0,1fr)}.pe .work-eval-steps{grid-template-columns:1fr;gap:2px}.pe .work-eval-steps>i{display:none}}
+@container(max-width:460px){.pe-rating{grid-template-columns:1fr auto;gap:4px}.pe-stars{grid-column:1/-1}}
 </style>
 </body>
 </html>
