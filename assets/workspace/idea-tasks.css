@@ -41,7 +41,16 @@
 .tw-group-title h3{font-size:14px;margin:0}
 .tw-group-title small,.tw-column header small,.tw-detail-section h4 small{color:var(--txs);font-size:12px;font-weight:500}
 .tw-card{position:relative;display:grid;grid-template-columns:23px minmax(0,1fr) auto;align-items:start;gap:8px;padding:11px 9px;border-bottom:1px solid var(--bdr);min-width:0;background:var(--surf);cursor:pointer}
-.tw-list-scroll .tw-card{grid-template-columns:24px minmax(0,1fr);align-items:center;gap:12px;min-height:72px;margin-inline:-12px;padding:11px 18px}
+.tw-list-scroll .tw-card{display:block;margin-inline:-12px;padding:0}
+.tw-list-scroll .tw-card-open{
+  --ch-button-hover:transparent;--ch-button-active:transparent;
+  display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:12px;
+  width:100%;min-height:72px;padding:11px 18px;box-sizing:border-box;border:0;
+  background:transparent;color:inherit;text-align:start;font:inherit
+}
+.tw-list-scroll .tw-card-open:focus-visible{outline-offset:-2px}
+.tw-list-scroll .tw-card:has(.tw-card-support) .tw-card-open{padding-inline-end:54px}
+.tw-list-scroll .tw-card-support{position:absolute;inset-inline-end:18px;inset-block-start:50%;translate:0 -50%}
 .tw-list-scroll .tw-card.on{background:var(--p050);box-shadow:inset 4px 0 var(--p600)}
 .tw-card:hover{background:var(--surf2)}
 .tw-card-copy{min-width:0}
@@ -255,7 +264,6 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-add>summary{width:38px;justify-content:center;padding-inline:0}
 .tw-list-meta{gap:4px 7px;margin-top:1px;font-size:13px}
 .tw-list-meta>span+span::before{content:'·';margin-inline-end:3px;color:var(--txs)}
-.tw-list-meta .tw-support{padding:1px 4px}
 .tw-detail-deadline{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0}
 .tw-detail-deadline time{white-space:normal;overflow-wrap:anywhere}
 .tw-detail-deadline .tw-link{color:inherit}
@@ -347,7 +355,7 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
   .tw-list-layout>.tw-history-panel{position:fixed;inset:var(--global-nav-height) 0 0 auto;width:min(365px,100vw);z-index:20;box-shadow:-10px 0 24px #21133820}
 }
 @media(max-width:680px){
-  .tw-list-scroll .tw-card{min-height:54px}
+  .tw-list-scroll .tw-card-open{min-height:54px}
   .tw-modal:has(.tw-history-panel){display:block}
   .tw-modal>.tw-history-panel{position:absolute;inset:0 0 0 auto;width:min(365px,100%);z-index:1}
 }

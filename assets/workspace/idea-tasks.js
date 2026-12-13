@@ -298,17 +298,25 @@ function twCard(idea,task,state,board,view){
   const statusMark=twStatusSymbol(status.key);
   const dateText=date?(board?twIcon('calendar'):'')+escHtml(date.label):'Bez terminu';
   const person=taskWorkspacePeople(task)[0]||task.createdBy;
-  const listMeta=`<div class="tw-card-meta tw-list-meta">${person?`<span>${escHtml(person)}</span>`:''}<span class="${date?.tone||''}" title="${escAttr(date?.exact||'')}">${dateText}</span>${total?`<span title="Ukończone fazy">${done}/${total} faz</span>`:''}
-    ${twUnclaimed(task)?`<button class="tw-support" type="button" aria-label="Szukamy wsparcia" title="Szukamy wsparcia" onclick="twOpenSupport(${args})">${twIcon('person')}</button>`:''}</div>`;
+  if(!board)return `<article class="tw-card ${selected?'on':''}" data-tw-task="${escAttr(task.id)}">
+    <button type="button" class="tw-card-open" aria-current="${selected}" aria-label="${escAttr(twTitle(task))}" onclick="twOpenTask(${args},this)">
+      <span class="tw-status-icon ${status.key}" title="${status.label}" aria-hidden="true">${statusMark}</span>
+      <span class="tw-card-copy">
+        <span class="tw-card-title">${escHtml(twTitle(task))}</span>
+        <span class="tw-card-meta tw-list-meta">${person?`<span>${escHtml(person)}</span>`:''}<span class="${date?.tone||''}" title="${escAttr(date?.exact||'')}">${dateText}</span>${total?`<span title="Ukończone fazy">${done}/${total} faz</span>`:''}</span>
+      </span>
+    </button>
+    ${twUnclaimed(task)?`<button class="tw-support tw-card-support" type="button" aria-label="Szukamy wsparcia" title="Szukamy wsparcia" onclick="twOpenSupport(${args})">${twIcon('person')}</button>`:''}
+  </article>`;
   return `<article class="tw-card ${selected?'on':''}" data-tw-task="${escAttr(task.id)}" onclick="if(!event.target.closest('button,a,input,summary,.tw-menu-content'))twOpenTask(${args},this)" ${mayMove?`draggable="true" ondragstart="twDragTask(event,${args})" ondragend="twClearDrag()" ondragover="twHoverDrop(event,this)" ondrop="twDropBefore(event,${args})"`:''}>
     ${canEdit?`<button class="tw-status-icon ${status.key}" type="button" title="${status.label}" aria-label="${status.label}" onclick="twOpenTask(${args},this)">${statusMark}</button>`:`<span class="tw-status-icon ${status.key}" title="${status.label}" aria-label="${status.label}">${statusMark}</span>`}
     <div class="tw-card-copy"><button type="button" class="tw-card-title" aria-current="${selected}" onclick="twOpenTask(${args},this)">${escHtml(twTitle(task))}</button>
-      ${!board?listMeta:`<div class="tw-card-meta">${date?canEdit?`<button type="button" class="${date.tone}" title="${escAttr(date.exact)}" onclick="twEditBoardTaskDate(${args})">${dateText}</button>`:`<span class="${date.tone}" title="${escAttr(date.exact)}">${dateText}</span>`:''}
+      <div class="tw-card-meta">${date?canEdit?`<button type="button" class="${date.tone}" title="${escAttr(date.exact)}" onclick="twEditBoardTaskDate(${args})">${dateText}</button>`:`<span class="${date.tone}" title="${escAttr(date.exact)}">${dateText}</span>`:''}
       ${count?`<button type="button" title="Otwórz rozmowę" aria-label="Otwórz rozmowę, wiadomości: ${count}" onclick="twOpenChat(${args})">${twIcon('chat')}${count}</button>`:''}
       ${attachments?`<span title="Załączniki">${twIcon('file')}${attachments}</span>`:''}
       ${total?`<span title="Ukończone fazy">${twIcon('check')}${done}/${total}</span>`:check?`<span title="Lista kontrolna">${twIcon('check')}${check}</span>`:''}
       ${twUnclaimed(task)?`<button class="tw-support" type="button" onclick="twOpenSupport(${args})">${twIcon('person')} Szukamy wsparcia</button>`:''}</div>
-      ${total?`<progress class="tw-card-progress" aria-label="Postęp faz" max="${total}" value="${done}"></progress>`:''}`}</div>
+      ${total?`<progress class="tw-card-progress" aria-label="Postęp faz" max="${total}" value="${done}"></progress>`:''}</div>
     ${board?`<div class="tw-card-end">${twAvatars(idea,task)}${mayMove?twMenu('Opcje zadania',twActionIcon('more'),twOption('Przenieś do…',`twMovePicker(${args})`)+(canEdit?twOption('Edytuj termin',`twEditBoardTaskDate(${args})`)+twOption('Zaproś wykonawcę',`twInvite(${args})`):'')) :''}</div>`:''}
   </article>`;
 }
@@ -1298,7 +1306,7 @@ function twCloseTask(id){
   const state=taskWorkspaceState(id),root=twRoot(id),taskId=state.modalFocus||state.modalTask;
   state.modalTask='';state.modalFocus='';delete state.createTask;delete state.historyTask;delete state.thPreview;delete state.editTask;
   root?.querySelector('.tw-overlay')?.remove();
-  [...(root?.querySelectorAll('[data-tw-task]')||[])].find(el=>el.dataset.twTask===String(taskId))?.querySelector('.tw-card-title')?.focus({preventScroll:true});
+  [...(root?.querySelectorAll('[data-tw-task]')||[])].find(el=>el.dataset.twTask===String(taskId))?.querySelector('.tw-card-open,button.tw-card-title')?.focus({preventScroll:true});
 }
 function twOpenTask(id,tid,trigger){
   const root=twRoot(id),idea=ideas.find(item=>item.id===id),state=taskWorkspaceState(id);
@@ -1322,7 +1330,7 @@ function twOpenTask(id,tid,trigger){
     panel.innerHTML=twCurrentDetail(idea,task);
     panel.parentElement.scrollTop=0;
   }
-  root.querySelectorAll('[data-tw-task]').forEach(card=>{const selected=card.dataset.twTask===String(tid);card.classList.toggle('on',selected);card.querySelector('.tw-card-title').setAttribute('aria-current',String(selected));});
+  root.querySelectorAll('[data-tw-task]').forEach(card=>{const selected=card.dataset.twTask===String(tid);card.classList.toggle('on',selected);card.querySelector('.tw-card-open,button.tw-card-title').setAttribute('aria-current',String(selected));});
 }
 function twStep(id,offset){
   const idea=ideas.find(item=>item.id===id),state=taskWorkspaceState(id);
