@@ -501,7 +501,7 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-list-scroll .tw-card-support.tw-take-task{white-space:normal}
 
 .tw .tw-description-editor,.tw .tw-description-files{margin-inline:0}
-.tw .tw-description-editor textarea{box-sizing:border-box;min-height:84px;font:inherit;resize:vertical}
+.tw .tw-description-editor textarea{box-sizing:border-box;height:64px;min-height:0;font:inherit;resize:none}
 .tw-description-copy>:first-child{margin-top:0}
 .tw-description-copy>:last-child{margin-bottom:0}
 .tw-description-copy img{max-width:100%;height:auto}
