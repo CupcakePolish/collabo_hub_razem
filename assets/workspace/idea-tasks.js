@@ -892,9 +892,8 @@ function twWorkChecklistEditor(args,rows){
 function twMaterialPickers(docs,args=''){
   const options=docs.map(doc=>`<option value="${escAttr(doc.did)}">${escHtml(doc.title)}</option>`).join('');
   return `<div class="tw-material-tools">
-    <label class="tw-material-add">${twIcon('plus')} Plik
-      <input type="file" name="file" aria-label="Dodaj plik" onchange="${args?`twWorkDraftFile(this,${args})`:"this.closest('.tw-material-tools').querySelector('output').textContent=this.files[0]?.name||''"}">
-    </label>
+    <button type="button" class="mb-attach tw-material-add" aria-label="Dodaj plik" onclick="this.nextElementSibling.click()">+ plik</button>
+    <input hidden type="file" name="file" aria-label="Dodaj plik" onchange="${args?`twWorkDraftFile(this,${args})`:"this.closest('.tw-material-tools').querySelector('output').textContent=this.files[0]?.name||''"}">
     ${options?`<label class="tw-material-add">${twIcon('plus')} Dokument
       <select name="doc" aria-label="Dodaj dokument" onchange="${args?`if(this.value)twWorkDraftMaterial(${args},'doc',this.value)`:"this.closest('.tw-material-tools').querySelector('.tw-selected-doc').textContent=this.value?this.selectedOptions[0].text:''"}">
         <option value="">Wybierz dokument</option>${options}
@@ -1111,7 +1110,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     ${heading}
     ${!tiles?`<div class="tw-work-empty"><p>${draft?'W tej sekcji nie ma już kafelków.':editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p></div>`:''}
     <div data-tw-section="add-work"></div><div class="tw-work-grid"
-      ${editable?`data-work-organize onpointerdown="twWorkHold(event,this,${args})"`:''}
+      ${draft?`data-work-organize onpointerdown="twWorkHold(event,this,${args})"`:''}
       data-work-idea="${escAttr(idea.id)}">${tiles}</div>
   </section>`;
 }
@@ -2708,20 +2707,16 @@ function twWorkUnits(grid){
   return [...grid.querySelectorAll(':scope > [data-work-unit]')];
 }
 function twWorkApplyLayout(grid,units,change,id,tid){
-  const {idea,t}=twFindTask(id,tid);
-  if(!grid.isConnected||!twCanLiveWork(idea,t))return;
-  const draft=twActiveWorkDraft(id,tid);
-  const old=draft?.data.layout||t.workLayout||{};
+  const draft=twWorkDraftContext(id,tid)?.draft;
+  if(!draft||!grid.isConnected||!grid.hasAttribute('data-work-organize'))return;
+  const old=draft.data.layout||{};
   const keys=units.flatMap(unit=>[unit.dataset.workUnit,unit.dataset.workNote].filter(Boolean));
   const pairs=(old.pairs||[]).filter(pair=>!change?.remove?.some(key=>pair.includes(key)));
   if(change?.pair)pairs.push(change.pair);
   const layout={order:[...keys,...(old.order||[]).filter(key=>!keys.includes(key))],pairs};
-  if(draft){
-    twRememberWorkEdit(id,draft);
-    draft.data.layout=layout;
-    twRefresh(id);
-  }
-  else{t.workLayout=layout;twWorkChanged(idea,t,null,'Zmieniono układ elementów pracy');}
+  twRememberWorkEdit(id,draft);
+  draft.data.layout=layout;
+  twRefresh(id);
 }
 function twWorkGridContext(control){
   const unit=control.closest('[data-work-unit]'),grid=unit?.parentElement;
@@ -2839,6 +2834,7 @@ function twWorkOverText(event){
   return false;
 }
 function twWorkHold(event,grid,id,tid){
+  if(!grid.hasAttribute('data-work-organize')||!twWorkDraftContext(id,tid))return;
   if(!event.isPrimary||event.button!==0||event.target.closest('button,a,input,select,textarea,summary,time,[contenteditable],[role=button]:not([data-work-unit]),.tw-work-tile [onclick],.tw-phase-item,.tw-work-position,.tw-material-add,.tw-check')||twWorkOverText(event))return;
   const source=event.target.closest('[data-work-unit]');
   if(!source||source.parentElement!==grid||grid.closest('.tw-work-area').querySelector('.tw-work-confirm'))return;
