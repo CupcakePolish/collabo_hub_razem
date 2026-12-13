@@ -350,11 +350,21 @@ function twDateMarkup(date,label){
   return boardRelativeTimeHTML(label||date.label,date.exact,'board-relative-time tw-date-label')
     .replace('<time ','<time ontouchend="showBoardDateTooltip(this)" ');
 }
-function twSkillChips(skills){
-  return skills.map(name=>{
-    const term=dictionaryEntries().find(item=>item.category==='competency'&&item.name===name);
-    return term?`<a class="tw-chip" href="#dictionary/${encodeURIComponent(term.id)}">${escHtml(name)}</a>`:`<span class="tw-chip">${escHtml(name)}</span>`;
-  }).join(' ');
+function twSkillNames(skills){
+  if(!skills.length)return '';
+  const terms=dictionaryEntries();
+  return `<span class="tw-skill-names">${skills.map(name=>{
+    const term=duFind(name,'competency',terms);
+    if(!term)return escHtml(name);
+    const description=term.definition||'Brak opisu w słowniku.';
+    return `<span class="board-person-hover-target tw-skill-preview" onkeydown="if(event.key==='Escape'&&this.classList.contains('board-person-hover-open')){event.stopPropagation();cancelBoardPersonHover(this)}">
+      <a class="tw-skill-name" href="#dictionary/${encodeURIComponent(term.id)}" aria-description="${escAttr(description)}">${escHtml(term.name)}</a>
+      <span class="board-person-hover-card tw-skill-card">
+        <span class="tw-skill-picture" aria-hidden="true">${duEntryIcon(term)}</span>
+        <span class="tw-skill-copy"><strong>${escHtml(term.name)}</strong><span>${escHtml(description)}</span></span>
+      </span>
+    </span>`;
+  }).join(', ')}</span>`;
 }
 function twPerson(name){
   return typeof thProfile==='function'?thProfile({by:name}):escHtml(name);
@@ -415,7 +425,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const dateTooltip=deadline?`data-date-tooltip="${escAttr(deadline.exact)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()"`:'';
   const dateField=draft?`<button type="button" class="tw-edit-trigger tw-detail-deadline" aria-label="${escAttr(deadline?'Zmień termin: '+deadline.exact:'Wybierz termin')}" ${dateTooltip} onclick="twOpenTaskEditDate(${args})">${twIcon('calendar')}${dateValue}</button>`
     :`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}</span>`;
-  const skillField=draft?`<button type="button" class="tw-edit-trigger" aria-label="${escAttr(displayedSkills.length?'Zmień kompetencje: '+displayedSkills.join(', '):'Wybierz kompetencje')}" onclick="twWorkEditor(${workArgs},'skill',this)">${displayedSkills.length?displayedSkills.map(name=>`<span class="tw-chip">${escHtml(name)}</span>`).join(''):'<span class="tw-field-placeholder">Wybierz kompetencje</span>'}</button>`:twSkillChips(displayedSkills);
+  const skillField=draft?`<button type="button" class="tw-edit-trigger" aria-label="${escAttr(displayedSkills.length?'Zmień kompetencje: '+displayedSkills.join(', '):'Wybierz kompetencje')}" onclick="twWorkEditor(${workArgs},'skill',this)">${displayedSkills.length?displayedSkills.map(name=>`<span class="tw-chip">${escHtml(name)}</span>`).join(''):'<span class="tw-field-placeholder">Wybierz kompetencje</span>'}</button>`:twSkillNames(displayedSkills);
   const historyOpen=taskWorkspaceState(id).historyTask===task.id;
   const authorName=escHtml(task.createdBy||'Nieznana osoba');
   const canLeave=!task.ukonczone&&twTaskOwners(task).includes(MY_NAME)&&taskWorkspaceCanEdit(idea);
@@ -434,20 +444,20 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
        (!displayedPeople.length&&!take?'<span class="tw-unassigned">Brak wykonawców</span>':'')+
        (draft?twMenu('Zarządzaj wykonawcami',twIcon('plus'),twOption('Zmień wykonawców',`twWorkEditor(${workArgs},'people')`)+twOption('Szukaj wsparcia',`twWorkEditor(${workArgs},'support')`),'tw-person-options tw-action-menu'):'')+take}</div>`+
        (pendingJoin?'<small class="tw-unassigned">Prośba oczekuje na akceptację</small>':''))}
-     ${line('Termin',dateField)}
-     ${displayedSkills.length||draft?line('Kompetencje',skillField):''}
+     ${line('Termin zadania',dateField)}
+     ${displayedSkills.length||draft?line('Wymagane kompetencje',skillField):''}
      ${setup.estymata||draft?line('Szacowany czas',draft?twTaskField(idea,task,'estymata','Szacowany czas',setup.estymata,false,'Np. 2 godz.'):escHtml(setup.estymata)):''}
     </dl>
     ${support?`<div class="tw-task-support"><span class="tw-support">Szukamy ${support} ${support===1?'osoby':'osób'}</span> ${escHtml([supportSkill,supportInfo.estimate,supportInfo.note].filter(Boolean).join(' · '))}</div>`:''}
     ${mine?(task.joinRequests||[]).filter(request=>request.status==='pending').map(request=>`<p>${escHtml(request.person)} <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},true)">Akceptuj</button> <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},false)">Odrzuć</button></p>`).join(''):''}
     </div>
     <div class="tw-detail-tab-content">
-      ${task.opis||task.desc||draft?`<section class="tw-detail-section" data-tw-section="goal"><h4 class="tw-visually-hidden">Cel zadania</h4>${historical?escHtml(task.opis||task.desc):twTaskField(idea,task,'opis','Cel zadania',task.opis||task.desc,true)}</section>`:''}
+      ${task.opis||task.desc||draft?`<section class="tw-detail-section" data-tw-section="goal"><h4>Opis zadania</h4>${historical?escHtml(task.opis||task.desc):twTaskField(idea,task,'opis','Opis zadania',task.opis||task.desc,true)}</section>`:''}
       <div data-tw-section="timeline">${twPhaseTimeline(idea,setup,!!draft,historical)}
         ${task.checklist?.length?`<section class="tw-detail-section">${twChecklist(idea,task,null,mine)}</section>`:''}
         ${mine&&total&&done===total?`<button class="inv-primary" onclick="twSetWorkStatus(${args},'finish')">Zakończ zadanie</button>`:''}</div>
       ${showResults?`<section class="tw-detail-section tw-result" data-tw-section="result">
-        <div class="tw-section-heading"><h4>Rezultat pracy</h4>${mine?edit('Dodaj rezultat','result'):''}</div>
+        <div class="tw-section-heading"><h4>Rezultat zadania</h4>${mine?edit('Dodaj rezultat','result'):''}</div>
         ${expected||draft?`<div class="tw-result-expected"><b>Oczekiwany rezultat</b> ${historical?escHtml(expected):twTaskField(idea,task,'deliverable','Oczekiwany rezultat',expected,true)}</div>`:''}
         ${results?`<div class="tw-delivered"><b>Dostarczone rezultaty</b>${results}</div>`:''}
       </section>`:''}
@@ -598,9 +608,9 @@ function twPhaseOptions(idea,task,phase,historical=false){
     twPhaseItem('Link',link.title||link.url,`href="${escAttr(safeUserUrl(link.url))}" target="_blank" rel="noopener noreferrer"`,'a')).join('');
   const expected=twExpected(phase);
   return `<div class="tw-phase-body">
-    ${phase.opis?`<div class="tw-phase-section"><h5>Co jest do zrobienia?</h5><p>${escHtml(phase.opis)}</p></div>`:''}
+    ${phase.opis?`<div class="tw-phase-section"><h5>Opis fazy</h5><p>${escHtml(phase.opis)}</p></div>`:''}
     ${twChecklist(idea,task,phase,work)}
-    ${twPhaseSection('Materiały',twWorkResult(idea,phase,'materials',twPhaseItem)+files)}
+    ${twPhaseSection('Materiały pomocnicze',twWorkResult(idea,phase,'materials',twPhaseItem)+files)}
     ${twPhaseSection('Linki',links)}
     ${twPhaseSection('Zasoby i potrzeby',twWorkLinks(idea,phase,twPhaseItem))}
     ${twPhaseSection('Rezultat pracy',
@@ -654,20 +664,26 @@ function twPhaseTimeline(idea,task,editable,historical=false){
   const create=editable&&!historical?taskWorkspaceState(id).newPhase:null;
   const form=create?.task===task.id?`<form class="tw-phase-create" onsubmit="event.preventDefault();twSavePhase(${args},this.elements.title.value)" onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twCancelPhase(${id})}"><input name="title" aria-label="Nazwa nowej fazy" maxlength="160" required>${twAction('Anuluj dodawanie fazy','close',`twCancelPhase(${id})`)}${twAction('Dodaj fazę do szkicu','check','',{primary:true,submit:true})}</form>`:'';
   return total||editable?`<section class="tw-detail-section tw-timeline">
-    <div class="tw-section-heading"><h4>Przebieg pracy</h4>${total?`<span>${done} z ${total} faz</span>`:''}${editable?twAction('Dodaj fazę','plus',`twStartPhase(${args})`):''}</div>
+    <div class="tw-section-heading"><h4>Przebieg pracy</h4>${total?`<span>Ukończono ${done} z ${total} faz</span>`:''}${editable?twAction('Dodaj fazę','plus',`twStartPhase(${args})`):''}</div>
     ${total?`<progress aria-label="Ukończone fazy" max="${total}" value="${done}"></progress>`:''}
     <ol>${(task.fazy||[]).map(phase=>{
       const [status,label]=twPhaseStatus(task,phase),phaseArgs=twArgs(id,task.id,phase.id),people=twPhasePeople(phase);
       const dateValue=phase.deadline||phase.support?.deadline,need=twSupportSlots(phase,true);
+      const completed=status==='done'&&phase.completedAt?twPhaseDeadlineInfo(phase.completedAt,true):null;
       const skills=[...new Set([...twWorkSkills(phase),phase.support?.skill?duRecord(phase.support.skill)?.name:''].filter(Boolean))];
       return `${create?.before===phase.id?`<li class="tw-phase-insertion">${form}</li>`:''}<li data-tw-phase="${escAttr(phase.id)}" ${editable?`ondragover="if(twPhaseDrag?.task===${twArgs(task.id)})event.preventDefault()" ondrop="twPhaseDrop(event,${phaseArgs})"`:''}>
         <span class="tw-status-icon ${status}" role="img" aria-label="${label}">${status==='done'?twIcon('check'):''}</span>
         <div class="tw-phase-main"><details ${historical||twExpanded(idea,task).has(phase.id)?'open':''} ${historical?'':`ontoggle="twRememberPhase(this,${phaseArgs})"`}>
           <summary ${editable?'draggable="true"':''} ${editable?`ondragstart="twPhaseStartDrag(event,${phaseArgs})" ondragend="twPhaseDrag=null"`:''}>
-            <span><b>${escHtml(phase.tytul)}</b>${need?` <span class="tw-support">Szukamy ${need} ${need===1?'osoby':'osób'}</span>`:''}</span>${twIcon('chevron')}
+            <span><b>${escHtml(phase.tytul)}</b>${need?` <span class="tw-support">Szukamy ${need} ${need===1?'osoby':'osób'}</span>`:''}</span>
+            ${twIcon('chevron')}
           </summary>
         </details>
-        <div class="tw-phase-meta">${dateValue?twPhaseDeadline(dateValue,status==='done'):''}${phase.estymata?`<span class="tw-phase-estimate">${twIcon('clock')} ${escHtml(phase.estymata)}</span>`:''}${twSkillChips(skills)}${people.length?`<span class="tw-phase-people">${people.map(twPerson).join(', ')}</span>`:''}${twPhaseBlock(task,phase)?`<small>${escHtml(twPhaseBlock(task,phase))}</small>`:''}</div>
+        <div class="tw-phase-meta">${dateValue?twPhaseDeadline(dateValue,status==='done'):''}${completed?twDateMarkup(completed,'Ukończono '+twCreated(completed)):''}${phase.estymata?`<span class="tw-phase-estimate">${twIcon('clock')} ${escHtml(phase.estymata)}</span>`:''}${twPhaseBlock(task,phase)?`<small>${escHtml(twPhaseBlock(task,phase))}</small>`:''}</div>
+        ${people.length||skills.length?`<dl class="tw-phase-facts">
+          ${people.length?`<div><dt>${people.length===1?'Wykonawca fazy':'Wykonawcy fazy'}</dt><dd>${people.map(twPerson).join(', ')}</dd></div>`:''}
+          ${skills.length?`<div><dt>${skills.length===1?'Wymagana kompetencja':'Wymagane kompetencje'}</dt><dd>${twSkillNames(skills)}</dd></div>`:''}
+        </dl>`:''}
         <div class="tw-phase-header-actions">${twPhaseActions(idea,task,phase,editable,historical)}</div>${twPhaseOptions(idea,task,phase,historical)}</div></li>`;
     }).join('')}</ol>
     ${!create?.before?form:''}
