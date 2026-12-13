@@ -362,8 +362,8 @@ html.theme-dark .tw-history-diff ins{background:#194734;color:#caf6dd}
 
 .tw-action,.tw-action-menu>summary{box-sizing:border-box;position:relative;display:inline-grid;place-items:center;inline-size:34px;block-size:34px;min-inline-size:34px;min-block-size:34px;padding:0;border:1px solid var(--bdr);border-radius:8px}
 .tw-action svg,.tw-action-menu>summary svg{width:18px;height:18px}
-.tw-action.inv-primary{background:var(--p600);color:white;border-color:transparent}
-.tw-action.inv-primary:hover{background:var(--p700);color:white}
+
+
 .tw-action:focus-visible,.tw-action-menu>summary:focus-visible{outline:2px solid var(--p600);outline-offset:2px}
 .tw-action:disabled{opacity:.5;cursor:default}
 .tw-action-menu.tw-action-active>summary,.tw-action-active>.tw-action{background:var(--p100);color:var(--p700);border-color:currentColor}

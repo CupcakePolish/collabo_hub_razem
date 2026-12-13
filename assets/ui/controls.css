@@ -16,8 +16,8 @@
 }
 
 .theme-dark {
-  --ch-action-primary-hover: #704bbb;
-  --ch-action-primary-active: #59399b;
+  --ch-action-primary-hover: #59389f;
+  --ch-action-primary-active: #4e308d;
   --ch-action-danger: #ad3853;
   --ch-action-danger-hover: #bb4560;
   --ch-action-danger-active: #952d46;
@@ -100,8 +100,8 @@
   background-color: var(--ch-button-active, var(--ch-action-tint-active));
 }
 
-:where(a[href]):hover:not([aria-disabled=true]) { color: var(--p700); }
-:where(a[href]):active:not([aria-disabled=true]) { color: var(--p800); }
+:where(a[href], [role=link]):hover:not([aria-disabled=true]) { color: var(--p700); }
+:where(a[href], [role=link]):active:not([aria-disabled=true]) { color: var(--p800); }
 
 :is(button, a[href], summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=radio], [role=switch]):focus-visible {
   outline: 2px solid var(--ch-action-focus);
@@ -111,6 +111,19 @@
 :is(button, input[type=button], input[type=submit], [role=button], [role=tab], [role=menuitem], [role=option], a[href], summary):is(:disabled,[aria-disabled=true]) {
   opacity: .58;
   cursor: default;
+}
+
+label:has(input:is([type=checkbox],[type=radio]):enabled):hover {
+  color: var(--p700);
+}
+
+label:has(input:is([type=checkbox],[type=radio]):enabled):active {
+  color: var(--p800);
+}
+
+label:has(input:is([type=checkbox],[type=radio]):disabled) {
+  cursor: default;
+  opacity: .58;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -25,8 +25,10 @@ html.theme-dark .doc-workspace.doc-fullscreen.sd-workspace{--txt:#f4efff;--txs:#
 :is(.sd-head,.sd-ribbon,.sd-outline,.sd-context,.sd-section-links) button:hover,.sd-menu>summary:hover{background:var(--p100);color:var(--p700)}
 .sd-workspace .sd-icon{width:33px;height:33px;padding:0;font-size:0;flex:none}
 .sd-ribbon{grid-area:sd-toolbar;min-height:46px;z-index:4;gap:6px;padding-block:6px}
-.sd-ribbon>.sd-votes{margin-inline-start:auto;background:var(--p700);color:var(--surf)}
-.sd-ribbon>.sd-votes:hover,.sd-workspace .sd-primary{background:var(--p700);color:var(--surf)}
+.sd-ribbon>.sd-votes{margin-inline-start:auto}
+.sd-workspace :is(.sd-votes,.sd-primary){background:var(--ch-action-primary);color:var(--ch-action-primary-text)}
+.sd-workspace :is(.sd-votes,.sd-primary):hover:not(:disabled){background:var(--ch-action-primary-hover)}
+.sd-workspace :is(.sd-votes,.sd-primary):active:not(:disabled){background:var(--ch-action-primary-active)}
 .sd-modes .sd-current{color:var(--p700);border-color:transparent;border-bottom:3px solid var(--p700);border-radius:0;font-weight:750}
 .sd-menu{position:relative}
 .sd-menu>summary{list-style:none}
