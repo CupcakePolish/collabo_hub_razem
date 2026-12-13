@@ -6,7 +6,7 @@ const thFields={
   taskProjectId:['projekt zadania','organization'],columns:['kolumnę tablicy','organization'],
   phaseOrder:['kolejność faz','phase'],phase:['fazę','phase'],blockReason:['przeszkodę','phase'],dependencies:['zależności','phase'],
   checklist:['listę kontrolną','phase'],expected:['oczekiwany rezultat','edit'],result:['rezultat pracy','edit'],
-  resultDoc:['dokument rezultatu','material'],resultOfficialVoteId:['wersję rezultatu','material'],
+  results:['dostarczone rezultaty','material'],resultDoc:['dokument rezultatu','material'],resultOfficialVoteId:['wersję rezultatu','material'],
   materialDocs:['dokumenty','material'],files:['pliki','material'],resultFile:['plik rezultatu','material'],
   links:['linki','material'],resources:['zasoby','material']
 };
@@ -18,14 +18,14 @@ function thSnapshot(idea,task){
   const read=(work,phase=false)=>({
     title:phase?work.tytul:twTitle(work),opis:work.opis||(!phase?work.desc:'')||'',
     ...(!phase&&work.desc&&work.opis&&work.desc!==work.opis?{desc:work.desc}:{}),
-    ...(phase?{expected:work.expected||''}:{deliverable:work.deliverable||work.rezultat||''}),
+    ...(phase?{expected:twExpected(work)}:{deliverable:twExpected(work)}),
     deadline:work.deadline||work.termin||'',estymata:work.estymata||'',
     status:phase?twPhaseStatus(task,work)[1]:taskWorkspaceStatus(task).label,
     people:phase?twPhasePeople(work):twTaskOwners(work),skills:twWorkSkills(work),support:work.support||null,
     joinRequests:(work.joinRequests||[]).map(row=>({id:row.id,person:row.person,status:row.status,note:row.note})),
     ...(phase?{blockReason:work.blockReason||'',dependencies:work.dependencies||[]}:{}),
     checklist:(work.checklist||[]).map(({id,title,done})=>({id,title,done:!!done})),
-    result:work.result||'',resultDoc:work.resultDoc||'',resultOfficialVoteId:work.resultOfficialVoteId||'',
+    result:typeof work.result==='string'?work.result:'',results:twResultItems(work).filter(row=>!['text','link'].includes(row.kind)||typeof work.result!=='string'||(row.title!==work.result&&row.url!==work.result)),resultDoc:work.resultDoc||'',resultOfficialVoteId:work.resultOfficialVoteId||'',
     materialDocs:work.materialDocs||[],files:(work.pliki||[]).map(thFileRef),resultFile:thFileRef(work.resultFile),
     links:(work.links||[]).map(({title,url})=>({title,url})),resources:(work.resources||[]).map(({id,kind})=>({id,kind}))
   });
@@ -35,7 +35,7 @@ function thSnapshot(idea,task){
     const col=view.columns?.find(item=>item.id===view.positions?.[task.id]);
     return col?[{id:col.id,name:(view.name?view.name+' · ':'')+col.name}]:[];
   });
-  const linked=new Set([task.resultDoc,...(task.materialDocs||[]),...[...(task.fazy||[]),...(task.removedPhases||[])].flatMap(phase=>[phase.resultDoc,...(phase.materialDocs||[])])]);
+  const linked=new Set([task,...(task.fazy||[]),...(task.removedPhases||[])].flatMap(work=>[...(work.materialDocs||[]),...twResultItems(work).filter(row=>row.kind==='document').map(row=>row.id)]));
   taskFields.materialDocs=[...taskFields.materialDocs,...(idea.docs||[]).filter(doc=>doc.taskId===task.id&&!linked.has(doc.did)).map(doc=>doc.did)];
   return JSON.parse(JSON.stringify({task:taskFields,phaseOrder:(task.fazy||[]).map(phase=>phase.id),phases:Object.fromEntries((task.fazy||[]).map(phase=>[phase.id,read(phase,true)]))},(_key,value)=>typeof value==='string'&&/^data:/i.test(value)?'':value));
 }
@@ -203,6 +203,7 @@ function thValue(idea,task,row,value){
   if(row.field==='phase')return escHtml(value.title);
   if(row.field==='phaseOrder'||row.field==='dependencies')return escHtml(value.map(id=>[...(task.fazy||[]),...(task.removedPhases||[])].find(phase=>phase.id===id)?.tytul||id).join(' → '));
   if(row.field==='taskProjectId')return escHtml(taskWorkspaceProjects(idea).find(project=>project.id===value)?.name||value);
+  if(row.field==='results')return twWorkResult(idea,{results:value},'result');
   if(row.field==='resultDoc'||row.field==='materialDocs')return (Array.isArray(value)?value:[value]).map(id=>{
     const doc=(idea.docs||[]).find(item=>item.did===id);
     return doc?twWorkResult(idea,{resultDoc:id},'result'):'<span>Dokument niedostępny</span>';
@@ -332,7 +333,7 @@ function thExpand(details,id,tid,eventId,full=false){
 function thTarget(task,row){
   if(row.phaseId)return (task.fazy||[]).some(phase=>phase.id===row.phaseId)?'phase':'';
   if(row.field==='phaseOrder'||row.field==='checklist')return 'timeline';
-  if(['result','resultDoc','resultFile','deliverable','resultOfficialVoteId'].includes(row.field))return 'result';
+  if(['result','results','resultDoc','resultFile','deliverable','resultOfficialVoteId'].includes(row.field))return 'result';
   if(['files','materialDocs'].includes(row.field))return 'materials';
   if(row.field==='resources')return 'resources';
   if(row.field==='opis'||row.field==='desc')return 'goal';
@@ -341,7 +342,9 @@ function thTarget(task,row){
 function thJump(id,tid,eventId){
   const {idea,task,row}=thGet(id,tid,eventId),target=row&&thTarget(task,row);
   if(!target)return;
-  delete taskWorkspaceState(id).thPreview;
+  const state=taskWorkspaceState(id),wasPreview=!!state.thPreview;
+  delete state.thPreview;
+  if(wasPreview)twRefresh(id);
   if(row.phaseId)twExpanded(idea,task).add(row.phaseId);
   twSetDetailTab(id,tid,['materials','resources'].includes(target)?target:'overview');
   const root=twRoot(id),detail=(root?.querySelector('.tw-modal')||root)?.querySelector('.tw-detail-content');
