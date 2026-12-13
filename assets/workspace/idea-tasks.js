@@ -851,8 +851,24 @@ function twWorkMaterialsEditor(idea,work,args,looseDocs=[]){
     <label>Dodaj plik <input type="file" onchange="twWorkDraftFile(this,${args})"></label>
   </div>`;
 }
-function twWorkCreatedMarkup(row){
-  const author=row?.createdBy?thProfile({by:row.createdBy,actorId:row.createdById}):'';
+function twWorkCreator(task,row){
+  if(row.createdBy)return {by:row.createdBy,actorId:row.createdById};
+  const activity=(task.aktywnosc||task.history||[]).filter(event=>event.text==='Dodano element pracy'&&event.by);
+  const linked=activity.find(event=>event.workElementId===row.id&&event.workElementId!=null);
+  if(linked)return {by:linked.by,actorId:linked.actorId};
+  const created=Date.parse(row.createdAt);
+  if(!Number.isFinite(created))return null;
+  // Starszy zapis dodawał wpis historii zaraz po nadaniu kafelkowi daty utworzenia.
+  const matches=activity.filter(event=>{
+    const delay=Date.parse(event.at)-created;
+    return event.workElementId==null&&delay>=0&&delay<=1000;
+  });
+  return matches.length===1?{by:matches[0].by,actorId:matches[0].actorId}:null;
+}
+function twWorkCreatedMarkup(task,row){
+  if(!row)return '';
+  const creator=twWorkCreator(task,row);
+  const author=creator?thProfile(creator):'<span>Nieznany autor</span>';
   const exact=row?.createdAt&&boardExactDateLabel(row.createdAt);
   let date='';
   if(exact){
@@ -863,7 +879,7 @@ function twWorkCreatedMarkup(row){
     date=boardRelativeTimeHTML(label,exact);
   }
   const metadata=[author,date].filter(Boolean).join('<span aria-hidden="true">·</span>');
-  return metadata?`<footer class="tw-work-created">${author?'':'Utworzono '}${metadata}</footer>`:'';
+  return metadata?`<footer class="tw-work-created">${metadata}</footer>`:'';
 }
 function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[]){
   const data=draft.data,row=twWorkRow(data,key),args=twArgs(idea.id,task.id,key);
@@ -884,7 +900,7 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
     if(type==='poll')body+=`<label>Odpowiedzi, każda w osobnym wierszu<textarea maxlength="600" rows="3" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'optionText',this.value)">${escHtml(row.optionText??(row.options||[]).join('\n'))}</textarea></label>`;
     if(locked)body+='<p class="tw-work-edit-note">Oddano pierwszy głos. Nazwa, pytanie i odpowiedzi są zablokowane.</p>';
   }
-  return twWorkTile(type,title,body+twWorkCreatedMarkup(row),controls,`data-work-card="${escAttr(key)}"`,true);
+  return twWorkTile(type,title,body+twWorkCreatedMarkup(task,row),controls,`data-work-card="${escAttr(key)}"`,true);
 }
 function twWorkTileChecks(idea,task,rows,editable,key=''){
   return `<div class="tw-work-checklist">${rows.map(row=>`<div class="tw-work-check-row ${row.done?'is-done':''}" data-work-point="${escAttr(row.id)}"><label class="tw-check">
@@ -945,7 +961,7 @@ function twWorkModuleTile(idea,task,row,editable){
     body=(target?twPhaseItem(taskWorkspaceStatus(target).label,twTitle(target),
       `href="#idea/${idea.id}/zadania?task=${encodeURIComponent(target.id)}"`,'a','list'):'<p>Zadanie niedostępne.</p>')+(row.text?text:'');
   }
-  return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body+twWorkCreatedMarkup(row),summary,row.resolved?'data-resolved="true"':'');
+  return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body+twWorkCreatedMarkup(task,row),summary,row.resolved?'data-resolved="true"':'');
 }
 function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',links='',looseDocs=[],hasResults=false}={}){
   const args=twArgs(idea.id,task.id),draft=editable?twActiveWorkDraft(idea.id,task.id):null;
@@ -974,16 +990,16 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
   }
   const tiles=[...items.values()].join('');
   if(historical&&!tiles)return '';
-  const menu=editable?twMenu('Dodaj element',`${twIcon('plus')}<span>Dodaj element</span>`,
+  const menu=editable?twMenu('Dodaj element',twIcon('plus'),
     Object.entries(twWorkModuleTypes).map(([key,[label,tone]])=>
       `<button type="button" data-tone="${tone}" onclick="twAddModule(${args},${twArgs(key)},this)">${twWorkModuleIcon(key==='block'?'blockMenu':key==='link'?'dependency':key)}${label}</button>`).join(''),
-    'tw-work-add-menu','',{hint:false}):'';
+    'tw-work-add-menu','tw-action inv-secondary'):'';
   const canUndo=draft&&(draft.removed.length>0||(twWorkUndoStack(idea.id,task.id)?.length||0)>draft.restoredCount);
   const undo=draft?`<button type="button" class="tw-action inv-secondary" data-work-undo
     ${twHint('Cofnij usunięcie kafelka')} ${canUndo?'':'disabled'} onclick="twUndoWorkTile(${args})">${twIcon('undo')}</button>`:'';
   const actions=draft?`<div class="tw-work-section-actions">${undo}
-    <button type="button" class="inv-secondary" onclick="twToggleWorkEdit(${args},false)">${twActionIcon('close')} Anuluj</button>
-    <button type="button" class="inv-primary" data-work-save onclick="twSaveWorkSection(${args})">${twIcon('check')} Zapisz</button>
+    ${twAction('Anuluj','close',`twToggleWorkEdit(${args},false)`)}
+    <button type="button" class="tw-action inv-secondary" data-work-save ${twHint('Zapisz')} onclick="twSaveWorkSection(${args})">${twIcon('check')}</button>
     ${menu}
   </div>`:editable?`<div class="tw-work-section-actions"><button type="button" class="tw-action inv-secondary" data-work-edit
     ${twHint('Edytuj elementy pracy')} onclick="twToggleWorkEdit(${args},true)">${twActionIcon('gear')}</button>${menu}</div>`:'';
@@ -1114,7 +1130,7 @@ async function twSaveModule(id,tid,type,form){
     twRefresh(id);
   }else{
     (t.workElements||=[]).push(row);
-    twWorkChanged(idea,t,null,'Dodano element pracy');
+    twWorkChanged(idea,t,null,'Dodano element pracy',{workElementId:row.id,actorId:authorId});
   }
   twWorkAreaFocus(id,'.tw-work-add-menu>summary');
 }
