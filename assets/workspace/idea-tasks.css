@@ -353,3 +353,6 @@ html.theme-dark .tw-history-diff ins{background:#194734;color:#caf6dd}
 .th-highlight{animation:th-highlight 1.8s ease-out}
 @keyframes th-highlight{from{background:var(--p100);box-shadow:inset 0 0 0 2px var(--p500)}to{background:transparent;box-shadow:none}}
 @media(prefers-reduced-motion:reduce){.th-highlight{animation:none;outline:2px solid var(--p700)}}
+.th-person{display:inline-flex;align-items:center;gap:4px}
+.th-person-touch.tw-icon{display:none}
+@media(hover:none){.th-person-touch.tw-icon{display:inline-grid;width:24px;height:24px}}

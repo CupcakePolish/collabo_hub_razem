@@ -65,7 +65,8 @@ function thCapture(idea,task,{baseline=false,restoredFrom=''}={}){
   const at=new Date().toISOString(),batchId=crypto.randomUUID();
   const recent=legacy.slice(previous?.legacyCount||0);
   const knownActor=recent.at(-1)?.by||MY_NAME;
-  const person=(typeof members==='undefined'?[]:members).find(member=>member.name===knownActor);
+  const matches=(typeof members==='undefined'?[]:members).filter(member=>member.name===knownActor);
+  const person=matches.length===1?matches[0]:null;
   const rows=(task.changeLog||=[]);
   for(const change of changes){
     const {field,phaseId}=change;
@@ -74,7 +75,12 @@ function thCapture(idea,task,{baseline=false,restoredFrom=''}={}){
       taskId:task.id,...(field==='blockReason'&&change.after?{reason:change.after}:{}),phaseTitle:phaseId?(after.phases[phaseId]||previous?.snapshot.phases[phaseId])?.title:undefined,
       ...change,...(restoredFrom?{restoredFrom}:{})});
   }
-  recent.forEach(row=>{if(/^(Utworzono|Zmieniono|Dodano|Powielono fazę|Usunięto fazę|Ukończono|Rozpoczęto|Wstrzymano)/.test(row.text||''))row.changeBatch=batchId;});
+  recent.forEach(row=>{if(/^(Utworzono|Zmieniono|Dodano|Powielono fazę|Usunięto fazę|Ukończono|Rozpoczęto|Wstrzymano)/.test(row.text||'')){
+    row.changeBatch=batchId;
+    if(changes.some(change=>thEqual(change.before,row.before)&&thEqual(change.after,row.after))){
+      delete row.before;delete row.after;
+    }
+  }});
 }
 function thCaptureVisible(){
   const root=document.querySelector('#s-idea.on [data-task-workspace]');
@@ -154,8 +160,14 @@ function thTime(row,now=Date.now()){
   const exact=workspaceDeadline(day)?.exact||day;
   const clock=row.at?date.toLocaleTimeString('pl',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'}):row.time||'';
   const relative=new Intl.RelativeTimeFormat('pl',{numeric:'always'});
-  const label=elapsed>=0&&elapsed<60?(elapsed?relative.format(-elapsed,'minute'):'Przed chwilą'):elapsed>=60&&elapsed<1440?relative.format(-Math.floor(elapsed/60),'hour'):clock||exact;
-  return `<time datetime="${date.toISOString()}" title="${escAttr([exact,clock].filter(Boolean).join(' · '))}">${escHtml(label)}</time>`;
+  const label=typeof boardRelativeDateLabel==='function'&&(row.at||row.time)
+    ?boardRelativeDateLabel(row.at?date:row.date,row.at?'':row.time,now)
+    :elapsed>=0&&elapsed<60?(elapsed?relative.format(-elapsed,'minute'):'Przed chwilą'):elapsed>=60&&elapsed<1440?relative.format(-Math.floor(elapsed/60),'hour'):clock||exact;
+  const full=[exact,clock].filter(Boolean).join(' · ');
+  if(typeof boardRelativeTimeHTML==='function'){
+    return boardRelativeTimeHTML(label,full,'board-relative-time th-time').replace('<time ',`<time datetime="${row.at||row.time?date.toISOString():day}" ontouchend="showBoardDateTooltip(this)" `);
+  }
+  return `<time datetime="${row.at||row.time?date.toISOString():day}" title="${escAttr(full)}">${escHtml(label)}</time>`;
 }
 function thLabel(row){
   if(row.restoredFrom)return 'Przywrócono wartość · '+thFields[row.field]?.[0];
@@ -247,8 +259,11 @@ function thSetFilter(id,key,value){
 function thMore(id){const state=taskWorkspaceState(id);state.thLimit=(state.thLimit||40)+40;twRefresh(id);}
 function thProfile(row){
   if(!row.by)return '';
-  const person=(typeof members==='undefined'?[]:members).find(member=>row.actorId!=null?member.id===row.actorId:member.name===row.by);
-  return person?`<a href="#member/${encodeURIComponent(person.id)}">${escHtml(row.by)}</a>`:`<strong>${escHtml(row.by)}</strong>`;
+  const people=(typeof members==='undefined'?[]:members),matches=people.filter(member=>row.actorId!=null?String(member.id)===String(row.actorId):member.name===row.by);
+  if(matches.length!==1)return `<strong>${escHtml(row.by)}</strong>`;
+  const person=matches[0],link=`<a class="board-comment-author-name" href="#member/${encodeURIComponent(person.id)}">${escHtml(row.by)}</a>`;
+  const card=typeof boardPersonHoverCardHTML==='function'&&people.filter(member=>member.name===person.name).length===1?boardPersonHoverCardHTML(person.name):'';
+  return card?`<span class="board-person-hover-target board-comment-person-hover th-person">${link}<button class="tw-icon th-person-touch" type="button" aria-label="Pokaż kartę profilu" onclick="scheduleBoardPersonHover(this.parentElement,this.previousElementSibling)">${twIcon('person')}</button>${card}</span>`:link;
 }
 function thRenderPanel(idea,task,state){
   const filters=state.thFilters||{},rows=thRows(idea,task,filters),groups=new Map(),args=twArgs(idea.id,task.id);
