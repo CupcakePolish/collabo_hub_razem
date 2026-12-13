@@ -269,6 +269,7 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 @media(prefers-reduced-motion:reduce){
   .tw-phase-main>details>summary,.tw-phase-main :is(a,button).tw-phase-item,.tw-phase-add-menu .tw-phase-option,.tw-check-menu>summary{transition:none}
 }
+.tw-status-note{padding:0 8px 5px;color:var(--txs);font-size:12px;white-space:normal}
 .tw-status-menu>summary{border:0;background:var(--p100);color:var(--p700)}
 .tw-create-task .tw-edit-field{min-height:1.35em}
 
