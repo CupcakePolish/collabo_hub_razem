@@ -592,7 +592,7 @@ function twWorkDraftData(task){
   return JSON.parse(JSON.stringify({
     checklist:task.checklist||[],materialDocs:task.materialDocs||[],pliki:task.pliki||[],
     resources:task.resources||[],links:task.links||[],workElements:task.workElements||[],
-    names:task.workTileTitles||{},order:task.workTileOrder||[],hidden:task.workHiddenTiles||[]
+    names:task.workTileTitles||{},order:task.workTileOrder||[],hidden:task.workHiddenTiles||[],hiddenDocs:task.workHiddenDocs||[]
   }));
 }
 function twWorkRevision(task){
@@ -667,7 +667,7 @@ function twSaveWorkSection(id,tid){
     checklist:preserveChecks(data.checklist,t.checklist),materialDocs:data.materialDocs,
     pliki:data.pliki,resources:data.resources,links:data.links,workElements,
     workTileTitles:Object.fromEntries(Object.entries(data.names).map(([key,name])=>[key,name.trim()]).filter(([,name])=>name)),
-    workTileOrder:data.order,workHiddenTiles:data.hidden
+    workTileOrder:data.order,workHiddenTiles:data.hidden,workHiddenDocs:data.hiddenDocs
   });
   delete taskWorkspaceState(id).workSectionDraft;
   twWorkChanged(idea,t,null,'Zmieniono elementy pracy');
@@ -747,8 +747,15 @@ function twWorkDraftMaterial(id,tid,key,kind,value,remove=false){
   const data=context.draft.data,target=key==='materials'?data:twWorkRow(data,key);
   if(!target||target!==data&&target.type!=='materials')return;
   if(kind==='doc'){
-    if(remove)target.materialDocs=(target.materialDocs||[]).filter(doc=>String(doc)!==value);
-    else if(context.idea.docs?.some(doc=>String(doc.did)===value))target.materialDocs=[...new Set([...(target.materialDocs||[]),value])];
+    if(remove){
+      target.materialDocs=(target.materialDocs||[]).filter(doc=>String(doc)!==value);
+      if(key==='materials'&&context.idea.docs?.some(doc=>doc.taskId===tid&&String(doc.did)===value)){
+        data.hiddenDocs=[...new Set([...data.hiddenDocs,value])];
+      }
+    }else if(context.idea.docs?.some(doc=>String(doc.did)===value)){
+      target.materialDocs=[...new Set([...(target.materialDocs||[]),value])];
+      if(key==='materials')data.hiddenDocs=data.hiddenDocs.filter(id=>String(id)!==value);
+    }
   }else if(kind==='file'&&remove){
     target.pliki=(target.pliki||[]).filter(file=>file.descriptionAttachment||String(file.id)!==value);
   }
@@ -781,8 +788,8 @@ function twWorkChecklistEditor(args,rows){
     </form>
   </div>`;
 }
-function twWorkMaterialsEditor(idea,work,args){
-  const docs=(work.materialDocs||[]).map(id=>[id,(idea.docs||[]).find(doc=>doc.did===id)?.title||'Dokument niedostępny']);
+function twWorkMaterialsEditor(idea,work,args,looseDocs=[]){
+  const docs=[...new Set([...(work.materialDocs||[]),...looseDocs.filter(id=>!work.hiddenDocs?.includes(String(id)))])].map(id=>[id,(idea.docs||[]).find(doc=>doc.did===id)?.title||'Dokument niedostępny']);
   const files=(work.pliki||[]).filter(file=>!file.descriptionAttachment);
   return `<div class="tw-module-material-edit">
     ${docs.map(([id,title])=>`<div><span>${escHtml(title)}</span>${twAction('Odłącz dokument','close',`twWorkDraftMaterial(${args},'doc',${twArgs(String(id))},true)`)}</div>`).join('')}
@@ -793,14 +800,14 @@ function twWorkMaterialsEditor(idea,work,args){
     <label>Dodaj plik <input type="file" onchange="twWorkDraftFile(this,${args})"></label>
   </div>`;
 }
-function twEditableWorkTile(idea,task,draft,key,type,label,body=''){
+function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[]){
   const data=draft.data,row=twWorkRow(data,key),args=twArgs(idea.id,task.id,key);
   const locked=row?.type==='poll'&&twPollLocked((task.workElements||[]).find(item=>item.id===row.id));
   const title=`<input aria-label="Nazwa kafelka" placeholder="${escAttr(label)}" maxlength="100" value="${escAttr((row?row.name:data.names[key])||label)}" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'name',this.value)">`;
   const controls=`<div class="tw-work-edit-controls"><button type="button" class="tw-icon" data-work-drag draggable="true" ${twHint('Przenieś kafelek. Użyj klawiszy strzałek.')} ondragstart="twWorkDragStart(event,${twArgs(key)})" onkeydown="twWorkMoveKey(event,${args})">${twIcon('list')}</button>
     ${twAction('Usuń kafelek','close',`twWorkDraftRemove(${args})`)}</div>`;
   if(type==='checklist')body=twWorkChecklistEditor(args,row?.rows||data.checklist);
-  else if(type==='materials'&&key!=='links')body+=twWorkMaterialsEditor(idea,row||data,args);
+  else if(type==='materials'&&key!=='links')body+=twWorkMaterialsEditor(idea,row||data,args,looseDocs);
   else if(type==='resources'&&row)body=twWorkLinks(idea,row,twPhaseItem);
   else if(type==='link'&&row)body=`<label>Adres URL<input type="url" value="${escAttr(row.url||'')}" oninput="twWorkDraftField(${args},'url',this.value)"></label>`;
   else if(row&&['poll','note','consultation','support','block','deadline','dependency'].includes(type)){
@@ -872,12 +879,12 @@ function twWorkModuleTile(idea,task,row,editable){
   }
   return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body,summary,row.resolved?'data-resolved="true"':'');
 }
-function twTaskWorkArea(idea,task,{editable=false,historical=false,phaseEditable=false,materials='',links='',hasResults=false,legacyTask=task}={}){
+function twTaskWorkArea(idea,task,{editable=false,historical=false,phaseEditable=false,materials='',links='',looseDocs=[],hasResults=false,legacyTask=task}={}){
   const args=twArgs(idea.id,task.id),draft=editable?twActiveWorkDraft(idea.id,task.id):null;
   const data=draft?.data,hidden=data?.hidden||task.workHiddenTiles||[],items=new Map();
   const add=(key,type,label,body,actions='',attrs='')=>{
     if(hidden.includes(key))return;
-    items.set(key,draft?twEditableWorkTile(idea,task,draft,key,type,label,key==='materials'?'':body):
+    items.set(key,draft?twEditableWorkTile(idea,task,draft,key,type,label,key==='materials'?'':body,key==='materials'?looseDocs:[]):
       twWorkTile(type,task.workTileTitles?.[key]||label,body,actions,attrs));
   };
   if(task.workChecklist||task.checklist?.length){
@@ -910,7 +917,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,phaseEditable
     <button type="button" class="inv-primary" data-work-save onclick="twSaveWorkSection(${args})">${twIcon('check')} Zapisz</button>
   </div>`:editable?`<div class="tw-work-section-actions"><button type="button" class="tw-action inv-secondary" data-work-edit
     ${twHint('Edytuj elementy pracy')} onclick="twToggleWorkEdit(${args},true)">${twActionIcon('gear')}</button>${menu}</div>`:'';
-  return `<section class="tw-work-area" data-tw-section="timeline">
+  return `<section class="tw-work-area" data-tw-section="timeline" ${draft?`onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twToggleWorkEdit(${args},false)}"` : ''}>
     ${tiles||phases||hasResults||draft?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:
       `<div class="tw-work-empty"><p>${editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p>${menu}</div>`}
     <div data-tw-section="add-work"></div>
@@ -1062,7 +1069,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const resources=[...new Map([task,...(task.fazy||[])].flatMap(work=>work.resources||[]).map(link=>[link.kind+':'+link.id,link])).values()];
   const links=twWorkLinks(idea,{resources},twPhaseItem);
   const linkedDocs=new Set([...(task.materialDocs||[]),...[task,...(task.fazy||[]),...(task.removedPhases||[])].flatMap(work=>[...(work.materialDocs||[]),...twResultItems(work).filter(row=>row.kind==='document').map(row=>row.id)])]);
-  const looseDocs=(idea.docs||[]).filter(doc=>doc.taskId===task.id&&!linkedDocs.has(doc.did)).map(doc=>doc.did);
+  const looseDocs=(idea.docs||[]).filter(doc=>doc.taskId===task.id&&!linkedDocs.has(doc.did)&&!task.workHiddenDocs?.includes(String(doc.did))).map(doc=>doc.did);
   const looseMaterials=looseDocs.length?twWorkResult(idea,{materialDocs:looseDocs},'materials',twPhaseItem):'';
   const taskFiles=(task.pliki||[]).filter(file=>!file.descriptionAttachment).map(file=>twPhaseItem('Plik',file.nazwa||file.name||'Plik',`onclick="twDownloadWorkFile(${twArgs(id,task.id,'',file.id)})"`)).join('');
   const expected=twExpected(task);
@@ -1108,7 +1115,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
       ${task.opis||task.desc||twDescriptionFiles(task).length||draft?`<section class="tw-detail-section" data-tw-section="goal"><h4>Opis zadania</h4>${draft
         ?twDescriptionEditor(idea,task,draft,draft.values.opis??task.opis??task.desc)
         :`<div class="tw-description-copy">${typeof mdRender==='function'?mdRender(task.opis||task.desc||''):escHtml(task.opis||task.desc||'')}</div>${twDescriptionFiles(task).length?`<div class="project-card-attachments tw-description-files">${twDescriptionFiles(task).map(file=>twDescriptionDownload(idea,task,file)).join('')}</div>`:''}`}</section>`:''}
-      ${twTaskWorkArea(idea,task,{editable:liveWork,historical,phaseEditable:!!draft,legacyTask:draftAssignments||setup,materials:materials+looseMaterials+taskFiles,links,hasResults:!!results})}
+      ${twTaskWorkArea(idea,task,{editable:liveWork,historical,phaseEditable:!!draft,legacyTask:draftAssignments||setup,materials:materials+looseMaterials+taskFiles,links,looseDocs,hasResults:!!results})}
       ${showResults?`<section class="tw-detail-section tw-result" data-tw-section="result">
         <div class="tw-section-heading"><h4>Rezultat zadania</h4>${liveWork?twAction('Dodaj rezultat','plus',`twWorkEditor(${workArgs},'result')`):''}</div>
         ${expected||draft?`<div class="tw-result-expected"><b>Oczekiwany rezultat</b> ${historical?escHtml(expected):twTaskField(idea,task,'deliverable','Oczekiwany rezultat',expected,true)}</div>`:''}
@@ -1627,7 +1634,7 @@ function twAppendResults(work,value,doc,attachment){
 }
 function twWorkLinks(idea,work,render){
   return (work.resources||[]).map(link=>{
-    const isNeed=link.kind==='material',row=(isNeed?idea.materialResources:idea.sharedResources)?.find(item=>item.id===link.id);
+    const isNeed=link.kind==='material',row=(isNeed?idea.materialResources:idea.sharedResources)?.find(item=>String(item.id)===String(link.id));
     if(!row&&isNeed){
       const vote=(idea.votes||[]).find(item=>item.kind==='material-need-add'&&String(item.newMaterial?.id)===String(link.id));
       if(vote&&render)return render(vote.open?'Zgłoszona potrzeba':'Potrzeba nie została przyjęta',vote.newMaterial.name,
