@@ -472,6 +472,91 @@ function twTaskField(idea,task,key,label,value,multiline=false,placeholder=label
     oninput="this.previousElementSibling.textContent=this.value||this.placeholder;${save}">${escHtml(current)}</textarea></span>`;
   return multiline?`<textarea rows="2" ${attrs} oninput="${save}">${escHtml(current)}</textarea>`:`<input ${attrs} oninput="${save}" value="${escAttr(current)}">`;
 }
+function twDescriptionFiles(task){
+  return (task?.pliki||[]).filter(file=>file.descriptionAttachment);
+}
+function twDescriptionDownload(idea,task,file){
+  return `<button type="button" class="project-card-attachment" onclick="twDownloadWorkFile(${twArgs(idea.id,task.id,'',file.id)})">${twIcon('file')}<span>${escHtml(file.nazwa||'Plik')}</span></button>`;
+}
+function twDescriptionEditorFiles(idea,task,draft){
+  const rows=[...twDescriptionFiles(task).filter(file=>!draft.descriptionRemoved?.has(file.id)),...(draft.descriptionFiles||[])];
+  const pending=draft.descriptionFiles||[];
+  return rows.map(file=>`<span class="project-card-pending-file">${pending.includes(file)?`<b>${escHtml(file.nazwa)}</b>`:twDescriptionDownload(idea,task,file)}
+    ${twAction('Usuń załącznik '+file.nazwa,'close',`twRemoveDescriptionFile(this,${twArgs(idea.id,task?.id||'',file.id)})`)}</span>`).join('');
+}
+function twDescriptionEditor(idea,task,draft,value){
+  const id=idea.id,tid=task?.id||'',args=twArgs(id,tid),key='task-description-'+safeId(id+'-'+(tid||'new'));
+  const files=twDescriptionEditorFiles(idea,task,draft);
+  return richDescriptionEditor(key,value,{
+    label:'Opis zadania',placeholder:'Dodaj opis zadania…',name:task?'':'description',
+    oninput:task?`twEditTaskValue(${twArgs(id,tid,'opis')},this.value)`:'',
+    fileId:key+'-files',onfiles:`twAddDescriptionFiles(this,${args})`,extraClass:'tw-description-editor',
+    pending:`<div class="project-card-selected-files ${files?'on':''}" aria-live="polite">${files}</div>`
+  });
+}
+function twDescriptionDraft(id,tid){
+  const {idea,t}=twFindTask(id,tid);
+  if(!canAccessTw(idea)||!taskWorkspaceCanEdit(idea))return;
+  if(tid&&(!t||t.ukonczone||!twCanChange(idea,t)))return;
+  const draft=tid?twTaskDraft(id,tid):taskWorkspaceState(id).createTask;
+  if(draft)return {idea,t,draft};
+}
+function twRefreshDescriptionFiles(control,context){
+  const list=control.closest('.tw-description-editor')?.querySelector('.project-card-selected-files');
+  if(!list)return;
+  list.innerHTML=twDescriptionEditorFiles(context.idea,context.t,context.draft);
+  list.classList.toggle('on',!!list.childElementCount);
+}
+function twAddDescriptionFiles(input,id,tid){
+  const context=twDescriptionDraft(id,tid);
+  if(!context)return;
+  const rows=Array.from(input.files);
+  input.value='';
+  if(rows.some(file=>file.size>2000000))toast('Maksymalny rozmiar załącznika to 2 MB.','warn');
+  (context.draft.descriptionFiles||=[]).push(...rows.filter(file=>file.size<=2000000).map(file=>({
+    id:crypto.randomUUID(),nazwa:file.name,kto:MY_NAME,kiedy:TODAY,descriptionAttachment:true,file
+  })));
+  twRefreshDescriptionFiles(input,context);
+}
+function twRemoveDescriptionFile(control,id,tid,fileId){
+  const context=twDescriptionDraft(id,tid);
+  if(!context)return;
+  const {t,draft}=context,files=draft.descriptionFiles||[];
+  if(files.some(file=>file.id===fileId))draft.descriptionFiles=files.filter(file=>file.id!==fileId);
+  else if(twDescriptionFiles(t).some(file=>file.id===fileId))(draft.descriptionRemoved||=new Set()).add(fileId);
+  const input=control.closest('.tw-description-editor')?.querySelector('.mb-attach');
+  twRefreshDescriptionFiles(control,context);
+  input?.focus({preventScroll:true});
+}
+function twPrepareDescriptionFiles(draft,isCurrent,save){
+  const pending=(draft.descriptionFiles||[]).filter(row=>row.file);
+  if(!pending.length)return false;
+  if(!draft.descriptionReading){
+    draft.descriptionReading=Promise.allSettled(pending.map(async row=>{
+      const data=await fileAsData(row.file);
+      if(!/^data:[^,]*;base64,/i.test(data))throw Error('Nie udało się odczytać pliku: '+row.nazwa);
+      row.dane=data;delete row.file;
+    })).then(results=>{
+      delete draft.descriptionReading;
+      if(!isCurrent())return;
+      const failure=results.find((result,index)=>result.status==='rejected'&&draft.descriptionFiles.includes(pending[index]));
+      if(failure){toast(failure.reason.message,'warn');return;}
+      save();
+    });
+  }
+  return true;
+}
+function twApplyDescriptionFiles(task,draft){
+  const entries=task.pliki||[],rows=draft.descriptionFiles||[];
+  const kept=entries.filter(file=>!file.descriptionAttachment||!draft.descriptionRemoved?.has(file.id));
+  if(kept.length===entries.length&&!rows.length)return false;
+  task.pliki=[...kept,...rows];
+  return true;
+}
+function twCloseDescriptionEmoji(){
+  document.querySelectorAll?.('body > .emoji-panel.on[id^="epanel-task-description-"]').forEach(closeEmojiPanel);
+}
+
 function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}={}){
   const id=idea.id,args=twArgs(id,task.id),workArgs=twArgs(id,task.id,'');
   const status=taskWorkspaceStatus(task),people=historical&&!task.fazy?.length?task.assignees||[]:taskWorkspacePeople(task),mine=!historical&&twCanChange(idea,task)&&!task.ukonczone;
@@ -506,7 +591,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const linkedDocs=new Set([...(task.materialDocs||[]),...[task,...(task.fazy||[]),...(task.removedPhases||[])].flatMap(work=>[...(work.materialDocs||[]),...twResultItems(work).filter(row=>row.kind==='document').map(row=>row.id)])]);
   const looseDocs=(idea.docs||[]).filter(doc=>doc.taskId===task.id&&!linkedDocs.has(doc.did)).map(doc=>doc.did);
   const looseMaterials=looseDocs.length?twWorkResult(idea,{materialDocs:looseDocs},'materials'):'';
-  const taskFiles=(task.pliki||[]).map(file=>twResultCard('Plik',file.nazwa||file.name||'Plik',`onclick="twDownloadWorkFile(${twArgs(id,task.id,'',file.id)})"`)).join('');
+  const taskFiles=(task.pliki||[]).filter(file=>!file.descriptionAttachment).map(file=>twResultCard('Plik',file.nazwa||file.name||'Plik',`onclick="twDownloadWorkFile(${twArgs(id,task.id,'',file.id)})"`)).join('');
   const expected=twExpected(task);
   const oldPhases=task.fazy||[];
   const draftAssignments=editSession?{...setup,fazy:setup.fazy.map(phase=>({...phase}))}:null;
@@ -552,7 +637,9 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
     ${mine&&!setup.fazy.length?(task.joinRequests||[]).filter(request=>request.status==='pending').map(request=>`<p>${escHtml(request.person)} <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},true)">Akceptuj</button> <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},false)">Odrzuć</button></p>`).join(''):''}
     </div>
     <div class="tw-detail-tab-content">
-      ${task.opis||task.desc||draft?`<section class="tw-detail-section" data-tw-section="goal"><h4>Opis zadania</h4>${historical?escHtml(task.opis||task.desc):twTaskField(idea,task,'opis','Opis zadania',task.opis||task.desc,true)}</section>`:''}
+      ${task.opis||task.desc||twDescriptionFiles(task).length||draft?`<section class="tw-detail-section" data-tw-section="goal"><h4>Opis zadania</h4>${draft
+        ?twDescriptionEditor(idea,task,draft,draft.values.opis??task.opis??task.desc)
+        :`<div class="tw-description-copy">${typeof mdRender==='function'?mdRender(task.opis||task.desc||''):escHtml(task.opis||task.desc||'')}</div>${twDescriptionFiles(task).length?`<div class="project-card-attachments tw-description-files">${twDescriptionFiles(task).map(file=>twDescriptionDownload(idea,task,file)).join('')}</div>`:''}`}</section>`:''}
       <div data-tw-section="timeline">${twPhaseTimeline(idea,draftAssignments||setup,!!draft,historical)}
         ${task.checklist?.length?`<section class="tw-detail-section">${twChecklist(idea,task,null,mine)}</section>`:''}
         ${canSetStatus&&mine&&total&&done===total?`<button class="inv-primary" onclick="twSetWorkStatus(${args},'finish')">Zakończ zadanie</button>`:''}</div>
@@ -1399,6 +1486,7 @@ function twRefresh(id,focusSearch=false){
   const disclosures=[...root.querySelectorAll('[data-tw-disclosure][open]')].map(el=>el.dataset.twDisclosure);
   const position=root.querySelector('.tw-search')?.selectionStart;
   const filtersOpen=!!root.querySelector('.tw-filter-popover[open]');
+  twCloseDescriptionEmoji();
   root.outerHTML=twRender(idea,id);
   const next=twRoot(id);
   selectors.forEach((selector,index)=>{const el=next.querySelector(selector);if(el){el.scrollLeft=offsets[index][0];el.scrollTop=offsets[index][1];}});
@@ -1411,6 +1499,7 @@ function twRefresh(id,focusSearch=false){
   if(focusSearch){const search=next.querySelector('.tw-search');search?.focus({preventScroll:true});if(position!=null)search?.setSelectionRange(position,position);}
 }
 function twCloseTask(id){
+  twCloseDescriptionEmoji();
   const state=taskWorkspaceState(id),root=twRoot(id),taskId=state.modalFocus||state.modalTask;
   state.modalTask='';state.modalFocus='';delete state.createTask;delete state.historyTask;delete state.thPreview;delete state.editTask;
   root?.querySelector('.tw-overlay')?.remove();
@@ -1420,6 +1509,7 @@ function twOpenTask(id,tid,trigger){
   const root=twRoot(id),idea=ideas.find(item=>item.id===id),state=taskWorkspaceState(id);
   const task=idea&&twRows(idea,twView(idea)).find(item=>String(item.id)===String(tid));
   if(!root||!task)return;
+  twCloseDescriptionEmoji();
   if(state.editTask?.taskId!==task.id)delete state.editTask;
   delete state.createTask;
   if(state.historyTask&&state.historyTask!==task.id){
@@ -1496,8 +1586,9 @@ function twFinishTaskEdit(id,tid,save){
       const input=twRoot(id)?.querySelector('[data-tw-draft-field="title"]');
       input?.reportValidity();input?.focus();return;
     }
+    if(twPrepareDescriptionFiles(draft,()=>twTaskDraft(id,tid)===draft,()=>twFinishTaskEdit(id,tid,true)))return;
     const before={title:twTitle(t),opis:t.opis||t.desc||'',deliverable:twExpected(t),estymata:t.estymata||'',deadline:workspaceDateKey(t.deadline||t.termin)};
-    let changed=false;
+    let changed=twCanChange(idea,t)&&twApplyDescriptionFiles(t,draft);
     for(const [key,raw] of Object.entries(draft.values)){
       const value=raw.trim();
       if(value===before[key])continue;
@@ -1870,7 +1961,7 @@ function twCreateTaskView(idea,draft){
     <header><div class="tw-detail-bar"><h3><input class="tw-edit-field" name="title" value="${escAttr(draft.title)}" placeholder="Nazwa zadania" aria-label="Nazwa zadania" required maxlength="160"></h3><div class="tw-title-actions">${twAction('Anuluj tworzenie zadania','close',`twCancelTaskDraft(${id})`)}${twAction('Dodaj zadanie','check','',{primary:true,submit:true})}</div></div><p class="tw-created">Autor: <b>${escHtml(MY_NAME)}</b></p></header>
     <dl class="tw-facts"><div><dt class="tw-visually-hidden">Status</dt><dd><span class="tw-chip">Do podjęcia</span></dd></div><div><dt class="tw-visually-hidden">Termin</dt><dd>${reTemporalField('deadline','Termin','date',draft.deadline,'')}</dd></div>
     <div><dt>Wymagane kompetencje</dt><dd>${twSkillPicker(draft,'',true)}</dd></div></dl>
-    <section class="tw-detail-section"><h4>Cel zadania</h4><textarea class="tw-edit-field" name="description" rows="2" placeholder="Dodaj cel zadania" aria-label="Cel zadania">${escHtml(draft.description)}</textarea></section>
+    <section class="tw-detail-section"><h4>Opis zadania</h4>${twDescriptionEditor(idea,null,draft,draft.description)}</section>
     <section class="tw-detail-section"><h4>Oczekiwany rezultat</h4><textarea class="tw-edit-field" name="expected" rows="2" placeholder="Dodaj oczekiwany rezultat" aria-label="Oczekiwany rezultat">${escHtml(draft.expected)}</textarea></section>
     </form>`;
 }
@@ -1885,9 +1976,11 @@ function twCommitTaskDraft(id,form){
   if(!canAccessTw(idea)||!taskWorkspaceCanEdit(idea)||!draft)return;
   const title=form.elements.title.value.trim(),deadline=form.elements.deadline.value.trim();
   if(!title||deadline&&workspaceDateKey(deadline)!==deadline)return toast('Podaj nazwę i poprawny termin.','warn');
+  if(twPrepareDescriptionFiles(draft,()=>taskWorkspaceState(id).createTask===draft&&form.isConnected,()=>form.requestSubmit()))return;
   const task=taskWorkspaceBuildTask(title,null);
   const description=form.elements.description.value.trim();
   Object.assign(task,twCompetencyPatch(draft,form.querySelector('.tw-skill-picker')),{workTimeline:true,fazy:[],opis:description,desc:description,deliverable:form.elements.expected.value.trim(),deadline,termin:deadline,createdAt:new Date().toISOString()});
+  twApplyDescriptionFiles(task,draft);
   (idea.tasks||=[]).push(task);taskActivity(task,'Utworzono zadanie');
   const target=draft.target;
   const view=target&&twViews(idea).find(row=>row.id===target.viewId);

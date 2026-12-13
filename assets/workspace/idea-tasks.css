@@ -499,3 +499,12 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-list-scroll .tw-card:has(.tw-card-support) .tw-card-open{padding-inline-end:142px}
 .tw-list-scroll .tw-card-support{max-width:126px}
 .tw-list-scroll .tw-card-support.tw-take-task{white-space:normal}
+
+.tw .tw-description-editor,.tw .tw-description-files{margin-inline:0}
+.tw .tw-description-editor textarea{box-sizing:border-box;min-height:84px;font:inherit;resize:vertical}
+.tw-description-copy>:first-child{margin-top:0}
+.tw-description-copy>:last-child{margin-bottom:0}
+.tw-description-copy img{max-width:100%;height:auto}
+.tw-description-editor .project-card-pending-file{max-width:100%;overflow-wrap:anywhere}
+.tw-description-editor .project-card-pending-file .tw-action{margin-inline-start:4px;inline-size:26px;block-size:26px;min-inline-size:26px;min-block-size:26px}
+.tw-description-editor .project-card-pending-file .tw-action svg{width:14px;height:14px}

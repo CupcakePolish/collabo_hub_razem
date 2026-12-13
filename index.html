@@ -10050,9 +10050,26 @@ function projectCardAttachmentMarkup(ideaId,card,key,editing=false){
   const fileIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>';
   return `<div class="project-card-attachments">${rows.map((row,index)=>{const image=String(row.type||'').startsWith('image/'),src=image?safeUserUrl(row.data||'','image'):'',attachment=image&&src?`<button type="button" class="project-card-attachment image" onclick="downloadProjectCardAttachment(${ideaId},${Number(card.version||1)},'${key}',${index})" title="Pobierz ${escAttr(row.name||'obraz')}"><img src="${escAttr(src)}" alt="${escAttr(row.name||'Obraz')}"><span>${escHtml(row.name||'Obraz')}</span></button>`:`<button type="button" class="project-card-attachment" onclick="downloadProjectCardAttachment(${ideaId},${Number(card.version||1)},'${key}',${index})">${fileIcon}<span>${escHtml(row.name||'Plik')}</span></button>`;return editing?`<div class="project-card-attachment-edit" id="pc-existing-${safeId(key)}-${index}">${attachment}<button type="button" class="project-card-attachment-remove" aria-label="Usuń załącznik ${escAttr(row.name||'plik')}" title="Usuń z proponowanej wersji" onclick="toggleProjectCardAttachmentRemoval(${ideaId},'${key}',${index})">×</button></div>`:attachment;}).join('')}</div>`;
 }
+function richDescriptionEditor(key,value,{label='',placeholder='Napisz wiadomość…',name='',oninput='',fileId,onfiles,pending='',extraClass=''}={}){
+  const keyArg=escAttr(JSON.stringify(key));
+  return `<div class="project-card-rich-editor ${extraClass}">
+    <textarea id="mb-inp-${escAttr(key)}" ${name?`name="${escAttr(name)}"`:''} spellcheck="true" ${label?`aria-label="${escAttr(label)}"`:''} placeholder="${escAttr(placeholder)}" onfocus="activeComposerKey=${keyArg}" ${oninput?`oninput="${oninput}"`:''}>${escHtml(value||'')}</textarea>
+    <div class="mb-bar"><div class="mb-tools">
+      <button type="button" aria-label="Pogrubienie" title="Pogrubienie" onclick="mdWrap(${keyArg},'**','**')"><span class="project-card-format-glyph">B</span></button>
+      <button type="button" aria-label="Kursywa" title="Kursywa" onclick="mdWrap(${keyArg},'*','*')"><span class="project-card-format-glyph slash">/</span></button>
+    </div><div class="mb-right">
+      <button type="button" class="mb-attach" aria-label="Dodaj plik lub zdjęcie" title="Dodaj plik lub zdjęcie" onclick="this.nextElementSibling.click()">+ plik</button>
+      <input id="${escAttr(fileId)}" type="file" multiple hidden onchange="${onfiles}">
+      <button type="button" class="mb-emoji" aria-label="Wybierz emotkę" title="Wybierz emotkę" onclick="toggleEmojiPanel(${keyArg},event)">☺</button>
+    </div></div>
+    ${pending}<div class="emoji-panel emoji-pop" id="epanel-${escAttr(key)}" data-reaction-tab="emoji"></div>
+  </div>`;
+}
 function projectCardRichEditor(key,value,card,ideaId){
-  const composerKey='project-card-'+key;
-  return `<div class="project-card-rich-editor"><textarea id="mb-inp-${composerKey}" spellcheck="true" placeholder="Napisz wiadomość…" onfocus="activeComposerKey='${composerKey}'">${escHtml(value||'')}</textarea><div class="mb-bar"><div class="mb-tools"><button type="button" title="Pogrubienie" onclick="mdWrap('${composerKey}','**','**')"><span class="project-card-format-glyph">B</span></button><button type="button" title="Kursywa" onclick="mdWrap('${composerKey}','*','*')"><span class="project-card-format-glyph slash">/</span></button></div><div class="mb-right"><label class="mb-attach" title="Dodaj plik lub zdjęcie">+ plik<input id="project-card-file-${key}" type="file" multiple onchange="projectCardMarkAttachments('${key}',${ideaId})"></label><button type="button" class="mb-emoji" title="Wybierz emotkę" onclick="toggleEmojiPanel('${composerKey}')">☺</button></div></div><div class="project-card-selected-files" id="project-card-selected-${key}"></div><div class="emoji-panel emoji-pop" id="epanel-${composerKey}" data-reaction-tab="emoji"></div></div>${projectCardAttachmentMarkup(ideaId,card,key,true)}`;
+  return richDescriptionEditor('project-card-'+key,value,{
+    fileId:'project-card-file-'+key,onfiles:`projectCardMarkAttachments(${escAttr(JSON.stringify(key))},${ideaId})`,
+    pending:`<div class="project-card-selected-files" id="project-card-selected-${escAttr(key)}"></div>`
+  })+projectCardAttachmentMarkup(ideaId,card,key,true);
 }
 function renderProjectCardPendingFiles(ideaId,key){const idea=ideas.find(row=>row.id===ideaId),files=idea?.projectCardPendingFiles?.[key]||[],label=document.getElementById('project-card-selected-'+key);if(!label)return;label.innerHTML=files.map((file,index)=>`<span class="project-card-pending-file"><b>${escHtml(file.name||'Plik')}</b><button type="button" aria-label="Usuń ${escAttr(file.name||'plik')}" onclick="removePendingProjectCardAttachment(${ideaId},'${key}',${index})">×</button></span>`).join('');label.classList.toggle('on',!!files.length);}
 function projectCardMarkAttachments(key,ideaId){const idea=ideas.find(row=>row.id===ideaId),input=document.getElementById('project-card-file-'+key);if(!idea||!input)return;idea.projectCardPendingFiles=idea.projectCardPendingFiles||{};idea.projectCardPendingFiles[key]=[...(idea.projectCardPendingFiles[key]||[]),...input.files];input.value='';renderProjectCardPendingFiles(ideaId,key);}
@@ -11959,7 +11976,7 @@ function pickEmoji(key,e){
   useEmoji(raw);
   const el=composerInput(key);
   if(el){const st=el.selectionStart;el.value=el.value.slice(0,st)+insert+el.value.slice(st);el.focus();el.selectionStart=el.selectionEnd=st+insert.length;el.dispatchEvent(new Event('input',{bubbles:true}));}
-  if(String(key).startsWith('project-card-')||String(key).startsWith('project-pin-'))closeEmojiPanel(document.getElementById('epanel-'+key));
+  if(String(key).startsWith('project-card-')||String(key).startsWith('project-pin-')||String(key).startsWith('task-description-'))closeEmojiPanel(document.getElementById('epanel-'+key));
 }
 function addPanelEmoji(key){
   const inp=document.getElementById('ep-new-'+key);
@@ -26691,9 +26708,9 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=398e36610764">
 <script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=123ca0b01db7">
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=654d6d3f4284">
 <script src="assets/workspace/task-history.js?v=1eabad3ce48d"></script>
-<script src="assets/workspace/idea-tasks.js?v=b3b14b840dbd"></script>
+<script src="assets/workspace/idea-tasks.js?v=c8f72cfed785"></script>
 <script>
 thCaptureAll(true);
 </script>

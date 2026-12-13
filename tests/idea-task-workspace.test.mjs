@@ -26,7 +26,9 @@ function context(){
   });
   const people=html.match(/^function taskWorkspacePeople.*$/m)[0];
   const contributors=html.match(/^function taskContributors.*$/m)[0];
-  vm.runInContext([deadline,contributors,people,history,workspace].join('\n'),env);
+  const composer=html.slice(html.indexOf('function richDescriptionEditor('),html.indexOf('function projectCardRichEditor('));
+  const safeId=html.match(/^function safeId.*$/m)[0];
+  vm.runInContext([deadline,contributors,people,composer,safeId,history,workspace].join('\n'),env);
   return env;
 }
 test('relative task deadlines use Polish plurals and exclude completed tasks from overdue',()=>{
