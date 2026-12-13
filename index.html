@@ -10275,6 +10275,12 @@ function acceptProposal(ideaId,pid){
     idea.tasks=idea.tasks||[];
     idea.tasks.push(pr.payload||proposalToTask(idea,pr));
   }
+  if(pr.kind==='doc-section-reopen'&&pr.did){
+    const d=(idea.docs||[]).find(item=>item.did===pr.did),section=d&&ensureDocSections(d).find(item=>item.id===pr.sectionId);
+    if(section&&!d.adopted&&!d.frozen&&section.state==='accepted'){
+      section.state='draft';section.reopenRequested=false;syncDocHtmlFromSections(d);queuePersistence();
+    }
+  }
   if(pr.kind==='dokument'&&pr.did){
     const d=(idea.docs||[]).find(x=>x.did===pr.did);
     if(d){d.versions=d.versions||[];d.versions.push({date:TODAY,by:pr.by,note:'Zmiana weszła bez sprzeciwu (48h): '+pr.detail});}
@@ -26390,7 +26396,7 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 <link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=27bd91c16393">
 <script src="assets/workspace/idea-meetings.js?v=eeb7bde582d9"></script>
 <link rel="stylesheet" href="assets/workspace/shared-document.css?v=9dbc8946fddf">
-<script src="assets/workspace/shared-document.js?v=0a8b8ceb19ee"></script>
+<script src="assets/workspace/shared-document.js?v=783ded3c267a"></script>
 <script>installProjectMemberGuards();</script>
 
 

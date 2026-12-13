@@ -211,13 +211,27 @@ function sdFlush(id,did,sid){
   const editor=root?.dataset.docId===did&&card?.querySelector('.doc-section-editor');
   if(!editor)return;
   const html=sanitizeRichHtml(editor.innerHTML);
-  if(html!==section.html){
+  const changed=html!==section.html;
+  if(changed){
     if(!section.versions?.length)sdVersion(section,'Wersja przed edycją');
     section.html=html;section.title=(editor.querySelector('h1,h2,h3')?.textContent||section.title).trim();
-    section.lastSaved=new Date().toISOString();syncDocHtmlFromSections(d);queuePersistence();
+    section.lastSaved=new Date().toISOString();syncDocHtmlFromSections(d);
   }
-  const saved=root.querySelector('.sd-saved');if(saved)saved.textContent='✓ Zapisano';
+  const saved=root.querySelector('.sd-saved');
+  const persisted=changed?persistNow():true;
+  if(saved)saved.textContent=persisted?'✓ Zapisano':'Nie udało się zapisać lokalnie';
 }
+function sdScheduleAutosave(id,did,sid){
+  const key=id+':'+did+':'+sid;clearTimeout(sdAutosave.get(key));
+  const saved=sdRoot()?.querySelector('.sd-saved');if(saved)saved.textContent='Zapisywanie…';
+  sdAutosave.set(key,setTimeout(()=>sdFlush(id,did,sid),650));
+}
+const sdStepBefore=docEditorStep;
+docEditorStep=function(id,did,sid,direction){
+  const result=sdStepBefore(id,did,sid,direction);
+  if(sdRoot()?.dataset.docId===did)sdScheduleAutosave(id,did,sid);
+  return result;
+};
 const sdTrackBefore=trackDocSectionEdit;
 trackDocSectionEdit=function(id,did,sid,editor){
   const modern=editor.closest('.sd-workspace');
@@ -229,10 +243,7 @@ trackDocSectionEdit=function(id,did,sid,editor){
     }
   }
   sdTrackBefore(id,did,sid,editor);
-  if(!modern)return;
-  const key=id+':'+did+':'+sid;clearTimeout(sdAutosave.get(key));
-  const saved=sdRoot()?.querySelector('.sd-saved');if(saved)saved.textContent='Zapisywanie…';
-  sdAutosave.set(key,setTimeout(()=>sdFlush(id,did,sid),650));
+  if(modern)sdScheduleAutosave(id,did,sid);
 };
 const sdSaveDraftBefore=saveDocSectionDraft;
 saveDocSectionDraft=function(id,did,sid){
@@ -1026,3 +1037,6 @@ function sdLinkOfficialTo(id,did,tid){
   taskActivity(task,'Powiązano oficjalną wersję dokumentu: '+d.title);
   queuePersistence();closeAppModal();
 }
+
+const sdInitialDocument=document.querySelector('.doc-workspace[data-doc-id]:not(.sd-workspace)');
+if(sdInitialDocument&&!sdRoot())openIdea(Number(sdInitialDocument.dataset.ideaId),true,{replaceRoute:true});

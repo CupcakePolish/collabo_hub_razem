@@ -9,7 +9,7 @@ function context(overrides={}){
   const scope=vm.createContext({
     crypto,MY_NAME:'Anna',TODAY:'13 gru 2026',DEADLINE:()=> '2027-01-10',
     document:{addEventListener:noop,querySelector:()=>null},window:{addEventListener:noop},setInterval:noop,
-    trackDocSectionEdit:noop,saveDocSectionDraft:noop,openDocThread:noop,openDoc:noop,saveDocHtml:noop,
+    docEditorStep:noop,trackDocSectionEdit:noop,saveDocSectionDraft:noop,openDocThread:noop,openDoc:noop,saveDocHtml:noop,
     takeDocSectionPen:noop,requestDocSectionPen:noop,submitDocumentBallot:noop,
     isActiveProjectMember:(idea,name='Anna')=>idea.members.includes(name),projectWorkLocked:()=>false,participantsOf:idea=>idea.members,
     ensureDocSections:d=>d.sections,ensureVoteModeSnapshot:noop,lazyDeadlineTs:proposal=>proposal.deadlineTs||=Date.now()+172800000,
