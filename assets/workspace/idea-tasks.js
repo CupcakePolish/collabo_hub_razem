@@ -60,7 +60,7 @@ function twSaveView(idea,view){
 function twMode(id){
   const state=taskWorkspaceState(id),actor=currentUserSubject();
   if(state.twActor!==actor){
-    if(state.twActor)Object.assign(state,{boardView:'',boardGroup:'',boardFilters:{},boardSort:'',selected:'',modalTask:'',modalFocus:'',search:'',participant:'',mine:false,free:false,status:'',skill:''});
+    if(state.twActor)Object.assign(state,{boardView:'',boardGroup:'',boardFilters:{},boardSort:'',selected:'',modalTask:'',modalFocus:'',search:'',participant:'',mine:false,free:false,status:'',skill:'',skillTermId:'',teamTaskReturn:null});
     state.twActor=actor;
     state.view=!state.participant&&twLoad(id,'mode',state.view)==='board'?'board':'list';
     state.listGroup=twLoad(id,'listGroup','');
@@ -95,7 +95,7 @@ function twRows(idea,view){
     const people=taskWorkspacePeople(task);
     const matches=state.participant&&state.search===state.participant?people.includes(state.participant):
       !query||[task.tytul,task.title,task.opis,task.desc,...people].join(' ').toLocaleLowerCase('pl').includes(query);
-    return matches&&(!state.mine||people.includes(MY_NAME))&&(!state.free||twUnclaimed(task))&&(!filters.status||taskWorkspaceStatus(task).key===filters.status)&&(!filters.skill||twSkills(task).includes(filters.skill));
+    return matches&&(!state.mine||people.includes(MY_NAME))&&(!state.free||twUnclaimed(task))&&(!filters.status||taskWorkspaceStatus(task).key===filters.status)&&(!filters.skill||twSkills(task).includes(filters.skill))&&(!state.skillTermId||twTaskCompetencyIds(task).has(state.skillTermId));
   }).sort((a,b)=>{
     const sort=twMode(idea.id)==='board'?(state.boardSort||view.sort):state.listSort;
     if(sort==='name')return twTitle(a).localeCompare(twTitle(b),'pl');
@@ -116,6 +116,59 @@ function twWorkSkills(work){
   return terms.length?terms:legacy?[legacy.replace(/\s+[Pp]\d+$/, '')]:[];
 }
 function twSkills(task){return [...new Set([twWorkSkills(task),...(task.fazy||[]).map(twWorkSkills)].flat())];}
+function twTaskCompetencyIds(task){
+  const ids=new Set();
+  for(const work of [task,...(task.fazy||[])]){
+    const refs=[...(work.skillTermIds||[]),work.skillTermId].filter(Boolean);
+    for(const id of refs){
+      const term=duRecord(id);
+      if(term?.category==='competency')ids.add(term.id);
+    }
+    if(!refs.length){
+      const name=(work.kompetencja||work.skill||work.umiejetnosc||'').replace(/\s+[Pp]\d+$/, '').trim().toLocaleLowerCase('pl');
+      if(!name)continue;
+      const matches=dictionaryEntries().filter(term=>term.category==='competency'&&term.status!=='archived'&&
+        [term.name,...(term.synonyms||[])].some(label=>label.trim().toLocaleLowerCase('pl')===name));
+      if(matches.length===1)ids.add(matches[0].id);
+    }
+  }
+  return ids;
+}
+function twStatusSymbol(key){return key==='done'?twIcon('check'):'';}
+function twStatusIndicator(key){return `<span class="tw-status-icon ${key}" aria-hidden="true">${twStatusSymbol(key)}</span>`;}
+function twOpenTeamTasks(id,termId,status){
+  const idea=ideas.find(row=>row.id===id),term=duRecord(termId);
+  if(!canAccessTw(idea)||term?.category!=='competency'||!Object.hasOwn(twLanes,status))return;
+  twMode(id);
+  const state=taskWorkspaceState(id),keyList=['view','search','participant','mine','free','status','skill','skillTermId','selected','modalTask','createTask','historyTask','editTask','thPreview'];
+  state.teamTaskReturn={scroll:document.querySelector('#idea-body .idea-team-cards')?.scrollTop||0,termId:term.id,status,
+    state:Object.fromEntries(keyList.map(key=>[key,state[key]]))};
+  Object.assign(state,{view:'list',search:'',participant:'',mine:false,free:false,status,skill:'',skillTermId:term.id,selected:'',modalTask:'',createTask:null,historyTask:'',editTask:null,thPreview:null});
+  idea.viewTab='zadania';idea.openDoc=null;idea.invitationPage=false;
+  openIdea(id,true,{replaceRoute:false});
+  twRoot(id)?.querySelector('.tw-team-return')?.focus({preventScroll:true});
+}
+function twRestoreTeamTaskView(idea){
+  const state=taskWorkspaceState(idea.id),previous=state.teamTaskReturn;
+  if(!previous||idea.viewTab!=='zespol')return;
+  Object.assign(state,previous.state);delete state.teamTaskReturn;
+  requestAnimationFrame(()=>{
+    const list=document.querySelector('#s-idea.on #idea-body .idea-team-cards');
+    if(!list)return;
+    list.scrollTop=previous.scroll;
+    [...list.querySelectorAll('[data-team-task-term]')].find(button=>button.dataset.teamTaskTerm===previous.termId&&button.dataset.teamTaskStatus===previous.status)?.focus({preventScroll:true});
+  });
+}
+function twTeamTaskFilters(idea,state){
+  const term=state.skillTermId&&duRecord(state.skillTermId),status=state.status;
+  if(!state.teamTaskReturn&&!term)return '';
+  const controls=[
+    term&&[term.name,'skillTermId'],status&&[status==='done'?'Ukończone':twLanes[status],'status']
+  ].filter(Boolean).map(([label,key])=>`<button type="button" class="tw-chip" ${twHint('Usuń filtr: '+label)} onclick="twFilter(${twArgs(idea.id,key,'')})">${escHtml(label)} ${twActionIcon('close')}</button>`).join('');
+  return `<div class="tw-team-task-filters" aria-label="Aktywne filtry">
+    ${state.teamTaskReturn?`<button type="button" class="tw-link tw-team-return" onclick="switchIdeaTab(${idea.id},'zespol')">Wróć do zespołu</button>`:''}${controls}
+  </div>`;
+}
 function twTaskOwners(task){
   return [...new Set([task.assignedTo,...(task.assignees||[])].filter(Boolean))];
 }
@@ -169,6 +222,7 @@ function twFilter(id,key,value){
   const state=taskWorkspaceState(id),board=twMode(id)==='board';
   if(board&&['status','skill'].includes(key))state.boardFilters={...state.boardFilters,[key]:value};
   else state[key]=value;
+  if(key==='skill')state.skillTermId='';
   if(key==='search')delete state.participant;
   if(key==='view'){state.modalTask='';delete state.editTask;twStore(id,'mode',value);}
   if(key==='listGroup')twStore(id,'listGroup',value);
@@ -180,10 +234,10 @@ function twToolbar(idea,state,view,part="all"){
   const filters=board?{...view.filters,...state.boardFilters}:state;
   const sort=board?state.boardSort||view.sort:state.listSort||'manual';
   const filterBody=twDropdown('Status',filters.status||'',[['','Wszystkie'],...Object.entries(twLanes)],key=>`twFilter(${twArgs(id,'status',key)})`)+
-    twDropdown('Kompetencje',filters.skill||'',[['','Wszystkie'],...skills.map(name=>[name,name])],name=>`twFilter(${twArgs(id,'skill',name)})`)+
+    twDropdown('Kompetencje',filters.skill||(state.skillTermId?duRecord(state.skillTermId)?.name:'')||'',[['','Wszystkie'],...skills.map(name=>[name,name])],name=>`twFilter(${twArgs(id,'skill',name)})`)+
     twDropdown('Sortowanie',sort,Object.entries(twSorts),key=>`twFilter(${twArgs(id,board?'boardSort':'listSort',key)})`)+
     (board?twDropdown('Zakres',state.mine?'mine':state.free?'free':'all',[['all','Wszystkie'],['mine','Moje'],['free','Do dołączenia']],key=>`twQuickFilter(${twArgs(id,key)})`):'');
-  const filterCount=[filters.status,filters.skill,board&&(state.mine||state.free)].filter(Boolean).length;
+  const filterCount=[filters.status,filters.skill||state.skillTermId,board&&(state.mine||state.free)].filter(Boolean).length;
   const filtersMenu=twMenu(filterCount?`Filtry · aktywne: ${filterCount}`:'Filtry',twIcon('filter')+(filterCount?`<small class="tw-filter-count">${filterCount}</small>`:''),filterBody,'tw-filter-popover tw-action-menu'+(filterCount?' tw-action-active':''));
   const add=taskWorkspaceCanEdit(idea)?twMenu('Dodaj',twIcon('plus'),twOption('Dodaj zadanie',`openWorkspaceTaskCreate(${args})`)+twOption('Dodaj projekt zadań',`openTaskProjectCreate(${args})`),'tw-add tw-action-menu'):'';
   const controls=`<h2>Zadania</h2><nav class="tw-mode" aria-label="Widok zadań">${[['list','Lista'],['board','Tablica']].map(([key,label])=>`<button type="button" aria-pressed="${state.view===key}" onclick="twFilter(${twArgs(id,'view',key)})">${twIcon(key)}${label}</button>`).join('')}</nav>`;
@@ -211,7 +265,7 @@ function twCard(idea,task,state,board,view){
   const count=twMessages(idea,task).length,check=twChecklistCount(task),{total,done}=twProgress(task);
   const canEdit=twCanChange(idea,task)&&!task.ukonczone;
   const mayMove=board&&(isActiveProjectMember(idea)||view?.private&&view.group==='custom'&&twCanStructure(idea,view));
-  const statusMark=status.key==='done'?twIcon('check'):'';
+  const statusMark=twStatusSymbol(status.key);
   const dateText=date?(board?twIcon('calendar'):'')+escHtml(date.label):'Bez terminu';
   const person=taskWorkspacePeople(task)[0]||task.createdBy;
   const listMeta=`<div class="tw-card-meta tw-list-meta">${person?`<span>${escHtml(person)}</span>`:''}<span class="${date?.tone||''}" title="${escAttr(date?.exact||'')}">${dateText}</span>${total?`<span title="Ukończone fazy">${done}/${total} faz</span>`:''}
@@ -288,7 +342,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const {total,done}=twProgress(task);
   const edit=(label,key)=>twAction(label,'plus',`twWorkEditor(${workArgs},${twArgs(key)})`);
   const line=(label,body,action='')=>`<div><dt><span>${label}</span>${action}</dt><dd>${body}</dd></div>`;
-  const statusMarkForDetail=`<span class="tw-status-icon ${status.key}" aria-hidden="true">${status.key==='done'?twIcon('check'):''}</span>`;
+  const statusMarkForDetail=twStatusIndicator(status.key);
   const taskStatus=mine?twMenu('Zmień status',statusMarkForDetail+' '+status.label+' '+twIcon('chevron'),
     twOption('W toku',`twSetWorkStatus(${args},'progress')`)+
     (!total?twOption('Do podjęcia',`twSetWorkStatus(${args},'open')`):'')+
@@ -973,7 +1027,7 @@ function twList(idea,state,view,rows){
   if(!project)state.selected=selected?.id||'';
   const left=groups.map(lane=>`<section>${lane.name?`<div class="tw-group-title"><h3>${escHtml(lane.name)} <small>${lane.tasks.length}</small></h3>${group==='project'&&lane.id?`<button type="button" class="tw-link" onclick="twSelectProject(${twArgs(id,lane.id)})">Szczegóły projektu</button>`:''}</div>`:''}${lane.tasks.map(task=>twCard(idea,task,state,false)).join('')}</section>`).join('');
   const history=selected&&state.historyTask===selected.id&&!state.createTask&&!project?twHistoryPanel(idea,selected,state):'';
-  return `<div class="tw-list-layout ${history?'tw-with-history':''}"><div class="tw-list-scroll">${twToolbar(idea,state,view,'title')}<div class="tw-quick">${quick}</div><div class="tw-list-tools">${twToolbar(idea,state,view,'search')}<div class="tw-list-group">${twMenu('Grupuj zadania',twIcon('skill'),[['','Bez grupowania'],...Object.entries(twGroups)].map(([key,label])=>twOption(label,`twFilter(${twArgs(id,'listGroup',key)})`,group===key)).join(''))}</div></div>${left||'<p class="tw-empty">Brak zadań pasujących do filtrów.</p>'}</div>
+  return `<div class="tw-list-layout ${history?'tw-with-history':''}"><div class="tw-list-scroll">${twToolbar(idea,state,view,'title')}<div class="tw-quick">${quick}</div><div class="tw-list-tools">${twToolbar(idea,state,view,'search')}<div class="tw-list-group">${twMenu('Grupuj zadania',twIcon('skill'),[['','Bez grupowania'],...Object.entries(twGroups)].map(([key,label])=>twOption(label,`twFilter(${twArgs(id,'listGroup',key)})`,group===key)).join(''))}</div></div>${twTeamTaskFilters(idea,state)}${left||'<p class="tw-empty">Brak zadań pasujących do filtrów.</p>'}</div>
     <div class="tw-detail-scroll"><div class="tw-selected-detail">${state.createTask&&!(typeof matchMedia==='function'&&matchMedia('(max-width:680px)').matches)?twCreateTaskView(idea,state.createTask):project?renderTaskProjectDetail(idea,project):selected?twCurrentDetail(idea,selected):'<p class="tw-empty">Wybierz zadanie z listy.</p>'}</div></div>${history}</div>`;
 }
 function twModal(idea,task){

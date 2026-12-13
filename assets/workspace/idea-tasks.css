@@ -53,7 +53,7 @@
 .tw-card-meta .late{color:var(--danger,#b44a5a)}
 .tw-card-meta .today{color:var(--tw-amber,#92610d)}
 .theme-dark .tw{--tw-amber:#eed184}
-.tw-status-icon{display:grid;place-items:center;width:18px;height:18px;margin-top:2px;padding:0;border:1.6px solid var(--txs);background:transparent;color:inherit;border-radius:50%;cursor:pointer}
+.tw-status-icon{display:grid;place-items:center;width:18px;height:18px;margin-top:2px;padding:0;border:1.6px solid var(--tw-open-status-color,var(--txs));background:transparent;color:inherit;border-radius:50%;cursor:pointer}
 .tw-status-icon.progress{border-color:var(--p600);background:linear-gradient(90deg,transparent 50%,var(--p600) 50%)}
 .tw-status-icon.done{border-color:#18865e;background:#18865e;color:#fff}
 .tw-status-icon svg{width:13px;height:13px}
@@ -388,3 +388,8 @@ html.theme-dark .tw-history-diff ins{background:#194734;color:#caf6dd}
 .tw-doc-card[onclick],a.tw-doc-card{cursor:pointer}
 .tw-phase-main .tw-doc-card{width:100%}
 .tw-date-label{cursor:help}
+
+.tw-team-task-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 12px 9px}
+.tw-team-task-filters .tw-chip{cursor:pointer}
+.tw-team-task-filters .tw-chip svg{width:13px;height:13px}
+.tw-team-return{margin-inline-end:4px;color:var(--p700)}

@@ -7184,23 +7184,29 @@ function ideaRoleDictionaryEntry(role,primary){
   return dictionaryEntries().find(term=>term.category==='competency'&&term.status!=='archived'&&
     [term.name,...(term.synonyms||[])].some(label=>platformCompetencyName(label).trim().toLocaleLowerCase('pl')===name));
 }
-function ideaRoleTaskStats(idea,name){
-  if(typeof twSkills!=='function')return '';
-  const normalize=value=>platformCompetencyName(value).trim().toLocaleLowerCase('pl');
-  const key=normalize(name),counts={open:0,progress:0,done:0};
-  for(const task of idea.tasks||[]){
-    if(twSkills(task).some(skill=>normalize(skill)===key))counts[taskWorkspaceStatus(task).key]++;
-  }
-  return Object.entries(counts).filter(([,count])=>count).map(([status,count])=>{
-    const label={open:'Do podjęcia',progress:'W toku',done:'Ukończone'}[status];
-    return `<span tabindex="0" ${ideaTeamHint(label+': '+count)}><i class="tw-status-icon ${status}" aria-hidden="true">${status==='done'?IC.check:''}</i>${count}</span>`;
+function ideaRoleTaskStats(idea,term,countsByTerm){
+  if(!term||typeof twStatusIndicator!=='function')return '';
+  const counts=countsByTerm.get(term.id);
+  if(!counts)return '';
+  const forms={open:'do podjęcia',progress:'w toku',done:'ukończone'};
+  return Object.entries(counts).filter(([,count])=>count>0).map(([status,count])=>{
+    const word=plural(count,['zadanie','zadania','zadań']);
+    const label=`${count} ${word} ${forms[status]} · kompetencja: ${term.name}`;
+    return `<button type="button" class="idea-competency-task-count" ${ideaTeamHint(label)} data-team-task-term="${escAttr(term.id)}" data-team-task-status="${status}" onclick="twOpenTeamTasks(${idea.id},this.dataset.teamTaskTerm,this.dataset.teamTaskStatus)">${twStatusIndicator(status)}${count}</button>`;
   }).join('');
 }
 function ideaTeamHint(label){
   return `aria-label="${escAttr(label)}" data-date-tooltip="${escAttr(label)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()"`;
 }
 function renderRoleRequirements(idea,ideaId){
-  const roles=idea.roleRequirements||[];
+  const roles=idea.roleRequirements||[],countsByTerm=new Map();
+  if(typeof twTaskCompetencyIds==='function')for(const task of idea.tasks||[]){
+    const status=taskWorkspaceStatus(task).key;
+    for(const id of twTaskCompetencyIds(task)){
+      if(!countsByTerm.has(id))countsByTerm.set(id,{open:0,progress:0,done:0});
+      countsByTerm.get(id)[status]++;
+    }
+  }
   const buildRow=(r,idx)=>{
     const ok=roleStatus(r);
     const hasRoom=roleHasVacancy(r);
@@ -7238,7 +7244,7 @@ function renderRoleRequirements(idea,ideaId){
     const primary=needPrimaryCapability(r);
     const term=ideaRoleDictionaryEntry(r,primary),name=term?.name||primary.name;
     const icon=term&&typeof duEntryIcon==='function'?duEntryIcon(term):dictionarySkillIcon(name);
-    const taskStats=ideaRoleTaskStats(idea,name);
+    const taskStats=ideaRoleTaskStats(idea,term,countsByTerm);
     return `<article class="idea-competency-row need-${needState}">
       <div class="idea-competency-tile-top"><span class="idea-competency-tile-icon">${icon}</span><strong>${escHtml(name)}</strong>${kebab}</div><div class="idea-competency-copy">${idea?.roleEditIndex===idx?`<textarea class="competency-description-editor" id="role-edit-task-${ideaId}" rows="4" maxlength="3000" aria-label="Opis kompetencji w projekcie">${escHtml(r.task||'')}</textarea><div class="competency-description-actions"><button type="button" class="inv-secondary" onclick="cancelEditRole(${ideaId})">Anuluj</button><button type="button" class="inv-primary" onclick="submitEditRole(${ideaId},${idx})">${isPrivateIdeaDraft(idea)?'Zapisz opis':'Wyślij pod głosowanie'}</button></div>`:`<p>${escHtml(r.task||'')}</p>`}</div>
       <div class="idea-competency-actions">${statusBadge}<div class="idea-competency-people">${filled}</div>${taskStats?`<div class="idea-competency-task-stats" aria-label="Zadania według statusu">${taskStats}</div>`:''}</div>
@@ -8839,6 +8845,7 @@ function openIdea(id,preserveScroll=false,opts={}){
   const tabSpotkania=renderProjectMeetingsTab(idea,id);
   const tabOcena=renderIdeaEvaluationTab(idea,id);
 
+  if(idea.viewTab==='zespol'&&typeof twRestoreTeamTaskView==='function')twRestoreTeamTaskView(idea);
   const tabZespol=idea.viewTab==='zespol'&&ideaCompetencyCreate[id]?.open?renderIdeaCompetencyCreate(idea):`
     <div class="idea-team-workspace idea-team-cards">
       ${renderIdeaContributionIntro(idea,id)}
@@ -26517,9 +26524,9 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=49cbe8adadd4">
 <script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=860a848cf6f6">
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=3120a449981d">
 <script src="assets/workspace/task-history.js?v=991d69905702"></script>
-<script src="assets/workspace/idea-tasks.js?v=8fa193ffef21"></script>
+<script src="assets/workspace/idea-tasks.js?v=fbad379d93ac"></script>
 <script>
 thCaptureAll(true);
 </script>
@@ -26651,11 +26658,10 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 #s-idea .idea-team-cards .idea-competency-copy p:empty{display:none}
 #s-idea .idea-team-cards .idea-competency-actions{gap:7px;min-height:34px!important;margin-top:10px!important;padding-top:8px!important}
 #s-idea .idea-competency-task-stats{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px 9px;margin-inline-start:auto}
-#s-idea .idea-competency-task-stats>span{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700}
-#s-idea .idea-competency-task-stats .tw-status-icon{display:inline-grid;place-items:center;width:14px;height:14px;border:1.5px solid var(--p600);border-radius:50%;color:var(--p700)}
-#s-idea .idea-competency-task-stats .progress{background:linear-gradient(90deg,transparent 50%,var(--p500) 50%)}
-#s-idea .idea-competency-task-stats .done{border-color:var(--green,#238454);color:var(--green,#238454)}
-#s-idea .idea-competency-task-stats svg{width:10px;height:10px}
+#s-idea .idea-competency-task-count{display:inline-flex;align-items:center;gap:4px;padding:3px 4px;border:0;border-radius:6px;background:transparent;color:var(--txt);font:700 12px/1 'DM Sans',sans-serif;cursor:pointer;--tw-open-status-color:var(--p600)}
+#s-idea .idea-competency-task-count:hover{background:var(--p100);color:var(--p700)}
+#s-idea .idea-competency-task-count:focus-visible{outline:2px solid var(--p600);outline-offset:2px}
+#s-idea .idea-competency-task-count .tw-status-icon{margin:0;pointer-events:none}
 #s-idea .idea-team-cards .idea-participants-list{gap:10px}
 #s-idea .idea-team-cards .idea-participant-tile{min-height:0;border-radius:14px}
 #s-idea .idea-team-cards .idea-participant-tile>header{grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 12px}
