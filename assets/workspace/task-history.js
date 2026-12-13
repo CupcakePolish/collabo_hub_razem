@@ -1,4 +1,4 @@
-const thBaselines=new WeakMap();
+const thBaselines=new WeakMap(),thKnownIdeas=new WeakSet();
 const thFields={
   title:['nazwę','edit'],opis:['cel lub opis','edit'],desc:['opis','edit'],deliverable:['oczekiwany rezultat','edit'],
   deadline:['termin','deadline'],estymata:['szacowany czas','deadline'],status:['status','organization'],people:['wykonawców','organization'],
@@ -41,7 +41,7 @@ function thSnapshot(idea,task){
 }
 function thEqual(a,b){return JSON.stringify(a)===JSON.stringify(b);}
 function thChanges(before,after){
-  if(!before)return [{field:'created',after}];
+  if(!before)return [{field:'created',after:after.task.title}];
   const changes=[];
   const fields=(old,next,phaseId)=>Object.keys({...old,...next}).forEach(field=>{
     if(!thEqual(old[field],next[field]))changes.push({field,phaseId,before:old[field]??null,after:next[field]??null});
@@ -58,7 +58,7 @@ function thChanges(before,after){
 function thCapture(idea,task,{baseline=false,restoredFrom=''}={}){
   const after=thSnapshot(idea,task),previous=thBaselines.get(task),legacy=(task.aktywnosc||task.history||[]);
   thBaselines.set(task,{snapshot:after,legacyCount:legacy.length});
-  const fresh=!previous&&!task.changeLog?.length&&legacy.some(row=>row.text==='Utworzono zadanie'&&row.at&&Date.now()-Date.parse(row.at)<10000);
+  const fresh=!previous&&!task.changeLog?.length&&(thKnownIdeas.has(idea)||legacy.some(row=>row.text==='Utworzono zadanie'&&row.at&&Date.now()-Date.parse(row.at)<10000));
   if(baseline||!previous&&!fresh)return;
   const changes=thChanges(previous?.snapshot,after);
   if(!changes.length)return;
@@ -83,9 +83,12 @@ function thCaptureVisible(){
   if(idea)for(const task of idea.tasks||[])thCapture(idea,task);
 }
 function thCaptureAll(baseline=false){
-  for(const idea of ideas)for(const task of idea.tasks||[]){
-    if(baseline&&!thBaselines.has(task))migrateTaskModel(task);
-    thCapture(idea,task,{baseline});
+  for(const idea of ideas){
+    for(const task of idea.tasks||[]){
+      if(baseline&&!thBaselines.has(task))migrateTaskModel(task);
+      thCapture(idea,task,{baseline});
+    }
+    thKnownIdeas.add(idea);
   }
 }
 function thStateAt(current,rows,eventId){
@@ -149,7 +152,7 @@ function thTime(row,now=Date.now()){
   if(!date||!Number.isFinite(+date))return escHtml(row.time||'');
   const elapsed=Math.floor((now-date)/60000),day=workspaceDateKey(date);
   const exact=workspaceDeadline(day)?.exact||day;
-  const clock=row.at?date.toLocaleTimeString('pl',{hour:'2-digit',minute:'2-digit'}):row.time||'';
+  const clock=row.at?date.toLocaleTimeString('pl',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'}):row.time||'';
   const relative=new Intl.RelativeTimeFormat('pl',{numeric:'always'});
   const label=elapsed>=0&&elapsed<60?(elapsed?relative.format(-elapsed,'minute'):'Przed chwilą'):elapsed>=60&&elapsed<1440?relative.format(-Math.floor(elapsed/60),'hour'):clock||exact;
   return `<time datetime="${date.toISOString()}" title="${escAttr([exact,clock].filter(Boolean).join(' · '))}">${escHtml(label)}</time>`;
@@ -163,6 +166,22 @@ function thLabel(row){
     return labels[row.after]||'Zmieniono status fazy';
   }
   if(row.field==='blockReason'&&row.after)return 'Zgłoszono przeszkodę';
+  if(row.field==='checklist'){
+    const old=row.before||[],next=row.after||[];
+    if(next.length>old.length)return 'Dodano pozycję listy kontrolnej';
+    if(next.length<old.length)return 'Usunięto pozycję listy kontrolnej';
+    const changed=next.find(item=>old.some(previous=>previous.id===item.id&&previous.done!==item.done));
+    if(changed)return changed.done?'Wykonano pozycję listy kontrolnej':'Ponownie otwarto pozycję listy kontrolnej';
+  }
+  if(row.field==='people'){
+    const old=row.before||[],next=row.after||[];
+    if(next.length>old.length)return next.includes(row.by)&&!old.includes(row.by)?'Dołączono do pracy':'Przypisano wykonawcę';
+    if(next.length<old.length)return old.includes(row.by)&&!next.includes(row.by)?'Zrezygnowano z pracy':'Odpięto wykonawcę';
+  }
+  if(['result','resultDoc','resultFile'].includes(row.field)){
+    if(!row.before&&row.after)return 'Dodano rezultat pracy';
+    if(row.before&&!row.after)return 'Usunięto rezultat pracy';
+  }
   return row.field?'Zmieniono '+(thFields[row.field]?.[0]||row.field):row.text||'Zdarzenie';
 }
 function thValue(idea,task,row,value){
@@ -273,7 +292,7 @@ function thEntry(idea,task,session){
     <p>${escHtml(thLabel(row))}</p>
     ${row.phaseTitle?target?`<button class="tw-link" onclick="thJump(${args})">${escHtml(row.phaseTitle)}</button>`:eventDetails?`<button class="tw-link" onclick="thRemoved(${args})">${escHtml(row.phaseTitle)}</button>`:`<small>${escHtml(row.phaseTitle)}</small>`:''}
     ${text?`<details class="th-change" ontoggle="thExpand(this,${args})"><summary>${session.length>1?`${thTime(session.at(-1))} – ${thTime(row)} · ${session.length} zmiany`:'Rozwiń zmianę'} ${twIcon('chevron')}</summary><div data-th-diff data-th-ids="${escAttr(session.map(item=>item.id).join(','))}"></div></details>`:
-      row.before!==undefined&&row.field!=='phase'?`<div class="th-values"><span>${thValue(idea,task,row,row.before)}</span><span aria-hidden="true">→</span><span>${thValue(idea,task,row,row.after)}</span></div>`:''}
+      row.before!==undefined&&!['created','phase'].includes(row.field)?`<div class="th-values"><span>${thValue(idea,task,row,row.before)}</span><span aria-hidden="true">→</span><span>${thValue(idea,task,row,row.after)}</span></div>`:''}
     ${row.legacy&&row.attachment?.documentId?thValue(idea,task,{field:'resultDoc'},row.attachment.documentId):''}
   </div></li>`;
 }
@@ -307,6 +326,7 @@ function thTarget(task,row){
 function thJump(id,tid,eventId){
   const {idea,task,row}=thGet(id,tid,eventId),target=row&&thTarget(task,row);
   if(!target)return;
+  delete taskWorkspaceState(id).thPreview;
   if(row.phaseId)twExpanded(idea,task).add(row.phaseId);
   twSetDetailTab(id,tid,['materials','resources'].includes(target)?target:'overview');
   const root=twRoot(id),detail=(root?.querySelector('.tw-modal')||root)?.querySelector('.tw-detail-content');
@@ -391,8 +411,8 @@ function thHistoricDetail(idea,task,row){
     assignees:snapshot.task.people,ukonczone:['Gotowe','Ukończone'].includes(snapshot.task.status),
     workStatus:snapshot.task.status==='W toku'?'progress':'open',
     fazy:snapshot.phaseOrder.map(id=>snapshot.phases[id]&&work(snapshot.phases[id],id)).filter(Boolean)};
-  return `<div class="th-preview-banner"><span>Wersja historyczna · ${thTime(row)}</span><button class="tw-link" onclick="thEndPreview(${idea.id})">Wróć do aktualnej</button></div>
-    ${twDetail(idea,details,false,{historical:true,skills:snapshot.task.skills||[]})}`;
+  return `<div class="th-historic"><div class="th-preview-banner"><span>Wersja historyczna · ${thTime(row)}</span><button class="tw-link" onclick="thEndPreview(${idea.id})">Wróć do aktualnej</button></div>
+    ${twDetail(idea,details,false,{historical:true,skills:snapshot.task.skills||[]})}</div>`;
 }
 function thCompare(id,tid,first='',second=''){
   const {idea,t:task}=twFindTask(id,tid);
