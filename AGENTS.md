@@ -7,6 +7,17 @@
 - Wzorce odczytuj z kodu Pomysłów. Wyszukaj odpowiednie klasy, selektory zależne od kontenera i obsługę zdarzeń w lokalnych plikach.
 - Przy zmianach wyglądu zachowaj obsługę danych, uprawnienia, linki, kolejność i znaczenie akcji.
 
+## Priorytet projektowy – desktop i laptop
+
+- CollaboHub jest obecnie rozwijany przede wszystkim jako aplikacja webowa na komputery i laptopy.
+- Priorytetem jest wygoda obsługi myszką, gładzikiem i klawiaturą.
+- Optymalizuj interfejs szczególnie dla szerokości 1280–1920 px, również dla mniejszych ekranów laptopów.
+- Wykorzystuj interakcje hover, podpowiedzi, podglądy kontekstowe i skróty klawiaturowe.
+- Nie powiększaj przycisków, odstępów i kafelków wyłącznie na potrzeby obsługi dotykowej.
+- Nie projektuj dodatkowych wariantów mobilnych ani dedykowanej nawigacji mobilnej bez wyraźnego zlecenia.
+- Zachowaj istniejącą responsywność i dostępność interfejsu.
+- Projektowanie doświadczenia mobilnego będzie osobnym etapem rozwoju platformy.
+
 ## Standard wszystkich zmienianych widoków
 
 Stosuj te zasady również w nowych zakładkach, panelach bocznych, modalach, listach, historii i po ponownym renderowaniu. Ogranicz zmiany do zakresu zadania. Samo dodanie tej instrukcji nie jest zleceniem przebudowy aplikacji.
