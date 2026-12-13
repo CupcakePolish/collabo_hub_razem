@@ -29,13 +29,19 @@ function imState(id){
   if(!imViews.has(id))imViews.set(id,{selected:'',tab:'agenda',mode:'list',query:'',filter:'all',month:''});
   return imViews.get(id);
 }
+function imRecords(value){
+  return Array.isArray(value)?value.filter(row=>row&&typeof row==='object'):[];
+}
+function imAgendaPoints(meeting){
+  return imRecords(meeting.agendaItems);
+}
 function imLookup(id,key){
   const idea=ideas.find(row=>row.id===id);
-  return {idea,meeting:idea?.meetings?.find(row=>String(row.id)===String(key))};
+  return {idea,meeting:imRecords(idea?.meetings).find(row=>String(row.id)===String(key))};
 }
 function imRows(idea,state){
   const query=state.query.trim().toLocaleLowerCase('pl');
-  return (idea.meetings||[]).filter(row=>{
+  return imRecords(idea.meetings).filter(row=>{
     const ended=projectMeetingEnded(row);
     return (state.filter==='all'||(state.filter==='past'?ended:!ended))&&(!query||[row.title,row.description,row.location].join(' ').toLocaleLowerCase('pl').includes(query));
   }).sort((a,b)=>new Date(a.date)-new Date(b.date));
@@ -75,7 +81,9 @@ function imPeople(meeting,ended){
 }
 function imFiles(idea,meeting,keys=['agenda','report']){
   const files=keys.flatMap(key=>meeting[key]?.name?[[key,meeting[key]]]:[]);
-  if(keys.length===2)files.push(...(meeting.materials||[]).map((file,index)=>[index,file]));
+  if(keys.length===2&&Array.isArray(meeting.materials)){
+    meeting.materials.forEach((file,index)=>{if(file&&typeof file==='object')files.push([index,file]);});
+  }
   return files.map(([key,file])=>`<button class="im-file" type="button" onclick="imDownload(${imArgs(idea.id,meeting.id,key)})">${imIcon('file')}${escHtml(file.name||file.title||'Materiał')}</button>`).join('');
 }
 function imDownload(id,key,fileKey){
@@ -86,13 +94,13 @@ function imDownload(id,key,fileKey){
 }
 function imTimeline(idea,meeting,protocol){
   let start=new Date(meeting.date).getTime();
-  const points=Array.isArray(meeting.agendaItems)?meeting.agendaItems:[];
+  const points=imAgendaPoints(meeting);
   return `<ol class="im-timeline">${points.map((point,index)=>{
     const time=point.time||(Number.isFinite(start)?new Date(start).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'');
     start+=Math.max(0,Number(point.minutes)||0)*60000;
     const doc=(idea.docs||[]).find(row=>String(row.did)===String(point.documentId));
     const decision=protocol&&(idea.votes||[]).find(row=>String(row.id)===String(point.voteId));
-    const tasks=protocol?(idea.tasks||[]).filter(row=>point.taskIds?.map(String).includes(String(row.id))):[];
+    const tasks=protocol?(idea.tasks||[]).filter(row=>(Array.isArray(point.taskIds)?point.taskIds:[point.taskIds]).some(id=>id!=null&&String(id)===String(row.id))):[];
     const notes=protocol?point.notes:point.description;
     return `<li><time>${escHtml(time)}</time><span class="im-point-number">${index+1}</span><div><h4>${escHtml(point.title||'Punkt spotkania')}</h4>
       ${!protocol&&point.minutes?`<span class="im-muted"> · ${Number(point.minutes)} min</span>`:''}
@@ -129,7 +137,7 @@ function imDetail(idea,meeting,state){
     <div class="im-content">${state.tab==='materials'?`<div class="im-files">${imFiles(idea,meeting)||'<p class="im-muted">Brak materiałów.</p>'}</div>${canEdit?projectMeetingAssetCard(idea.id,meeting,'agenda',true)+projectMeetingAssetCard(idea.id,meeting,'report',true):''}`:
       `${!protocol?`<h4 class="im-plan-title">Plan spotkania ${mins>0?`<span>${imIcon('clock')} ${Math.round(mins)} min</span>`:''}</h4>${meeting.description?`<p class="im-muted">${escHtml(meeting.description)}</p>`:''}`:
       (meeting.protocol?.text||meeting.notes)?`<p class="im-notes">${escHtml(meeting.protocol?.text||meeting.notes)}</p>`:''}
-      ${imTimeline(idea,meeting,protocol)}${protocol&&!meeting.protocol?.text&&!meeting.notes&&!meeting.report&&!meeting.agendaItems?.some(point=>point.notes||point.voteId||point.taskIds?.length)?'<p class="im-muted">Protokół nie został jeszcze uzupełniony.</p>':''}${imFiles(idea,meeting,protocol?['report']:['agenda'])}
+      ${imTimeline(idea,meeting,protocol)}${protocol&&!meeting.protocol?.text&&!meeting.notes&&!meeting.report&&!imAgendaPoints(meeting).some(point=>point.notes||point.voteId||point.taskIds?.length)?'<p class="im-muted">Protokół nie został jeszcze uzupełniony.</p>':''}${imFiles(idea,meeting,protocol?['report']:['agenda'])}
       ${protocol?(canEdit&&ended?`<button class="im-secondary" onclick="imProtocol(${args})">${imIcon('file')} ${meeting.protocol?.published?'Edytuj protokół':'Uzupełnij protokół'}</button>`:''):(canEdit&&!ended&&!meeting.cancelled?`<button class="im-secondary" onclick="imPropose(${args})">${imIcon('plus')} Zaproponuj punkt</button>`:'')}`}</div></article>`;
 }
 function renderIdeaMeetings(idea,id){
@@ -225,13 +233,13 @@ function imSavePoint(id,key,form){
 function imProtocol(id,key){
   const {idea,meeting}=imLookup(id,key);
   if(!meeting||!isActiveProjectMember(idea)||!projectMeetingEnded(meeting))return;
-  const fields=(meeting.agendaItems||[]).map((point,index)=>`<label>${escHtml(point.title)}<textarea name="point-${index}" rows="2">${escHtml(point.notes||'')}</textarea></label>`).join('');
+  const fields=imAgendaPoints(meeting).map((point,index)=>`<label>${escHtml(point.title)}<textarea name="point-${index}" rows="2">${escHtml(point.notes||'')}</textarea></label>`).join('');
   appModal(`<h3>Protokół spotkania</h3><form class="im-editor" onsubmit="event.preventDefault();imSaveProtocol(${imArgs(id,key)},this)"><label>Podsumowanie<textarea name="text" rows="4">${escHtml(meeting.protocol?.text||meeting.notes||'')}</textarea></label>${fields}<button class="im-primary">Opublikuj protokół</button></form>`);
 }
 function imSaveProtocol(id,key,form){
   const {idea,meeting}=imLookup(id,key);
   if(!meeting||!isActiveProjectMember(idea)||!projectMeetingEnded(meeting)||!requireProjectWorkOpen(idea))return;
-  const text=form.elements.text.value.trim(),points=meeting.agendaItems||[];
+  const text=form.elements.text.value.trim(),points=imAgendaPoints(meeting);
   const notes=points.map((point,index)=>form.elements['point-'+index]?.value.trim()||'');
   if(!text&&!notes.some(Boolean))return toast('Uzupełnij podsumowanie lub ustalenia.','warn');
   points.forEach((point,index)=>{point.notes=notes[index];});

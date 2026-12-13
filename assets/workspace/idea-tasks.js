@@ -1014,14 +1014,14 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     items.set(key,draft?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,editable));
   }
   const groups=twWorkGroups(layout,types);
-  const tiles=groups.map(([key,note],index)=>{
-    const controls=draft?`<div class="tw-work-position">
-      <button type="button" class="tw-action inv-secondary" ${twHint('Przesuń wcześniej')} ${index?'':'disabled'} onclick="twWorkStep(this,-1)">↑</button>
-      <button type="button" class="tw-action inv-secondary" ${twHint('Przesuń później')} ${index<groups.length-1?'':'disabled'} onclick="twWorkStep(this,1)">↓</button>
-      ${note?`<button type="button" class="tw-action inv-secondary" ${twHint('Rozłącz elementy')} onclick="twWorkSplit(this)">Rozłącz</button>`:''}
+  const tiles=groups.map(([key,note])=>{
+    const controls=draft&&note?`<div class="tw-work-position">
+      <button type="button" class="tw-action inv-secondary" onclick="twWorkSplit(this)">Rozłącz</button>
     </div>`:'';
+    const keyboard=draft?`tabindex="0" aria-label="${escAttr(titles.get(key))}"
+      aria-keyshortcuts="Alt+PageUp Alt+PageDown" onkeydown="twWorkStep(event,this,${args})"`:'';
     return `<div class="tw-work-unit${note?' is-pair':''}" data-work-unit="${escAttr(key)}" data-work-note="${escAttr(note||'')}"
-      data-work-type="${types.get(key)}" data-work-title="${escAttr(titles.get(key))}">
+      data-work-type="${types.get(key)}" data-work-title="${escAttr(titles.get(key))}" ${keyboard}>
       <div class="tw-work-unit-content">${items.get(key)}${note?items.get(note):''}</div>${controls}</div>`;
   }).join('');
   if(historical&&!tiles)return '';
@@ -2096,6 +2096,7 @@ function twRefresh(id,focusSearch=false){
   const root=twRoot(id),idea=ideas.find(idea=>idea.id===id);
   if(!idea)return;
   if(!root)return taskWorkspaceRefresh(id);
+  const pageOffset=[window.scrollX,window.scrollY];
   const selectors=['.tw-list-scroll','.tw-detail-scroll','.tw-board','.tw-modal','.tw-history-panel'];
   const offsets=selectors.map(selector=>{const el=root.querySelector(selector);return [el?.scrollLeft||0,el?.scrollTop||0];});
   const columnScroll=new Map([...root.querySelectorAll('.tw-column')].map(column=>[column.dataset.lane,column.querySelector('.tw-cards')?.scrollTop||0]));
@@ -2113,6 +2114,7 @@ function twRefresh(id,focusSearch=false){
       area.querySelector('.tw-work-grid')?.append(creating);
     }
   }
+  next.querySelectorAll('.tw-work-grid').forEach(twWorkPlace);
   selectors.forEach((selector,index)=>{const el=next.querySelector(selector);if(el){el.scrollLeft=offsets[index][0];el.scrollTop=offsets[index][1];}});
   next.querySelectorAll('.tw-column').forEach(column=>{
     const cards=column.querySelector('.tw-cards');
@@ -2120,6 +2122,9 @@ function twRefresh(id,focusSearch=false){
   });
   next.querySelectorAll('[data-tw-disclosure]').forEach(el=>{el.open=disclosures.includes(el.dataset.twDisclosure);});
   if(filtersOpen){const filter=next.querySelector('.tw-filter-popover');if(filter)filter.open=true;}
+  if(window.scrollX!==pageOffset[0]||window.scrollY!==pageOffset[1]){
+    window.scrollTo({left:pageOffset[0],top:pageOffset[1],behavior:'instant'});
+  }
   if(focusSearch){const search=next.querySelector('.tw-search');search?.focus({preventScroll:true});if(position!=null)search?.setSelectionRange(position,position);}
 }
 function twCloseTask(id){
@@ -2753,15 +2758,16 @@ function twRootIdeaId(grid){
   const value=grid?.dataset.workIdea;
   return ideas.find(idea=>String(idea.id)===value)?.id;
 }
-function twWorkStep(control,direction){
-  const {unit,grid,id,tid:taskKey}=twWorkGridContext(control);
-  const tid=twWorkTaskId(id,taskKey),units=twWorkUnits(grid),from=units.indexOf(unit),to=from+direction;
-  if(!twWorkDraftContext(id,tid)||from<0||to<0||to>=units.length)return;
+function twWorkStep(event,unit,id,tid){
+  if(event.target!==unit||!event.altKey||!['PageUp','PageDown'].includes(event.key))return;
+  if(!twWorkDraftContext(id,tid))return;
+  event.preventDefault();event.stopPropagation();
+  const grid=unit.parentElement,units=twWorkUnits(grid),from=units.indexOf(unit),to=from+(event.key==='PageUp'?-1:1);
+  if(from<0||to<0||to>=units.length)return;
   units.splice(from,1);units.splice(to,0,unit);
   twWorkApplyLayout(grid,units,null,id,tid);
-  const moved=twWorkUnits(twWorkAreaElement(id).querySelector('.tw-work-grid'))[to];
-  (moved?.querySelectorAll('.tw-work-position button:not(:disabled)')[direction>0?1:0]||
-    moved?.querySelector('.tw-work-position button:not(:disabled)'))?.focus({preventScroll:true});
+  const updated=twWorkAreaElement(id)?.querySelector('.tw-work-grid');
+  if(updated)twWorkUnits(updated)[to]?.focus({preventScroll:true});
 }
 function twWorkTaskId(id,key){
   return ideas.find(idea=>idea.id===id)?.tasks?.find(task=>String(task.id)===key)?.id;
@@ -2829,16 +2835,17 @@ function twWorkPlace(grid){
   grid.style.height=height+'px';
 }
 const twWorkObserved=new Set();
-const twWorkResize=new ResizeObserver(entries=>{
+const twWorkResize=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
   const grids=new Set(entries.map(({target})=>target.matches('.tw-work-grid')?target:target.parentElement));
   grids.forEach(grid=>{if(grid?.isConnected&&grid.matches('.tw-work-grid'))twWorkPlace(grid);});
-});
+}):null;
 function twWorkObserve(){
+  if(!twWorkResize)return;
   const current=new Set(document.querySelectorAll('.tw-work-grid, .tw-work-grid > *'));
   for(const node of twWorkObserved)if(!current.has(node)){twWorkResize.unobserve(node);twWorkObserved.delete(node);}
   for(const node of current)if(!twWorkObserved.has(node)){twWorkObserved.add(node);twWorkResize.observe(node);}
 }
-new MutationObserver(records=>{
+if(twWorkResize&&typeof MutationObserver==='function')new MutationObserver(records=>{
   if(records.some(({target,addedNodes,removedNodes})=>target.matches?.('.tw-work-grid')||
     [...addedNodes,...removedNodes].some(node=>node.matches?.('.tw-work-grid')||node.querySelector?.('.tw-work-grid'))))twWorkObserve();
 }).observe(document.documentElement,{childList:true,subtree:true});
@@ -2856,7 +2863,9 @@ function twWorkHold(event,grid,id,tid){
     hover?.classList.remove('is-merge-target');
     hover=null;merge=null;
   };
-  const hold=setTimeout(()=>{
+  const touch=event.pointerType==='touch';
+  const hold=touch?setTimeout(start,400):null;
+  function start(){
     if(!source.isConnected)return finish();
     const rect=source.getBoundingClientRect();
     ghost=source.cloneNode(true);
@@ -2870,7 +2879,7 @@ function twWorkHold(event,grid,id,tid){
     grid.classList.add('is-work-sorting');
     active=true;
     frame=requestAnimationFrame(scroll);
-  },event.pointerType==='touch'?400:240);
+  }
   function track(){
     if(!source.isConnected)return finish();
     ghost.style.transform=`translate3d(${x-startX}px,${y-startY}px,0)`;
@@ -2920,7 +2929,13 @@ function twWorkHold(event,grid,id,tid){
   function move(next){
     if(next.pointerId!==pointer)return;
     x=next.clientX;y=next.clientY;
-    if(!active){if(Math.hypot(x-startX,y-startY)>7)finish();return;}
+    if(!active){
+      const distance=Math.hypot(x-startX,y-startY);
+      if(touch){if(distance>7)finish();return;}
+      if(distance<4)return;
+      start();
+      if(!active)return;
+    }
     if(next.cancelable)next.preventDefault();
     track();
   }

@@ -588,6 +588,9 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-work-grid.is-positioned{display:block}
 .tw-work-grid.is-positioned>*{position:absolute;box-sizing:border-box}
 .tw-work-unit{min-width:0;grid-column:auto}
+.tw-work-grid[data-work-organize]>.tw-work-unit{cursor:grab}
+.tw-work-grid[data-work-organize]>.tw-work-unit :is(p,h5,.tw-work-created){cursor:auto}
+.tw-work-grid.is-work-sorting,.tw-work-grid.is-work-sorting .tw-work-unit{cursor:grabbing;user-select:none}
 .tw-work-unit.is-pair{grid-column:1/-1}
 .tw-work-unit-content{display:grid}
 .tw-work-unit.is-pair .tw-work-unit-content{
