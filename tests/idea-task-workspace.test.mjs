@@ -160,3 +160,27 @@ test('task details separate overview, materials, resources and activity',()=>{
   state.detailTabs.set(task.id,'activity');
   assert.match(env.twDetail(idea,task),/Brak wpisów/);
 });
+
+test('change history is rendered beside the selected task and filters real entries',()=>{
+  const env=context(),task={id:'a',title:'Projekt',fazy:[],history:[
+    {text:'Zmieniono termin',kind:'deadline',by:'Anna',at:'2026-12-13T10:00:00Z',before:'2026-12-15',after:'2026-12-18'},
+    {text:'Zmieniono opis fazy',kind:'edit',by:'Marta',at:'2026-12-12T10:00:00Z',before:'Stary opis',after:'Nowy opis'},
+    {text:'Dodano materiał',date:'2026-12-11'}
+  ]};
+  const idea={id:1,member:true,tasks:[task]};
+  env.ideas.push(idea);
+  const state=env.taskWorkspaceState(1);
+  assert.doesNotMatch(env.twRender(idea,1),/<aside class="tw-history-panel"/);
+  state.historyTask=task.id;
+  const html=env.twRender(idea,1);
+  assert.match(html,/tw-with-history/);
+  assert.match(html,/15 gru → 18 gru/);
+  assert.match(html,/<del>Stary opis<\/del><ins>Nowy opis<\/ins>/);
+  state.historyFilter='material';
+  assert.match(env.twHistoryPanel(idea,task,state),/Dodano materiał/);
+  assert.doesNotMatch(env.twHistoryPanel(idea,task,state),/Nowy opis/);
+  const rows=env.twHistoryRows(task,'all',new Date('2026-12-13T10:12:00Z'));
+  assert.equal(rows[0].group,'Dzisiaj');
+  assert.equal(rows[0].label,'12 min temu');
+  assert.equal(rows[1].group,'Wczoraj');
+});
