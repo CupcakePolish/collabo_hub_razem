@@ -581,7 +581,22 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-module-material-edit>div>.tw-phase-item{flex:1;min-width:0;border-bottom:0}
 .tw-module-material-edit>div>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .tw-work-edit-note{font-size:12px;color:var(--txs)}
-.tw-work-tile .tw-work-check-row>label{flex:1;min-width:0;cursor:pointer}
+.tw-work-tile .tw-work-check-row>label{flex:1;min-width:0;min-height:36px;gap:10px;font-size:16px;cursor:pointer}
+.tw-work-tile .tw-work-check-row .tw-check-title{min-height:0;line-height:1.4}
+.tw-work-tile .tw-check input{width:20px;height:20px;border-radius:5px}
+.tw-work-tile .tw-check input:checked::before{font-size:14px}
+.tw-work-tile[data-work-card] .tw-module-check-edit input:not([type=file]){min-height:36px;font-size:16px}
+.tw-work-tile .tw-module-check-edit .tw-action{inline-size:34px;block-size:34px;flex-shrink:0}
+.tw-work-tile[data-work-kind=materials] button.tw-phase-item.document-row{
+  --document-surface:var(--surf);
+  min-height:46px;padding:9px 11px;border:1px solid var(--bdr);border-radius:11px;background:var(--document-surface)
+}
+.tw-work-tile[data-work-kind=materials]>button.document-row+button.document-row{margin-top:5px}
+.tw-work-tile[data-work-kind=materials] button.tw-phase-item.document-row:hover{border-color:var(--p500)}
+.tw-work-tile .tw-module-material-edit .tw-action{flex-shrink:0}
+@media (pointer:coarse){
+  .tw-work-tile .tw-work-check-row>label,.tw-work-tile .tw-material-tools .tw-material-add{min-height:44px}
+}
 .tw-work-tile .tw-work-check-row>label input:disabled{cursor:default}
 
 .tw-work-grid:empty,.tw-work-area:has(.tw-work-create) .tw-work-empty{display:none}
@@ -636,9 +651,11 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-work-tile .tw-material-tools{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
 .tw-work-tile .tw-material-tools .tw-material-add{
   position:relative;display:inline-flex;align-items:center;gap:3px;margin:0;
-  color:var(--p700);font-size:13px;font-weight:600;cursor:pointer;overflow:hidden
+  min-height:38px;min-width:64px;justify-content:center;padding:0 9px;border:0;border-radius:8px;background:transparent;
+  color:var(--p700);font:inherit;font-size:15px;font-weight:600;cursor:pointer;overflow:hidden
 }
-.tw-material-add svg{width:15px;height:15px}
+.tw-material-tools>input[hidden]{display:none}
+.tw-material-add svg{width:18px;height:18px}
 .tw-material-add:is(:hover,:focus-within){text-decoration:underline}
 .tw-material-add:focus-within{outline:2px solid var(--p600);outline-offset:2px}
 .tw-work-tile .tw-material-add :is(input,select){
