@@ -87,7 +87,9 @@ test('team voting catalog uses the platform catalog hierarchy with team-specific
 test('global and team member catalogs call one shared card renderer',()=>{
  assert.match(html,/host.innerHTML=list.map\(m=>renderMemberCatalogCard\(m\)\)/);assert.match(catalogs,/renderMemberCatalogCard\(person,/);
  for(const script of [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match=>match[1]).filter(Boolean))assert.doesNotThrow(()=>new Function(script));
- assert.ok(html.indexOf('src="assets/workspace/team-catalogs.js"')<html.indexOf('src="assets/workspace/team-workspace.js"'));
+ const catalogAsset=html.indexOf('src="assets/workspace/team-catalogs.js?');
+ const workspaceAsset=html.indexOf('src="assets/workspace/team-workspace.js?');
+ assert.ok(catalogAsset>=0&&catalogAsset<workspaceAsset);
 });
 test('icon workspace navigation keeps all six labeled routes and switcher return destinations',()=>{
  const ctx=context({projectTeams:[{id:'one',name:'Alpha',members:['A']}]});

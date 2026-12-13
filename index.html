@@ -15,11 +15,33 @@ html.app-booting body>*{visibility:hidden!important}
 html.app-booting body::before{content:"CollaboHub";position:fixed;z-index:2147483647;inset:0;display:grid;place-items:center;visibility:visible;background:#f8f7fc;color:#5b35a5;font:800 22px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.02em}
 html:not(.app-booting) body{animation:app-ready-fade .14s ease-out}
 @keyframes app-ready-fade{from{opacity:0}to{opacity:1}}
+html.app-load-failed body>:not(.app-load-error){display:none!important}
+.app-load-error{max-width:640px;margin:12vh auto;padding:24px;color:var(--txt);background:var(--surf);border:1px solid var(--bdr);border-radius:16px}
+.app-load-error ul{overflow-wrap:anywhere}
+
 
 </style>
 <link rel="icon" type="image/png" sizes="256x256" href="assets/collabohub-mark.png?v=1">
 <link rel="apple-touch-icon" href="assets/collabohub-mark.png?v=1">
-<script src="assets/vendor/pako.min.js"></script>
+<script id="app-asset-monitor">
+const appStartupFailures=new Set();
+function trackAppStartupFailure(event){
+  const element=event.target;
+  const source=element instanceof Element&&element.matches('script[integrity],link[integrity]')
+    ?(element.src||element.href):event.filename;
+  if(!source)return;
+  const url=new URL(source,location.href);
+  const base=new URL('assets/',location.href);
+  if(url.origin!==base.origin)return;
+  if(url.pathname.startsWith(base.pathname)){
+    appStartupFailures.add(url.pathname.slice(base.pathname.length));
+  }else if(url.pathname===location.pathname&&event instanceof ErrorEvent){
+    appStartupFailures.add('index.html, wiersz '+event.lineno);
+  }
+}
+window.addEventListener('error',trackAppStartupFailure,true);
+</script>
+<script src="assets/vendor/pako.min.js?v=29cfa0542b98" integrity="sha256-Kc+gVCuYZLZkDP3MjxWxhNtkMbUy2ycCo86X5fKn/Bw="></script>
 <script>
 (() => {
   const uaPlatform = navigator.userAgentData?.platform || navigator.platform || '';
@@ -19830,11 +19852,6 @@ refreshDictDatalists();
 normalizeIdeaMeta();
 updateStats();
 renderIdeas();
-window.addEventListener('hashchange',routeFromLocation);
-if(!location.hash)setAppHash('#ideas',true);
-// Restore the route after all view scripts and their state have initialized.
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',routeFromLocation,{once:true});
-else routeFromLocation();
 updateBell();
 </script>
 <style id="collabohub-polish-2026-09">
@@ -23768,9 +23785,9 @@ renderTeamMeetings=function(t){if(selectedTeamMeetingPage?.id===String(t.id))ret
 #s-team-profile.on{padding-top:calc(var(--global-nav-height,64px) + 12px)!important}
 #s-team-profile>#team-profile-body{margin-top:0!important;padding-top:0!important}
 </style>
-<link rel="stylesheet" href="assets/workspace/team-workspace.css">
-<script src="assets/workspace/team-catalogs.js"></script>
-<script src="assets/workspace/team-workspace.js"></script>
+<link rel="stylesheet" href="assets/workspace/team-workspace.css?v=eb5287429f62" integrity="sha256-61KHQp9iHXZobsrxQpQdXffKAnFZlp8SZV8IHHK9Wo0=">
+<script src="assets/workspace/team-catalogs.js?v=eccae86684b9" integrity="sha256-7MroZoS57sTXES9n20FOO5Agc6qtmwwuOA3rJ3T9Kyw="></script>
+<script src="assets/workspace/team-workspace.js?v=a1649ba4e6a9" integrity="sha256-oWSbpOapbt2kKPA7zaq6/VBaOv7YiTavBNWQmZtUNa8="></script>
 
 <script>
 function finishedInvitationHistoryHTML(id,ref){const idea=ideas.find(i=>String(i.id)===String(id)),inv=idea&&projectInvitationHistory(idea).find(r=>String(r.id)===String(ref));if(!inv||!invitationCanMessage(idea,inv))return '';const votes=(idea.votes||[]).filter(v=>v.invitationId===inv.id),people=names=>[...new Set(names.filter(Boolean))].map(n=>`<span class="finished-invite-person">${invitationAvatarHTML(n)}<b>${escHtml(n)}</b></span>`).join('')||'<small>Brak zapisanych osób.</small>';const wrapper=document.createElement('div');wrapper.innerHTML=invitationConversationHTML(idea,inv);wrapper.querySelectorAll('form,.inv-message-tools,.inv-reaction-pop,.inv-reply-preview').forEach(e=>e.remove());wrapper.querySelectorAll('textarea,input,.inv-send').forEach(e=>e.remove());return `<section class="finished-invitation-modal"><h3>Zaproszenie do zespołu · ${escHtml(inv.person)}</h3><p>${escHtml(idea.title)} · ${escHtml(invitationStatusLabel(inv))}</p><div class="finished-invite-grid"><aside><h4>Zaprosili</h4>${people(inv.coInviters||[inv.by])}<h4>Popierali</h4>${people(inv.supporters||[])}<h4>Sprzeciwy</h4>${(inv.objections||[]).map(o=>`<article><b>${escHtml(o.person)}</b><p>${escHtml(o.text||'')}</p></article>`).join('')||'<small>Brak zapisanych sprzeciwów.</small>'}<h4>Kompetencje</h4><p>${escHtml((inv.acceptedSkills||inv.requestedSkills||[]).join(' · ')||'Nie wskazano kompetencji.')}</p>${inv.declineReason?`<h4>Uzasadnienie zakończenia</h4><p>${escHtml(inv.declineReason)}</p>`:''}${votes.map(v=>`<section><h4>${escHtml(v.prop||'Głosowanie nad zaproszeniem')}</h4><p>Za: ${Number(v.yes||0)} · Przeciw: ${Number(v.no||0)}</p>${(v.reasons||[]).map(r=>`<p><b>${escHtml(r.author)}</b> · ${escHtml(r.stance)}<br>${escHtml(r.text||'')}</p>`).join('')}</section>`).join('')}</aside><main><h4>Rozmowa w sprawie zaproszenia</h4>${wrapper.innerHTML}</main></div></section>`;}
@@ -25060,7 +25077,7 @@ function followWorkspaceTaskLink(){
   switchIdeaTab(idea.id,'zadania');
   if(typeof twOpenTask==='function')requestAnimationFrame(()=>{twOpenTask(idea.id,task.id);if(change&&typeof thRoute==='function')thRoute(idea.id,task.id,change);});
 }
-window.addEventListener('hashchange',followWorkspaceTaskLink);document.addEventListener('DOMContentLoaded',()=>setTimeout(followWorkspaceTaskLink,0));
+
 function taskWorkspaceDetailTab(id,taskId,tab){const state=taskWorkspaceState(id);state.selected=taskId;state.detailTab=tab;taskWorkspaceRefresh(id);}
 function taskWorkspaceMaterialCount(idea,t){return (t.pliki||[]).length+(idea.docs||[]).filter(d=>d.taskId===t.id).length;}
 function taskWorkspaceActivityHTML(t){return [...(t.aktywnosc||t.history||[])].reverse().map(row=>'<article class="itw-task-activity">'+escHtml(row.text||'')+'<small>'+escHtml([row.date,row.time].filter(Boolean).join(' '))+'</small></article>').join('')||'<p>Brak wpisów w aktywności.</p>';}
@@ -26693,22 +26710,22 @@ mountResourceSharedChat=function(force=false){
 };
 </script>
 
-<link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba">
-<script src="assets/workspace/organization-balance.js"></script>
-<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=999f4142383f">
-<script src="assets/workspace/dictionary-unified.js?v=eadebb1e9d39"></script>
-<link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800">
-<script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2"></script>
-<link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=e1bcfc8f9e36">
-<script src="assets/workspace/resource-catalog.js?v=61e2d895bef7"></script>
-<link rel="stylesheet" href="assets/workspace/resource-details.css?v=951fcbbe2002">
-<script src="assets/workspace/resource-details.js?v=69be4f89f24a"></script>
-<link rel="stylesheet" href="assets/workspace/resource-editor.css?v=398e36610764">
-<script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
-<script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=cf3f83aa2e0c">
-<script src="assets/workspace/task-history.js?v=17cf220ba64b"></script>
-<script src="assets/workspace/idea-tasks.js?v=4d3ca054e66b"></script>
+<link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
+<script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
+<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=999f4142383f" integrity="sha256-mZ9BQjg/yQakx8AbrOjp2/ztOIhua9kSiPOunloTXFg=">
+<script src="assets/workspace/dictionary-unified.js?v=eadebb1e9d39" integrity="sha256-6t67Hp05d5a8YVxAgXIvVzknaa57WLv92v8Ppv4m+g4="></script>
+<link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
+<script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
+<link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=e1bcfc8f9e36" integrity="sha256-4bz8j5426gH/h3cQ0ZtWUEnZYjKhnEkNEQ7txvwZPmA=">
+<script src="assets/workspace/resource-catalog.js?v=61e2d895bef7" integrity="sha256-YeLYlb73tx3BBThplcrDdAXL4fQsH7P1V4At57XWwcQ="></script>
+<link rel="stylesheet" href="assets/workspace/resource-details.css?v=951fcbbe2002" integrity="sha256-lR/LviAC1ZsHj/j1ewPMkrYwR/n20s0yvW+LH/GYqZc=">
+<script src="assets/workspace/resource-details.js?v=69be4f89f24a" integrity="sha256-ab5PifJK9geifR1JrvjStrRChQQ+RTy+sSLUG2c5KLQ="></script>
+<link rel="stylesheet" href="assets/workspace/resource-editor.css?v=398e36610764" integrity="sha256-OY42YQdkxNlemQ1daxAo8oqCDFhEH9RzvwGhISMJAiU=">
+<script src="assets/workspace/resource-editor.js?v=802117f69059" integrity="sha256-gCEX9pBZA0pgDR8FXY6ubTYUo5KJkRxROqzO24W8Ksg="></script>
+<script src="assets/workspace/task-deadline.js?v=35f491dd8898" integrity="sha256-NfSR3YiY8Spq3IfSpcuR9leofpFdZmohC5WwB74o38k="></script>
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=cf3f83aa2e0c" integrity="sha256-zz+Dqi4MqF0zLbt7xsTAJzzG+gmKUDDbqJkI3crvniI=">
+<script src="assets/workspace/task-history.js?v=17cf220ba64b" integrity="sha256-F88iC6ZLKDtb0TrDQxnKMxpRvi7KJZmxF8tf2OV6Q68="></script>
+<script src="assets/workspace/idea-tasks.js?v=4d3ca054e66b" integrity="sha256-TTygVOZr3zZCqDZxiCrACXtC+rScYQpceoikvBHfORU="></script>
 <script>
 thCaptureAll(true);
 </script>
@@ -26775,10 +26792,10 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 <script>
 (()=>{let anchor=null;const selector='.global-nav .nl,.global-nav .theme-toggle,.global-nav .bell-pill';function hide(){document.getElementById('global-nav-tooltip')?.remove();anchor=null;}function show(el){hide();const label=el.dataset.navLabel||el.getAttribute('title');if(!label)return;el.dataset.navLabel=label;el.removeAttribute('title');if(!el.hasAttribute('aria-label'))el.setAttribute('aria-label',label);const tip=document.createElement('div');tip.id='global-nav-tooltip';tip.setAttribute('role','tooltip');tip.textContent=label;document.body.append(tip);anchor=el;const rect=el.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+rect.width/2-tip.offsetWidth/2))+'px';tip.style.top=(rect.top-tip.offsetHeight-8>=8?rect.top-tip.offsetHeight-8:rect.bottom+8)+'px';}document.addEventListener('pointerover',e=>{const el=e.target.closest(selector);if(el&&el!==anchor)show(el);});document.addEventListener('pointerout',e=>{if(anchor&&e.target.closest(selector)===anchor&&!anchor.contains(e.relatedTarget))hide();});document.addEventListener('focusin',e=>{const el=e.target.closest(selector);if(el)show(el);});document.addEventListener('focusout',hide);document.addEventListener('pointerdown',hide);window.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);})();
 </script>
-<link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=08ce1b32b17d">
-<script src="assets/workspace/idea-meetings.js?v=3766a7a0f595"></script>
-<link rel="stylesheet" href="assets/workspace/shared-document.css?v=6af4faf0c909">
-<script src="assets/workspace/shared-document.js?v=af86dcbe5f8b"></script>
+<link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=08ce1b32b17d" integrity="sha256-CM4bMrF9fcaIeVFe+QwK/C0TYkuoflzAc3OOsHZ7HCQ=">
+<script src="assets/workspace/idea-meetings.js?v=3766a7a0f595" integrity="sha256-N2anoPWVWeupGYizff9Abs5E0OPJQgdK3AkRCq6wut8="></script>
+<link rel="stylesheet" href="assets/workspace/shared-document.css?v=6af4faf0c909" integrity="sha256-avT68MkJHgNTLo/u9f17ZxMMawIChVg/6FevyN+UfZ0=">
+<script src="assets/workspace/shared-document.js?v=af86dcbe5f8b" integrity="sha256-r4bcvl+LFIldXkMIbZ72v5kYW1cBUkKG8eBQoURrX38="></script>
 <script>installProjectMemberGuards();</script>
 
 
@@ -26916,19 +26933,49 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .idea-team-role-picker button:is(:hover,[aria-pressed=true]){background:var(--p100)}
 @media(max-width:760px){#s-idea .idea-team-split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(130px,40%) minmax(0,1fr)}.idea-team-pane+.idea-team-pane{border-inline-start:0;border-top:1px solid var(--bdr)}}
 </style>
-<link rel="stylesheet" href="assets/ui/controls.css?v=d9d65dc6e01b">
+<style>
+html.theme-dark #s-voting{background:var(--bg)}
+html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
+</style>
+<link rel="stylesheet" href="assets/ui/controls.css?v=d9d65dc6e01b" integrity="sha256-2dZdxuAbvcCrts56KTKfn8J18cXPMGcOS+fA0SE+SiU=">
 <script id="app-ready-script">
 (()=>{
+  let started=false;
   const refreshVisibleView=()=>{
-    if(document.getElementById('s-discover')?.classList.contains('on')&&typeof renderDiscover==='function')renderDiscover();
-    if(document.getElementById('s-voting')?.classList.contains('on')&&typeof renderPlatformVotes==='function')renderPlatformVotes();
+    if(document.getElementById('s-discover')?.classList.contains('on'))renderDiscover();
+    if(document.getElementById('s-voting')?.classList.contains('on'))renderPlatformVotes();
   };
   const reveal=()=>document.documentElement.classList.remove('app-booting');
+  const showLoadError=()=>{
+    const panel=document.createElement('main');
+    panel.className='app-load-error';
+    panel.setAttribute('role','alert');
+    panel.innerHTML='<h1>Nie udało się uruchomić CollaboHub</h1><p>Przeglądarka nie wczytała wszystkich plików aplikacji.</p><ul></ul><button type="button" class="inv-primary">Spróbuj ponownie</button>';
+    for(const source of appStartupFailures){
+      const item=document.createElement('li');
+      item.textContent=source;panel.querySelector('ul').append(item);
+    }
+    panel.querySelector('button').onclick=()=>location.reload();
+    document.documentElement.classList.add('app-load-failed');
+    document.body.append(panel);
+    reveal();
+  };
+  const openRoute=()=>{
+    routeFromLocation();
+    followWorkspaceTaskLink();
+  };
   document.addEventListener('DOMContentLoaded',()=>{
-    try{refreshVisibleView();}
-    finally{requestAnimationFrame(()=>requestAnimationFrame(reveal));}
+    window.removeEventListener('error',trackAppStartupFailure,true);
+    if(appStartupFailures.size){showLoadError();return;}
+    try{
+      if(!location.hash)setAppHash('#ideas',true);
+      openRoute();
+      started=true;
+      window.addEventListener('hashchange',openRoute);
+    }finally{requestAnimationFrame(()=>requestAnimationFrame(reveal));}
   },{once:true});
-  window.addEventListener('pageshow',()=>{
+  window.addEventListener('pageshow',event=>{
+    if(!started||!event.persisted)return;
     try{refreshVisibleView();}
     finally{reveal();}
   });
