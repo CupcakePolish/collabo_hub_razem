@@ -35,7 +35,7 @@ function thSnapshot(idea,task){
     const col=view.columns?.find(item=>item.id===view.positions?.[task.id]);
     return col?[{id:col.id,name:(view.name?view.name+' · ':'')+col.name}]:[];
   });
-  const linked=new Set([task,...(task.fazy||[]),...(task.removedPhases||[])].flatMap(work=>[...(work.materialDocs||[]),...twResultItems(work).filter(row=>row.kind==='document').map(row=>row.id)]));
+  const linked=new Set([task,...(task.fazy||[]),...(task.removedPhases||[]),...(task.archivedPhases||[])].flatMap(work=>[...(work.materialDocs||[]),...twResultItems(work).filter(row=>row.kind==='document').map(row=>row.id)]));
   taskFields.materialDocs=[...taskFields.materialDocs,...(idea.docs||[]).filter(doc=>doc.taskId===task.id&&!linked.has(doc.did)).map(doc=>doc.did)];
   return JSON.parse(JSON.stringify({task:taskFields,phaseOrder:(task.fazy||[]).map(phase=>phase.id),phases:Object.fromEntries((task.fazy||[]).map(phase=>[phase.id,read(phase,true)]))},(_key,value)=>typeof value==='string'&&/^data:/i.test(value)?'':value));
 }
@@ -201,7 +201,7 @@ function thValue(idea,task,row,value){
   if(row.field==='deadline'||row.legacy&&row.type==='deadline')return escHtml(workspaceDeadline(value)?.exact||value);
   if(row.field==='status')return `<span class="tw-chip">${escHtml(value)}</span>`;
   if(row.field==='phase')return escHtml(value.title);
-  if(row.field==='phaseOrder'||row.field==='dependencies')return escHtml(value.map(id=>[...(task.fazy||[]),...(task.removedPhases||[])].find(phase=>phase.id===id)?.tytul||id).join(' → '));
+  if(row.field==='phaseOrder'||row.field==='dependencies')return escHtml(value.map(id=>[...(task.fazy||[]),...(task.removedPhases||[]),...(task.archivedPhases||[])].find(phase=>phase.id===id)?.tytul||id).join(' → '));
   if(row.field==='taskProjectId')return escHtml(taskWorkspaceProjects(idea).find(project=>project.id===value)?.name||value);
   if(row.field==='results')return twWorkResult(idea,{results:value},'result');
   if(row.field==='resultDoc'||row.field==='materialDocs')return (Array.isArray(value)?value:[value]).map(id=>{
@@ -218,7 +218,7 @@ function thValue(idea,task,row,value){
     return url?`<a class="tw-link" href="${escAttr(url)}" target="_blank" rel="noopener noreferrer">${escHtml(link.title||url)}</a>`:escHtml(link.title||'Link');
   }).join(' · ');
   if(['files','resultFile'].includes(row.field))return (Array.isArray(value)?value:[value]).map(file=>{
-    const owner=row.phaseId?[...(task.fazy||[]),...(task.removedPhases||[])].find(phase=>phase.id===row.phaseId):task;
+    const owner=row.phaseId?[...(task.fazy||[]),...(task.removedPhases||[]),...(task.archivedPhases||[])].find(phase=>phase.id===row.phaseId):task;
     const available=owner?.resultFile?.id===file.id||owner?.pliki?.some(item=>item.id===file.id);
     return available?`<button class="tw-link" onclick="twDownloadWorkFile(${twArgs(idea.id,task.id,row.phaseId||'',file.id)})">${twIcon('file')} ${escHtml(file.name)}</button>`:escHtml(file.name);
   }).join(' · ');
@@ -370,8 +370,7 @@ function thRemoved(id,tid,eventId){
 function thCanRestore(idea,task,row){
   if(!row||row.legacy||row.before===undefined||!twCanChange(idea,task)||task.ukonczone||projectWorkLocked(idea))return false;
   const current=row.phaseId?task.fazy?.find(phase=>phase.id===row.phaseId):task;
-  if(row.field==='phase')return !current&&!!row.before&&!row.after&&task.removedPhases?.some(phase=>
-    phase.id===row.phaseId&&phase.stan!=='zrobiona'&&!phase.resources?.length&&!phase.dependencies?.length&&!phase.joinRequests?.length&&!twPhasePeople(phase).length);
+  if(row.field==='phase')return false;
   if(!current||current.stan==='zrobiona'||!thRestorable.has(row.field)||row.field==='title'&&!row.before
     ||row.field==='deadline'&&row.before&&!workspaceDateKey(row.before))return false;
   const live=row.field==='title'?twTitle(current):row.field==='deadline'?current.deadline||current.termin:

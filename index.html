@@ -12254,20 +12254,13 @@ function pickDate(inputId,iso){
 // ===== TASK PHASES V2 =====
 function migrateTaskModel(t){
   t.tytul=t.tytul||t.title||'Zadanie';t.title=t.tytul;
-  const legacyTaskSkill=t.skill||t.umiejetnosc||'';
-  const hadPhases=Array.isArray(t.fazy);
   t.aktywnosc=t.aktywnosc||t.history||[];t.history=t.aktywnosc;
   if(!Array.isArray(t.dyskusja))t.dyskusja=(t.comments||[]).map(c=>({id:c.cid||'td'+Math.random().toString(36).slice(2),osoba:c.who||c.osoba||'Nieznana osoba',tekst:c.text||c.tekst||'',kiedy:[c.date,c.time].filter(Boolean).join(' ')}));
   if(!Array.isArray(t.watki)){const legacy=t.dyskusja||[];t.watki=legacy.length?[{id:'tw-'+t.id+'-legacy',tytul:'Ogólna dyskusja zadania',autor:legacy[0]?.osoba||MY_NAME,kiedy:legacy[0]?.kiedy||TODAY,posty:legacy.map(c=>({id:c.id||'tp'+Math.random().toString(36).slice(2),osoba:c.osoba,tekst:c.tekst,kiedy:c.kiedy,pliki:[],reakcje:{},odpowiedzi:[]}))}]:[];}
-  if(!hadPhases)t.fazy=[];
-  if(hadPhases&&!t.fazy.length&&!t.workTimeline){
+  if(!Array.isArray(t.fazy))t.fazy=[];
+  if(!t.fazy.length&&!t.workTimeline){
     if(t.status==='zrobione')t.ukonczone=true;
     else if(t.status==='w toku'||t.status==='w_toku')t.workStatus='progress';
-  }
-  if(!hadPhases&&!t.workTimeline){
-    const legacyState=t.status==='zrobione'?'zrobiona':(['w toku','wstrzymane','oczekuje'].includes(t.status)?'w_toku':'nieobsadzona');
-    const comments=(t.comments||[]).map(c=>({osoba:c.who||c.osoba||'Nieznana osoba',tekst:c.text||c.tekst||'',kiedy:[c.date,c.time].filter(Boolean).join(' ')}));
-    t.fazy=[{id:'ph-'+t.id+'-1',tytul:t.deliverable||'Realizacja zadania',kompetencja:legacyTaskSkill,kolejnosc:1,wlasciciel:t.assignedTo||null,wlasciciele:t.assignedTo?[t.assignedTo]:[],stan:legacyState,ruszyla:legacyState!=='nieobsadzona',pliki:[],komentarze:comments,postep:[]}];
   }
   t.fazy.forEach((f,i)=>{f.id=f.id||'ph-'+t.id+'-'+(i+1);f.tytul=f.tytul||`Faza ${i+1}`;f.opis=f.opis||'';f.estymata=f.estymata||'';f.kompetencja=f.kompetencja||'';f.utworzona=f.utworzona||t.date||TODAY;f.kolejnosc=Number(f.kolejnosc||i+1);if(!Array.isArray(f.wlasciciele))f.wlasciciele=f.wlasciciel?[f.wlasciciel]:[];f.wlasciciel=f.wlasciciele[0]||null;f.zaproszeni=Array.isArray(f.zaproszeni)?f.zaproszeni:[];f.stan=['nieobsadzona','w_toku','zrobiona'].includes(f.stan)?f.stan:'nieobsadzona';f.pliki=f.pliki||[];f.komentarze=f.komentarze||[];f.postep=f.postep||[];f.postep.forEach(p=>{p.pliki=p.pliki||[];});f.joinRequests=f.joinRequests||[];});
   t.fazy.forEach(f=>{const owner=(f.wlasciciele||[])[0]||f.wlasciciel||null;f.wspolpracownicy=[...new Set([...(f.wspolpracownicy||[]),...(f.wlasciciele||[]).slice(1)])].filter(x=>x&&x!==owner);f.wlasciciel=owner;f.wlasciciele=owner?[owner]:[];});
@@ -12372,7 +12365,7 @@ function renderTaskAddPhaseTile(ideaId,t){
     <div class="task-phase-add-actions"><button type="button" onclick="toggleInlineTaskPhaseForm(${ideaId},'${t.id}')">Anuluj</button><button type="button" onclick="saveInlineTaskPhase(${ideaId},'${t.id}')">Dodaj fazę</button></div>
   </div>`;
 }
-function finalizeTaskCompletion(idea,t,splitOpen=false){if(t.ukonczone)return;const unfinished=(t.fazy||[]).filter(f=>f.stan!=='zrobiona');if(splitOpen)unfinished.forEach((f,i)=>{const newId='t'+Date.now()+'-'+i,newPhase={...f,id:'ph'+Date.now()+'-'+i,kolejnosc:1,stan:(f.wlasciciele||[]).length?'w_toku':'nieobsadzona'};const nt={id:newId,title:f.tytul,tytul:f.tytul,desc:f.opis||`Faza wydzielona z zadania „${t.tytul}" po 24 godzinach domknięcia.`,opis:f.opis||'',createdBy:MY_NAME,skill:t.skill||'',deadline:f.estymata||'',deliverable:f.tytul,assignedTo:(f.wlasciciele||[])[0]||null,status:'otwarte',date:TODAY,fazy:[newPhase],pliki:[],dyskusja:[],aktywnosc:[{text:`Wydzielono z zadania „${t.tytul}" po czasie na domknięcie`,date:TODAY,time:NOW_TIME()}],history:[]};nt.history=nt.aktywnosc;idea.tasks.push(nt);f.stan='zrobiona';f.przeniesionaDo=newId;taskActivity(t,`Faza „${f.tytul}" została przeniesiona do osobnego zadania`);idea.log.push({text:`Wydzielono nowe zadanie: ${f.tytul}`,date:TODAY,time:NOW_TIME(),type:'zadanie',detail:`Niedokończona faza zadania „${t.tytul}" została przeniesiona automatycznie po 24 godzinach.`});});t.ukonczone=true;t.ukonczoneAt=Date.now();t.zamykanie={...(t.zamykanie||{}),status:'done'};t.status='zrobione';taskActivity(t,'Zadanie zostało ukończone');idea.log.push({text:`Ukończono zadanie: ${t.tytul}`,date:TODAY,time:NOW_TIME(),type:'zadanie',detail:splitOpen&&unfinished.length?`${unfinished.length} ${plural(unfinished.length,['niedokończona faza została','niedokończone fazy zostały','niedokończonych faz zostało'])} wydzielona do osobnych zadań.`:'Wszystkie fazy zostały ukończone.'});}
+function finalizeTaskCompletion(idea,t,splitOpen=false){if(t.ukonczone)return;const unfinished=(t.fazy||[]).filter(f=>f.stan!=='zrobiona');if(splitOpen)unfinished.forEach((f,i)=>{const newId='t'+Date.now()+'-'+i,newPhase={...f,id:'ph'+Date.now()+'-'+i,kolejnosc:1,stan:(f.wlasciciele||[]).length?'w_toku':'nieobsadzona'};const nt={id:newId,title:f.tytul,tytul:f.tytul,desc:f.opis||`Faza wydzielona z zadania „${t.tytul}" po 24 godzinach domknięcia.`,opis:f.opis||'',createdBy:MY_NAME,skill:t.skill||'',deadline:f.estymata||'',deliverable:f.tytul,assignedTo:(f.wlasciciele||[])[0]||null,status:'otwarte',date:TODAY,fazy:[newPhase],pliki:[],dyskusja:[],aktywnosc:[{text:`Wydzielono z zadania „${t.tytul}" po czasie na domknięcie`,date:TODAY,time:NOW_TIME()}],history:[]};nt.history=nt.aktywnosc;idea.tasks.push(nt);f.stan='zrobiona';f.przeniesionaDo=newId;taskActivity(t,`Faza „${f.tytul}" została przeniesiona do osobnego zadania`);idea.log.push({text:`Wydzielono nowe zadanie: ${f.tytul}`,date:TODAY,time:NOW_TIME(),type:'zadanie',detail:`Niedokończona faza zadania „${t.tytul}" została przeniesiona automatycznie po 24 godzinach.`});});t.ukonczone=true;t.ukonczoneAt=Date.now();t.zamykanie={...(t.zamykanie||{}),status:'done'};t.status='zrobione';taskActivity(t,'Zadanie zostało ukończone');idea.log.push({text:`Ukończono zadanie: ${t.tytul}`,date:TODAY,time:NOW_TIME(),type:'zadanie',detail:splitOpen&&unfinished.length?`${unfinished.length} ${plural(unfinished.length,['niedokończona faza została','niedokończone fazy zostały','niedokończonych faz zostało'])} wydzielona do osobnych zadań.`:'Zmieniono status zadania na zakończone.'});}
 function processTaskCompletion(idea,t){if(!t||t.ukonczone)return;if(t.zamykanie?.status==='grace')t.zamykanie=null;if(!t.workTimeline&&(t.fazy||[]).length&&(t.fazy||[]).every(f=>f.stan==='zrobiona'))finalizeTaskCompletion(idea,t,false);}
 function requestTaskCompletion(ideaId,tid){const {t}=findTask(ideaId,tid);if(!t||t.ukonczone)return;toast('Zadanie zamknie się automatycznie, gdy wszystkie fazy zostaną ukończone.','warn');}
 function renderTaskThreadPost(ideaId,t,thread,p,depth=0){
@@ -24962,7 +24955,7 @@ formatIdeaWorkspaceConversation=function(host,c){discussionTimeTooltipFormatBefo
 const ideaTaskWorkspaceUI={};
 function taskWorkspaceState(id){return ideaTaskWorkspaceUI[id]||(ideaTaskWorkspaceUI[id]={selected:'',search:'',mine:false,free:false,status:'',skill:'',view:'list',collapsed:{}});}
 function taskWorkspaceStatus(task){const status=taskComputedStatus(task);return status==='zrobione'?{key:'done',label:'Gotowe',icon:'✓'}:status==='w_toku'?{key:'progress',label:'W toku',icon:''}:{key:'open',label:'Do podjęcia',icon:''};}
-function taskWorkspacePeople(task){return task.fazy?.length?taskContributors(task):[...new Set([task.assignedTo,...(task.assignees||[])].filter(Boolean))];}
+function taskWorkspacePeople(task){return [...new Set([task.assignedTo,...(task.assignees||[]),...taskContributors(task)].filter(Boolean))];}
 function taskWorkspaceProjects(idea){return Array.isArray(idea.taskProjects)?idea.taskProjects:[];}
 function taskWorkspaceRefresh(id){openIdea(id,true);}
 function taskWorkspaceSelect(id,taskId){taskWorkspaceState(id).selected=taskId;taskWorkspaceRefresh(id);}
@@ -26709,8 +26702,8 @@ mountResourceSharedChat=function(force=false){
 <script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
 <link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=675dd018f3e6">
-<script src="assets/workspace/task-history.js?v=1eabad3ce48d"></script>
-<script src="assets/workspace/idea-tasks.js?v=4f5e2946e13b"></script>
+<script src="assets/workspace/task-history.js?v=17cf220ba64b"></script>
+<script src="assets/workspace/idea-tasks.js?v=e630f5fdd593"></script>
 <script>
 thCaptureAll(true);
 </script>

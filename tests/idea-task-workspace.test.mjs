@@ -28,7 +28,8 @@ function context(){
   const contributors=html.match(/^function taskContributors.*$/m)[0];
   const composer=html.slice(html.indexOf('function richDescriptionEditor('),html.indexOf('function projectCardRichEditor('));
   const safeId=html.match(/^function safeId.*$/m)[0];
-  vm.runInContext([deadline,contributors,people,composer,safeId,history,workspace].join('\n'),env);
+  const computedStatus=html.match(/^function taskComputedStatus.*$/m)[0];
+  vm.runInContext([deadline,contributors,people,computedStatus,composer,safeId,history,workspace].join('\n'),env);
   return env;
 }
 test('relative task deadlines use Polish plurals and exclude completed tasks from overdue',()=>{
@@ -132,22 +133,24 @@ test('configured phase support is filled and reopens without assigning the whole
   assert.equal(env.twSupportSlots(phase,true),1);
 });
 
-test('list and modal share a timeline with legacy phase labels and independent disclosures',()=>{
-  const env=context(),task={id:'task',tytul:'Projekt',createdBy:'Marta',people:['Anna'],fazy:[
+test('list and modal hide legacy phases and offer direct completion',()=>{
+  const env=context(),task={id:'task',tytul:'Projekt',createdBy:'Anna',fazy:[
     {id:'one',tytul:'Szkic',stan:'zrobiona',wlasciciele:['Anna']},
     {id:'two',tytul:'Recenzja',stan:'w_toku',wlasciciele:['Anna']}
   ]};
   const idea={id:1,member:true,tasks:[task]};
   env.ideas.push(idea);
-  env.twExpanded(idea,task).add('one');
-  env.twExpanded(idea,task).add('two');
-  for(const html of [env.twDetail(idea,task),env.twModal(idea,task)]){
-    assert.match(html,/<h4>Fazy<\/h4>/);
-    assert.match(html,/1 z 2 faz/);
-    assert.equal((html.match(/<details open ontoggle="twRememberPhase/g)||[]).length,2);
-    assert.doesNotMatch(html,/w_toku|Pełny widok faz|Pojedyncze zadanie/);
+  env.twArchiveTaskPhases(task);
+  for(const detail of [env.twDetail(idea,task),env.twModal(idea,task)]){
+    assert.doesNotMatch(detail,/<h4>Fazy<\/h4>|Najpierw zakończ wszystkie fazy/);
+    assert.match(detail,/>Zakończone<\/button>/);
   }
-  assert.equal(env.workspaceDeadline('2026-07-12',{today:'2026-12-12'}).label,'5 miesięcy po terminie');
+  assert.equal(task.archivedPhases.length,2);
+  assert.equal(task.fazy.length,0);
+  env.finalizeTaskCompletion=(_idea,row)=>{row.ukonczone=true;};
+  env.twRefresh=()=>{};
+  env.twSetWorkStatus(1,'task','finish');
+  assert.equal(task.ukonczone,true);
 });
 
 test('task details keep the description, materials and resources available in separate sections',()=>{
@@ -225,7 +228,7 @@ test('task history keeps word-level changes, prior dates and phase document refe
   assert.equal(env.thCanRestore(idea,task,edit),false);
 });
 
-test('removed phases can be previewed and restored without restoring unrelated fields',()=>{
+test('removed phases can be inspected in history without restoring them to the task',()=>{
   const env=context(),phase={id:'p1',tytul:'Badanie',opis:'Opis fazy',pliki:[],stan:'nieobsadzona'};
   const task={id:'a',title:'Projekt',createdBy:'Anna',deadline:'2026-12-15',fazy:[phase]};
   const idea={id:1,member:true,tasks:[task]};
@@ -240,9 +243,8 @@ test('removed phases can be previewed and restored without restoring unrelated f
   assert.match(dialog,/Opis fazy/);
   task.deadline='2026-12-18';
   env.thRestore(1,'a',event.id,true);
-  assert.equal(task.fazy[0].id,'p1');
+  assert.equal(task.fazy.length,0);
   assert.equal(task.deadline,'2026-12-18');
-  assert.equal(task.changeLog.at(-1).restoredFrom,event.id);
   const historical=env.thHistoricDetail(idea,task,event);
   assert.match(historical,/Wersja historyczna/);
   assert.doesNotMatch(historical,/tw-edit-field|twStartPhase|twWorkEditor/);
@@ -269,12 +271,12 @@ test('a task joins directly until phases exist and keeps assignments across both
   assert.equal(task.assignedTo,'Anna');
 });
 
-test('existing phased tasks expose only phase workers and phase join targets',()=>{
+test('existing phased tasks consolidate workers without active phase join targets',()=>{
   const env=context(),first={id:'a',stan:'w_toku',wlasciciele:['Marta'],wspolpracownicy:['Piotr']};
   const second={id:'b',stan:'nieobsadzona',wlasciciele:[]};
   const existing={assignedTo:'Anna',assignees:['Anna'],fazy:[first,second]};
-  assert.deepEqual(Array.from(env.taskWorkspacePeople(existing)),['Marta','Piotr']);
-  assert.deepEqual(Array.from(env.twJoinTargets(existing),phase=>phase.id),['b']);
+  assert.deepEqual(Array.from(env.taskWorkspacePeople(existing)),['Anna','Marta','Piotr']);
+  assert.deepEqual(Array.from(env.twJoinTargets(existing)),[]);
   assert.deepEqual(Array.from(env.taskWorkspacePeople({...existing,fazy:[]})),['Anna']);
 });
 
@@ -293,7 +295,7 @@ test('new task selection stores dictionary IDs and existing phases supply dedupl
   assert.doesNotMatch(env.twSkillNames([law.name]),/tw-chip/);
 });
 
-test('the existing law task keeps its phases and a stored project remains linked without project controls',()=>{
+test('the existing law task archives phases and keeps its stored project association',()=>{
   const env=context();
   env.utf8ToBase64=()=> 'encoded';
   const seed=html.split('\n').find(line=>line.trimStart().startsWith("{id:'t-law',"));
@@ -307,7 +309,8 @@ test('the existing law task keeps its phases and a stored project remains linked
   assert.doesNotMatch(detail,/Dodaj projekt zadań|Historyczny projekt|Dołącz do zadania/);
   assert.equal(task.taskProjectId,'old-project');
   assert.equal(idea.taskProjects.length,1);
-  assert.equal(task.fazy.length,2);
+  assert.equal(task.fazy.length,0);
+  assert.equal(task.archivedPhases.length,2);
 });
 
 test('the new-task form opens from the header and commits a phase-free task',()=>{

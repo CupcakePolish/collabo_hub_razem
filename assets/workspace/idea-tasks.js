@@ -200,6 +200,30 @@ function twCarryTaskAssignments(task,previousPhases){
     delete task.phaseAssignmentsFromTask;
   }
 }
+function twArchiveTaskPhases(task){
+  const phases=task.fazy||[];
+  if(!phases.length)return;
+  const merge=(existing,added,key)=>[...new Map([...added,...(existing||[])].map(item=>[key(item),item])).values()];
+  const people=taskWorkspacePeople(task);
+  const skills=[...twTaskCompetencyIds(task)];
+  const phaseResults=phases.flatMap(twResultItems);
+  const status=taskComputedStatus(task);
+  task.archivedPhases=merge(task.archivedPhases,phases,phase=>phase.id);
+  Object.assign(task,{fazy:[],assignedTo:people[0]||null,assignees:people,
+    workTimeline:true,workStatus:status==='w_toku'?'progress':'open'});
+  if(skills.length){
+    task.skillTermIds=skills;
+    task.skillTermId=skills[0];
+  }
+  task.materialDocs=[...new Set([...(task.materialDocs||[]),...phases.flatMap(phase=>phase.materialDocs||[])])];
+  task.pliki=merge(task.pliki,phases.flatMap(phase=>[...(phase.pliki||[]),...(phase.postep||[]).flatMap(update=>update.pliki||[]),...twResultFiles(phase)]),
+    file=>file.id||JSON.stringify(file));
+  task.resources=merge(task.resources,phases.flatMap(phase=>phase.resources||[]),item=>item.kind+':'+item.id);
+  task.links=merge(task.links,phases.flatMap(phase=>phase.links||[]),item=>item.url);
+  task.checklist=merge(task.checklist,phases.flatMap(phase=>phase.checklist||[]),item=>item.id||item.title);
+  if(phaseResults.length)task.results=[...(Array.isArray(task.results)?task.results:task.results?[task.results]:[]),...phaseResults];
+  delete task.phaseAssignmentsFromTask;
+}
 function twSupportSlots(work,phase=false){
   if(work.ukonczone||work.stan==='zrobiona'||work.support?.enabled===false)return 0;
   const people=phase?twPhasePeople(work):twTaskOwners(work);
@@ -208,11 +232,8 @@ function twSupportSlots(work,phase=false){
 }
 function twJoinTargets(task,name=MY_NAME){
   if(task.ukonczone)return [];
-  return (task.fazy?.length?task.fazy:[null]).filter(phase=>{
-    const item=phase||task,people=phase?twPhasePeople(phase):twTaskOwners(task);
-    return twSupportSlots(item,!!phase)>0&&!people.includes(name)&&
-      !(item.joinRequests||[]).some(request=>request.person===name&&request.status==='pending');
-  });
+  return twSupportSlots(task)>0&&!taskWorkspacePeople(task).includes(name)&&
+    !(task.joinRequests||[]).some(request=>request.person===name&&request.status==='pending')?[null]:[];
 }
 function twSupportTarget(task){
   const targets=twJoinTargets(task);
@@ -307,20 +328,20 @@ function twCard(idea,task,state,board,view){
   const id=idea.id,args=twArgs(id,task.id),status=taskWorkspaceStatus(task),selected=String(task.id)===String(state.selected);
   const date=twTaskDeadline(task,status);
   const attachments=taskWorkspaceMaterialCount(idea,task);
-  const count=twMessages(idea,task).length,check=twChecklistCount(task),{total,done}=twProgress(task);
+  const count=twMessages(idea,task).length,check=twChecklistCount(task);
   const canEdit=twCanChange(idea,task)&&!task.ukonczone;
   const mayMove=board&&(isActiveProjectMember(idea)||view?.private&&view.group==='custom'&&twCanStructure(idea,view));
   const statusMark=twStatusSymbol(status.key);
   const dateText=date?(board?twIcon('calendar'):'')+escHtml(date.label):'Bez terminu';
   const people=taskWorkspacePeople(task);
-  const joinable=!total&&taskWorkspaceCanEdit(idea)&&twUnclaimed(task);
+  const joinable=taskWorkspaceCanEdit(idea)&&twUnclaimed(task);
   const joinLabel='Dołącz do zadania',joinAction=`twJoinTask(${args})`;
   if(!board)return `<article class="tw-card ${selected?'on':''}" data-tw-task="${escAttr(task.id)}" onclick="if(!event.target.closest('button,a'))twOpenTask(${args},this)">
     <button type="button" class="tw-card-open" aria-current="${selected}" aria-label="${escAttr(twTitle(task))}" onclick="twOpenTask(${args},this)">
       <span class="tw-status-icon ${status.key}" title="${status.label}" aria-hidden="true">${statusMark}</span>
       <span class="tw-card-copy">
         <span class="tw-card-title">${escHtml(twTitle(task))}</span>
-        <span class="tw-card-meta tw-list-meta"><span class="${date?.tone||''}" title="${escAttr(date?.exact||'')}">${dateText}</span>${total?`<span title="Ukończone fazy">${done}/${total} faz</span>`:''}</span>
+        <span class="tw-card-meta tw-list-meta"><span class="${date?.tone||''}" title="${escAttr(date?.exact||'')}">${dateText}</span></span>
       </span>
     </button>
     ${people.length?`<div class="tw-list-people">${twCompactNames(people.map(twPerson))}</div>`:''}
@@ -332,9 +353,9 @@ function twCard(idea,task,state,board,view){
       <div class="tw-card-meta">${people.length?twCompactNames(people.map(twPerson)):''}${date?canEdit?`<button type="button" class="${date.tone}" title="${escAttr(date.exact)}" onclick="twEditBoardTaskDate(${args})">${dateText}</button>`:`<span class="${date.tone}" title="${escAttr(date.exact)}">${dateText}</span>`:''}
       ${count?`<button type="button" title="Otwórz rozmowę" aria-label="Otwórz rozmowę, wiadomości: ${count}" onclick="twOpenChat(${args})">${twIcon('chat')}${count}</button>`:''}
       ${attachments?`<span title="Załączniki">${twIcon('file')}${attachments}</span>`:''}
-      ${total?`<span title="Ukończone fazy">${twIcon('check')}${done}/${total}</span>`:check?`<span title="Lista kontrolna">${twIcon('check')}${check}</span>`:''}
+      ${check?`<span title="Lista kontrolna">${twIcon('check')}${check}</span>`:''}
       ${joinable?`<button class="tw-take-task" type="button" onclick="${joinAction}">${joinLabel}</button>`:''}</div>
-      ${total?`<progress class="tw-card-progress" aria-label="Postęp faz" max="${total}" value="${done}"></progress>`:''}</div>
+    </div>
     ${board?`<div class="tw-card-end">${mayMove?twMenu('Opcje zadania',twActionIcon('more'),twOption('Przenieś do…',`twMovePicker(${args})`)+(canEdit?twOption('Edytuj termin',`twEditBoardTaskDate(${args})`)+twOption('Zaproś wykonawcę',`twInvite(${args})`):'')) :''}</div>`:''}
   </article>`;
 }
@@ -879,7 +900,7 @@ function twWorkModuleTile(idea,task,row,editable){
   }
   return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body,summary,row.resolved?'data-resolved="true"':'');
 }
-function twTaskWorkArea(idea,task,{editable=false,historical=false,phaseEditable=false,materials='',links='',looseDocs=[],hasResults=false,legacyTask=task}={}){
+function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',links='',looseDocs=[],hasResults=false}={}){
   const args=twArgs(idea.id,task.id),draft=editable?twActiveWorkDraft(idea.id,task.id):null;
   const data=draft?.data,hidden=data?.hidden||task.workHiddenTiles||[],items=new Map();
   const add=(key,type,label,body,actions='',attrs='')=>{
@@ -906,8 +927,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,phaseEditable
   if(linkRows)add('links','materials','Linki',linkRows);
   const keys=[...new Set([...(data?.order||task.workTileOrder||[]),...items.keys()])];
   const tiles=keys.map(key=>items.get(key)||'').join('');
-  const phases=legacyTask.fazy?.length?twPhaseTimeline(idea,legacyTask,phaseEditable,historical):'';
-  if(historical&&!tiles&&!phases)return '';
+  if(historical&&!tiles)return '';
   const menu=editable&&!draft?twMenu('Dodaj element',`${twIcon('plus')}<span>Dodaj element</span>`,
     Object.entries(twWorkModuleTypes).map(([key,[label,tone]])=>
       `<button type="button" data-tone="${tone}" onclick="twAddModule(${args},${twArgs(key)},this)">${twWorkModuleIcon(key==='block'?'blockMenu':key==='link'?'dependency':key)}${label}</button>`).join(''),
@@ -918,11 +938,11 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,phaseEditable
   </div>`:editable?`<div class="tw-work-section-actions"><button type="button" class="tw-action inv-secondary" data-work-edit
     ${twHint('Edytuj elementy pracy')} onclick="twToggleWorkEdit(${args},true)">${twActionIcon('gear')}</button>${menu}</div>`:'';
   return `<section class="tw-work-area" data-tw-section="timeline" ${draft?`onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twToggleWorkEdit(${args},false)}"` : ''}>
-    ${tiles||phases||hasResults||draft?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:
+    ${tiles||hasResults||draft?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:
       `<div class="tw-work-empty"><p>${editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p>${menu}</div>`}
     <div data-tw-section="add-work"></div>
     ${tiles?`<div class="tw-work-grid">${tiles}</div>`:draft?'<p>W tej sekcji nie ma już kafelków.</p>':''}
-  </section>${phases?`<div class="tw-work-legacy">${phases}</div>`:''}`;
+  </section>`;
 }
 function twAddModule(id,tid,type,trigger){
   const {idea,t}=twFindTask(id,tid);
@@ -1043,12 +1063,11 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const canEditSetup=!historical&&twCanSetup(idea,task);
   const editSession=canEditSetup?twTaskDraft(id,task.id):null;
   const draft=mine?editSession:null;
-  const setup={...task,...draft?.setup,fazy:twDraftPhases(task,editSession)};
+  const setup={...task,...draft?.setup};
   const editControls=canEditSetup?`<div class="tw-task-edit-actions">${editSession
     ?twAction('Zatwierdź zmiany','check',`twFinishTaskEdit(${args},true)`,{primary:true})+twAction('Anuluj zmiany','close',`twFinishTaskEdit(${args},false)`)
     :`<span class="tw-task-confirm-space" aria-hidden="true"></span>`+twAction('Edytuj założenia zadania','gear',`twStartTaskEdit(${args})`)}</div>`:'';
   const deadline=draft?workspaceDeadline(draft.values.deadline??(task.deadline||task.termin)):historical?workspaceDeadline(task.deadline):twTaskDeadline(task,status),created=workspaceDeadline(task.createdAt||task.date),unread=twUnread(idea,task);
-  const {total,done}=twProgress(task);
   const liveWork=!historical&&twCanLiveWork(idea,task);
   const line=(label,body)=>`<div><dt>${label}</dt><dd>${body}</dd></div>`;
   const statusMarkForDetail=twStatusIndicator(status.key);
@@ -1057,14 +1076,13 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const statusOptions=task.ukonczone
     ?twOption('Otwórz ponownie',`twReopenTask(${args})`)
     :twOption('W toku',`twSetWorkStatus(${args},'progress')`,status.key==='progress')+
-      (!total?twOption('Do podjęcia',`twSetWorkStatus(${args},'open')`,status.key==='open'):'')+
-      (done===total?twOption(completedLabel,`twSetWorkStatus(${args},'finish')`):
-        `<button type="button" aria-disabled="true" aria-description="Najpierw zakończ wszystkie fazy." ${twHint(completedLabel,'Najpierw zakończ wszystkie fazy.')}>${completedLabel}</button>`);
+      twOption('Do podjęcia',`twSetWorkStatus(${args},'open')`,status.key==='open')+
+      twOption(completedLabel,`twSetWorkStatus(${args},'finish')`);
   const taskStatus=canSetStatus?twMenu('',statusMarkForDetail+' '+statusLabel+' '+twIcon('chevron'),
     statusOptions,'tw-status-menu'):`<span class="tw-chip">${statusMarkForDetail} ${statusLabel}</span>`;
-  const support=!setup.fazy.length&&task.support?.enabled?twSupportSlots(task):0,supportInfo=task.support||{},supportSkill=supportInfo.skill?duRecord(supportInfo.skill)?.name:'';
-  const taskJoin=!historical&&!setup.fazy.length&&canAccessTw(idea)&&taskWorkspaceCanEdit(idea)&&twJoinTargets(task).includes(null);
-  const pendingJoin=!historical&&!setup.fazy.length&&(task.joinRequests||[]).some(request=>request.person===MY_NAME&&request.status==='pending');
+  const support=task.support?.enabled?twSupportSlots(task):0,supportInfo=task.support||{},supportSkill=supportInfo.skill?duRecord(supportInfo.skill)?.name:'';
+  const taskJoin=!historical&&canAccessTw(idea)&&taskWorkspaceCanEdit(idea)&&twJoinTargets(task).includes(null);
+  const pendingJoin=!historical&&(task.joinRequests||[]).some(request=>request.person===MY_NAME&&request.status==='pending');
   const results=twWorkResult(idea,task,'result'),materials=twWorkResult(idea,task,'materials',twPhaseItem);
   const resources=[...new Map([task,...(task.fazy||[])].flatMap(work=>work.resources||[]).map(link=>[link.kind+':'+link.id,link])).values()];
   const links=twWorkLinks(idea,{resources},twPhaseItem);
@@ -1073,23 +1091,19 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const looseMaterials=looseDocs.length?twWorkResult(idea,{materialDocs:looseDocs},'materials',twPhaseItem):'';
   const taskFiles=(task.pliki||[]).filter(file=>!file.descriptionAttachment).map(file=>twPhaseItem('Plik',file.nazwa||file.name||'Plik',`onclick="twDownloadWorkFile(${twArgs(id,task.id,'',file.id)})"`)).join('');
   const expected=twExpected(task);
-  const oldPhases=task.fazy||[];
-  const draftAssignments=editSession?{...setup,fazy:setup.fazy.map(phase=>({...phase}))}:null;
-  if(draftAssignments)twCarryTaskAssignments(draftAssignments,oldPhases);
-  const displayedPeople=draftAssignments?taskWorkspacePeople(draftAssignments):people;
+  const displayedPeople=draft?.setup.assignees??people;
   const take=taskJoin?`<button type="button" class="tw-take-task" onclick="twJoinTask(${args})">Dołącz do zadania</button>`:'';
   const showResults=!!(expected||results||draft);
   const directSkills=historicSkills??twWorkSkills(setup);
-  const phaseSkills=[...new Set(setup.fazy.flatMap(twWorkSkills))].filter(name=>!directSkills.includes(name));
-  const displayedSkills=[...directSkills,...phaseSkills];
+  const displayedSkills=directSkills;
   const dateValue=deadline?escHtml(deadline.label):'<span class="tw-field-placeholder">Wybierz termin</span>';
   const dateTooltip=deadline?twHint(deadline.exact):'';
   const dateField=draft?`<button type="button" class="tw-edit-trigger tw-detail-deadline" ${dateTooltip||'aria-label="Wybierz termin"'} onclick="twOpenTaskEditDate(${args})">${twIcon('calendar')}${dateValue}</button>`
     :`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}</span>`;
-  const skillField=draft?`${twSkillPicker(setup,workArgs,true)}${phaseSkills.length?`<small class="tw-phase-skill-source">Z faz</small> ${twSkillNames(phaseSkills)}`:''}`:twSkillNames(displayedSkills);
+  const skillField=draft?`${twSkillPicker(setup,workArgs,true)}`:twSkillNames(displayedSkills);
   const historyOpen=taskWorkspaceState(id).historyTask===task.id;
   const authorName=escHtml(task.createdBy||'Nieznana osoba');
-  const canLeave=!task.ukonczone&&!setup.fazy.length&&twTaskOwners(task).includes(MY_NAME)&&taskWorkspaceCanEdit(idea);
+  const canLeave=!task.ukonczone&&twTaskOwners(task).includes(MY_NAME)&&taskWorkspaceCanEdit(idea);
   return `<div class="tw-detail-content"><header><div class="tw-detail-bar">
     <h3>${historical?escHtml(twTitle(task)):twTaskField(idea,task,'title','Nazwa zadania',draft?(task.tytul||task.title||''):twTitle(task))}</h3><div class="tw-title-actions tw-task-header-actions">
     ${editControls}${taskStatus}
@@ -1115,7 +1129,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
       ${task.opis||task.desc||twDescriptionFiles(task).length||draft?`<section class="tw-detail-section" data-tw-section="goal"><h4>Opis zadania</h4>${draft
         ?twDescriptionEditor(idea,task,draft,draft.values.opis??task.opis??task.desc)
         :`<div class="tw-description-copy">${typeof mdRender==='function'?mdRender(task.opis||task.desc||''):escHtml(task.opis||task.desc||'')}</div>${twDescriptionFiles(task).length?`<div class="project-card-attachments tw-description-files">${twDescriptionFiles(task).map(file=>twDescriptionDownload(idea,task,file)).join('')}</div>`:''}`}</section>`:''}
-      ${twTaskWorkArea(idea,task,{editable:liveWork,historical,phaseEditable:!!draft,legacyTask:draftAssignments||setup,materials:materials+looseMaterials+taskFiles,links,looseDocs,hasResults:!!results})}
+      ${twTaskWorkArea(idea,task,{editable:liveWork,historical,materials:materials+looseMaterials+taskFiles,links,looseDocs,hasResults:!!results})}
       ${showResults?`<section class="tw-detail-section tw-result" data-tw-section="result">
         <div class="tw-section-heading"><h4>Rezultat zadania</h4>${liveWork?twAction('Dodaj rezultat','plus',`twWorkEditor(${workArgs},'result')`):''}</div>
         ${expected||draft?`<div class="tw-result-expected"><b>Oczekiwany rezultat</b> ${historical?escHtml(expected):twTaskField(idea,task,'deliverable','Oczekiwany rezultat',expected,true)}</div>`:''}
@@ -1177,18 +1191,13 @@ function twCanSetWorkStatus(idea,task){
 function twSetWorkStatus(id,tid,status){
   const {idea,t}=twFindTask(id,tid);
   if(!twCanSetWorkStatus(idea,t)||t.ukonczone||!['progress','open','finish'].includes(status))return;
-  const {total,done}=twProgress(t);
   if(status==='finish'){
-    if(total!==done)return;
-    return appModal(`<h3>Zakończyć zadanie?</h3><p>Rezultat pozostanie w dotychczasowym stanie akceptacji.</p><button class="inv-secondary" onclick="closeAppModal()">Anuluj</button> <button class="inv-primary" onclick="twConfirmTaskFinish(${twArgs(id,tid)})">Zakończ zadanie</button>`);
+    finalizeTaskCompletion(idea,t,false);
+    queuePersistence();twRefresh(id);
+    return;
   }
-  if(status===taskWorkspaceStatus(t).key||status==='open'&&total)return;
+  if(status===taskWorkspaceStatus(t).key)return;
   t.workTimeline=true;t.workStatus=status;twWorkChanged(idea,t,null,'Zmieniono status zadania');
-}
-function twConfirmTaskFinish(id,tid){
-  const {idea,t}=twFindTask(id,tid);
-  if(!twCanSetWorkStatus(idea,t)||t.ukonczone||twProgress(t).done!==twProgress(t).total)return;
-  finalizeTaskCompletion(idea,t,false);closeAppModal();queuePersistence();twRefresh(id);
 }
 function twReopenTask(id,tid){
   const {idea,t}=twFindTask(id,tid);
@@ -1205,10 +1214,21 @@ function twReopenTask(id,tid){
 function twDownloadWorkFile(id,tid,pid,fileId){
   const {idea,t}=twFindTask(id,tid);
   if(!t||!canAccessTw(idea))return;
-  const phase=[...(t.fazy||[]),...(t.removedPhases||[])].find(item=>item.id===pid);
+  const phase=[...(t.fazy||[]),...(t.removedPhases||[]),...(t.archivedPhases||[])].find(item=>item.id===pid);
   const item=phase||t,file=[...(item.pliki||[]),...(item.postep||[]).flatMap(update=>update.pliki||[]),...twResultFiles(item),...(!pid?(t.workElements||[]).flatMap(row=>row.pliki||[]):[])].find(record=>record?.id===fileId);
-  if(!/^data:[^,]*;base64,/i.test(file?.dane||''))return;
-  const link=document.createElement('a');link.href=file.dane;link.download=file.nazwa||'plik';link.click();
+  if(file?.ref?.startsWith('doc:')){
+    const did=file.ref.slice(4);
+    if(idea.docs?.some(doc=>doc.did===did))openDoc(id,did);
+    return;
+  }
+  if(file?.ref?.startsWith('file:')){
+    const index=Number(file.ref.slice(5));
+    if(Number.isInteger(index)&&idea.files?.[index])downloadFile(id,index);
+    return;
+  }
+  const data=file?.dane||file?.data;
+  if(!/^data:[^,]*;base64,/i.test(data))return;
+  const link=document.createElement('a');link.href=data;link.download=file.nazwa||file.name||'plik';link.click();
 }
 function twTaskDeadline(task,status){
   const done=status.key==='done';
@@ -1833,7 +1853,7 @@ function twAddWorker(task,phase,name){
 }
 function twJoinTask(id,tid){
   const {t}=twFindTask(id,tid);
-  if(!t||t.fazy?.length)return;
+  if(!t)return;
   if(t.support?.mode==='approval')return twConfirmSupport(id,tid,'');
   twJoinSupport(id,tid,'');
 }
@@ -1931,7 +1951,15 @@ function twModalKey(event,id){
 }
 function twRender(idea,id){
   const state=taskWorkspaceState(id),mode=twMode(id),view=twView(idea);
-  for(const task of idea.tasks||[]){migrateTaskModel(task);processTaskCompletion(idea,task);if(typeof thCapture==='function')thCapture(idea,task);}
+  for(const task of idea.tasks||[]){
+    migrateTaskModel(task);
+    if(typeof thCapture==='function')thCapture(idea,task);
+    if(task.fazy?.length){
+      twArchiveTaskPhases(task);
+      if(typeof thCapture==='function')thCapture(idea,task);
+      queuePersistence();
+    }
+  }
   const rows=twRows(idea,view);
   const modal=(idea.tasks||[]).find(task=>String(task.id)===String(state.modalTask));
   return `<section class="tw" data-task-workspace="${id}" data-mode="${mode}">${mode==='board'?twToolbar(idea,state,view):''}${mode==='board'?twBoard(idea,state,view,rows):twList(idea,state,view,rows)}${state.createTask&&(mode==='board'||typeof matchMedia==='function'&&matchMedia('(max-width:680px)').matches)?`<div class="tw-overlay"><section class="tw-modal" role="dialog" aria-modal="true" aria-label="Dodaj zadanie">${twCreateTaskView(idea,state.createTask)}</section></div>`:modal&&(mode==='board'||typeof matchMedia==='function'&&matchMedia('(max-width:680px)').matches)?twModal(idea,modal):''}</section>`;
@@ -2300,19 +2328,7 @@ function twApplyMove(idea,task,view,group,key,before=''){
     if(!twSetupDraft(idea,task))twStartTaskEdit(id,tid);
     return twWorkEditor(id,tid,'','people');
   }
-  if(group==='status'){
-    if(taskWorkspaceStatus(task).key===key)return;
-    if(key==='done')return twSetWorkStatus(id,tid,'finish');
-    if(task.workTimeline&&!task.fazy.length)return twSetWorkStatus(id,tid,key);
-    if(key==='progress'&&twUnclaimed(task))return appModal(`<h3>Rozpocząć pracę nad zadaniem?</h3><p>Dołączysz do wolnej fazy jako wykonawca.</p><div class="app-modal-actions"><button class="inv-secondary" onclick="closeAppModal()">Anuluj</button><button class="inv-primary" onclick="closeAppModal();twJoinProgress(${twArgs(id,tid)})">Dołącz do fazy</button></div>`);
-    openWorkspaceTaskStatus(id,tid);
-  }
-}
-function twJoinProgress(id,tid){
-  const {idea,t}=twFindTask(id,tid);
-  if(!t||!twCanChange(idea,t)||!twUnclaimed(t))return;
-  const target=twSupportTarget(t);
-  if(target)twConfirmSupport(id,tid,target.phase?.id||'');
+  if(group==='status'&&taskWorkspaceStatus(task).key!==key)twSetWorkStatus(id,tid,key==='done'?'finish':key);
 }
 function twSharedPosition(idea,view){
   if(!taskWorkspaceCanEdit(idea)||view.private)return false;
