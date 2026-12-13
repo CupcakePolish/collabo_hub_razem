@@ -1,17 +1,17 @@
 .doc-workspace.doc-fullscreen.sd-workspace{
   --txt:#17162b;--txs:#55566e;--surf:#fff;--surf2:#f8f7fc;--bdr:#e5e3ef;--p100:#f1eafb;--p700:#501da0;
-  display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto minmax(0,1fr)!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto minmax(0,1fr)!important;grid-template-areas:"sd-header" "sd-toolbar" "sd-content"!important;
   inset:0!important;width:100%!important;height:100dvh!important;max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;
   background:var(--surf)!important;color:var(--txt);font:500 15px/1.5 'DM Sans',system-ui,sans-serif;
 }
 html.theme-dark .doc-workspace.doc-fullscreen.sd-workspace{--txt:#f4efff;--txs:#bcb6d4;--surf:#1a1725;--surf2:#231e32;--bdr:#42394f;--p100:#34244d;--p700:#d4a9ff;color-scheme:dark}
-.sd-workspace svg{width:20px;height:20px;vertical-align:middle;flex:none}
+.sd-workspace svg{width:20px;height:20px;vertical-align:middle;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .sd-workspace :is(button,input,textarea,summary){font:inherit}
 .sd-workspace button,.sd-workspace summary{cursor:pointer}
 .sd-workspace button:disabled{opacity:.55;cursor:default}
 .sd-workspace h1,.sd-workspace h2,.sd-workspace h3,.sd-workspace h4{color:var(--txt);line-height:1.2;overflow-wrap:anywhere}
 .sd-head,.sd-ribbon{display:flex;align-items:center;gap:10px;padding:8px clamp(10px,1.1vw,22px);border-bottom:1px solid var(--bdr);min-width:0;background:var(--surf);position:relative}
-.sd-head{z-index:5;min-height:53px}
+.sd-head{grid-area:sd-header;z-index:5;min-height:53px}
 .sd-head h1{font-size:clamp(16px,1.65vw,27px);font-weight:800;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
 .sd-head>.sd-team{margin-inline-start:auto;display:flex;align-items:center;gap:3px;border:0;padding:0}
 .sd-head .sd-saved{color:#188251;white-space:nowrap;font-size:13px}
@@ -24,7 +24,7 @@ html.theme-dark .doc-workspace.doc-fullscreen.sd-workspace{--txt:#f4efff;--txs:#
 .sd-head :is(button,summary),.sd-ribbon :is(button,summary){white-space:nowrap}
 :is(.sd-head,.sd-ribbon,.sd-outline,.sd-context,.sd-section-links) button:hover,.sd-menu>summary:hover{background:var(--p100);color:var(--p700)}
 .sd-workspace .sd-icon{width:33px;height:33px;padding:0;font-size:0;flex:none}
-.sd-ribbon{min-height:46px;z-index:4;gap:6px;padding-block:6px}
+.sd-ribbon{grid-area:sd-toolbar;min-height:46px;z-index:4;gap:6px;padding-block:6px}
 .sd-ribbon>.sd-votes{margin-inline-start:auto;background:var(--p700);color:var(--surf)}
 .sd-ribbon>.sd-votes:hover,.sd-workspace .sd-primary{background:var(--p700);color:var(--surf)}
 .sd-modes .sd-current{color:var(--p700);border-color:transparent;border-bottom:3px solid var(--p700);border-radius:0;font-weight:750}
@@ -37,17 +37,17 @@ html.theme-dark .doc-workspace.doc-fullscreen.sd-workspace{--txt:#f4efff;--txs:#
 .sd-menu-items>button{justify-content:flex-start;border:0;text-align:start}
 .sd-ribbon .word-ribbon .word-toolbar{display:flex!important;flex-wrap:wrap!important;padding:5px!important;overflow:visible!important}
 .sd-ribbon .word-ribbon .word-sidebar-toggle{display:none}
-.sd-layout{position:relative;display:grid;grid-template-columns:minmax(0,var(--sd-left)) minmax(0,1fr) minmax(0,var(--sd-right));min-height:0}
+.sd-layout{grid-area:sd-content;min-width:0;position:relative;display:grid;grid-template-columns:minmax(0,var(--sd-left)) minmax(0,1fr) minmax(0,var(--sd-right));min-height:0}
 .sd-outline,.sd-context,.sd-workspace .sd-layout>.sd-page{min-width:0;min-height:0;height:auto!important;overflow:auto!important;scrollbar-width:thin}
-.sd-outline{grid-column:1;border-inline-end:1px solid var(--bdr);padding:14px 9px}
+.sd-outline{grid-area:1/1;border-inline-end:1px solid var(--bdr);padding:14px 9px}
 .sd-outline>header,.sd-context-tabs{display:flex;align-items:center;gap:8px;padding:7px 5px 12px;border-bottom:1px solid var(--bdr)}
 .sd-outline>header>.sd-icon,.sd-context-tabs>.sd-icon{margin-inline-start:auto}
 .sd-outline-row{display:flex;align-items:center;border-bottom:1px solid var(--bdr);margin-top:4px;padding-inline-start:calc(var(--sd-depth)*13px)}
 .sd-outline-row button{justify-content:flex-start;gap:9px;width:100%;text-align:left;border:0;border-inline-start:3px solid transparent;padding:8px 6px}
 .sd-outline .sd-current{background:var(--p100);color:var(--p700);font-weight:750;border-inline-start-color:var(--p700)}
 .sd-outline .sd-add{width:100%;margin-top:13px;color:var(--p700)}
-.sd-context{grid-column:3;border-inline-start:1px solid var(--bdr);padding:14px 13px;background:var(--surf)}
-.sd-context-tabs{padding-inline:0;gap:4px}
+.sd-context{grid-area:1/3;border-inline-start:1px solid var(--bdr);padding:14px 13px;background:var(--surf)}
+.sd-context-tabs{padding-inline:0;gap:4px;flex-wrap:wrap}
 .sd-context-tabs>button:not(.sd-icon){border:0;border-radius:0;border-bottom:3px solid transparent;padding-inline:5px;font-weight:700;font-size:14px}
 .sd-context-tabs>button.sd-current{color:var(--p700);border-bottom-color:var(--p700)}
 .sd-context h3{margin:12px 0;font-size:16px}
@@ -91,7 +91,11 @@ html.theme-dark .doc-workspace.doc-fullscreen.sd-workspace{--txt:#f4efff;--txs:#
 .sd-comment-tools button,.sd-comment-tools summary,.sd-comment-actions button{font-size:12px}
 .sd-comment{border-bottom:1px solid var(--bdr);padding:10px 0 13px}
 .sd-comment header,.sd-reply,.sd-reply-form,.sd-team-list>div{display:flex;align-items:center;gap:7px}
-.sd-comment header time{margin-inline-start:auto;font-size:11px;color:var(--txs)}
+.sd-comment header{flex-wrap:wrap}
+.sd-comment header time{margin-inline-start:auto}
+.sd-time{font-size:.875em;color:var(--txs);white-space:nowrap;cursor:help}
+:is(.sd-workspace,.sd-team-list) .sd-profile{display:inline-flex;align-items:center;gap:7px;min-width:0;color:var(--p700);font-weight:700;overflow-wrap:anywhere}
+:is(.sd-workspace,.sd-team-list) a.sd-profile:hover{text-decoration:underline}
 .sd-comment p,.sd-reply p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .sd-reply{padding:7px 0 7px 14px;border-inline-start:1px solid var(--bdr);margin-inline-start:13px}
 .sd-reply-form input{flex:1;min-width:0}

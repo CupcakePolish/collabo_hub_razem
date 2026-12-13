@@ -20478,13 +20478,13 @@ html.theme-dark #document-context-menu button:hover,html.theme-dark #document-co
 </style>
 <style>
 @media(min-width:801px){
-  .doc-workspace.doc-fullscreen:not(.document-panel-hidden){grid-template-columns:minmax(0,calc(210mm + 64px)) minmax(320px,1fr)!important}
-  .doc-workspace.doc-fullscreen:not(.document-panel-hidden) .doc-fullscreen-page{box-sizing:border-box;padding:24px 0 32px 32px!important;scrollbar-width:auto;scrollbar-gutter:stable}
+  .doc-workspace.doc-fullscreen:not(.document-panel-hidden,.sd-workspace){grid-template-columns:minmax(0,calc(210mm + 64px)) minmax(320px,1fr)!important}
+  .doc-workspace.doc-fullscreen:not(.document-panel-hidden,.sd-workspace) .doc-fullscreen-page{box-sizing:border-box;padding:24px 0 32px 32px!important;scrollbar-width:auto;scrollbar-gutter:stable}
   /* The 32px scroll gutter is also the right paper margin. */
-  .doc-workspace.doc-fullscreen:not(.document-panel-hidden) .doc-fullscreen-page::-webkit-scrollbar{width:32px;height:12px}
-  .doc-workspace.doc-fullscreen:not(.document-panel-hidden) .doc-fullscreen-page::-webkit-scrollbar-track{background:transparent}
-  .doc-workspace.doc-fullscreen:not(.document-panel-hidden) .doc-fullscreen-page::-webkit-scrollbar-thumb{background:#ceccde;background-clip:padding-box;border:13px solid transparent;border-radius:20px}
-  .doc-workspace.doc-fullscreen:not(.document-panel-hidden) .doc-fullscreen-page::-webkit-scrollbar-thumb:horizontal{border:3px solid transparent}
+  .doc-workspace.doc-fullscreen:not(.document-panel-hidden,.sd-workspace) .doc-fullscreen-page::-webkit-scrollbar{width:32px;height:12px}
+  .doc-workspace.doc-fullscreen:not(.document-panel-hidden,.sd-workspace) .doc-fullscreen-page::-webkit-scrollbar-track{background:transparent}
+  .doc-workspace.doc-fullscreen:not(.document-panel-hidden,.sd-workspace) .doc-fullscreen-page::-webkit-scrollbar-thumb{background:#ceccde;background-clip:padding-box;border:13px solid transparent;border-radius:20px}
+  .doc-workspace.doc-fullscreen:not(.document-panel-hidden,.sd-workspace) .doc-fullscreen-page::-webkit-scrollbar-thumb:horizontal{border:3px solid transparent}
 }
 </style>
 <style>
@@ -20496,9 +20496,9 @@ html.theme-dark #document-context-menu button:hover,html.theme-dark #document-co
 .document-split-sidebar .task-disc-head{padding-right:48px!important}
 @media(min-width:801px){
   /* Move the scroll container itself, rather than styling an overlay scrollbar. */
-  .doc-workspace.doc-fullscreen:not(.document-panel-hidden) .doc-fullscreen-page{margin-right:13px;padding-right:13px!important;scrollbar-width:thin;scrollbar-gutter:stable}
-  .doc-workspace.doc-fullscreen:not(.document-panel-hidden) .doc-fullscreen-page::-webkit-scrollbar{width:6px}
-  .doc-workspace.doc-fullscreen:not(.document-panel-hidden) .doc-fullscreen-page::-webkit-scrollbar-thumb{border:0;border-radius:6px;background:#ceccde}
+  .doc-workspace.doc-fullscreen:not(.document-panel-hidden,.sd-workspace) .doc-fullscreen-page{margin-right:13px;padding-right:13px!important;scrollbar-width:thin;scrollbar-gutter:stable}
+  .doc-workspace.doc-fullscreen:not(.document-panel-hidden,.sd-workspace) .doc-fullscreen-page::-webkit-scrollbar{width:6px}
+  .doc-workspace.doc-fullscreen:not(.document-panel-hidden,.sd-workspace) .doc-fullscreen-page::-webkit-scrollbar-thumb{border:0;border-radius:6px;background:#ceccde}
 }
 </style>
 <style>
