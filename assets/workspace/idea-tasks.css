@@ -19,11 +19,11 @@
 .tw-menu{position:relative;max-width:100%}
 .tw-menu>summary{list-style:none;border:1px solid var(--bdr)}
 .tw-menu>summary::-webkit-details-marker,.tw-disclosure>summary::-webkit-details-marker{display:none}
-.tw-menu-content{position:absolute;inset:calc(100% + 5px) 0 auto auto;z-index:25;min-width:180px;width:max-content;max-width:min(305px,88vw);padding:6px;display:grid;gap:4px;background:var(--surf);border:1px solid var(--bdr);border-radius:9px;box-shadow:0 10px 24px #21133822}
+.tw-menu-content{position:absolute;inset:calc(100% + 5px) 0 auto auto;z-index:25;min-width:180px;width:max-content;max-width:min(305px,88vw,var(--tw-menu-max-width,100vw));max-height:var(--tw-menu-max-height,none);box-sizing:border-box;overflow:auto;translate:var(--tw-menu-inline-offset,0px) var(--tw-menu-block-offset,0px);padding:6px;display:grid;gap:4px;background:var(--surf);border:1px solid var(--bdr);border-radius:9px;box-shadow:0 10px 24px #21133822}
 .tw-menu-content button,.tw-form>button:not(.inv-primary){padding:7px 8px;text-align:left;border:0;border-radius:6px;background:var(--surf);color:inherit;font:inherit;cursor:pointer}
 .tw-menu-content button:is(:hover,[aria-pressed=true]),.tw-menu>summary:hover,.tw-icon:hover,.tw-card-meta button:hover,.tw-link:hover{background:var(--p100);color:var(--p700)}
 .tw-add>summary:hover{background:var(--p800);color:white}
-.tw-menu-content .tw-menu-content{inset:100% 0 auto auto}
+.tw-menu-content .tw-menu-content{position:static;min-width:0;width:100%;margin-top:5px;box-shadow:none}
 .tw-list-layout{display:grid;grid-template-columns:minmax(var(--idea-workspace-list-min),var(--idea-workspace-list-width)) minmax(0,1fr);flex:1;min-height:0}
 .tw-list-scroll,.tw-detail-scroll{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;scrollbar-gutter:auto}
 .tw-list-scroll{border-right:1px solid var(--bdr);padding:0 12px 16px}
@@ -393,3 +393,12 @@ html.theme-dark .tw-history-diff ins{background:#194734;color:#caf6dd}
 .tw-team-task-filters .tw-chip{cursor:pointer}
 .tw-team-task-filters .tw-chip svg{width:13px;height:13px}
 .tw-team-return{margin-inline-end:4px;color:var(--p700)}
+
+.tw-menu-content:where([style*="--tw-menu-max-width"]){min-width:min(180px,var(--tw-menu-max-width))}
+.tw-take-task{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid var(--p200);border-radius:7px;background:var(--p050,var(--surf));color:var(--p700);font:inherit;white-space:normal;text-align:start;cursor:pointer}
+.tw-take-task:hover{background:var(--p100)}
+.tw-take-task:focus-visible{outline:2px solid var(--p600);outline-offset:2px}
+.tw-unassigned{color:var(--txs)}
+.tw-join-choices{display:grid;gap:6px}
+.tw-join-choices button{text-align:start}
+.tw-empty-add{margin-top:8px}
