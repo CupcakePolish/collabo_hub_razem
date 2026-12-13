@@ -116,3 +116,25 @@
 @media (prefers-reduced-motion: reduce) {
   :root { --ch-action-motion: 0ms; }
 }
+
+:is(.app-modal, .modal, [role=alertdialog]) {
+  font-family: var(--ch-work-font);
+}
+
+:is(.app-modal-actions, .modal-actions, .project-pin-cancel-actions) {
+  gap: 8px;
+}
+
+:is(.ch-modal-close, .member-action-close) > svg {
+  width: 20px;
+  height: 20px;
+}
+
+:is(#app-modal .ch-modal-close, #app-modal .member-action-close):hover {
+  background: var(--ch-action-tint-hover);
+  color: var(--p700);
+}
+
+:is(#app-modal .ch-modal-close, #app-modal .member-action-close):active {
+  background: var(--ch-action-tint-active);
+}

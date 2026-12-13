@@ -67,6 +67,21 @@ Stosuj te zasady również w nowych zakładkach, panelach bocznych, modalach, li
 - Zachowuj tekst w nawigacji, zakładkach, rozwijanych menu oraz przy złożonych lub niejednoznacznych działaniach wymagających wyjaśnienia.
 - Stosuj standard podczas kolejnych prac nad danym modułem. Nie usuwaj masowo etykiet z istniejących przycisków.
 
+
+### Globalny standard płaskich przycisków i interakcji
+
+- Wspólny arkusz `assets/ui/controls.css` definiuje warianty primary, secondary, ghost i danger. Klasy `.btn-p` i `.btn-g` są aliasami primary i secondary. Fiolet głównej akcji to `--ch-action-primary: #633fae`, zgodny z przyciskiem „Utwórz potrzebę” i akcją dodawania zasobu.
+- Wszystkie przyciski, także generowane dynamicznie, mają płaskie powierzchnie. Usuń ze źródłowych reguł przycisków gradienty, połysk, wypukłość, cienie wewnętrzne, efekty 3D i animacje zmieniające geometrię. Zachowuj gradienty dekoracyjne poza przyciskami.
+- Stosuj czytelne stany `hover`, `active`, `focus-visible` oraz `disabled`, gdy ma zastosowanie. Dotyczy to przycisków, linków, kafelków, wierszy, zakładek, menu i interaktywnych etykiet. W obu motywach zmieniaj subtelnie tło, obramowanie, tekst lub ikonę. Hover głównej akcji delikatnie przyciemnia jej kolor.
+- Używaj przejść 120–180 ms z obsługą ograniczonego ruchu. Elementy klikalne otrzymują `cursor: pointer`. Odróżniaj reakcję na najechanie od trwałego zaznaczenia i pozostawiaj czytelny obrys fokusu klawiatury.
+- Wprowadzaj interakcje we wspólnych komponentach i poprawiaj konfliktujące deklaracje u źródła, w tym style inline. Kontroluj specyficzność bez dokładania warstw nadpisań i masowego użycia `!important`. Przy ponownym użyciu starszego komponentu dostosuj jego stylistykę do aktualnych standardów.
+
+### Globalny standard okien dialogowych
+
+- Nagłówki okien dialogowych i interfejsów roboczych dzielą bezszeryfową typografię nagłówków sekcji. Szeryfy zachowuj tam, gdzie pełnią świadomą funkcję dekoracyjną.
+- Stosuj kompaktowe odstępy, przyciski o spójnej wysokości i standardową ikonę SVG zamknięcia. Akcje destrukcyjne korzystają z wariantu danger.
+- W potwierdzeniu utraty danych fokus domyślnie trafia na bezpieczną akcję. Escape i przycisk zamknięcia odrzucają potwierdzenie, przywracając edycję i wprowadzone dane.
+
 ### Globalny standard rozmieszczenia akcji
 
 - Akcje dotyczące całego obiektu umieszczaj w prawym górnym rogu jego nagłówka, a akcje sekcji po prawej stronie nagłówka danej sekcji.
@@ -79,7 +94,7 @@ Stosuj te zasady również w nowych zakładkach, panelach bocznych, modalach, li
 ## Wspólne wzorce
 
 - Kolory, typografię, odstępy, cienie i promienie bierz z istniejących zmiennych i reguł. Nowe wspólne reguły dodawaj w assets/ui. Uwzględnij arkusz w każdym miejscu użycia.
-- Dodawanie w katalogach korzysta z .catalog-add-button, ikony SVG z Pomysłów, aria-label i podpowiedzi. Przyciski formularzy korzystają z .btn-p i .btn-g.
+- Dodawanie w katalogach korzysta z .catalog-add-button, ikony SVG z Pomysłów, aria-label i podpowiedzi. Przyciski formularzy korzystają ze wspólnych wariantów opisanych poniżej.
 - Filtry korzystają z istniejącej obsługi .shared-filter-toggle, .shared-filter-content i .filter-reset-icon. Zachowaj chevron po prawej, liczniki, klawiaturę i stan po ponownym renderze.
 - Dla sortowania sprawdź .ch-sort, dla pól wyboru .ch-fields w assets/ui/controls.css, jeśli jest dostępny. Unikaj systemowego wyglądu rozwiniętych kontrolek. Uwzględnij wariant dla przeglądarek bez obsługi base-select. Zachowaj semantykę i obsługę klawiatury.
 - Kalendarz zakresu dat znajdziesz w rcFilterCalendar w assets/workspace/resource-catalog.js. Oddziel zależności od danych modułu przed ponownym użyciem. Nie kopiuj całej logiki.
