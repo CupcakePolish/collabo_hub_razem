@@ -7199,11 +7199,14 @@ function ideaTeamHint(label){
 }
 function renderRoleRequirements(idea,ideaId){
   const roles=idea.roleRequirements||[],countsByTerm=new Map();
-  if(typeof twTaskCompetencyIds==='function')for(const task of idea.tasks||[]){
-    const status=taskWorkspaceStatus(task).key;
-    for(const id of twTaskCompetencyIds(task)){
-      if(!countsByTerm.has(id))countsByTerm.set(id,{open:0,progress:0,done:0});
-      countsByTerm.get(id)[status]++;
+  if(typeof twTaskCompetencyIds==='function'&&roles.length){
+    const catalog=duCatalog();
+    for(const task of idea.tasks||[]){
+      const status=taskWorkspaceStatus(task).key;
+      for(const id of twTaskCompetencyIds(task,catalog)){
+        if(!countsByTerm.has(id))countsByTerm.set(id,{open:0,progress:0,done:0});
+        countsByTerm.get(id)[status]++;
+      }
     }
   }
   const buildRow=(r,idx)=>{
@@ -19559,7 +19562,8 @@ function dictionaryCompetencyData(item){
  }
  const skillNames=rows=>(Array.isArray(rows)?rows:[]).map(value=>typeof value==='string'?value:value?.skill||value?.name);
  const published=ideas.filter(idea=>!isPrivateIdeaDraft(idea));
- const taskMatches=task=>[task.skill,task.umiejetnosc,...skillNames(task.skills||task.competencies),...(task.fazy||[]).map(phase=>phase.kompetencja)].some(matches);
+ const competencyCatalog=duCatalog(),termId=duResolveId(item.id,competencyCatalog);
+ const taskMatches=task=>twTaskCompetencyIds(task,competencyCatalog).has(termId);
  const tasks=published.flatMap(idea=>(idea.tasks||[]).filter(taskMatches));
  const projects=published.filter(idea=>(idea.tasks||[]).some(taskMatches)||[...skillNames(idea.needs),...skillNames(idea.skills),...skillNames(idea.skillsNeeded),...(idea.roleRequirements||[]).flatMap(role=>[role.role,...skillNames(role.skills)]),...(idea.memberContributions||[]).filter(c=>c.active!==false).map(c=>c.skill)].some(matches));
  ranking.sort((a,b)=>b.points-a.points||a.person.name.localeCompare(b.person.name,'pl'));
@@ -26673,7 +26677,7 @@ mountResourceSharedChat=function(force=false){
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
 <link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=7b6e57bbeedc">
 <script src="assets/workspace/task-history.js?v=991d69905702"></script>
-<script src="assets/workspace/idea-tasks.js?v=87067cd0530d"></script>
+<script src="assets/workspace/idea-tasks.js?v=79f134cce546"></script>
 <script>
 thCaptureAll(true);
 </script>

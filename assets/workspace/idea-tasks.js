@@ -91,11 +91,12 @@ function twRows(idea,view){
   const state=taskWorkspaceState(idea.id);
   const filters=twMode(idea.id)==='board'?{...view.filters,...state.boardFilters}:{status:state.status,skill:state.skill};
   const query=(state.search||'').trim().toLocaleLowerCase('pl');
+  const competencyCatalog=state.skillTermId?duCatalog():null;
   return (idea.tasks||[]).filter(task=>{
     const people=taskWorkspacePeople(task);
     const matches=state.participant&&state.search===state.participant?people.includes(state.participant):
       !query||[task.tytul,task.title,task.opis,task.desc,...people].join(' ').toLocaleLowerCase('pl').includes(query);
-    return matches&&(!state.mine||people.includes(MY_NAME))&&(!state.free||twUnclaimed(task))&&(!filters.status||taskWorkspaceStatus(task).key===filters.status)&&(!filters.skill||twSkills(task).includes(filters.skill))&&(!state.skillTermId||twTaskCompetencyIds(task).has(state.skillTermId));
+    return matches&&(!state.mine||people.includes(MY_NAME))&&(!state.free||twUnclaimed(task))&&(!filters.status||taskWorkspaceStatus(task).key===filters.status)&&(!filters.skill||twSkills(task).includes(filters.skill))&&(!state.skillTermId||twTaskCompetencyIds(task,competencyCatalog).has(state.skillTermId));
   }).sort((a,b)=>{
     const sort=twMode(idea.id)==='board'?(state.boardSort||view.sort):state.listSort;
     if(sort==='name')return twTitle(a).localeCompare(twTitle(b),'pl');
@@ -116,21 +117,21 @@ function twWorkSkills(work){
   return terms.length?terms:legacy?[legacy.replace(/\s+[Pp]\d+$/, '')]:[];
 }
 function twSkills(task){return [...new Set([twWorkSkills(task),...(task.fazy||[]).map(twWorkSkills)].flat())];}
-function twTaskCompetencyIds(task){
-  const ids=new Set();
+function twTaskCompetencyIds(task,catalog=duCatalog()){
+  const ids=new Set(),terms=catalog.rows.filter(term=>term.category==='competency');
+  const byId=id=>terms.find(term=>term.id===duResolveId(id,catalog));
+  const add=term=>{if(term)ids.add(term.id);};
   for(const work of [task,...(task.fazy||[])]){
-    const refs=[...(work.skillTermIds||[]),work.skillTermId].filter(Boolean);
-    for(const id of refs){
-      const term=duRecord(id);
-      if(term?.category==='competency')ids.add(term.id);
+    if(Array.isArray(work.skillTermIds)){
+      work.skillTermIds.filter(Boolean).forEach(id=>add(byId(id)));
+      continue;
     }
-    if(!refs.length){
-      const name=(work.kompetencja||work.skill||work.umiejetnosc||'').replace(/\s+[Pp]\d+$/, '').trim().toLocaleLowerCase('pl');
-      if(!name)continue;
-      const matches=dictionaryEntries().filter(term=>term.category==='competency'&&term.status!=='archived'&&
-        [term.name,...(term.synonyms||[])].some(label=>label.trim().toLocaleLowerCase('pl')===name));
-      if(matches.length===1)ids.add(matches[0].id);
-    }
+    const refs=[work.skillTermId,work.competencyId,...(Array.isArray(work.competencyIds)?work.competencyIds:[])];
+    const linked=refs.filter(Boolean).map(byId).filter(Boolean);
+    linked.forEach(add);
+    if(!linked.length)add(duFind(work.kompetencja||work.skill||work.umiejetnosc,'competency',terms));
+    const legacy=[work.skills,work.competencies].flatMap(entries=>Array.isArray(entries)?entries:[]);
+    for(const entry of legacy)add(byId(entry?.termId||entry?.id||entry)||duFind(entry,'competency',terms));
   }
   return ids;
 }
@@ -966,6 +967,20 @@ function twChooseWorkValue(button,value){
   const input=container.querySelector('input');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));details.querySelector('summary b').textContent=button.textContent;
   details.open=false;
 }
+function twStageWorkCompetencies(id,tid,pid,picker){
+  const context=twPhaseContext(id,tid,pid),{t,draft,setupPhase}=context;
+  if(!picker||!twCanStageField(context,pid,'skill'))return false;
+  const names=picker.value.split(',').map(name=>name.trim()).filter(Boolean);
+  const current=twWorkSkills(setupPhase||{...t,...draft.setup});
+  const catalog=dictionaryEntries().filter(term=>term.category==='competency');
+  const terms=names.map(name=>duFind(name,'competency',catalog))
+    .filter(term=>term&&(term.status==='active'||current.includes(term.name)));
+  const patch={skillTermIds:[...new Set(terms.map(term=>term.id))],skillTermId:terms[0]?.id||'',
+    [pid?'kompetencja':'skill']:terms[0]?.name||names.find(name=>current.includes(name))||''};
+  if(pid)draft.phases.set(pid,{...draft.phases.get(pid),...patch});
+  else Object.assign(draft.setup,patch);
+  return true;
+}
 function twWorkEditor(id,tid,pid,field,trigger){
   const context=twPhaseContext(id,tid,pid),{idea,t,phase,work,draft,setupPhase}=context;
   const setup=twSetupFields.has(field);
@@ -1025,6 +1040,7 @@ function twWorkEditor(id,tid,pid,field,trigger){
   const edit=owner.querySelector('.tw-work-editor');
   const search=field==='skill'?edit.querySelector('.platform-picker input:not([type=hidden])'):null;
   if(search){
+    edit.dataset.twSkillPhase=pid;
     search.type='search';
     search.setAttribute('aria-label','Szukaj kompetencji w słowniku');
     search.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing)event.preventDefault();});
@@ -1053,17 +1069,9 @@ async function twSaveWork(id,tid,pid,field,form){
         if(!pid||dependencies.some(key=>!twCanDepend(preview,setupPhase,key)))return toast('Zależności utworzyłyby pętlę.','warn');
         patch={dependencies};break;
       }
-      case 'skill': {
-        const picker=form.querySelector('.platform-picker input[type=hidden]');
-        if(!picker)return;
-        const names=picker.value.split(',').map(name=>name.trim()).filter(Boolean);
-        const current=twWorkSkills(setupPhase||{...t,...draft.setup});
-        const catalog=dictionaryEntries().filter(term=>term.category==='competency');
-        const terms=names.map(name=>duFind(name,'competency',catalog))
-          .filter(term=>term&&(term.status==='active'||current.includes(term.name)));
-        patch={skillTermIds:[...new Set(terms.map(term=>term.id))],skillTermId:terms[0]?.id||'',
-          [pid?'kompetencja':'skill']:terms[0]?.name||names.find(name=>current.includes(name))||''};break;
-      }
+      case 'skill':
+        if(twStageWorkCompetencies(id,tid,pid,form.querySelector('.platform-picker input[type=hidden]')))twRefresh(id);
+        return;
       case 'support': {
         const deadline=String(data.get('deadline')||''),count=Number(data.get('count')),skill=duRecord(data.get('skill'));
         if(!Number.isInteger(count)||count<1||count>30||deadline&&workspaceDateKey(deadline)!==deadline)return;
@@ -1364,6 +1372,9 @@ function twFinishTaskEdit(id,tid,save){
   if(!t||!draft)return;
   if(save){
     if(!twCanSetup(idea,t))return;
+    const root=twRoot(id),panel=root?.querySelector('.tw-modal .tw-detail-content')||root?.querySelector('.tw-selected-detail .tw-detail-content');
+    const skillEditor=panel?.querySelector('.tw-work-editor[data-tw-skill-phase]');
+    if(skillEditor&&!twStageWorkCompetencies(id,tid,skillEditor.dataset.twSkillPhase,skillEditor.querySelector('.platform-picker input[type=hidden]')))return;
     if(!twCanChange(idea,t)&&(Object.keys(draft.values).length||Object.keys(draft.setup).length||draft.order||draft.removed.size))return;
     for(const [pid,patch] of draft.phases)if(Object.keys(patch).some(field=>!twCanStageField(twPhaseContext(id,tid,pid),pid,['wlasciciel','wlasciciele','wspolpracownicy'].includes(field)?'people':field)))return;
     if(draft.values.title!==undefined&&!draft.values.title.trim()){
@@ -1399,6 +1410,7 @@ function twFinishTaskEdit(id,tid,save){
       t.workTimeline=true;twRenumber(t);changed=true;
     }
     if(changed){
+      if(typeof dictionaryUsageCache!=='undefined')dictionaryUsageCache?.clear();
       taskActivity(t,'Zmieniono założenia zadania');
       queuePersistence();
       for(const work of [t,...(t.fazy||[])]){
