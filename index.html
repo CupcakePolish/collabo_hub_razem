@@ -26252,6 +26252,8 @@ body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace)):has(.dc-rail.expan
 #s-idea .irw-reference .irw-dictionary-icon.irw-art-garden{--art-primary:#297652;--art-secondary:#86ca97;background:#e5f6df}
 #s-idea .irw-reference .irw-dictionary-icon.irw-art-print{--art-primary:#427395;--art-secondary:#8ec4d9;background:#e4f5fa}
 #s-idea .irw-reference .irw-dictionary-icon.irw-art-projector{--art-primary:#493786;--art-secondary:#aba1d3;background:#eae5f8}
+#s-idea .irw-reference .irw-dictionary-linked{--art-primary:var(--dictionary-art-primary);--art-secondary:var(--dictionary-art-secondary);background:var(--dictionary-art-background)}
+#s-idea .irw-reference .irw-dictionary-linked .competency-formatted-icon{display:block;width:100%;height:100%}
 #s-idea .irw-reference .irw-dictionary-icon img{width:100%;height:100%;aspect-ratio:1;object-fit:cover;display:block}
 #s-idea .irw-reference .irw-dictionary-icon svg{width:58px;height:58px}
 #s-idea .irw-reference>.irw-detail{padding:20px 24px}
@@ -26359,7 +26361,7 @@ function resourceReferencePicture(term,name=''){
   const label=term?.name||name;
   const src=resourceReferencePhoto(term);
   const art=term&&typeof duEntryIcon==='function'?duEntryIcon(term):src?competencyFormattedIcon(src,term.iconFormat):resourceReferenceArt(label);
-  return `<span class="irw-dictionary-icon irw-art-${resourceReferencePurpose(label)}">${art}</span>`;
+  return `<span class="irw-dictionary-icon ${term?'irw-dictionary-linked':'irw-art-'+resourceReferencePurpose(label)}">${art}</span>`;
 }
 function resourceReferenceControlIcon(kind){
   const paths={filter:'<path d="M3 4h18l-7 8v7l-4 2v-9Z"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',list:'<path d="M9 5h12M9 12h12M9 19h12"/><circle cx="4" cy="5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="19" r="1"/>',catalog:'<path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5M12 12 3 7m9 5v10"/>',document:'<path d="M6 2h8l5 5v15H6ZM14 2v6h5M9 12h7m-7 4h7"/>'};
@@ -26513,7 +26515,7 @@ mountResourceSharedChat=function(force=false){
 
 <link rel="stylesheet" href="assets/workspace/organization-balance.css">
 <script src="assets/workspace/organization-balance.js"></script>
-<link rel="stylesheet" href="assets/workspace/dictionary-unified.css">
+<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=999f4142383f">
 <script src="assets/workspace/dictionary-unified.js?v=18098555ce68"></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css">
 <script src="assets/about/seasonal-map.js"></script>
