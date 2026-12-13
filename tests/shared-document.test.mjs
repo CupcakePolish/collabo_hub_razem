@@ -80,3 +80,17 @@ test('ballot uses the shared eligibility and only shows the verdict after closur
   assert.match(closed,/Wynik decyzji/);
   assert.doesNotMatch(closed,/Oddaj głos/);
 });
+test('document timestamps show Polish relative time and an exact hover date',()=>{
+  const scope=context(),at='2026-12-12T12:05:00Z';
+  const markup=scope.sdTime(at,Date.parse('2026-12-13T12:05:00Z'));
+  assert.match(markup,/datetime="2026-12-12T12:05:00.000Z"/);
+  assert.match(markup,/title="12 grudnia 2026[^"]*"/);
+  assert.match(markup,/>1 dzień temu<\/time>/);
+  assert.equal(scope.sdTime(null),'');
+});
+
+test('known contributors link to their profiles',()=>{
+  const scope=context({members:[{id:'anna',name:'Anna'}],memberHash:id=>'#member/'+id});
+  assert.match(scope.sdProfile('Anna',{ideaId:1}),/href="#member\/anna"/);
+  assert.doesNotMatch(scope.sdProfile('Gość'),/<a /);
+});

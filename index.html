@@ -10644,7 +10644,7 @@ function renderDocThreadPost(ideaId,d,thread,p,opts={}){
   const hoverActions=opts.context?'':renderHoverReactionActions('doc-'+p.id,reactTpl,actionButtons,{compact:true});
   const edit=(!opts.context&&p._edit)?`<div class="task-reply-box">${commentBox('doc-edit-'+p.id,`saveDocThreadPostEdit(${ideaId},'${d.did}','${thread.id}','${p.id}')`,'Edytuj wiadomość…',undefined,true,`editDocThreadPost(${ideaId},'${d.did}','${thread.id}','${p.id}')`)}</div>`:'';
   const clickAttr=opts.context?'':` onclick="docMessageOpen(event,${ideaId},'${d.did}','${thread.id}','${p.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${openReplyCall}}"`;
-  return `<div class="task-disc-msg${opts.context?' doc-context-msg':''}" data-msg-id="${escAttr(p.id)}"${clickAttr}>${hoverActions}<span class="document-message-avatar">${memberAvatarContent(p.osoba,memberInitials(p.osoba))}</span><b>${escHtml(p.osoba)}</b><small>${escHtml(p.kiedy||'')}${p.edytowano?' · edytowano':''}</small>${renderDocQuote(p.quote,ideaId,d.did)}<div class="disc-text">${mdRender(p.tekst||'')}</div>${files}${reactionSummary}${replyCount}${edit}</div>`;
+  return `<div class="task-disc-msg${opts.context?' doc-context-msg':''}" data-msg-id="${escAttr(p.id)}"${clickAttr}>${hoverActions}${typeof sdProfile==='function'?`${sdProfile(p.osoba,{avatar:true,ideaId})}<small>${sdTime(p.kiedy)}${p.edytowano?' · edytowano':''}</small>`:`<span class="document-message-avatar">${memberAvatarContent(p.osoba,memberInitials(p.osoba))}</span><b>${escHtml(p.osoba)}</b><small>${escHtml(p.kiedy||'')}${p.edytowano?' · edytowano':''}</small>`}${renderDocQuote(p.quote,ideaId,d.did)}<div class="disc-text">${mdRender(p.tekst||'')}</div>${files}${reactionSummary}${replyCount}${edit}</div>`;
 }
 function renderDocReplyThread(ideaId,d,thread,parent){
   const replies=(parent.odpowiedzi||[]).map(p=>renderDocThreadPost(ideaId,d,thread,p)).join('');
@@ -26407,8 +26407,8 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 </script>
 <link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=27bd91c16393">
 <script src="assets/workspace/idea-meetings.js?v=eeb7bde582d9"></script>
-<link rel="stylesheet" href="assets/workspace/shared-document.css?v=9dbc8946fddf">
-<script src="assets/workspace/shared-document.js?v=783ded3c267a"></script>
+<link rel="stylesheet" href="assets/workspace/shared-document.css?v=7b77e8b2c3e3">
+<script src="assets/workspace/shared-document.js?v=af86dcbe5f8b"></script>
 <script>installProjectMemberGuards();</script>
 
 

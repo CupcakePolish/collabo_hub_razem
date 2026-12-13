@@ -139,7 +139,7 @@ function sdSection(idea,d,section,index,state){
   if(summary){
     const holder=section.penHolder,until=section.penLease?.end;
     summary.hidden=!canWork;
-    summary.innerHTML=canWork?`${sdIcon(holder?'lock':'pen')}${holder?`<span class="sd-avatar">${memberAvatarContent(holder)}</span><span>Pióro ma <b>${escHtml(holder)}</b>${until?` · <span data-sd-lease="${until}">${sdTimeLeft(until)}</span>`:''}</span>`:'<span>Pióro dostępne</span>'}
+    summary.innerHTML=canWork?`${sdIcon(holder?'lock':'pen')}${holder?`<span>Pióro ma ${sdProfile(holder,{avatar:true,ideaId:idea.id})}${until?` · <span data-sd-lease="${until}">${sdTimeLeft(until)}</span>`:''}</span>`:'<span>Pióro dostępne</span>'}
       ${holder===MY_NAME?sdButton('Oddaj pióro',`sdRelease(${args})`):holder?sdButton((section.penRequests||[]).includes(MY_NAME)?'W kolejce':'Poproś o pióro',`sdRequest(${args})`):sdButton('Weź pióro',`sdReserve(${args})`) }`:'';
   }
   const menu=card.querySelector('.doc-section-menu');
@@ -563,9 +563,9 @@ function sdComments(idea,d,state){
     const text=sdPlain(section.html),found=comment.anchor&&sdLocate(text,comment.anchor);
     return `<article class="sd-comment ${state.comment===comment.id?'sd-current':''}">
       ${comment.anchor?`<button class="sd-quote" onclick="sdJumpComment(${item})">„${escHtml(comment.anchor.quote)}”</button>${!found?'<small>Fragment zmieniono lub usunięto.</small>':''}`:''}
-      <header><span class="sd-avatar">${memberAvatarContent(comment.by)}</span><b>${escHtml(comment.by)}</b><time>${sdDate(comment.at)}</time></header><p>${escHtml(comment.text)}</p>
+      <header>${sdProfile(comment.by,{avatar:true,ideaId:idea.id})}${sdTime(comment.at)}</header><p>${escHtml(comment.text)}</p>
       ${comment.kind==='suggestion'?`<div class="sd-suggestion">${comment.operation==='insert'?'<span>Dodaj po zaznaczeniu</span>':`<del>${escHtml(comment.anchor?.quote||'')}</del>`} → <ins>${escHtml(comment.replacement||'Usuń fragment')}</ins></div>`:''}
-      ${comment.replies?.map(row=>`<div class="sd-reply"><span class="sd-avatar">${memberAvatarContent(row.by)}</span><div><b>${escHtml(row.by)}</b><p>${escHtml(row.text)}</p></div></div>`).join('')||''}
+      ${comment.replies?.map(row=>`<div class="sd-reply"><div><header>${sdProfile(row.by,{avatar:true,ideaId:idea.id})}${sdTime(row.at)}</header><p>${escHtml(row.text)}</p></div></div>`).join('')||''}
       ${can?`<div class="sd-comment-actions">${sdButton('Lubię to '+(comment.likes?.length||''),`sdCommentAction(${item},'like')`)}${comment.by===MY_NAME?sdButton('Edytuj',`sdCommentAction(${item},'edit')`):''}
         ${resolve?sdButton(comment.resolved?'Otwórz ponownie':'Rozwiąż',`sdCommentAction(${item},'resolve')`):''}
         ${comment.kind==='suggestion'&&!comment.resolved&&sdCanStructure(idea,d)?`${sdButton('Przyjmij',`sdApplySuggestion(${item},false)`)}${sdButton('Odrzuć',`sdCommentAction(${item},'reject')`)}${sdButton('Do głosowania',`sdApplySuggestion(${item},true)`)}`:''}</div>
@@ -575,9 +575,44 @@ function sdComments(idea,d,state){
   ${isActiveProjectMember(idea)&&state.section?sdButton('＋ Dodaj komentarz',`sdCompose(${args},${sdArgs(state.section)},'comment')`):''}`;
 }
 function sdPlain(html){const template=document.createElement('template');template.innerHTML=String(html||'');return template.content.textContent||'';}
+const sdRelativeFormat=new Intl.RelativeTimeFormat('pl',{numeric:'always'});
+function sdParseDate(value){
+  if(value==null||value==='')return null;
+  const legacy=typeof value==='string'&&value.match(/^(\d{1,2})\s+(\S+)\s+(\d{4})(?:\s*[·,]?\s*(\d{1,2}):(\d{2}))?$/);
+  const month=legacy&&PL_MON.indexOf(legacy[2]);
+  const date=legacy&&month>=0
+    ?new Date(Number(legacy[3]),month,Number(legacy[1]),Number(legacy[4]||0),Number(legacy[5]||0))
+    :new Date(value);
+  return Number.isFinite(date.getTime())?date:null;
+}
 function sdDate(value){
-  const date=new Date(value);if(!Number.isFinite(date.getTime()))return escHtml(value||'');
-  return escHtml(date.toLocaleString('pl-PL',{dateStyle:'short',timeStyle:'short'}));
+  const date=sdParseDate(value);
+  return escHtml(date?date.toLocaleString('pl-PL',{dateStyle:'long',timeStyle:'short'}):value??'');
+}
+function sdTime(value,now=Date.now()){
+  const date=sdParseDate(value);
+  if(!date)return escHtml(value??'');
+  const elapsed=now-date.getTime();
+  const units=[['year',365*864e5],['month',30*864e5],['day',864e5],['hour',36e5],['minute',6e4]];
+  const unit=units.find(([,duration])=>Math.abs(elapsed)>=duration);
+  const label=unit?sdRelativeFormat.format(Math.trunc(-elapsed/unit[1]),unit[0]):elapsed>=0?'Przed chwilą':'Za chwilę';
+  const dateOnly=typeof value==='string'&&/^\d{1,2}\s+\S+\s+\d{4}$/.test(value);
+  const exact=date.toLocaleString('pl-PL',dateOnly?{dateStyle:'long'}:{dateStyle:'long',timeStyle:'short'});
+  return `<time class="sd-time" datetime="${dateOnly?date.toLocaleDateString('sv-SE'):date.toISOString()}" title="${escAttr(exact)}">${escHtml(label)}</time>`;
+}
+function sdProfile(name,{avatar=false,ideaId,modal=false}={}){
+  if(!name)return '';
+  const person=members.find(member=>member.name===name);
+  const content=(avatar?`<span class="sd-avatar">${memberAvatarContent(name)}</span>`:'')+`<span>${escHtml(name)}</span>`;
+  if(!person)return `<span class="sd-profile">${content}</span>`;
+  return `<a class="sd-profile" href="${escAttr(memberHash(person.id))}" onclick="event.stopPropagation();sdBeforeProfile(${sdArgs(ideaId??null,modal)})" onkeydown="event.stopPropagation()">${content}</a>`;
+}
+function sdBeforeProfile(ideaId,modal){
+  const root=sdRoot();
+  if(root&&Number(root.dataset.ideaId)===ideaId){
+    root.querySelectorAll('[data-doc-section-id]').forEach(card=>sdFlush(ideaId,root.dataset.docId,card.dataset.docSectionId));
+  }
+  if(modal)closeAppModal();
 }
 function sdFindComment(id,did,sid,key){
   const ctx=docSectionOf(id,did,sid);return {...ctx,comment:ctx.section?.comments?.find(item=>item.id===key)};
@@ -676,7 +711,7 @@ function sdTeam(id,did){
   appModal(`<h3>Zespół dokumentu</h3><div class="sd-team-list">${people.map(name=>{
     const editing=parts.filter(section=>section.penHolders?.includes(name)).map(section=>section.title);
     const revisions=parts.reduce((sum,section)=>sum+(section.versions||[]).filter(v=>v.by===name).length,0);
-    return `<div><span class="sd-avatar">${memberAvatarContent(name)}</span><b>${escHtml(name)}</b><span>${escHtml(editing.join(', ')||'')} · ${revisions} zapisanych wersji</span></div>`;
+    return `<div>${sdProfile(name,{avatar:true,ideaId:id,modal:true})}<span>${escHtml(editing.join(', ')||'')} · ${revisions} zapisanych wersji</span></div>`;
   }).join('')}</div>
   ${isActiveProjectMember(idea)&&!people.includes(MY_NAME)?sdButton('Dołącz do współtworzenia',`sdJoin(${sdArgs(id,did)})`,'sd-primary'):''}`);
 }
@@ -904,10 +939,10 @@ function sdSubmitAdopt(id,did,why){
 function sdHistory(idea,d,section){
   const versionList=(section?.versions||[]).slice().reverse();
   return `<h2>Historia wersji</h2>${section?`<h3>${escHtml(section.title)}</h3>`:''}
-  ${versionList.map((version,index)=>`<details class="sd-history"><summary>${sdDate(version.at)} · ${escHtml(version.by)} · ${escHtml(version.reason)}</summary>
+  ${versionList.map((version,index)=>`<details class="sd-history"><summary>${sdTime(version.at)} · ${sdProfile(version.by,{ideaId:idea.id})} · ${escHtml(version.reason)}</summary>
     <article>${sanitizeRichHtml(version.html)}</article><details><summary>Porównaj z aktualną treścią</summary>${sdDiff(version.html,section.html,true)}</details>
     ${sdCanWork(idea,d,section)&&section.penHolder===MY_NAME?sdButton('Przywróć jako nowy szkic',`sdRestore(${sdArgs(idea.id,d.did,section.id,versionList.length-1-index)})`):''}</details>`).join('')||'<p class="sd-muted">Brak zapisanych wersji sekcji.</p>'}
-  <h3>Historia dokumentu</h3>${(d.versions||[]).slice().reverse().map(v=>`<p>${escHtml(v.date||'')} · ${escHtml(v.by||'')} · ${escHtml(v.note||'')}</p>`).join('')}`;
+  <h3>Historia dokumentu</h3>${(d.versions||[]).slice().reverse().map(v=>`<p>${sdTime(v.at||v.date)} · ${sdProfile(v.by,{ideaId:idea.id})} · ${escHtml(v.note||'')}</p>`).join('')}`;
 }
 function sdRestore(id,did,sid,index){
   const {idea,d,section}=docSectionOf(id,did,sid),version=section?.versions?.[index];
