@@ -26245,7 +26245,7 @@ document.addEventListener('click',event=>{
 </style>
 <style>
 #s-idea.on:not(:has(.idw,.doc-fullscreen)){
-  display:grid;grid-template-columns:clamp(204px,17vw,260px) minmax(0,1fr);
+  display:grid;grid-template-columns:var(--idea-workspace-nav-width) minmax(0,1fr);
   grid-template-rows:auto 1fr;align-items:start;min-height:calc(100dvh - var(--global-nav-height))
 }
 #s-idea .idea-section-nav,.rd-resource .idea-section-nav{
@@ -26283,16 +26283,15 @@ document.addEventListener('click',event=>{
 </style>
 <style>
 #s-idea.on:has(.idw){
-  --idea-discussion-nav-width:clamp(185px,15vw,245px);
   min-height:calc(100dvh - var(--global-nav-height))
 }
 #s-idea.on:has(.idw)>.idea-section-nav{
   position:fixed;inset:var(--global-nav-height) auto 0 0;
-  width:var(--idea-discussion-nav-width);z-index:91
+  width:var(--idea-workspace-nav-width);z-index:91
 }
 #s-idea.on .idea-discussions-page.idw{
   top:var(--global-nav-height)!important;
-  left:var(--idea-discussion-nav-width)!important;
+  left:var(--idea-workspace-nav-width)!important;
   height:calc(100dvh - var(--global-nav-height))!important
 }
 #s-idea.on .idw .idw-layout{grid-template-columns:clamp(200px,17vw,280px) minmax(0,1fr)!important}
@@ -26522,7 +26521,7 @@ document.addEventListener('click',event=>{
 </style>
 <style id="idea-resource-reference-layout">
 #s-idea{
-  --idea-workspace-nav-width:clamp(190px,12.4vw,220px);
+  --idea-workspace-nav-width:clamp(160px,11.5vw,220px);
   --idea-workspace-list-min:300px;
   --idea-workspace-list-width:40%;
   --idea-workspace-heading-size:28px;
@@ -26948,7 +26947,7 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 <script>
 (()=>{let anchor=null;const selector='.global-nav .nl,.global-nav .theme-toggle,.global-nav .bell-pill';function hide(){document.getElementById('global-nav-tooltip')?.remove();anchor=null;}function show(el){hide();const label=el.dataset.navLabel||el.getAttribute('title');if(!label)return;el.dataset.navLabel=label;el.removeAttribute('title');if(!el.hasAttribute('aria-label'))el.setAttribute('aria-label',label);const tip=document.createElement('div');tip.id='global-nav-tooltip';tip.setAttribute('role','tooltip');tip.textContent=label;document.body.append(tip);anchor=el;const rect=el.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+rect.width/2-tip.offsetWidth/2))+'px';tip.style.top=(rect.top-tip.offsetHeight-8>=8?rect.top-tip.offsetHeight-8:rect.bottom+8)+'px';}document.addEventListener('pointerover',e=>{const el=e.target.closest(selector);if(el&&el!==anchor)show(el);});document.addEventListener('pointerout',e=>{if(anchor&&e.target.closest(selector)===anchor&&!anchor.contains(e.relatedTarget))hide();});document.addEventListener('focusin',e=>{const el=e.target.closest(selector);if(el)show(el);});document.addEventListener('focusout',hide);document.addEventListener('pointerdown',hide);window.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);})();
 </script>
-<link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=ffbddc85e00b" integrity="sha256-/73cheALyznAwLDfYqAmkmngaeZGYGhoSl194z0JInc=">
+<link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=eadd1ed62f06" integrity="sha256-6t0e1i8GpDIYjIiPGpx4pNNlrsIPstXTNhtgpAxyTqA=">
 <script src="assets/workspace/idea-meetings.js?v=2c0d7bd6aa95" integrity="sha256-LA171qqVY+9wviMt1gFBsFdESwcd6qCaZ84YIa/x/Mk="></script>
 <link rel="stylesheet" href="assets/workspace/shared-document.css?v=6af4faf0c909" integrity="sha256-avT68MkJHgNTLo/u9f17ZxMMawIChVg/6FevyN+UfZ0=">
 <script src="assets/workspace/shared-document.js?v=af86dcbe5f8b" integrity="sha256-r4bcvl+LFIldXkMIbZ72v5kYW1cBUkKG8eBQoURrX38="></script>
