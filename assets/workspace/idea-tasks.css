@@ -12,10 +12,15 @@
 .tw-toolbar{position:relative;z-index:5;display:flex;align-items:center;gap:clamp(10px,1.6vw,27px);padding:9px clamp(13px,1.3vw,23px);border-bottom:1px solid var(--bdr);background:var(--surf2)}
 .tw-toolbar h2{margin:0;font:750 var(--idea-workspace-heading-size)/1.2 'DM Sans',sans-serif}
 .tw-toolbar .itw-search{flex:1;min-width:110px;width:auto}
-.tw-mode,.tw-quick{display:flex;align-items:center;gap:5px}
-.tw-mode{padding:2px;border:1px solid var(--bdr);border-radius:11px}
-.tw-mode button,.tw-quick button,.tw-menu>summary{display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:5px 10px;border:0;border-radius:8px;background:var(--surf);color:var(--txt);font:inherit;white-space:nowrap;cursor:pointer}
-.tw-mode button[aria-pressed=true]{background:var(--p700);color:white}
+.tw-mode{display:flex;flex:none;border:1px solid var(--p200);border-radius:8px;background:var(--surf)}
+.tw-mode button{display:grid;place-items:center;inline-size:35px;block-size:34px;padding:0;border:0;background:transparent;color:var(--p700);cursor:pointer}
+.tw-mode button:first-child{border-radius:7px 0 0 7px}
+.tw-mode button+button{border-inline-start:1px solid var(--p200);border-radius:0 7px 7px 0}
+.tw-mode button[aria-pressed=true]{background:var(--p100);color:var(--p700)}
+.tw-mode button[aria-pressed=false]:hover{background:var(--p050,var(--surf2))}
+.tw-mode button:focus-visible{outline-offset:-2px}
+.tw-mode svg{width:20px;height:20px}
+.tw-menu>summary{display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:5px 10px;border:0;border-radius:8px;background:var(--surf);color:var(--txt);font:inherit;white-space:nowrap;cursor:pointer}
 .tw-menu{position:relative;max-width:100%}
 .tw-menu>summary{list-style:none;border:1px solid var(--bdr)}
 .tw-menu>summary::-webkit-details-marker,.tw-disclosure>summary::-webkit-details-marker{display:none}
@@ -26,11 +31,13 @@
 .tw-list-layout{display:grid;grid-template-columns:minmax(var(--idea-workspace-list-min),var(--idea-workspace-list-width)) minmax(0,1fr);flex:1;min-height:0}
 .tw-list-scroll,.tw-detail-scroll{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;scrollbar-gutter:auto}
 .tw-list-scroll{border-right:1px solid color-mix(in srgb,var(--bdr) 65%,transparent);padding:0 12px 16px}
-.tw-quick{flex-wrap:wrap}
-.tw-quick button{position:relative;background:transparent;border-radius:0;padding:0 6px;min-height:40px}
+.tw-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--bdr)}
+.tw-quick button{position:relative;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;min-height:43px;padding:5px 2px;border:0;border-radius:0;background:transparent;color:var(--txs);font:inherit;font-weight:700;cursor:pointer}
+.tw-quick button:hover{background:var(--surf2);color:var(--p700)}
+.tw-quick button:focus-visible{outline-offset:-3px}
 .tw-quick button[aria-pressed=true]{color:var(--p700);font-weight:750}
-.tw-quick button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 4px 0;height:3px;border-radius:3px;background:var(--p700)}
-.tw-quick small{font-size:inherit}
+.tw-quick button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--p700)}
+.tw-quick small{display:inline-grid;place-items:center;min-inline-size:20px;min-block-size:20px;box-sizing:border-box;padding-inline:4px;border-radius:50px;background:var(--p050,var(--p100));color:var(--p700);font-size:12px;font-variant-numeric:tabular-nums}
 .tw-list-tools{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0;padding:5px 2px 8px}
 .tw-list-group{display:flex;justify-content:flex-end}
 .tw-list-group summary{min-height:29px;border:0;background:transparent}
@@ -295,9 +302,7 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw[data-mode=list] .tw-list-layout.tw-with-history{grid-template-columns:minmax(255px,27fr) minmax(0,44fr) minmax(270px,29fr)}
 .tw-list-scroll .tw-toolbar{padding:14px 0 8px;gap:8px;background:var(--surf);border-bottom:0}
 .tw-list-scroll .tw-toolbar h2{flex:1}
-.tw-list-scroll .tw-toolbar .tw-mode{gap:0}
-.tw-list-scroll .tw-toolbar .tw-mode button{padding-inline:7px}
-.tw-list-scroll .tw-quick{margin:0 0 8px}
+.tw-list-scroll .tw-quick{margin:0 -12px 10px}
 .tw-list-scroll .tw-list-tools{padding:0 0 12px;gap:5px}
 .tw-list-tools .itw-search{flex:1;min-width:0;margin:0;background:var(--p050,var(--surf2))}
 .tw-list-tools .itw-search input{min-width:0}
@@ -344,8 +349,6 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-modal:has(.tw-history-panel){width:min(1120px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,32%);gap:12px}
 @media(max-width:1100px){
   .tw-list-scroll .tw-toolbar{flex-wrap:nowrap}
-  .tw-list-scroll .tw-toolbar .tw-mode button{padding-inline:4px}
-  .tw-list-scroll .tw-toolbar .tw-mode button svg{display:none}
 }
 @media(max-width:940px){
   .tw[data-mode=list] .tw-list-layout.tw-with-history{grid-template-columns:minmax(var(--idea-workspace-list-min),var(--idea-workspace-list-width)) minmax(0,1fr)}
