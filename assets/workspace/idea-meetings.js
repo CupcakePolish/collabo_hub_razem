@@ -141,7 +141,7 @@ function renderIdeaMeetings(idea,id){
     <nav class="im-modes" aria-label="Widok spotkań">${[['list','Lista','list'],['calendar','Kalendarz','calendar']].map(([key,label,icon])=>`<button type="button" aria-pressed="${state.mode===key}" onclick="imSet(${imArgs(id,'mode',key)})">${imIcon(icon)}${label}</button>`).join('')}</nav>
     <label class="im-search">${imIcon('search')}<input type="search" aria-label="Szukaj spotkań" placeholder="Szukaj spotkań" value="${escAttr(state.query)}" oninput="imSearch(${id},this)"></label>
     ${imOptions('Filtry','filter',[['all','Wszystkie'],['future','Nadchodzące'],['past','Minione']].map(([key,label])=>`<button type="button" aria-pressed="${state.filter===key}" onclick="imSet(${imArgs(id,'filter',key)})">${label}</button>`).join(''))}
-    ${create?`<button class="im-primary im-add" aria-label="Zaplanuj spotkanie" onclick="openScheduleProjectMeeting(${id})">${imIcon('plus')}</button>`:''}</header>
+    ${create?ideaAddButton('Dodaj spotkanie',`openScheduleProjectMeeting(${id})`):''}</header>
     <div class="im-layout"><aside class="im-list" aria-label="Spotkania">${state.mode==='calendar'?imCalendar(id,state,rows):
       [['Nadchodzące',future],['Minione',past]].map(([label,group])=>`<section><h3>${label}</h3>${group.map(row=>imRow(idea,row,state)).join('')||'<p class="im-muted">Brak spotkań.</p>'}</section>`).join('')}</aside>
       <div class="im-panel">${imDetail(idea,selected,state)}</div></div></section>`;

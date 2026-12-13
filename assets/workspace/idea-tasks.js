@@ -236,8 +236,8 @@ function twFitMenu(menu){
   content.style.setProperty('--tw-menu-inline-offset',(Math.max(left,Math.min(box.left,right-box.width))-box.left)+'px');
   if(up)content.style.setProperty('--tw-menu-block-offset',(anchor.top-5-box.height-box.top)+'px');
 }
-function twMenu(label,button,content,extra=''){
-  return `<details class="tw-menu ${extra}" ontoggle="twFitMenu(this)" onkeydown="if(event.key==='Escape'&&this.open){event.stopPropagation();this.open=false;this.querySelector('summary').focus()}" onfocusout="if(!this.contains(event.relatedTarget))this.open=false"><summary ${twHint(label)}>${button}</summary><div class="tw-menu-content">${content}</div></details>`;
+function twMenu(label,button,content,extra='',summaryClass=''){
+  return `<details class="tw-menu ${extra}" ontoggle="twFitMenu(this)" onkeydown="if(event.key==='Escape'&&this.open){event.stopPropagation();this.open=false;this.querySelector('summary').focus()}" onfocusout="if(!this.contains(event.relatedTarget))this.open=false"><summary ${summaryClass?`class="${summaryClass}"`: ''} ${twHint(label)}>${button}</summary><div class="tw-menu-content">${content}</div></details>`;
 }
 function twOption(label,action,selected=false){return `<button type="button" aria-pressed="${selected}" onclick="${action}">${escHtml(label)}</button>`;}
 function twDropdown(label,current,choices,action){
@@ -269,7 +269,7 @@ function twToolbar(idea,state,view,part="all"){
     (board?twDropdown('Zakres',state.mine?'mine':state.free?'free':'all',[['all','Wszystkie'],['mine','Moje'],['free','Do dołączenia']],key=>`twQuickFilter(${twArgs(id,key)})`):'');
   const filterCount=[filters.status,filters.skill||state.skillTermId,board&&(state.mine||state.free)].filter(Boolean).length;
   const filtersMenu=twMenu(filterCount?`Filtry · aktywne: ${filterCount}`:'Filtry',twIcon('filter')+(filterCount?`<small class="tw-filter-count">${filterCount}</small>`:''),filterBody,'tw-filter-popover tw-action-menu'+(filterCount?' tw-action-active':''));
-  const add=taskWorkspaceCanEdit(idea)?twMenu('Dodaj',twIcon('plus'),twOption('Dodaj zadanie',`openWorkspaceTaskCreate(${args})`)+twOption('Dodaj projekt zadań',`openTaskProjectCreate(${args})`),'tw-add tw-action-menu'):'';
+  const add=taskWorkspaceCanEdit(idea)?twMenu('Dodaj zadanie lub projekt zadań',ideaAddIcon(),twOption('Dodaj zadanie',`openWorkspaceTaskCreate(${args})`)+twOption('Dodaj projekt zadań',`openTaskProjectCreate(${args})`),'tw-add','idea-add-button'):'';
   const controls=`<h2>Zadania</h2><nav class="tw-mode" aria-label="Widok zadań">${[['list','Lista'],['board','Tablica']].map(([key,label])=>`<button type="button" aria-pressed="${state.view===key}" onclick="twFilter(${twArgs(id,'view',key)})">${twIcon(key)}${label}</button>`).join('')}</nav>`;
   const search=`<label class="itw-search global-search-form">${twIcon('search')}<input class="global-search-input tw-search" type="search" aria-label="Szukaj zadań" placeholder="Szukaj zadań…" value="${escAttr(state.search||'')}" oninput="twFilter(${twArgs(id,'search')},this.value)"></label>${filtersMenu}`;
   if(part==='search')return search;

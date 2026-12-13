@@ -15,14 +15,13 @@
 .tw-mode,.tw-quick{display:flex;align-items:center;gap:5px}
 .tw-mode{padding:2px;border:1px solid var(--bdr);border-radius:11px}
 .tw-mode button,.tw-quick button,.tw-menu>summary{display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:5px 10px;border:0;border-radius:8px;background:var(--surf);color:var(--txt);font:inherit;white-space:nowrap;cursor:pointer}
-.tw-mode button[aria-pressed=true],.tw-add>summary{background:var(--p700);color:white}
+.tw-mode button[aria-pressed=true]{background:var(--p700);color:white}
 .tw-menu{position:relative;max-width:100%}
 .tw-menu>summary{list-style:none;border:1px solid var(--bdr)}
 .tw-menu>summary::-webkit-details-marker,.tw-disclosure>summary::-webkit-details-marker{display:none}
 .tw-menu-content{position:absolute;inset:calc(100% + 5px) 0 auto auto;z-index:25;min-width:180px;width:max-content;max-width:min(305px,88vw,var(--tw-menu-max-width,100vw));max-height:var(--tw-menu-max-height,none);box-sizing:border-box;overflow:auto;translate:var(--tw-menu-inline-offset,0px) var(--tw-menu-block-offset,0px);padding:6px;display:grid;gap:4px;background:var(--surf);border:1px solid var(--bdr);border-radius:9px;box-shadow:0 10px 24px #21133822}
 .tw-menu-content button,.tw-form>button:not(.inv-primary){padding:7px 8px;text-align:left;border:0;border-radius:6px;background:var(--surf);color:inherit;font:inherit;cursor:pointer}
 .tw-menu-content button:is(:hover,[aria-pressed=true]),.tw-menu>summary:hover,.tw-icon:hover,.tw-card-meta button:hover,.tw-link:hover{background:var(--p100);color:var(--p700)}
-.tw-add>summary:hover{background:var(--p800);color:white}
 .tw-menu-content .tw-menu-content{position:static;min-width:0;width:100%;margin-top:5px;box-shadow:none}
 .tw-list-layout{display:grid;grid-template-columns:minmax(var(--idea-workspace-list-min),var(--idea-workspace-list-width)) minmax(0,1fr);flex:1;min-height:0}
 .tw-list-scroll,.tw-detail-scroll{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;scrollbar-gutter:auto}
@@ -261,7 +260,6 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-status-menu>summary{border:0;background:var(--p100);color:var(--p700)}
 .tw-create-task .tw-edit-field{min-height:1.35em}
 
-.tw-add>summary{width:38px;justify-content:center;padding-inline:0}
 .tw-list-meta{gap:4px 7px;margin-top:1px;font-size:13px}
 .tw-list-meta>span+span::before{content:'·';margin-inline-end:3px;color:var(--txs)}
 .tw-detail-deadline{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0}
@@ -298,7 +296,6 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-list-scroll .tw-toolbar h2{flex:1}
 .tw-list-scroll .tw-toolbar .tw-mode{gap:0}
 .tw-list-scroll .tw-toolbar .tw-mode button{padding-inline:7px}
-.tw-list-scroll .tw-toolbar .tw-add>summary{width:34px}
 .tw-list-scroll .tw-quick{border-bottom:1px solid var(--bdr);margin:0 0 10px}
 .tw-list-scroll .tw-list-tools{padding:0 0 12px;gap:5px}
 .tw-list-tools .itw-search{flex:1;min-width:0;margin:0;background:var(--p050,var(--surf2))}

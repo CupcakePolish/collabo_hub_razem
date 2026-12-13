@@ -19,7 +19,6 @@ body:has(#s-idea.on .im-workspace):has(.dc-rail.expanded){--im-rail:268px}
 .im-primary{background:var(--p700);border-color:var(--p700);color:white;font-weight:700}
 .im-secondary{background:var(--p050,var(--surf2));color:var(--p700);font-weight:700}
 .im-primary:hover{background:var(--p800)}
-.im-add{padding:0;width:38px;flex:none}
 .im-menu{position:relative}
 .im-menu>summary{list-style:none;white-space:nowrap}
 .im-menu>summary::-webkit-details-marker{display:none}

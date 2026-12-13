@@ -97,6 +97,7 @@ Stosuj te zasady również w nowych zakładkach, panelach bocznych, modalach, li
 ## Wspólne wzorce
 
 - Kolory, typografię, odstępy, cienie i promienie bierz z istniejących zmiennych i reguł. Nowe wspólne reguły dodawaj w assets/ui. Uwzględnij arkusz w każdym miejscu użycia.
+- Ikonowe przyciski dodawania w nagłówkach Pomysłów korzystają ze wspólnego plusa SVG i klasy `.idea-add-button`. Wzorzec z Zadań ma fioletowe tło, ciemniejszy fiolet na hover oraz nazwę akcji w etykiecie dostępności i podpowiedzi.
 - Dodawanie w katalogach korzysta z .catalog-add-button, ikony SVG z Pomysłów, aria-label i podpowiedzi. Przyciski formularzy korzystają ze wspólnych wariantów opisanych poniżej.
 - Filtry korzystają z istniejącej obsługi .shared-filter-toggle, .shared-filter-content i .filter-reset-icon. Zachowaj chevron po prawej, liczniki, klawiaturę i stan po ponownym renderze.
 - Dla sortowania sprawdź .ch-sort, dla pól wyboru .ch-fields w assets/ui/controls.css, jeśli jest dostępny. Unikaj systemowego wyglądu rozwiniętych kontrolek. Uwzględnij wariant dla przeglądarek bez obsługi base-select. Zachowaj semantykę i obsługę klawiatury.

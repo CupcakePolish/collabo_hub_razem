@@ -83,6 +83,38 @@
   color: var(--ch-button-text);
 }
 
+#s-idea .idea-add-button {
+  --ch-button-hover: var(--p800);
+  --ch-button-active: var(--p900);
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: none;
+  inline-size: 36px;
+  min-inline-size: 36px;
+  block-size: 36px;
+  min-block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--p700);
+  color: #fff;
+  cursor: pointer;
+}
+
+#s-idea .idea-add-button:hover:not(:disabled,[aria-disabled=true]) {
+  background: var(--ch-button-hover);
+}
+
+#s-idea .idea-add-button:active:not(:disabled,[aria-disabled=true]) {
+  background: var(--ch-button-active);
+}
+
+#s-idea .idea-add-button svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
 :where(button, a[href], summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=radio], [role=switch], label:has(input:is([type=checkbox],[type=radio]))) {
   transition: background-color var(--ch-action-motion) ease, border-color var(--ch-action-motion) ease,
     color var(--ch-action-motion) ease, opacity var(--ch-action-motion) ease;
