@@ -11,6 +11,9 @@ const ideaLibrary=(()=>{
   }
   const editable=i=>!projectWorkLocked(i)&&(isActiveProjectMember(i)||isPrivateIdeaDraft(i));
   const paths={
+    download:'M4 16v5h16v-5M12 3v13m-5-5 5 5 5-5',
+    external:'M14 3h7v7M21 3 10 14M10 5H4v15h15v-6',
+    share:'M8 11l8-5M8 13l8 5M5 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6M19 2a3 3 0 1 0 0 6 3 3 0 1 0 0-6M19 16a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
     plus:'M12 4v16M4 12h16',down:'m6 9 6 6 6-6',close:'M5 5l14 14M5 19 19 5',
     doc:'M5 2h9l5 5v15H5zM14 2v6h5',folder:'M2 5h8l2 3h10v12H2z',
     upload:'M4 16v5h16v-5M12 16V3m-6 6 6-6 6 6',link:'M9 15l6-6M10 7l3-3a5 5 0 0 1 7 7l-3 3M14 17l-3 3a5 5 0 0 1-7-7l3-3',
@@ -46,20 +49,41 @@ const ideaLibrary=(()=>{
     }
     i.docs.forEach(d=>add('doc:'+d.did,1,d,`openDoc(${args(i.id,d.did)})`));
     i.files.forEach((f,n)=>add('file:'+(f.id||JSON.stringify([f.name,f.date,f.by,n])),2,f,`downloadFile(${i.id},${n})`));
-    taskFiles.forEach(({source:p,task:t,title,action})=>add('task:'+JSON.stringify([t.id,p.id||action]),2,p,action,t,title));
+    // A task reference points to the original library entry, not a second upload.
+    const originals=new Map(rows.map(r=>[r.d,r]));
+    function attach(key,type,p,action,t,title){
+      const ref=String(p.ref||'');
+      const target=ref.startsWith('doc:')?i.docs.find(d=>d.did===ref.slice(4)):
+        /^file:\d+$/.test(ref)?i.files[Number(ref.slice(5))]:
+        p.dane&&i.files.find(f=>f.data===p.dane&&f.name===title);
+      const original=originals.get(target);
+      if(!original)return add(key,type,p,action,t,title);
+      if(!i.library?.meta?.[original.key]&&i.library?.meta?.[key])original.meta=i.library.meta[key];
+      (original.tasks??=new Set()).add(t);
+      (original.aliases??=[]).push(key);
+    }
+    taskFiles.forEach(({source:p,task:t,title,action})=>attach('task:'+JSON.stringify([t.id,p.id||action]),2,p,action,t,title));
     if(canAccessTw(i))for(const t of i.tasks||[])for(const w of t.workElements||[])for(const p of w.pliki||[]){
-      if(p.id&&!rows.some(r=>r.task===t&&r.d.id===p.id))add('work:'+t.id+':'+p.id,2,p,`twDownloadWorkFile(${args(i.id,t.id,'',p.id)})`,t,p.nazwa||p.name);
+      if(p.id&&!rows.some(r=>r.task===t&&r.d.id===p.id))attach('work:'+t.id+':'+p.id,2,p,`twDownloadWorkFile(${args(i.id,t.id,'',p.id)})`,t,p.nazwa||p.name);
     }
     for(const l of i.library?.links||[])if(/^https?:\/\//i.test(l.url))add('link:'+l.id,3,l);
     return rows;
   }
   const badge=r=>`<span class="il-badge" data-ext="${r.badge}">${r.badge}</span>`;
+  function plainFile(d){
+    const src=d.data||d.dane||'';
+    if(!/^data:text\/(plain|csv|markdown)(;charset=[^;,]+)?;base64,/i.test(src))return '';
+    try{
+      return new TextDecoder().decode(Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0)));
+    }catch{return '';}
+  }
   function preview(r){
     const d=r.d,img=d.img||d.data||d.dane;
     if(/^data:image\/(jpeg|png|gif|webp|avif);base64,/i.test(img))return `<img class="il-preview" alt="" src="${escAttr(img)}">`;
     const template=document.createElement('template');
     template.innerHTML=(d.sections||[]).map(s=>s.html).join(' ')||d.html||'';
-    const text=template.content.textContent.trim()||d.desc||d.url;
+    template.content.querySelectorAll('h1,h2,h3,h4,p,li,br,div').forEach(el=>el.after('\n'));
+    const text=template.content.textContent.trim()||plainFile(d)||d.desc||d.url;
     return `<span class="il-preview">${text?`<b>${escHtml(r.title)}</b>${escHtml(text.slice(0,480))}`:badge(r)}</span>`;
   }
   function results(i,rows){
@@ -71,7 +95,7 @@ const ideaLibrary=(()=>{
       const list=mode==='row',pin=mode==='pin';
       return `<button type="button" class="il-card ${mode} ${s.selected===r.key?'chosen':''}" data-il="select" data-value="${escAttr(r.key)}">
         ${pin?icon('pin'):list?'':preview(r)}
-        <span class="il-name">${badge(r)}<span><strong>${escHtml(r.title)}</strong>${list?'':`<small>${r.by?escHtml(r.by)+' · ':''}${date(r.edited)}</small>`}</span></span>
+        <span class="il-name">${badge(r)}<span><strong title="${escAttr(r.title)}">${escHtml(r.title)}</strong>${list?'':`<small>${r.by?escHtml(r.by)+' · ':''}${date(r.edited)}</small>`}</span></span>
         ${list?`<span>${escHtml(r.by||'—')}</span><span>${date(r.edited)}</span><span><em data-state="${r.status}">${r.status}</em></span>${icon('info')}`:''}</button>`;
     }
     const group=(title,cls,html)=>html?`<h3>${title}</h3><div class="il-group ${cls}">${html}</div>`:'';
@@ -90,7 +114,7 @@ const ideaLibrary=(()=>{
     const field=(k,v)=>`<div class="il-field"><span>${k}</span><span>${v}</span></div>`;
     const related=[];
     const relation=(label,name,action)=>related.push(`<button onclick="${action}">${label} · ${escHtml(name)}</button>`);
-    for(const t of i.tasks||[])if(t===r.task||doc&&(d.taskId===t.id||t.materialDocs?.includes(d.did)||t.workElements?.some(w=>w.materialDocs?.includes(d.did))))
+    for(const t of i.tasks||[])if(t===r.task||r.tasks?.has(t)||doc&&(d.taskId===t.id||t.materialDocs?.includes(d.did)||t.workElements?.some(w=>w.materialDocs?.includes(d.did))))
       relation('Zadanie',t.tytul||t.title,`openLinkedTaskFromDoc(${args(id,t.id)})`);
     if(doc){
       for(const v of i.votes||[])if(v.did===d.did)relation('Decyzja',v.title||v.question||r.title,`openVote(${args(id,v.id)})`);
@@ -99,13 +123,14 @@ const ideaLibrary=(()=>{
     const others=doc?[...new Set([...(d.collaborators||[]),...r.versions.map(v=>v.by)].filter(x=>x&&x!==r.by))]:[];
     const download=doc?`sdExport(${args(id,d.did)})`:r.action;
     const open=link?`<a href="${escAttr(d.url)}" target="_blank" rel="noopener noreferrer">Otwórz</a>`:
-      doc?`<button class="primary" onclick="${r.action}">Otwórz</button>`:
-      /^data:(image\/(png|jpeg|webp|gif)|application\/pdf);base64,/i.test(d.img||d.data||d.dane)?btn('open','Otwórz','','','primary'):'';
+      doc?`<button class="primary" onclick="${r.action}">${icon('external')}Otwórz</button>`:
+      plainFile(d)?btn('read','Otwórz','external','','primary'):
+      /^data:(image\/(png|jpeg|webp|gif)|application\/pdf);base64,/i.test(d.img||d.data||d.dane)?btn('open','Otwórz','external','','primary'):'';
     const pending=i.votes?.some(v=>v.open&&v.kind==='doc-unadopt'&&v.did===d.did);
     return `<aside class="il-side">
       <div class="il-line">${badge(r)}<h2>${escHtml(r.title)}</h2>${btn('close','Zamknij podgląd','close','','only')}</div>
       ${preview(r)}
-      <div class="il-actions">${open}${download?`<button onclick="${download}">Pobierz</button>`:''}${btn('share','Udostępnij')}</div>
+      <div class="il-actions">${open}${download?`<button onclick="${download}">${icon('download')}Pobierz</button>`:''}${btn('share','Udostępnij','share')}</div>
       ${field('Autor',escHtml(r.by||'—'))}${others.length?field('Współtwórcy',escHtml(others.join(', '))):''}
       ${field('Utworzono',date(r.created))}${field('Edytowano',date(r.edited))}${field('Status',r.status)}
       ${r.versions.length?`<details><summary>Historia wersji (${r.versions.length})</summary>${r.versions.slice().reverse().map(v=>field(escHtml(v.by||'—'),date(v.at||v.date)+' '+escHtml(v.reason||v.note))).join('')}</details>`:''}
@@ -117,7 +142,8 @@ const ideaLibrary=(()=>{
   }
   const option=(v,text,current)=>`<option value="${escAttr(v)}" ${v===current?'selected':''}>${escHtml(text)}</option>`;
   function render(i,form,files){
-    const s=state(i),rows=entries(i,files),r=rows.find(x=>x.key===s.selected);
+    const s=state(i),rows=entries(i,files),r=rows.find(x=>x.key===s.selected||x.aliases?.includes(s.selected));
+    if(r)s.selected=r.key;
     s.rows=rows;
     const authors=[...new Set(rows.map(x=>x.by).filter(Boolean))].sort();
     return `<div class="il-library ${r?'split':''}" data-project="${i.id}">
@@ -184,6 +210,10 @@ const ideaLibrary=(()=>{
       try{await navigator.clipboard.writeText(url);toast('Skopiowano odnośnik.','ok');}catch{prompt('Skopiuj odnośnik',url);}
       return;
     }
+    if(act==='read'){
+      appModal(`<button onclick="closeAppModal()">Zamknij</button><h2>${escHtml(r.title)}</h2><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:65vh;overflow:auto">${escHtml(plainFile(r.d))}</pre>`);
+      return;
+    }
     if(act==='open'){
       const src=r.d.img||r.d.data||r.d.dane;
       appModal(`<button onclick="closeAppModal()">Zamknij</button>${src.startsWith('data:image/')?`<img style="width:100%" src="${escAttr(src)}" alt="">`:`<iframe title="Podgląd PDF" style="width:100%;height:70vh" src="${escAttr(src)}"></iframe>`}`);
@@ -231,7 +261,7 @@ const ideaLibrary=(()=>{
     const i=project(e.target.closest('.il-library')),s=state(i),field=e.target.dataset.field;
     if(field==='move'){
       if(!editable(i))return;
-      i.library.meta[s.selected]={...i.library.meta[s.selected],folder:e.target.value};
+      i.library.meta[s.selected]={...s.rows.find(r=>r.key===s.selected)?.meta,folder:e.target.value};
       queuePersistence();
     }else s[field]=e.target.value;
     openIdea(i.id,true);

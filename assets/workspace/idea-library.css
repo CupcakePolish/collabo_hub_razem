@@ -6,6 +6,11 @@
 }
 #s-idea:has(.il-library)>#idea-ph{display:none!important}
 #s-idea:has(.il-library)>#idea-body{grid-row:1;grid-column:2;box-sizing:border-box;width:100%;height:100%;max-width:none!important;min-height:0;margin:0!important;padding:0!important;overflow:hidden}
+#s-idea:has(.il-library) #idea-body>.idea-main{width:100%;height:100%;max-width:none;min-height:0;margin:0;padding:0;overflow:hidden}
+@media(min-width:681px){
+  body:has(#s-idea.on .il-library):has(.dc-rail){--resource-rail-width:72px;overflow:hidden}
+  body:has(#s-idea.on .il-library):has(.dc-rail.expanded){--resource-rail-width:268px}
+}
 .il-library {
   height:100%; overflow:auto; padding:16px clamp(14px,1.6vw,30px) 36px;
   color:var(--txt); font:500 14px/1.45 'DM Sans',sans-serif;
@@ -15,11 +20,11 @@
 .il-library.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,36%);gap:20px;align-items:start}
 .il-main{container-type:inline-size;min-width:0}
 .il-library svg{width:18px;height:18px;flex:none}
-.il-library :is(button,summary,select,.il-tools label,.il-actions a),#il-create :is(select,input,button){
+.il-library :where(button,summary,select,.il-tools label,.il-actions a),#il-create :is(select,input,button){
   font:inherit;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;
   background:var(--surf);border:1px solid var(--bdr);border-radius:10px;min-height:40px;padding:7px 13px;cursor:pointer;text-decoration:none;
 }
-.il-library :is(button,summary,a):hover,.il-library button.active{background:var(--p050);color:var(--p700);border-color:var(--p300)}
+.il-library :where(button,summary,a):hover,.il-library button.active{background:var(--p050);color:var(--p700);border-color:var(--p300)}
 .il-library :focus-visible{outline:2px solid var(--p600);outline-offset:1px}
 .il-library h2{flex:1;margin:0;font:750 var(--idea-workspace-heading-size,23px)/1.2 'DM Sans',sans-serif;overflow-wrap:anywhere}
 .il-line,.il-actions,.il-name,.il-tools,.il-tools>div,.il-library .il-card,.il-group.folders button{display:flex;align-items:center;gap:12px}
@@ -36,7 +41,7 @@
 .il-tabs{display:grid;grid-template-columns:repeat(5,1fr);margin:14px 0 16px;overflow:auto}
 .il-tabs button{position:relative;border:none;border-radius:0;border-bottom:2px solid transparent;font-size:16px;padding:9px}
 .il-tabs button+button:before{content:'';position:absolute;left:0;top:24%;height:52%;border-left:1px solid var(--bdr)}
-.il-library .il-tabs button.active{background:transparent;font-weight:750;border-color:var(--p700)}
+.il-library .il-tabs button.active{background:transparent;font-weight:750;border-bottom-color:var(--p700)}
 .il-tools{flex-wrap:wrap;margin-bottom:12px}
 .il-tools label{flex:1;min-width:150px;cursor:text;color:var(--txs)}
 .il-tools input[type=search]{border:0!important;outline:none!important;box-shadow:none!important;background:transparent!important;font:inherit;width:100%;min-width:0;color:var(--txt);height:24px;padding:0}
@@ -49,7 +54,23 @@
 .il-group.folders{grid-template-columns:repeat(5,minmax(0,1fr))}
 .il-library .il-group button{justify-content:flex-start;text-align:left;padding:11px;border-radius:14px;min-width:0;transition:border-color .15s,box-shadow .15s}
 .il-library .il-group button:hover,.il-library .chosen{border-color:var(--p600);box-shadow:0 2px 8px #50269710}
-.il-group .tile{flex-direction:column;align-items:stretch;gap:9px}
+.il-library .il-group .tile{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:9px;padding:10px}
+.il-library .il-card{overflow:hidden;white-space:normal}
+.il-library .il-name{display:grid;grid-template-columns:auto minmax(0,1fr);max-width:100%;gap:9px;text-align:left}
+.il-library .il-name>span:last-child{overflow:hidden}
+.il-library .il-name>.il-badge{min-width:40px}
+.il-library .il-group .chosen{border-color:var(--p600);background:var(--p050)}
+.il-library .il-tools>div button{border:0;min-height:34px}
+.il-library .il-tools>div button.active{background:var(--p100)}
+.il-library .il-line .only{flex:none}
+.il-library .il-side>button{justify-content:flex-start;border-radius:0;border-bottom:1px solid var(--bdr)}
+.il-library .il-side .il-preview{height:150px}
+.il-library .il-side .il-actions{gap:6px}
+.il-library .il-actions button{padding:6px 8px;font-size:13px}
+.il-library .il-side h2{min-width:0}
+.il-library .il-preview:not(img){white-space:pre-line;text-align:left;font:11px/1.45 Georgia,serif}
+.il-library .il-preview>b{font:700 15px/1.25 Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.il-library .il-badge[data-ext=TXT]{color:#315ca6;background:#e6effc}
 .il-library small{display:block;color:var(--txs);font-weight:450;font-size:13px}
 .il-name,.il-name>span,.folders button>span{min-width:0}
 .il-name strong,.il-name small,.folders button>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -65,7 +86,7 @@
 .il-badge[data-ext=DOC]{background:#e5efff;color:#2262cf}
 .il-badge[data-ext=PDF]{background:#ffedef;color:#bb282d}
 .il-badge:is([data-ext=XLS],[data-ext=CSV]){background:#e0f9e6;color:#087438}
-.il-preview{display:block;width:100%;height:clamp(125px,14cqw,190px);border:1px solid var(--bdr);border-radius:10px;object-fit:cover;overflow:hidden;color:var(--txt);background:var(--surf);font:11px/1.5 Georgia,serif;overflow-wrap:anywhere}
+.il-preview{display:block;width:100%;height:clamp(130px,13cqw,174px);border:1px solid var(--bdr);border-radius:10px;object-fit:cover;overflow:hidden;color:var(--txt);background:var(--surf);font:11px/1.5 Georgia,serif;overflow-wrap:anywhere}
 span.il-preview{padding:14px}
 .il-preview>b{display:block;font-size:16px;border-bottom:1px solid var(--p300);padding-bottom:7px;margin-bottom:9px}
 .il-preview:has(>.il-badge){display:grid;place-items:center;background:var(--surf2)}
@@ -91,7 +112,7 @@ span.il-preview{padding:14px}
   .il-group.folders{grid-template-columns:repeat(3,minmax(0,1fr))}
   .il-group.pins{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@container (max-width:720px){
+@container (max-width:800px){
   .il-group,.il-group.folders{grid-template-columns:repeat(2,minmax(0,1fr))}
   .il-tools{gap:5px}
   .il-tabs button{font-size:14px}
@@ -115,3 +136,8 @@ span.il-preview{padding:14px}
   #s-idea.on:has(.il-library){grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   #s-idea:has(.il-library)>#idea-body{grid-column:1;grid-row:2}
 }
+.il-library .il-actions :is(a,button){padding-inline:6px;gap:5px;white-space:nowrap;font-size:13px}
+.il-library .il-actions svg{width:15px;height:15px}
+.il-library .il-tabs button{border-radius:0;border-width:0 0 2px;box-shadow:none}
+.il-library .il-tabs button:not(.active){border-color:transparent}
+.il-library .il-tabs button:focus-visible{outline-offset:-3px}
