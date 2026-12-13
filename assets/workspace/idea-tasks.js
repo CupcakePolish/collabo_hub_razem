@@ -606,7 +606,7 @@ function twCanLiveWork(idea,task){
   return !!task&&!task.ukonczone&&canAccessTw(idea)&&taskWorkspaceCanEdit(idea)&&taskWorkspacePeople(task).includes(MY_NAME);
 }
 function twWorkTile(type,title,body,actions='',attrs='',titleIsMarkup=false){
-  return `<section class="tw-work-tile" data-tone="${twWorkModuleTypes[type][1]}" ${attrs}>
+  return `<section class="tw-work-tile" data-work-kind="${type}" data-tone="${twWorkModuleTypes[type][1]}" ${attrs}>
     <header class="tw-work-tile-head"><h5>${twWorkModuleIcon(type)}${titleIsMarkup?title:escHtml(title)}</h5>${actions}</header>${body}
   </section>`;
 }
@@ -614,6 +614,7 @@ function twWorkDraftData(task){
   return JSON.parse(JSON.stringify({
     checklist:task.checklist||[],materialDocs:task.materialDocs||[],pliki:task.pliki||[],
     resources:task.resources||[],links:task.links||[],workElements:task.workElements||[],
+    layout:task.workLayout||{},metadata:task.workTileMetadata||{},
     names:task.workTileTitles||{},hidden:task.workHiddenTiles||[],hiddenDocs:task.workHiddenDocs||[]
   }));
 }
@@ -706,7 +707,8 @@ function twSaveWorkSection(id,tid){
   if(draft.reading)return toast('Trwa wczytywanie załączników.','warn');
   if(twWorkRevision(t)!==draft.revision)return toast('Elementy zmieniły się w trakcie edycji. Anuluj edycję i otwórz ją ponownie.','warn');
   const preserveChecks=(rows,live)=>rows.filter(row=>row.title.trim()).map(row=>({...row,title:row.title.trim(),done:live?.find(item=>item.id===row.id)?.done??row.done}));
-  const workElements=[];
+  const workElements=[],before=twWorkDraftData(t);
+  const editor={by:MY_NAME,actorId:twWorkActorId(MY_NAME),at:new Date().toISOString()};
   let lockedWhileEditing=false;
   for(const row of data.workElements){
     const live=(t.workElements||[]).find(item=>item.id===row.id);
@@ -730,6 +732,7 @@ function twSaveWorkSection(id,tid){
     }
     if(row.type==='checklist')next.rows=preserveChecks(row.rows||[],live?.rows);
     if(row.type==='block'&&live)next.resolved=live.resolved;
+    if(live&&twWorkContentChanged(live,next))next.edited=editor;
     workElements.push(next);
   }
   if(draft.restoredCount)twWorkUndoStack(id,tid)?.splice(-draft.restoredCount);
@@ -741,11 +744,21 @@ function twSaveWorkSection(id,tid){
       if(row||!removed.row)stack.push(twWorkRemoval(removed.key,row,live));
     }
   }
+  const checklist=preserveChecks(data.checklist,t.checklist);
+  for(const [key,previous,current] of [
+    ['checklist',before.checklist.map(({id,title})=>({id,title})),checklist.map(({id,title})=>({id,title}))],
+    ['materials',[before.materialDocs,before.pliki,before.hiddenDocs],[data.materialDocs,data.pliki,data.hiddenDocs]],
+    ['resources',before.resources,data.resources],['links',before.links,data.links]
+  ]){
+    if(JSON.stringify(previous)!==JSON.stringify(current)||(before.names[key]||'')!==(data.names[key]?.trim()||'')){
+      data.metadata[key]={...data.metadata[key],edited:editor};
+    }
+  }
   Object.assign(t,{
-    checklist:preserveChecks(data.checklist,t.checklist),materialDocs:data.materialDocs,
+    checklist,materialDocs:data.materialDocs,
     pliki:data.pliki,resources:data.resources,links:data.links,workElements,
     workTileTitles:Object.fromEntries(Object.entries(data.names).map(([key,name])=>[key,name.trim()]).filter(([,name])=>name)),
-    workHiddenTiles:data.hidden,workHiddenDocs:data.hiddenDocs
+    workHiddenTiles:data.hidden,workHiddenDocs:data.hiddenDocs,workLayout:data.layout,workTileMetadata:data.metadata
   });
   delete taskWorkspaceState(id).workSectionDraft;
   twWorkChanged(idea,t,null,'Zmieniono elementy pracy');
@@ -851,6 +864,15 @@ function twWorkMaterialsEditor(idea,work,args,looseDocs=[]){
     <label>Dodaj plik <input type="file" onchange="twWorkDraftFile(this,${args})"></label>
   </div>`;
 }
+function twWorkActorId(name){
+  const matches=members.filter(member=>member.name===name);
+  return matches.length===1?matches[0].id:null;
+}
+function twWorkContentChanged(previous,current){
+  const content=row=>[row.name||'',row.text||'',row.url||'',row.options||[],row.materialDocs||[],row.pliki||[],
+    (row.rows||[]).map(({id,title})=>({id,title}))];
+  return JSON.stringify(content(previous))!==JSON.stringify(content(current));
+}
 function twWorkCreator(task,row){
   if(row.createdBy)return {by:row.createdBy,actorId:row.createdById};
   const activity=(task.aktywnosc||task.history||[]).filter(event=>event.text==='Dodano element pracy'&&event.by);
@@ -865,21 +887,20 @@ function twWorkCreator(task,row){
   });
   return matches.length===1?{by:matches[0].by,actorId:matches[0].actorId}:null;
 }
-function twWorkCreatedMarkup(task,row){
-  if(!row)return '';
+function twWorkTime(at,person,label=''){
+  const exact=at&&boardExactDateLabel(at);
+  if(!exact)return '';
+  const relative=boardRelativeDateLabel(at),day=workspaceDeadline(new Date(at));
+  const when=day?.delta===-1?'wczoraj':day?.delta<=-2&&day.delta>=-6?twCreated(day):
+    relative==='teraz'?'przed chwilą':relative.startsWith('za ')?relative:relative+' temu';
+  return boardRelativeTimeHTML(label+when,[person,exact].filter(Boolean).join(' · '));
+}
+function twWorkCreatedMarkup(task,row={}){
   const creator=twWorkCreator(task,row);
   const author=creator?thProfile(creator):'<span>Nieznany autor</span>';
-  const exact=row?.createdAt&&boardExactDateLabel(row.createdAt);
-  let date='';
-  if(exact){
-    const relative=boardRelativeDateLabel(row.createdAt);
-    const day=workspaceDeadline(new Date(row.createdAt));
-    const label=day?.delta===-1?'wczoraj':day?.delta<=-2&&day.delta>=-6?twCreated(day):
-      relative==='teraz'?'przed chwilą':relative+' temu';
-    date=boardRelativeTimeHTML(label,exact);
-  }
-  const metadata=[author,date].filter(Boolean).join('<span aria-hidden="true">·</span>');
-  return metadata?`<footer class="tw-work-created">${metadata}</footer>`:'';
+  const date=twWorkTime(row.createdAt,creator?.by)||'<span>Brak daty utworzenia</span>';
+  const edited=twWorkTime(row.edited?.at,row.edited?.by,'Edytowano ');
+  return `<footer class="tw-work-created">${[author,date,edited].filter(Boolean).join('<span aria-hidden="true">·</span>')}</footer>`;
 }
 function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[]){
   const data=draft.data,row=twWorkRow(data,key),args=twArgs(idea.id,task.id,key);
@@ -900,7 +921,7 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
     if(type==='poll')body+=`<label>Odpowiedzi, każda w osobnym wierszu<textarea maxlength="600" rows="3" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'optionText',this.value)">${escHtml(row.optionText??(row.options||[]).join('\n'))}</textarea></label>`;
     if(locked)body+='<p class="tw-work-edit-note">Oddano pierwszy głos. Nazwa, pytanie i odpowiedzi są zablokowane.</p>';
   }
-  return twWorkTile(type,title,body+twWorkCreatedMarkup(task,row),controls,`data-work-card="${escAttr(key)}"`,true);
+  return twWorkTile(type,title,body+twWorkCreatedMarkup(task,row||(data.metadata[key]||{})),controls,`data-work-card="${escAttr(key)}"`,true);
 }
 function twWorkTileChecks(idea,task,rows,editable,key=''){
   return `<div class="tw-work-checklist">${rows.map(row=>`<div class="tw-work-check-row ${row.done?'is-done':''}" data-work-point="${escAttr(row.id)}"><label class="tw-check">
@@ -965,11 +986,14 @@ function twWorkModuleTile(idea,task,row,editable){
 }
 function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',links='',looseDocs=[],hasResults=false}={}){
   const args=twArgs(idea.id,task.id),draft=editable?twActiveWorkDraft(idea.id,task.id):null;
+  const layout=draft?.data.layout||task.workLayout||{};
+  const types=new Map(),titles=new Map();
   const data=draft?.data,hidden=data?.hidden||task.workHiddenTiles||[],items=new Map();
   const add=(key,type,label,body,actions='',attrs='')=>{
     if(hidden.includes(key))return;
+    types.set(key,type);titles.set(key,(data?.names||task.workTileTitles)?.[key]||label);
     items.set(key,draft?twEditableWorkTile(idea,task,draft,key,type,label,key==='materials'?'':body,key==='materials'?looseDocs:[]):
-      twWorkTile(type,task.workTileTitles?.[key]||label,body,actions,attrs));
+      twWorkTile(type,task.workTileTitles?.[key]||label,body+twWorkCreatedMarkup(task,task.workTileMetadata?.[key]),actions,attrs));
   };
   if(task.workChecklist||task.checklist?.length){
     const rows=task.checklist||[],done=rows.filter(row=>row.done).length;
@@ -986,9 +1010,20 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
   for(const row of data?.workElements||task.workElements||[]){
     if(!Object.hasOwn(twWorkModuleTypes,row.type))continue;
     const key='module:'+row.id;
+    types.set(key,row.type);titles.set(key,row.name||twWorkModuleTypes[row.type][0]);
     items.set(key,draft?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,editable));
   }
-  const tiles=[...items.values()].join('');
+  const groups=twWorkGroups(layout,types);
+  const tiles=groups.map(([key,note],index)=>{
+    const controls=draft?`<div class="tw-work-position">
+      <button type="button" class="tw-action inv-secondary" ${twHint('Przesuń wcześniej')} ${index?'':'disabled'} onclick="twWorkStep(this,-1)">↑</button>
+      <button type="button" class="tw-action inv-secondary" ${twHint('Przesuń później')} ${index<groups.length-1?'':'disabled'} onclick="twWorkStep(this,1)">↓</button>
+      ${note?`<button type="button" class="tw-action inv-secondary" ${twHint('Rozłącz elementy')} onclick="twWorkSplit(this)">Rozłącz</button>`:''}
+    </div>`:'';
+    return `<div class="tw-work-unit${note?' is-pair':''}" data-work-unit="${escAttr(key)}" data-work-note="${escAttr(note||'')}"
+      data-work-type="${types.get(key)}" data-work-title="${escAttr(titles.get(key))}">
+      <div class="tw-work-unit-content">${items.get(key)}${note?items.get(note):''}</div>${controls}</div>`;
+  }).join('');
   if(historical&&!tiles)return '';
   const menu=editable?twMenu('Dodaj element',twIcon('plus'),
     Object.entries(twWorkModuleTypes).map(([key,[label,tone]])=>
@@ -1008,7 +1043,9 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     ${draft?`onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twToggleWorkEdit(${args},false)}"`:''}>
     ${heading}
     ${!tiles&&!hasResults?`<div class="tw-work-empty"><p>${draft?'W tej sekcji nie ma już kafelków.':editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p></div>`:''}
-    <div data-tw-section="add-work"></div><div class="tw-work-grid">${tiles}</div>
+    <div data-tw-section="add-work"></div><div class="tw-work-grid"
+      ${editable?`data-work-organize onpointerdown="twWorkHold(event,this,${args})"`:''}
+      data-work-idea="${escAttr(idea.id)}">${tiles}</div>
   </section>`;
 }
 function twAddModule(id,tid,type,trigger){
@@ -1047,7 +1084,7 @@ function twCreateModule(id,tid,type){
     ${(idea.docs||[]).map(doc=>`<option value="${escAttr(doc.did)}">${escHtml(doc.title)}</option>`).join('')}</select></label><label>Lub plik <input type="file" name="file"></label>`:'';
   const checklist=type==='checklist'?'<label>Pierwszy krok <input name="point" maxlength="160" placeholder="Opcjonalnie"></label>':'';
   const [name,tone]=twWorkModuleTypes[type];
-  grid.insertAdjacentHTML('beforeend',`<section class="tw-work-tile tw-work-create" data-tone="${tone}">
+  grid.insertAdjacentHTML('beforeend',`<section class="tw-work-tile tw-work-create" data-work-kind="${type}" data-tone="${tone}">
     <form class="tw-form" onsubmit="event.preventDefault();twSaveModule(${args},this)"
       onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twCancelModule(this)}">
     <header class="tw-work-tile-head"><h5>${twWorkModuleIcon(type)}
@@ -1068,8 +1105,7 @@ async function twSaveModule(id,tid,type,form){
   const {idea,t}=twFindTask(id,tid);
   if(!twCanLiveWork(idea,t)||!Object.hasOwn(twWorkModuleTypes,type)||form.dataset.saving)return;
   const draft=twActiveWorkDraft(id,tid),actor=currentUserSubject(),author=MY_NAME;
-  const matches=members.filter(member=>member.name===author);
-  const authorId=matches.length===1?matches[0].id:null;
+  const authorId=twWorkActorId(author);
   const data=new FormData(form),text=String(data.get('value')||'').trim().slice(0,1600);
   if(!text&&['poll','note','block','consultation','support','link'].includes(type))return;
   const patch={name:String(data.get('title')||'').trim().slice(0,100),text};
