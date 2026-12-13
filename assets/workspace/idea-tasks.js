@@ -18,7 +18,7 @@ function twActionIcon(key){
   return twIcon(key);
 }
 function twHint(label,tooltip=label){
-  return `aria-label="${escAttr(label)}" data-date-tooltip="${escAttr(tooltip)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()"`;
+  return `aria-label="${escAttr(label)}" data-date-tooltip="${escAttr(tooltip)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="if(!twRestoringWorkFocus)showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()"`;
 }
 function twAction(label,icon,action='',{primary=false,submit=false}={}){
   return `<button type="${submit?'submit':'button'}" class="tw-icon tw-action ${primary?'inv-primary':'inv-secondary'}" ${twHint(label)} ${action?`onclick="${action}"`:''}>${twActionIcon(icon)}</button>`;
@@ -649,10 +649,13 @@ function twWorkAreaElement(id){
   const root=twRoot(id),panel=root?.querySelector('.tw-modal')||root?.querySelector('.tw-selected-detail');
   return panel?.querySelector('.tw-work-area');
 }
+let twRestoringWorkFocus=false;
 function twWorkAreaFocus(id,selector,card=''){
   const area=twWorkAreaElement(id);
   const owner=card?[...(area?.querySelectorAll('[data-work-card]')||[])].find(el=>el.dataset.workCard===card):area;
-  owner?.querySelector(selector)?.focus({preventScroll:true});
+  twRestoringWorkFocus=true;
+  try{owner?.querySelector(selector)?.focus({preventScroll:true});}
+  finally{twRestoringWorkFocus=false;}
 }
 function twWorkUndoStack(id,tid,create=false){
   const state=taskWorkspaceState(id),key=currentUserSubject()+'|'+tid;
@@ -2751,7 +2754,8 @@ function twWorkSplit(control){
   const tid=twWorkTaskId(id,taskKey),{workUnit,workNote}=unit.dataset;
   if(!workNote||!twWorkDraftContext(id,tid))return;
   twWorkApplyLayout(grid,twWorkUnits(grid),{remove:[workUnit,workNote]},id,tid);
-  twWorkAreaFocus(id,'[data-work-save]');
+  const updated=twWorkAreaElement(id)?.querySelector('.tw-work-grid');
+  if(updated)twWorkUnits(updated).find(item=>item.dataset.workUnit===workUnit)?.focus({preventScroll:true});
 }
 function twWorkConfirmPair(grid,source,target,id,tid){
   const area=grid.closest('.tw-work-area'),slot=area.querySelector('[data-tw-section="add-work"]');
