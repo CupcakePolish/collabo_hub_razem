@@ -8,7 +8,7 @@ const twDrag={column:'',task:''};
 let twDatePicker=null;
 function twArgs(...args){return args.map(value=>escAttr(JSON.stringify(value))).join(',');}
 function twIcon(key){
-  const paths={dots:'<path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="3"/>',history:'<path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6m3-5v5l3 2"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',pen:'<path d="m3 17 13-13 4 4L7 21H3Zm10-10 4 4"/>',home:'<path d="m3 10 9-7 9 7v11H3Z M9 21v-7h6v7"/>',box:'<path d="m3 7 9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5m-9 5v10m-5-17 10 5"/>',activity:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',document:'<path d="M5 2h10l5 5v15H5Z M15 2v6h5 M8 13h9m-9 4h9"/>',plus:'<path d="M12 4v16M4 12h16"/>',list:'<path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>',board:'<rect x="3" y="8" width="4.5" height="13" rx="1.25"/><rect x="9.75" y="5" width="4.5" height="16" rx="1.25"/><rect x="16.5" y="5" width="4.5" height="12" rx="1.25"/>',filter:'<path d="M3 5h18l-7 8v5l-4 2v-7z"/>',search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',chat:'<path d="M20 11a8 8 0 0 1-12 7l-4 2 1-5a8 8 0 1 1 15-4z"/>',file:'<path d="m8 13 6-6a3 3 0 1 1 4 4l-7 7a5 5 0 0 1-7-7l7-7m0 9 5-5"/>',check:'<path d="m5 12 4 4L19 6"/>',person:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m3-12v8m-4-4h8"/>',chevron:'<path d="m6 9 6 6 6-6"/>',skill:'<path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/>'};
+  const paths={dots:'<path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="3"/>',undo:'<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-2"/>',history:'<path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6m3-5v5l3 2"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',pen:'<path d="m3 17 13-13 4 4L7 21H3Zm10-10 4 4"/>',home:'<path d="m3 10 9-7 9 7v11H3Z M9 21v-7h6v7"/>',box:'<path d="m3 7 9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5m-9 5v10m-5-17 10 5"/>',activity:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',document:'<path d="M5 2h10l5 5v15H5Z M15 2v6h5 M8 13h9m-9 4h9"/>',plus:'<path d="M12 4v16M4 12h16"/>',list:'<path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>',board:'<rect x="3" y="8" width="4.5" height="13" rx="1.25"/><rect x="9.75" y="5" width="4.5" height="16" rx="1.25"/><rect x="16.5" y="5" width="4.5" height="12" rx="1.25"/>',filter:'<path d="M3 5h18l-7 8v5l-4 2v-7z"/>',search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',chat:'<path d="M20 11a8 8 0 0 1-12 7l-4 2 1-5a8 8 0 1 1 15-4z"/>',file:'<path d="m8 13 6-6a3 3 0 1 1 4 4l-7 7a5 5 0 0 1-7-7l7-7m0 9 5-5"/>',check:'<path d="m5 12 4 4L19 6"/>',person:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m3-12v8m-4-4h8"/>',chevron:'<path d="m6 9 6 6 6-6"/>',skill:'<path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/>'};
   return key==='calendar'?IC.cal:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[key]||'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'}</svg>`;
 }
 function twActionIcon(key){
@@ -610,14 +610,11 @@ function twWorkTile(type,title,body,actions='',attrs='',titleIsMarkup=false){
     <header class="tw-work-tile-head"><h5>${twWorkModuleIcon(type)}${titleIsMarkup?title:escHtml(title)}</h5>${actions}</header>${body}
   </section>`;
 }
-function twWorkKeys(task){
-  return ['checklist','materials','resources','links',...(task.workElements||[]).map(row=>'module:'+row.id)];
-}
 function twWorkDraftData(task){
   return JSON.parse(JSON.stringify({
     checklist:task.checklist||[],materialDocs:task.materialDocs||[],pliki:task.pliki||[],
     resources:task.resources||[],links:task.links||[],workElements:task.workElements||[],
-    names:task.workTileTitles||{},order:task.workTileOrder||[],hidden:task.workHiddenTiles||[],hiddenDocs:task.workHiddenDocs||[]
+    names:task.workTileTitles||{},hidden:task.workHiddenTiles||[],hiddenDocs:task.workHiddenDocs||[]
   }));
 }
 function twWorkRevision(task){
@@ -638,20 +635,66 @@ function twWorkDraftContext(id,tid){
 function twToggleWorkEdit(id,tid,open){
   const {idea,t}=twFindTask(id,tid);
   if(open&&!twCanLiveWork(idea,t))return;
+  const pending=open&&twWorkAreaElement(id)?.querySelector('.tw-work-create');
+  if(pending){pending.querySelector('[name=title]')?.focus();return;}
   const state=taskWorkspaceState(id);
   if(open){
     const data=twWorkDraftData(t);
-    const order=[...new Set([...data.order,...twWorkKeys(t)])];
-    state.workSectionDraft={taskId:tid,actor:currentUserSubject(),revision:twWorkRevision(t),data:{...data,order},reading:0};
+    state.workSectionDraft={taskId:tid,actor:currentUserSubject(),revision:twWorkRevision(t),data,removed:[],reading:0};
   }else if(twActiveWorkDraft(id,tid))delete state.workSectionDraft;
   twRefresh(id);
   twWorkAreaFocus(id,open?'[data-work-save]':'[data-work-edit]');
 }
-function twWorkAreaFocus(id,selector,card=''){
+function twWorkAreaElement(id){
   const root=twRoot(id),panel=root?.querySelector('.tw-modal')||root?.querySelector('.tw-selected-detail');
-  const area=panel?.querySelector('.tw-work-area');
+  return panel?.querySelector('.tw-work-area');
+}
+function twWorkAreaFocus(id,selector,card=''){
+  const area=twWorkAreaElement(id);
   const owner=card?[...(area?.querySelectorAll('[data-work-card]')||[])].find(el=>el.dataset.workCard===card):area;
   owner?.querySelector(selector)?.focus({preventScroll:true});
+}
+function twWorkUndoStack(id,tid,create=false){
+  const state=taskWorkspaceState(id),key=currentUserSubject()+'|'+tid;
+  if(create){
+    state.workTileUndo||=new Map();
+    if(!state.workTileUndo.has(key))state.workTileUndo.set(key,[]);
+  }
+  return state.workTileUndo?.get(key);
+}
+function twRestoreRemovedTile(data,removed){
+  if(!removed.row){
+    data.hidden=data.hidden.filter(key=>key!==removed.key);
+    return;
+  }
+  if(data.workElements.some(row=>row.id===removed.row.id))return;
+  const following=data.workElements.findIndex(row=>removed.following.includes(row.id));
+  const preceding=data.workElements.findLastIndex(row=>removed.preceding.includes(row.id));
+  data.workElements.splice(following>=0?following:preceding+1,0,removed.row);
+}
+function twUndoWorkTile(id,tid){
+  const {idea,t}=twFindTask(id,tid);
+  if(!twCanLiveWork(idea,t))return;
+  const draft=twActiveWorkDraft(id,tid);
+  if(draft){
+    const removed=draft.removed.pop();
+    if(!removed)return;
+    twRestoreRemovedTile(draft.data,removed);
+    twRefresh(id);twWorkAreaFocus(id,'[data-work-save]');
+    return;
+  }
+  const removed=twWorkUndoStack(id,tid)?.pop();
+  if(!removed)return;
+  const data={hidden:t.workHiddenTiles||[],workElements:t.workElements||[]};
+  twRestoreRemovedTile(data,removed);
+  Object.assign(t,{workHiddenTiles:data.hidden,workElements:data.workElements});
+  twWorkChanged(idea,t,null,'Przywrócono kafelek');
+  twWorkAreaFocus(id,'[data-work-undo]:not(:disabled)');
+}
+function twWorkRemoval(key,row,rows){
+  const index=row?rows.indexOf(row):-1;
+  return {key,row,following:index<0?[]:rows.slice(index+1).map(item=>item.id),
+    preceding:index<0?[]:rows.slice(0,index).map(item=>item.id)};
 }
 function twWorkRow(data,key){return data.workElements.find(row=>'module:'+row.id===key);}
 function twPollLocked(row){return !!row?.voteStarted||Object.keys(row?.votes||{}).length>0;}
@@ -688,11 +731,19 @@ function twSaveWorkSection(id,tid){
     if(row.type==='block')next.resolved=live?.resolved;
     workElements.push(next);
   }
+  if(draft.removed.length){
+    const live=t.workElements||[];
+    const stack=twWorkUndoStack(id,tid,true);
+    for(const removed of draft.removed){
+      const row=removed.row?live.find(item=>item.id===removed.row.id):null;
+      if(row||!removed.row)stack.push(twWorkRemoval(removed.key,row,live));
+    }
+  }
   Object.assign(t,{
     checklist:preserveChecks(data.checklist,t.checklist),materialDocs:data.materialDocs,
     pliki:data.pliki,resources:data.resources,links:data.links,workElements,
     workTileTitles:Object.fromEntries(Object.entries(data.names).map(([key,name])=>[key,name.trim()]).filter(([,name])=>name)),
-    workTileOrder:data.order,workHiddenTiles:data.hidden,workHiddenDocs:data.hiddenDocs
+    workHiddenTiles:data.hidden,workHiddenDocs:data.hiddenDocs
   });
   delete taskWorkspaceState(id).workSectionDraft;
   twWorkChanged(idea,t,null,'Zmieniono elementy pracy');
@@ -731,40 +782,13 @@ function twWorkDraftCheck(id,tid,key,point,value,action){
 function twWorkDraftRemove(id,tid,key){
   const context=twWorkDraftContext(id,tid);
   if(!context)return;
-  const data=context.draft.data,row=twWorkRow(data,key);
+  const {draft}=context,data=draft.data,row=twWorkRow(data,key);
+  const removed=twWorkRemoval(key,row,data.workElements);
   if(row)data.workElements=data.workElements.filter(item=>item!==row);
   else if(['checklist','materials','resources','links'].includes(key)&&!data.hidden.includes(key))data.hidden.push(key);
   else return;
-  data.order=data.order.filter(item=>item!==key);
-  twRefresh(id);twWorkAreaFocus(id,'[data-work-save]');
-}
-function twWorkDraftReorder(id,tid,from,to){
-  const context=twWorkDraftContext(id,tid);
-  if(!context||from===to)return;
-  const order=context.draft.data.order,index=order.indexOf(to);
-  if(!order.includes(from)||index<0)return;
-  order.splice(order.indexOf(from),1);order.splice(index,0,from);
-  twRefresh(id);twWorkAreaFocus(id,'[data-work-drag]',from);
-}
-function twWorkDragStart(event,key){
-  event.dataTransfer.setData('application/x-collabohub-work-tile',key);
-  event.dataTransfer.effectAllowed='move';
-}
-function twWorkDragOver(event){
-  if(event.dataTransfer.types.includes('application/x-collabohub-work-tile')){
-    event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='move';
-  }
-}
-function twWorkDrop(event,id,tid,key){
-  const from=event.dataTransfer.getData('application/x-collabohub-work-tile');
-  if(!from)return;
-  event.preventDefault();event.stopPropagation();twWorkDraftReorder(id,tid,from,key);
-}
-function twWorkMoveKey(event,id,tid,key){
-  if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
-  const keys=[...event.currentTarget.closest('.tw-work-grid').querySelectorAll('[data-work-card]')].map(card=>card.dataset.workCard);
-  const adjacent=keys[keys.indexOf(key)+(['ArrowUp','ArrowLeft'].includes(event.key)?-1:1)];
-  if(adjacent){event.preventDefault();twWorkDraftReorder(id,tid,key,adjacent);}
+  draft.removed.push(removed);
+  twRefresh(id);twWorkAreaFocus(id,'[data-work-undo]');
 }
 function twWorkDraftMaterial(id,tid,key,kind,value,remove=false){
   const context=twWorkDraftContext(id,tid);
@@ -784,7 +808,7 @@ function twWorkDraftMaterial(id,tid,key,kind,value,remove=false){
   }else if(kind==='file'&&remove){
     target.pliki=(target.pliki||[]).filter(file=>file.descriptionAttachment||String(file.id)!==value);
   }
-  twRefresh(id);twWorkAreaFocus(id,'[data-work-drag]',key);
+  twRefresh(id);twWorkAreaFocus(id,'input[aria-label="Nazwa kafelka"]',key);
 }
 async function twWorkDraftFile(input,id,tid,key){
   const context=twWorkDraftContext(id,tid),file=input.files?.[0];
@@ -829,8 +853,7 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
   const data=draft.data,row=twWorkRow(data,key),args=twArgs(idea.id,task.id,key);
   const locked=row?.type==='poll'&&twPollLocked((task.workElements||[]).find(item=>item.id===row.id));
   const title=`<input aria-label="Nazwa kafelka" placeholder="${escAttr(label)}" maxlength="100" value="${escAttr((row?row.name:data.names[key])||label)}" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'name',this.value)">`;
-  const controls=`<div class="tw-work-edit-controls"><button type="button" class="tw-icon" data-work-drag draggable="true" ${twHint('Przenieś kafelek. Użyj klawiszy strzałek.')} ondragstart="twWorkDragStart(event,${twArgs(key)})" onkeydown="twWorkMoveKey(event,${args})">${twIcon('list')}</button>
-    ${twAction('Usuń kafelek','close',`twWorkDraftRemove(${args})`)}</div>`;
+  const controls=twAction('Usuń kafelek','close',`twWorkDraftRemove(${args})`);
   if(type==='checklist')body=twWorkChecklistEditor(args,row?.rows||data.checklist);
   else if(type==='materials'&&key!=='links')body+=twWorkMaterialsEditor(idea,row||data,args,looseDocs);
   else if(type==='resources'&&row)body=twWorkLinks(idea,row,twPhaseItem);
@@ -841,7 +864,7 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
     if(type==='poll')body+=`<label>Odpowiedzi, każda w osobnym wierszu<textarea maxlength="600" rows="3" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'optionText',this.value)">${escHtml(row.optionText??(row.options||[]).join('\n'))}</textarea></label>`;
     if(locked)body+='<p class="tw-work-edit-note">Oddano pierwszy głos. Nazwa, pytanie i odpowiedzi są zablokowane.</p>';
   }
-  return twWorkTile(type,title,body,controls,`data-work-card="${escAttr(key)}" ondragover="twWorkDragOver(event)" ondrop="twWorkDrop(event,${args})"`,true);
+  return twWorkTile(type,title,body,controls,`data-work-card="${escAttr(key)}"`,true);
 }
 function twWorkTileChecks(idea,task,rows,editable,key=''){
   return `<div class="tw-work-checklist">${rows.map(row=>`<div class="tw-work-check-row ${row.done?'is-done':''}" data-work-point="${escAttr(row.id)}"><label class="tw-check">
@@ -929,23 +952,26 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     return /^https?:\/\//i.test(url)?[twPhaseItem('Link',link.title||url,`href="${escAttr(url)}" target="_blank" rel="noopener noreferrer"`,'a')]:[];
   }).join('');
   if(linkRows)add('links','materials','Linki',linkRows);
-  const keys=[...new Set([...(data?.order||task.workTileOrder||[]),...items.keys()])];
-  const tiles=keys.map(key=>items.get(key)||'').join('');
+  const tiles=[...items.values()].join('');
   if(historical&&!tiles)return '';
   const menu=editable&&!draft?twMenu('Dodaj element',`${twIcon('plus')}<span>Dodaj element</span>`,
     Object.entries(twWorkModuleTypes).map(([key,[label,tone]])=>
       `<button type="button" data-tone="${tone}" onclick="twAddModule(${args},${twArgs(key)},this)">${twWorkModuleIcon(key==='block'?'blockMenu':key==='link'?'dependency':key)}${label}</button>`).join(''),
     'tw-work-add-menu','',{hint:false}):'';
-  const actions=draft?`<div class="tw-work-section-actions">
+  const canUndo=(draft?.removed||twWorkUndoStack(idea.id,task.id))?.length>0;
+  const undo=editable?`<button type="button" class="tw-action inv-secondary" data-work-undo
+    ${twHint('Cofnij usunięcie kafelka')} ${canUndo?'':'disabled'} onclick="twUndoWorkTile(${args})">${twIcon('undo')}</button>`:'';
+  const actions=draft?`<div class="tw-work-section-actions">${undo}
     <button type="button" class="inv-secondary" onclick="twToggleWorkEdit(${args},false)">${twActionIcon('close')} Anuluj</button>
     <button type="button" class="inv-primary" data-work-save onclick="twSaveWorkSection(${args})">${twIcon('check')} Zapisz</button>
-  </div>`:editable?`<div class="tw-work-section-actions"><button type="button" class="tw-action inv-secondary" data-work-edit
+  </div>`:editable?`<div class="tw-work-section-actions">${undo}<button type="button" class="tw-action inv-secondary" data-work-edit
     ${twHint('Edytuj elementy pracy')} onclick="twToggleWorkEdit(${args},true)">${twActionIcon('gear')}</button>${menu}</div>`:'';
-  return `<section class="tw-work-area" data-tw-section="timeline" ${draft?`onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twToggleWorkEdit(${args},false)}"` : ''}>
-    ${tiles||hasResults||draft?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:
-      `<div class="tw-work-empty"><p>${editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p>${menu}</div>`}
-    <div data-tw-section="add-work"></div>
-    ${tiles?`<div class="tw-work-grid">${tiles}</div>`:draft?'<p>W tej sekcji nie ma już kafelków.</p>':''}
+  const heading=tiles||hasResults||draft||editable?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:'';
+  return `<section class="tw-work-area" data-tw-section="timeline" data-work-task="${escAttr(task.id)}" ${editable&&!draft?'data-work-add-available':''}
+    ${draft?`onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twToggleWorkEdit(${args},false)}"`:''}>
+    ${heading}
+    ${!tiles&&!hasResults?`<div class="tw-work-empty"><p>${draft?'W tej sekcji nie ma już kafelków.':editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p></div>`:''}
+    <div data-tw-section="add-work"></div><div class="tw-work-grid">${tiles}</div>
   </section>`;
 }
 function twAddModule(id,tid,type,trigger){
@@ -953,7 +979,6 @@ function twAddModule(id,tid,type,trigger){
   if(!twCanLiveWork(idea,t)||twActiveWorkDraft(id,tid)||!Object.hasOwn(twWorkModuleTypes,type))return;
   const menu=trigger?.closest('details');
   if(menu)menu.open=false;
-  if(type==='result')return twWorkEditor(id,tid,'',type,trigger);
   twCreateModule(id,tid,type);
 }
 function twWorkNeeds(idea){
