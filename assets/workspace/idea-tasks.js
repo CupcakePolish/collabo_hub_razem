@@ -176,15 +176,23 @@ function twPhasePeople(phase){return [...new Set([...(phase.wlasciciele||[]),...
 function twSupportSlots(work,phase=false){
   if(work.ukonczone||work.stan==='zrobiona'||work.support?.enabled===false)return 0;
   const people=phase?twPhasePeople(work):twTaskOwners(work);
-  if(work.support?.enabled)return Math.max(0,work.support.count-people.length);
-  return phase&&!work.workTimeline&&!people.length?1:0;
+  if(work.support?.enabled)return Math.max(0,Number(work.support.count||0)-people.length);
+  return people.length?0:1;
+}
+function twJoinTargets(task,name=MY_NAME){
+  if(task.ukonczone)return [];
+  return [null,...(task.fazy||[])].filter(phase=>{
+    const item=phase||task,people=phase?twPhasePeople(phase):twTaskOwners(task);
+    return twSupportSlots(item,!!phase)>0&&!people.includes(name)&&
+      !(item.joinRequests||[]).some(request=>request.person===name&&request.status==='pending');
+  });
 }
 function twSupportTarget(task){
-  if(twSupportSlots(task))return {phase:null};
-  const phase=(task.fazy||[]).find(item=>twSupportSlots(item,true));
-  return phase?{phase}:null;
+  const targets=twJoinTargets(task);
+  if(!targets.length)return null;
+  return {phase:targets[0]};
 }
-function twUnclaimed(task){return !task.ukonczone&&!!twSupportTarget(task);}
+function twUnclaimed(task){return twJoinTargets(task).length>0;}
 function twProgress(task){
   const total=(task.fazy||[]).length,done=(task.fazy||[]).filter(phase=>phase.stan==='zrobiona').length;
   return {total,done};
@@ -348,7 +356,8 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
     (!total?twOption('Do podjęcia',`twSetWorkStatus(${args},'open')`):'')+
     (!total||done===total?twOption('Zakończ zadanie',`twSetWorkStatus(${args},'finish')`):''),'tw-status-menu'):`<span class="tw-chip">${statusMarkForDetail} ${status.label}</span>`;
   const support=twSupportSlots(task),supportInfo=task.support||{},supportSkill=supportInfo.skill?duRecord(supportInfo.skill)?.name:'';
-  const taskJoin=!historical&&taskWorkspaceCanEdit(idea)&&!twTaskOwners(task).includes(MY_NAME)&&support;
+  const taskJoin=!historical&&taskWorkspaceCanEdit(idea)&&twJoinTargets(task).length>0;
+  const pendingJoin=!historical&&(task.joinRequests||[]).some(request=>request.person===MY_NAME&&request.status==='pending');
   const results=twWorkResult(idea,task,'result'),materials=twWorkResult(idea,task,'materials');
   const resources=[...new Map([task,...(task.fazy||[])].flatMap(work=>work.resources||[]).map(link=>[link.kind+':'+link.id,link])).values()];
   const links=twWorkLinks(idea,{resources});
@@ -358,6 +367,15 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const taskFiles=(task.pliki||[]).map(file=>twResultCard('Plik',file.nazwa||file.name||'Plik',`onclick="twDownloadWorkFile(${twArgs(id,task.id,'',file.id)})"`)).join('');
   const expected=twExpected(task);
   const displayedPeople=draft&&draft.setup.assignees?setup.assignees:people;
+  const takeLabel=displayedPeople.length?'Dołącz do pracy':'Podejmij zadanie';
+  const take=taskJoin?(displayedPeople.length?twAction(takeLabel,'person',`twChooseSupport(${args})`):
+    `<button type="button" class="tw-take-task" ${twHint(takeLabel)} onclick="twChooseSupport(${args})">${twIcon('person')} ${takeLabel}</button>`):'';
+  const showResults=!!(expected||results||draft),showMaterials=!!(materials||looseMaterials||taskFiles),showResources=!!links;
+  const missingActions=mine?[
+    !showResults&&twOption('Dodaj rezultat',`twWorkEditor(${workArgs},'result')`),
+    !showMaterials&&twOption('Dodaj materiał',`twWorkEditor(${workArgs},'materials')`),
+    !showResources&&twOption('Powiąż zasób lub potrzebę',`twWorkEditor(${workArgs},'resources')`)
+  ].filter(Boolean).join(''):'';
   const displayedSkills=draft?twWorkSkills(setup):skills;
   const historyOpen=taskWorkspaceState(id).historyTask===task.id;
   const authorName=escHtml(task.createdBy||'Nieznana osoba');
@@ -371,12 +389,17 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
     ${modal?`<button class="tw-icon" aria-label="Zamknij szczegóły" onclick="twCloseTask(${id})">${twActionIcon('close')}</button>`:''}`}</div></div>
     <p class="tw-created">Utworzył(a) ${task.createdBy?twPerson(task.createdBy):authorName}${created?` · ${twDateMarkup(created,twCreated(created))}`:''}</p></header>
     <div data-tw-section="meta"><dl class="tw-facts">
-     ${displayedPeople.length||draft?line(displayedPeople.length===1?'Wykonawca':'Wykonawcy',displayedPeople.map(name=>`<span class="tw-assignee">${memberAvatarContent(name)}${twPerson(name)}</span>`).join('')+(draft?twMenu('Wykonawcy',twIcon('plus'),twOption('Zmień wykonawców',`twWorkEditor(${workArgs},'people')`)+twOption('Szukaj wsparcia',`twWorkEditor(${workArgs},'support')`),'tw-person-options tw-action-menu'):'')):''}
+     ${line(displayedPeople.length===1?'Wykonawca':'Wykonawcy',
+       displayedPeople.map(name=>`<span class="tw-assignee">${memberAvatarContent(name)}${twPerson(name)}</span>`).join('')+
+       (!displayedPeople.length&&!take?'<span class="tw-unassigned">Brak wykonawców</span>':'')+take+
+       (pendingJoin?'<small class="tw-unassigned">Prośba oczekuje na akceptację</small>':'')+
+       (draft?twMenu('Zarządzaj wykonawcami',twIcon('plus'),twOption('Zmień wykonawców',`twWorkEditor(${workArgs},'people')`)+twOption('Szukaj wsparcia',`twWorkEditor(${workArgs},'support')`),'tw-person-options tw-action-menu'):''))}
+
      ${line('Termin',`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}</span>`,draft?twAction('Zmień termin','pen',`twOpenTaskEditDate(${args})`):'')}
      ${displayedSkills.length||draft?line('Kompetencje',twSkillChips(displayedSkills),draft?twAction('Edytuj kompetencje','pen',`twWorkEditor(${workArgs},'skill')`):''):''}
      ${setup.estymata||draft?line('Szacowany czas',escHtml(setup.estymata||'—'),draft?twAction('Zmień szacowany czas','pen',`twWorkEditor(${workArgs},'estymata')`):''):''}
     </dl>
-    ${support?`<div class="tw-task-support"><span class="tw-support">Szukamy ${support} ${support===1?'osoby':'osób'}</span> ${escHtml([supportSkill,supportInfo.estimate,supportInfo.note].filter(Boolean).join(' · '))} ${taskJoin?`<button class="inv-primary" onclick="twConfirmSupport(${workArgs})">Dołącz do zadania</button>`:''}</div>`:''}
+    ${support?`<div class="tw-task-support"><span class="tw-support">Szukamy ${support} ${support===1?'osoby':'osób'}</span> ${escHtml([supportSkill,supportInfo.estimate,supportInfo.note].filter(Boolean).join(' · '))}</div>`:''}
     ${mine?(task.joinRequests||[]).filter(request=>request.status==='pending').map(request=>`<p>${escHtml(request.person)} <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},true)">Akceptuj</button> <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},false)">Odrzuć</button></p>`).join(''):''}
     </div>
     <div class="tw-detail-tab-content">
@@ -384,13 +407,14 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
       <div data-tw-section="timeline">${twPhaseTimeline(idea,setup,!!draft,historical)}
         ${task.checklist?.length?`<section class="tw-detail-section">${twChecklist(idea,task,null,mine)}</section>`:''}
         ${mine&&total&&done===total?`<button class="inv-primary" onclick="twSetWorkStatus(${args},'finish')">Zakończ zadanie</button>`:''}</div>
-      ${expected||results||mine||draft?`<section class="tw-detail-section tw-result" data-tw-section="result">
+      ${showResults?`<section class="tw-detail-section tw-result" data-tw-section="result">
         <div class="tw-section-heading"><h4>Rezultat pracy</h4>${mine?edit('Dodaj rezultat','result'):''}</div>
         ${expected||draft?`<div class="tw-result-expected"><b>Oczekiwany rezultat</b> ${historical?escHtml(expected):twTaskField(idea,task,'deliverable','Oczekiwany rezultat',expected,true)}</div>`:''}
         ${results?`<div class="tw-delivered"><b>Dostarczone rezultaty</b>${results}</div>`:''}
       </section>`:''}
-      ${materials||looseMaterials||taskFiles||mine?`<section class="tw-detail-section" data-tw-section="materials"><div class="tw-section-heading"><h4>Materiały</h4>${mine?edit('Dodaj materiał','materials'):''}</div>${materials}${looseMaterials}${taskFiles}</section>`:''}
-      ${links||mine?`<section class="tw-detail-section" data-tw-section="resources"><div class="tw-section-heading"><h4>Zasoby i potrzeby</h4>${mine?edit('Powiąż zasób lub potrzebę','resources'):''}</div>${links}</section>`:''}
+      ${showMaterials?`<section class="tw-detail-section" data-tw-section="materials"><div class="tw-section-heading"><h4>Materiały</h4>${mine?edit('Dodaj materiał','materials'):''}</div>${materials}${looseMaterials}${taskFiles}</section>`:''}
+      ${showResources?`<section class="tw-detail-section" data-tw-section="resources"><div class="tw-section-heading"><h4>Zasoby i potrzeby</h4>${mine?edit('Powiąż zasób lub potrzebę','resources'):''}</div>${links}</section>`:''}
+      ${missingActions?`<div class="tw-empty-add" data-tw-section="add-work">${twMenu('Dodaj materiał, zasób lub rezultat',twIcon('plus'),missingActions,'tw-action-menu')}</div>`:''}
     </div>
     ${historical?'':twProposals(idea,task)}
   </div>`;
@@ -521,7 +545,8 @@ function twPhaseOptions(idea,task,phase,historical=false){
   const id=idea.id,args=twArgs(id,task.id,phase.id);
   const {structure,work}=historical?{}:twPhaseContext(id,task.id,phase.id);
   const [status]=twPhaseStatus(task,phase);
-  const canJoin=!historical&&taskWorkspaceCanEdit(idea)&&!task.ukonczone&&!!twPhaseContext(id,task.id,phase.id).phase&&twSupportSlots(phase,true)&&!twPhasePeople(phase).includes(MY_NAME);
+  const liveTask=!historical&&twFindTask(id,task.id).t;
+  const canJoin=liveTask&&taskWorkspaceCanEdit(idea)&&twJoinTargets(liveTask).some(target=>target?.id===phase.id);
   const pending=(phase.joinRequests||[]).filter(row=>row.status==='pending');
   const canApprove=structure||work&&phase.wlasciciele?.[0]===MY_NAME;
   return `<div class="tw-phase-body">
@@ -828,7 +853,8 @@ function twWorkEditor(id,tid,pid,field){
   }
   const root=twRoot(id),panel=root?.querySelector('.tw-modal .tw-detail-content')||root?.querySelector('.tw-selected-detail .tw-detail-content');
   const phaseRow=pid&&[...(panel?.querySelectorAll('[data-tw-phase]')||[])].find(el=>el.dataset.twPhase===pid);
-  const owner=phaseRow?.querySelector('.tw-phase-body')||panel?.querySelector('[data-tw-section="'+({result:'result',materials:'materials',resources:'resources',checklist:'timeline'}[field]||'meta')+'"]');
+  const owner=phaseRow?.querySelector('.tw-phase-body')||panel?.querySelector('[data-tw-section="'+({result:'result',materials:'materials',resources:'resources',checklist:'timeline'}[field]||'meta')+'"]')||
+    (['result','materials','resources'].includes(field)?panel?.querySelector('[data-tw-section="add-work"]'):null);
   if(!owner)return;
   panel.querySelector('.tw-work-editor')?.remove();
   panel.querySelectorAll('.tw-menu[open]').forEach(menu=>{menu.open=false;});
@@ -941,15 +967,24 @@ function twOpenSupport(id,tid){
   twOpenTask(id,tid);
   const root=twRoot(id),panel=root?.querySelector('.tw-modal')||root?.querySelector('.tw-selected-detail');
   if(!panel)return;
-  const row=target.phase?[...panel.querySelectorAll('[data-tw-phase]')].find(el=>el.dataset.twPhase===target.phase.id):panel.querySelector('.tw-task-support');
+  const row=target.phase?[...panel.querySelectorAll('[data-tw-phase]')].find(el=>el.dataset.twPhase===target.phase.id):panel.querySelector('.tw-take-task,.tw-task-support,[data-tw-section=meta]');
   row?.scrollIntoView({block:'nearest'});
+}
+function twChooseSupport(id,tid){
+  const {idea,t}=twFindTask(id,tid);
+  if(!t||!taskWorkspaceCanEdit(idea))return;
+  const choices=twJoinTargets(t);
+  if(choices.length===1)return twConfirmSupport(id,tid,choices[0]?.id||'');
+  if(!choices.length)return;
+  appModal(`<h3>Wybierz zakres pracy</h3><div class="tw-join-choices">${choices.map(phase=>
+    `<button class="inv-secondary" type="button" onclick="twConfirmSupport(${twArgs(id,tid,phase?.id||'')})">${escHtml(phase?'Faza · '+phase.tytul:'Całe zadanie · '+twTitle(t))}</button>`).join('')}</div>`);
 }
 function twConfirmSupport(id,tid,pid){
   const {idea,t,phase}=twPhaseContext(id,tid,pid),item=phase||t;
-  if(!t||pid&&!phase||!taskWorkspaceCanEdit(idea)||!twSupportSlots(item,!!phase)||(phase?twPhasePeople(phase):twTaskOwners(t)).includes(MY_NAME))return;
+  if(!t||pid&&!phase||!taskWorkspaceCanEdit(idea)||!twJoinTargets(t).includes(phase||null))return;
   const support=item.support||{},skill=duRecord(support.skill)?.name||phase?.kompetencja;
   const facts=[support.note||phase?.opis||t.opis,skill,workspaceDeadline(support.deadline||item.deadline)?.exact,support.estimate||phase?.estymata].filter(Boolean);
-  appModal(`<h3>${phase?'Dołącz do fazy':'Dołącz do zadania'}</h3><p><b>${escHtml(phase?.tytul||twTitle(t))}</b></p>${facts.map(text=>`<p>${escHtml(text)}</p>`).join('')}<button class="tw-link" onclick="closeAppModal();twOpenChat(${twArgs(id,tid)})">Otwórz komunikator</button> <button class="inv-primary" onclick="twJoinSupport(${twArgs(id,tid,pid)})">${support.mode==='approval'?'Wyślij prośbę':'Potwierdź dołączenie'}</button>`);
+  appModal(`<h3>${phase?'Dołącz do fazy':'Podejmij całe zadanie'}</h3><p><b>${escHtml(phase?twTitle(t)+' · '+phase.tytul:twTitle(t))}</b></p><p>Dołączenie przypisuje odpowiedzialność. Pracę możesz rozpocząć osobno.</p>${facts.map(text=>`<p>${escHtml(text)}</p>`).join('')}<button class="tw-link" onclick="closeAppModal();twOpenChat(${twArgs(id,tid)})">Otwórz komunikator</button> <button class="inv-primary" onclick="twJoinSupport(${twArgs(id,tid,pid)})">${support.mode==='approval'?'Wyślij prośbę':'Potwierdź dołączenie'}</button>`);
 }
 function twAddWorker(task,phase,name){
   if(phase){
@@ -961,7 +996,7 @@ function twAddWorker(task,phase,name){
 }
 function twJoinSupport(id,tid,pid){
   const {idea,t,phase}=twPhaseContext(id,tid,pid),item=phase||t;
-  if(!t||pid&&!phase||!taskWorkspaceCanEdit(idea)||!twSupportSlots(item,!!phase)||(phase?twPhasePeople(phase):twTaskOwners(t)).includes(MY_NAME))return;
+  if(!t||pid&&!phase||!taskWorkspaceCanEdit(idea)||!twJoinTargets(t).includes(phase||null))return;
   const approval=item.support?.mode==='approval';
   if(approval){
     if(item.joinRequests?.some(row=>row.person===MY_NAME&&row.status==='pending'))return toast('Prośba już oczekuje na akceptację.','warn');
@@ -982,12 +1017,17 @@ function twSupportAnswer(id,tid,pid,key,approve){
 }
 function twLeaveSupport(id,tid,pid){
   const {idea,t,phase}=twPhaseContext(id,tid,pid);
-  if(!t||pid&&!phase||t.ukonczone||!taskWorkspaceCanEdit(idea))return;
+  if(!t||pid&&!phase||t.ukonczone||phase?.stan==='zrobiona'||!taskWorkspaceCanEdit(idea))return;
   const people=phase?twPhasePeople(phase):twTaskOwners(t);
   if(!people.includes(MY_NAME))return;
   const remaining=people.filter(name=>name!==MY_NAME);
   if(phase)Object.assign(phase,{wlasciciel:remaining[0]||null,wlasciciele:remaining.slice(0,1),wspolpracownicy:remaining.slice(1)});
   else Object.assign(t,{assignees:remaining,assignedTo:remaining[0]||null});
+  if(!remaining.length){
+    if(phase&&phase.stan!=='zrobiona')Object.assign(phase,{stan:'nieobsadzona',paused:false,ruszyla:false});
+    if(!twTaskOwners(t).length&&!(t.fazy||[]).some(item=>item.stan!=='zrobiona'&&twPhasePeople(item).length))t.workStatus='open';
+  }
+
   if(t.createdBy&&t.createdBy!==MY_NAME)notifyDemoPerson(t.createdBy,MY_NAME+' rezygnuje z pracy',id,'zadania','tasks',{taskId:tid,phaseId:pid});
   twWorkChanged(idea,t,phase,MY_NAME+' rezygnuje z pracy');
 }
