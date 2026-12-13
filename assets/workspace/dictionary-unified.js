@@ -323,12 +323,30 @@ resourceDictionaryPicture=function(term){const record=duRecord(term?.id)||term;r
 parseLeveledValue=function(value){const raw=duUnlevel(typeof value==='object'?value?.name||value?.skill:value),record=duFind(raw,'competency');return {name:record?.name||raw,lvl:1};};
 formatLeveledValue=value=>parseLeveledValue(value).name;
 renderLeveledPickerChip=function(inputId,value){const name=parseLeveledValue(value).name;return name?`<span class="picker-chip">${escHtml(name)}<button type="button" aria-label="Usuń kompetencję" onclick="clearPlatformPick('${inputId}')">×</button></span>`:'';};
-renderSkillPickerChips=function(inputId,value){return String(value||'').split(',').map(value=>parseLeveledValue(value).name).filter(Boolean).map(name=>`<span class="picker-chip">${escHtml(name)}<button type="button" aria-label="Usuń kompetencję" onclick="removePlatformSkill('${inputId}','${escAttr(name)}')">×</button></span>`).join('');};
+renderSkillPickerChips=function(inputId,value){
+  const catalog=dictionaryEntries();
+  return String(value||'').split(',').map(raw=>{
+    const name=duFind(raw,'competency',catalog)?.name||duUnlevel(raw);
+    if(!name)return '';
+    const args=[inputId,name].map(item=>escAttr(JSON.stringify(item))).join(',');
+    return `<span class="picker-chip">${escHtml(name)}<button type="button" aria-label="Usuń kompetencję: ${escAttr(name)}" onclick="removePlatformSkill(${args})">×</button></span>`;
+  }).join('');
+};
 const duPickerBefore=dictionaryPicker;
 dictionaryPicker=function(inputId,items,options={}){
   const normalized={...options,leveled:false,value:options.multi?String(options.value||'').split(',').map(duUnlevel).join(','):duUnlevel(options.value||'')};
-  const template=document.createElement('template');const category=DU_CATEGORIES[options.kind]?options.kind:'competency',choices=(items||[]).map(item=>{const record=duFind(typeof item==='string'?item:item.name,category);return record?typeof item==='string'?record.name:{...item,name:record.name,termId:record.id}:item;});template.innerHTML=duPickerBefore(inputId,choices,normalized);
-  template.content.querySelectorAll('.platform-options button').forEach(button=>{const name=button.dataset.label||button.textContent,record=duFind(name,'competency')||dictionaryEntries().find(row=>name.startsWith(row.name));if(record)button.dataset.label+=' '+(record.synonyms||[]).join(' ');});
+  const template=document.createElement('template');
+  const category=DU_CATEGORIES[options.kind]?options.kind:'competency',catalog=dictionaryEntries();
+  const choices=(items||[]).map(item=>{
+    const record=duFind(typeof item==='string'?item:item.name,category,catalog);
+    return record?typeof item==='string'?record.name:{...item,name:record.name,termId:record.id}:item;
+  });
+  template.innerHTML=duPickerBefore(inputId,choices,normalized);
+  template.content.querySelectorAll('.platform-options button').forEach(button=>{
+    const name=button.dataset.label||button.textContent;
+    const record=duFind(name,category,catalog)||catalog.find(row=>row.category===category&&name.startsWith(row.name));
+    if(record)button.dataset.label+=' '+(record.synonyms||[]).join(' ');
+  });
   return template.innerHTML;
 };
 platformPickLeveled=function(inputId,value){platformPick(inputId,duUnlevel(value));};
