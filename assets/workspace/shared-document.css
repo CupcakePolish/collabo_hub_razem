@@ -137,3 +137,8 @@ html.theme-dark .doc-workspace.doc-fullscreen.sd-workspace{--txt:#f4efff;--txs:#
 .sd-paragraph-status{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;background:var(--p100);color:var(--p700);font-size:12px}
 .sd-paragraph-status button{background:var(--surf);color:var(--p700);border:1px solid var(--bdr);border-radius:6px;padding:3px 6px}
 .sd-leased-paragraph{border-inline-start:2px solid var(--p700);padding-inline-start:6px}
+.sd-doc-state{font-size:12px;white-space:nowrap;color:var(--txs);padding:3px 6px;border-radius:6px;background:var(--surf2)}
+.sd-variant-compare{margin:12px 0}
+.sd-context .sd-variants details{border-bottom:1px solid var(--bdr);padding:7px 0}
+@media(max-width:850px){.sd-doc-state{display:none}}
+.sd-page .doc-section-editor>:is(h1,h2,h3):first-child{display:none}

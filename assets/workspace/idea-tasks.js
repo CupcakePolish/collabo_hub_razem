@@ -539,7 +539,8 @@ function twWorkResult(idea,work,kind){
   const links=docs.map(doc=>{
     const sections=doc.sections||[];
     const state=sections.length&&sections.every(section=>section.state==='accepted')?'Zatwierdzony':sections.some(section=>['review','proposed','voting'].includes(section.state))?'Do sprawdzenia':'Wersja robocza';
-    return `<button type="button" class="tw-doc-card" onclick="openDoc(${twArgs(idea.id,doc.did)})"><span class="tw-doc-art">${twIcon('document')}</span><span><b>${escHtml(doc.title)}</b><small>${state}</small></span><span class="tw-doc-arrow">${twIcon('chevron')}</span></button>`;
+    const action=kind==='result'&&work.resultOfficialVoteId?`sdOpenOfficial(${twArgs(idea.id,doc.did,work.resultOfficialVoteId)})`:`openDoc(${twArgs(idea.id,doc.did)})`;
+    return `<button type="button" class="tw-doc-card" onclick="${action}"><span class="tw-doc-art">${twIcon('document')}</span><span><b>${escHtml(doc.title)}</b><small>${state}</small></span><span class="tw-doc-arrow">${twIcon('chevron')}</span></button>`;
   }).join('');
   const value=kind==='result'?work.result||'':'',url=value?safeUserUrl(value):'';
   const file=kind==='result'&&work.resultFile;
@@ -674,7 +675,7 @@ async function twSaveWork(id,tid,pid,field,form){
         if(!current.work||current.t!==t||current.phase!==phase)return;
       }
       if(field==='result'){
-        item.result=value;item.resultDoc=doc?.did||'';
+        item.result=value;item.resultDoc=doc?.did||'';delete item.resultOfficialVoteId;
         if(attachment)item.resultFile=attachment;
       }else{
         if(doc)item.materialDocs=[...new Set([...(item.materialDocs||[]),doc.did])];
