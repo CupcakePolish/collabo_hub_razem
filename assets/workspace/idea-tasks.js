@@ -2719,3 +2719,241 @@ const twInitialRoute=parseAppRoute();
 if(document.getElementById('s-idea')?.classList.contains('on')&&twInitialRoute.tab==='zadania'&&!twRoot(twInitialRoute.ideaId)){
   openIdea(twInitialRoute.ideaId,true,{fromRoute:true});
 }
+
+function twWorkGroups(layout,types){
+  const keys=[...new Set([...(Array.isArray(layout.order)?layout.order:[]),...types.keys()])].filter(key=>types.has(key));
+  const pairs=new Map(),used=new Set();
+  for(const [target,note] of Array.isArray(layout.pairs)?layout.pairs.filter(pair=>Array.isArray(pair)&&pair.length===2):[]){
+    if(target===note||!types.has(target)||types.get(note)!=='note'||used.has(target)||used.has(note))continue;
+    pairs.set(target,note);used.add(target);used.add(note);
+  }
+  const notes=new Set(pairs.values());
+  return keys.filter(key=>!notes.has(key)).map(key=>[key,pairs.get(key)]);
+}
+function twWorkUnits(grid){
+  return [...grid.querySelectorAll(':scope > [data-work-unit]')];
+}
+function twWorkApplyLayout(grid,units,change,id,tid){
+  const {idea,t}=twFindTask(id,tid);
+  if(!grid.isConnected||!twCanLiveWork(idea,t))return;
+  const draft=twActiveWorkDraft(id,tid);
+  const old=draft?.data.layout||t.workLayout||{};
+  const keys=units.flatMap(unit=>[unit.dataset.workUnit,unit.dataset.workNote].filter(Boolean));
+  const pairs=(old.pairs||[]).filter(pair=>!change?.remove?.some(key=>pair.includes(key)));
+  if(change?.pair)pairs.push(change.pair);
+  const layout={order:[...keys,...(old.order||[]).filter(key=>!keys.includes(key))],pairs};
+  if(draft){draft.data.layout=layout;twRefresh(id);}
+  else{t.workLayout=layout;twWorkChanged(idea,t,null,'Zmieniono układ elementów pracy');}
+}
+function twWorkGridContext(control){
+  const unit=control.closest('[data-work-unit]'),grid=unit?.parentElement;
+  return {unit,grid,id:twRootIdeaId(grid),tid:grid?.closest('[data-work-task]')?.dataset.workTask};
+}
+function twRootIdeaId(grid){
+  const value=grid?.dataset.workIdea;
+  return ideas.find(idea=>String(idea.id)===value)?.id;
+}
+function twWorkStep(control,direction){
+  const {unit,grid,id,tid:taskKey}=twWorkGridContext(control);
+  const tid=twWorkTaskId(id,taskKey),units=twWorkUnits(grid),from=units.indexOf(unit),to=from+direction;
+  if(!twWorkDraftContext(id,tid)||from<0||to<0||to>=units.length)return;
+  units.splice(from,1);units.splice(to,0,unit);
+  twWorkApplyLayout(grid,units,null,id,tid);
+  const moved=twWorkUnits(twWorkAreaElement(id).querySelector('.tw-work-grid'))[to];
+  (moved?.querySelectorAll('.tw-work-position button:not(:disabled)')[direction>0?1:0]||
+    moved?.querySelector('.tw-work-position button:not(:disabled)'))?.focus({preventScroll:true});
+}
+function twWorkTaskId(id,key){
+  return ideas.find(idea=>idea.id===id)?.tasks?.find(task=>String(task.id)===key)?.id;
+}
+function twWorkSplit(control){
+  const {unit,grid,id,tid:taskKey}=twWorkGridContext(control);
+  const tid=twWorkTaskId(id,taskKey),{workUnit,workNote}=unit.dataset;
+  if(!workNote||!twWorkDraftContext(id,tid))return;
+  twWorkApplyLayout(grid,twWorkUnits(grid),{remove:[workUnit,workNote]},id,tid);
+  twWorkAreaFocus(id,'[data-work-save]');
+}
+function twWorkConfirmPair(grid,source,target,id,tid){
+  const area=grid.closest('.tw-work-area'),slot=area.querySelector('[data-tw-section="add-work"]');
+  if(!source.dataset.workUnit||source.dataset.workNote||target.dataset.workNote||source.dataset.workType!=='note')return;
+  slot.innerHTML=`<div class="tw-work-confirm" role="group" aria-label="Połączyć te dwa elementy?">
+    <strong>Połączyć te dwa elementy?</strong>
+    <span>${escHtml(target.dataset.workTitle)} + ${escHtml(source.dataset.workTitle)}</span>
+    <div><button type="button" class="inv-secondary">Anuluj</button>
+    <button type="button" class="inv-primary">Połącz</button></div></div>`;
+  const [cancel,confirm]=slot.querySelectorAll('button');
+  const close=()=>{slot.replaceChildren();area.querySelector('.tw-work-add-menu>summary')?.focus({preventScroll:true});};
+  cancel.onclick=close;
+  slot.onkeydown=event=>{
+    if(event.key!=='Escape')return;
+    event.preventDefault();event.stopPropagation();close();
+  };
+  confirm.onclick=()=>{
+    if(!source.isConnected||!target.isConnected)return close();
+    twWorkApplyLayout(grid,twWorkUnits(grid),{
+      remove:[target.dataset.workUnit,source.dataset.workUnit],pair:[target.dataset.workUnit,source.dataset.workUnit]
+    },id,tid);
+    if(slot.isConnected)close();
+    else twWorkAreaFocus(id,'.tw-work-add-menu>summary');
+  };
+  cancel.focus({preventScroll:true});
+}
+function twWorkPositions(width,sizes){
+  const gap=10,columns=width>=470?2:1,cell=(width-gap*(columns-1))/columns;
+  const bottom=Array(columns).fill(0);
+  const positions=sizes.map(({height,full})=>{
+    const col=bottom.indexOf(Math.min(...bottom)),wide=full||columns===1;
+    const top=wide?Math.max(...bottom):bottom[col];
+    if(wide)bottom.fill(top+height+gap);
+    else bottom[col]=top+height+gap;
+    return {top,left:wide?0:col*(cell+gap),width:wide?width:cell};
+  });
+  return {positions,height:Math.max(0,...bottom.map(value=>value-gap))};
+}
+function twWorkPlace(grid){
+  const width=grid.clientWidth;
+  if(!width)return;
+  const units=[...grid.children],columns=width>=470?2:1;
+  grid.classList.toggle('is-narrow',columns===1);
+  grid.classList.add('is-positioned');
+  for(const unit of units){
+    const full=unit.classList.contains('is-pair');
+    unit.style.width=(full||columns===1?width:(width-10)/2)+'px';
+  }
+  const sizes=units.map(unit=>({height:unit.getBoundingClientRect().height,full:unit.classList.contains('is-pair')}));
+  const {positions,height}=twWorkPositions(width,sizes);
+  positions.forEach(({top,left},index)=>{
+    units[index].style.top=top+'px';
+    units[index].style.left=left+'px';
+  });
+  grid.style.height=height+'px';
+}
+const twWorkObserved=new Set();
+const twWorkResize=new ResizeObserver(entries=>{
+  const grids=new Set(entries.map(({target})=>target.matches('.tw-work-grid')?target:target.parentElement));
+  grids.forEach(grid=>{if(grid?.isConnected&&grid.matches('.tw-work-grid'))twWorkPlace(grid);});
+});
+function twWorkObserve(){
+  const current=new Set(document.querySelectorAll('.tw-work-grid, .tw-work-grid > *'));
+  for(const node of twWorkObserved)if(!current.has(node)){twWorkResize.unobserve(node);twWorkObserved.delete(node);}
+  for(const node of current)if(!twWorkObserved.has(node)){twWorkObserved.add(node);twWorkResize.observe(node);}
+}
+new MutationObserver(records=>{
+  if(records.some(({target,addedNodes,removedNodes})=>target.matches?.('.tw-work-grid')||
+    [...addedNodes,...removedNodes].some(node=>node.matches?.('.tw-work-grid')||node.querySelector?.('.tw-work-grid'))))twWorkObserve();
+}).observe(document.documentElement,{childList:true,subtree:true});
+twWorkObserve();
+
+function twWorkHold(event,grid,id,tid){
+  if(!event.isPrimary||event.button!==0||event.target.closest('button,a,input,select,textarea,label,summary,time,[contenteditable],p,h5,small,.tw-work-created,.tw-work-position'))return;
+  const source=event.target.closest('[data-work-unit]');
+  if(!source||source.parentElement!==grid||grid.closest('.tw-work-area').querySelector('.tw-work-confirm'))return;
+  const original=twWorkUnits(grid),pointer=event.pointerId,startX=event.clientX,startY=event.clientY;
+  const scroller=grid.closest('.tw-detail-scroll,.tw-modal');
+  let active=false,ghost,hover,merge,mergeTimer,frame,x=startX,y=startY;
+  const clearMerge=()=>{
+    clearTimeout(mergeTimer);
+    hover?.classList.remove('is-merge-target');
+    hover=null;merge=null;
+  };
+  const hold=setTimeout(()=>{
+    if(!source.isConnected)return finish();
+    const rect=source.getBoundingClientRect();
+    ghost=source.cloneNode(true);
+    ghost.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+    ghost.classList.add('tw-work-ghost');
+    ghost.setAttribute('aria-hidden','true');ghost.inert=true;
+    ghost.style.width=rect.width+'px';
+    ghost.style.top=rect.top+'px';ghost.style.left=rect.left+'px';
+    document.body.append(ghost);
+    source.classList.add('is-work-dragging');
+    grid.classList.add('is-work-sorting');
+    active=true;
+    frame=requestAnimationFrame(scroll);
+  },event.pointerType==='touch'?400:240);
+  function track(){
+    if(!source.isConnected)return finish();
+    ghost.style.transform=`translate3d(${x-startX}px,${y-startY}px,0)`;
+    const under=document.elementFromPoint(x,y),direct=under?.closest('[data-work-unit]');
+    const gridBox=grid.getBoundingClientRect();
+    if(x<gridBox.left||x>gridBox.right||y<gridBox.top-10||y>gridBox.bottom+10){clearMerge();return;}
+    const candidates=twWorkUnits(grid).filter(unit=>unit!==source);
+    const distance=unit=>{
+      const r=unit.getBoundingClientRect();
+      return Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));
+    };
+    const target=direct&&direct!==source&&direct.parentElement===grid?direct:
+      candidates.reduce((nearest,unit)=>!nearest||distance(unit)<distance(nearest)?unit:nearest,null);
+    if(!target)return;
+    const r=target.getBoundingClientRect(),rx=(x-r.left)/r.width,ry=(y-r.top)/r.height;
+    const inside=direct===target&&rx>.24&&rx<.76&&ry>.24&&ry<.76;
+    if(inside&&source.dataset.workType==='note'&&!source.dataset.workNote&&!target.dataset.workNote){
+      if(hover!==target){
+        clearMerge();hover=target;
+        mergeTimer=setTimeout(()=>{if(hover===target){merge=target;target.classList.add('is-merge-target');}},320);
+      }
+      return;
+    }
+    clearMerge();
+    if(direct===source)return;
+    const before=ry<=.24||(ry<.76&&rx<.5);
+    const anchor=before?target:target.nextElementSibling;
+    if(anchor!==source&&source.nextElementSibling!==anchor){
+      grid.insertBefore(source,anchor);
+      twWorkPlace(grid);
+    }
+  }
+  function scroll(){
+    if(!active)return;
+    if(!grid.isConnected)return finish();
+    if(scroller){
+      const rect=scroller.getBoundingClientRect();
+      const direction=y>rect.bottom-42?1:y<rect.top+42?-1:0;
+      if(direction&&x>=rect.left&&x<=rect.right){
+        const previous=scroller.scrollTop;
+        scroller.scrollTop+=direction*9;
+        if(previous!==scroller.scrollTop)track();
+      }
+    }
+    if(active)frame=requestAnimationFrame(scroll);
+  }
+  function move(next){
+    if(next.pointerId!==pointer)return;
+    x=next.clientX;y=next.clientY;
+    if(!active){if(Math.hypot(x-startX,y-startY)>7)finish();return;}
+    if(next.cancelable)next.preventDefault();
+    track();
+  }
+  function touchMove(next){if(active&&next.cancelable)next.preventDefault();}
+  function key(next){if(next.key==='Escape'&&active){next.preventDefault();next.stopImmediatePropagation();finish();}}
+  function release(next){
+    if(next.pointerId!==pointer)return;
+    const box=grid.getBoundingClientRect();
+    const inside=x>=box.left-10&&x<=box.right+10&&y>=box.top-10&&y<=box.bottom+10;
+    const target=active&&inside&&next.type==='pointerup'?merge:null;
+    const order=active&&inside&&next.type==='pointerup'?twWorkUnits(grid):null;
+    finish();
+    if(target)twWorkConfirmPair(grid,source,target,id,tid);
+    else if(order?.some((unit,i)=>unit!==original[i]))twWorkApplyLayout(grid,order,null,id,tid);
+  }
+  function finish(){
+    clearTimeout(hold);clearMerge();cancelAnimationFrame(frame);
+    document.removeEventListener('pointermove',move);
+    document.removeEventListener('pointerup',release);
+    document.removeEventListener('pointercancel',release);
+    document.removeEventListener('touchmove',touchMove);
+    document.removeEventListener('keydown',key,true);
+    if(!active)return;
+    active=false;ghost.remove();source.classList.remove('is-work-dragging');grid.classList.remove('is-work-sorting');
+    if(grid.isConnected){
+      const tail=grid.querySelector(':scope > .tw-work-create');
+      original.forEach(unit=>grid.insertBefore(unit,tail));
+      twWorkPlace(grid);
+    }
+  }
+  document.addEventListener('pointermove',move,{passive:false});
+  document.addEventListener('pointerup',release);
+  document.addEventListener('pointercancel',release);
+  document.addEventListener('touchmove',touchMove,{passive:false});
+  document.addEventListener('keydown',key,true);
+}
