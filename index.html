@@ -7667,16 +7667,105 @@ renderReceivedProjectInvitations=function(rows=receivedProjectInvitationRows(),t
 
 
 function projectInviteDraft(idea){return idea.invitationComposer||(idea.invitationComposer={selected:[],messages:{},skills:{}});}
-function renderProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea)return;idea.viewTab='zespol';idea.invitationPage=true;closeAppModal();openIdea(idea.id,true);}
+function refreshIdeaTeamSplit(id){
+  const scroll=[...document.querySelectorAll('#idea-body .idea-team-split>.idea-team-pane')].map(pane=>pane.scrollTop);
+  openIdea(id,true);
+  document.querySelectorAll('#idea-body .idea-team-split>.idea-team-pane').forEach((pane,index)=>{pane.scrollTop=scroll[index]||0;});
+}
+function renderProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea)return;idea.viewTab='zespol';idea.invitationPage=true;closeAppModal();refreshIdeaTeamSplit(idea.id);}
 function openProjectInviteModal(ideaId){const idea=ideas.find(i=>i.id===ideaId);if(!idea||!requireProjectMemberPermission(idea,'zapraszać osób do projektu'))return;activeProjectInviteIdeaId=ideaId;const d=projectInviteDraft(idea);invitedPeople=new Set(d.selected);renderProjectInviteWorkflow();requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:'instant'}));}
 function closeProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(idea){idea.invitationPage=false;queuePersistence();openIdea(idea.id,true);}activeProjectInviteIdeaId=null;}
 function projectInviteNext(){saveProjectInviteWorkflow();}
 function projectInviteBack(){closeProjectInviteWorkflow();}
 function projectInviteSkillPills(member,selected,handler){return (member.skills||[]).map((skill,index)=>`<button type="button" class="inv-skill ${selected.includes(skill)?'on':''}" aria-pressed="${selected.includes(skill)}" onclick="${handler(index)}">${escHtml(skill)} <small>${profileSkillPoints(member,skill,index)} pkt</small></button>`).join('');}
-function projectInvitePersonCard(member,selected=false){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId),d=projectInviteDraft(idea);return `<article class="inv-person ${selected?'selected':''}"><div class="inv-person-main"><span class="inv-avatar">${memberAvatarContent(member.name,member.ini)}</span><div><b>${escHtml(member.name)}</b><small>${escHtml(member.city||'')}</small><p>${escHtml(member.bio||'')}</p></div></div><div class="inv-skills">${projectInviteSkillPills(member,d.skills[member.id]||[],index=>`toggleProjectInviteSkill(${idea.id},${member.id},${index})`)}</div>${selected?`<label>Wiadomość do ${escHtml(member.name.split(' ')[0])}<textarea rows="3" maxlength="1000" oninput="projectInviteDraft(ideas.find(i=>i.id===${idea.id})).messages[${member.id}]=this.value;queuePersistence()">${escHtml(d.messages[member.id]||'')}</textarea></label><button type="button" class="inv-secondary" onclick="selectProjectInvitePerson(${idea.id},${member.id},false)">× Usuń z zaproszenia</button>`:`<footer><span>☆ ${Number(member.points||0)} punktów</span><button type="button" class="inv-primary" onclick="selectProjectInvitePerson(${idea.id},${member.id},true)">Zaproś</button></footer>`}</article>`;}
-function renderProjectInvitePage(idea){activeProjectInviteIdeaId=idea.id;const d=projectInviteDraft(idea);return `<section class="inv-page"><h2>Zaproś osoby do pomysłu</h2><p>Wyszukaj osoby i wybierz kompetencje, które chcesz zaprosić do projektu.</p><div class="inv-filters"><input id="project-invite-query" type="search" placeholder="Szukaj po imieniu, kompetencji lub opisie…" oninput="filterProjectInvitePage()"><input id="project-invite-city" placeholder="Miasto" oninput="filterProjectInvitePage()"><input id="project-invite-points" type="number" min="0" placeholder="Minimum punktów" oninput="filterProjectInvitePage()"></div><p id="project-invite-result-count">${projectInviteCandidates(idea).filter(m=>!d.selected.includes(m.id)).length} osób</p><div class="inv-grid" id="project-invite-candidates">${projectInviteCandidates(idea).filter(m=>!d.selected.includes(m.id)).map(m=>projectInvitePersonCard(m)).join('')}</div><section class="inv-selected"><h2>Zaproszone osoby (${d.selected.length})</h2><p>Dopasuj kompetencje i wiadomość dla każdej osoby. Zaproszenia wyślesz przyciskiem poniżej.</p><div class="inv-grid">${d.selected.map(id=>members.find(m=>m.id===id)).filter(Boolean).map(m=>projectInvitePersonCard(m,true)).join('')||'<p>Wybierz osoby z listy powyżej.</p>'}</div></section><footer class="inv-send"><button class="inv-secondary" onclick="clearProjectInviteSelection(${idea.id})">Wyczyść wybór</button><button class="inv-primary" ${d.selected.length?'':'disabled'} onclick="saveProjectInviteWorkflow()">➤ Wyślij zaproszenia (${d.selected.length})</button></footer></section>`;}
-function filterProjectInvitePage(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea)return;const d=projectInviteDraft(idea),q=(document.getElementById('project-invite-query')?.value||'').toLocaleLowerCase('pl'),city=(document.getElementById('project-invite-city')?.value||'').toLocaleLowerCase('pl'),points=Number(document.getElementById('project-invite-points')?.value||0);const rows=projectInviteCandidates(idea).filter(m=>!d.selected.includes(m.id)&&[m.name,m.bio,...(m.skills||[])].join(' ').toLocaleLowerCase('pl').includes(q)&&String(m.city||'').toLocaleLowerCase('pl').includes(city)&&Number(m.points||0)>=points);document.getElementById('project-invite-candidates').innerHTML=rows.map(m=>projectInvitePersonCard(m)).join('')||'<p>Brak pasujących osób.</p>';document.getElementById('project-invite-result-count').textContent=rows.length+' osób';}
-function selectProjectInvitePerson(ideaId,memberId,selected){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea);d.selected=d.selected.filter(id=>id!==memberId);if(selected){d.selected.push(memberId);d.skills[memberId]=d.skills[memberId]||m.skills.filter(skill=>(idea.skillsNeeded||[]).some(row=>textNeedMatch(row.skill,skill)));d.messages[memberId]=d.messages[memberId]||`Cześć ${m.name.split(' ')[0]}! Zapraszam Cię do współpracy przy pomyśle „${idea.title}”.`;}queuePersistence();renderProjectInviteWorkflow();}
+const ideaTeamInviteViews=new Map();
+function projectInviteView(id){
+  if(!ideaTeamInviteViews.has(id))ideaTeamInviteViews.set(id,{query:'',city:'',points:'',filters:false,open:new Set()});
+  return ideaTeamInviteViews.get(id);
+}
+function projectInvitePersonCard(member,selected=false){
+  const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId),d=projectInviteDraft(idea),id=idea.id,mid=member.id;
+  const avatar=`<span class="idea-team-invite-avatar">${memberAvatarContent(member.name,member.ini)}</span>`;
+  if(!selected){
+    const checked=d.selected.includes(mid);
+    return `<button type="button" class="idea-team-choice idea-team-invite-choice ${checked?'selected':''}" aria-pressed="${checked}" onclick="selectProjectInvitePerson(${id},${mid},${!checked})">
+      ${avatar}<span><b>${escHtml(member.name)}</b>${member.city?`<small>${escHtml(member.city)}</small>`:''}<span class="idea-team-skill-pills">${(member.skills||[]).slice(0,4).map(skill=>`<span>${escHtml(skill)}</span>`).join('')}</span></span><i class="idea-team-check" aria-hidden="true">${checked?IC.check:''}</i>
+    </button>`;
+  }
+  const picked=d.skills[mid]||[],name=picked.join(' · '),roles=new Map();
+  for(const role of idea.roleRequirements||[]){
+    const primary=needPrimaryCapability(role),term=ideaRoleDictionaryEntry(role,primary);
+    roles.set(term?.name||primary.name,term);
+  }
+  for(const skill of picked)if(!roles.has(skill))roles.set(skill,null);
+  const option=(label,value,term)=>`<button type="button" aria-pressed="${value?picked.includes(value):!picked.length}" onclick="setProjectInviteRole(this,${id},${mid},${escAttr(JSON.stringify(value))})">${term?ideaTeamTermPicture(term):''}<span>${escHtml(label)}</span></button>`;
+  return `<article class="idea-team-selected-person">
+    <details ${projectInviteView(id).open.has(mid)?'open':''} ontoggle="rememberProjectInvitePerson(this,${id},${mid})">
+      <summary>${avatar}<span><b>${escHtml(member.name)}</b>${name?`<small>${escHtml(name)}</small>`:''}</span>${twIcon('chevron')}</summary>
+      <div class="idea-team-invite-fields">
+        <b>Kompetencja w pomyśle <small>Opcjonalnie</small></b>
+        <details class="idea-team-role-picker"><summary aria-label="Wybierz kompetencję">${roles.get(name)?ideaTeamTermPicture(roles.get(name)):''}<span>${escHtml(name||'Wybierz kompetencję')}</span>${twIcon('chevron')}</summary>
+          <div>${option('Bez przypisanej kompetencji','',null)}${[...roles].map(([label,term])=>option(label,label,term)).join('')}</div>
+        </details>
+        <label><b>Wiadomość</b><textarea rows="3" maxlength="1000" oninput="projectInviteDraft(ideas.find(i=>i.id===${id})).messages[${mid}]=this.value;queuePersistence()">${escHtml(d.messages[mid]||'')}</textarea></label>
+      </div>
+    </details>
+    ${ideaTeamWorkflowAction('Usuń '+member.name+' z wyboru',removeIconForTeam(),`selectProjectInvitePerson(${id},${mid},false)`)}
+  </article>`;
+}
+function projectInviteMatchingPeople(idea){
+  const view=projectInviteView(idea.id),normalize=value=>String(value||'').trim().toLocaleLowerCase('pl');
+  return projectInviteCandidates(idea).filter(member=>
+    normalize([member.name,member.bio,...(member.skills||[])].join(' ')).includes(normalize(view.query))&&
+    normalize(member.city).includes(normalize(view.city))&&Number(member.points||0)>=Number(view.points||0));
+}
+function renderProjectInvitePage(idea){
+  const id=idea.id,d=projectInviteDraft(idea),view=projectInviteView(id);
+  activeProjectInviteIdeaId=id;
+  const candidates=projectInviteCandidates(idea),selected=d.selected.map(mid=>candidates.find(member=>member.id===mid)).filter(Boolean);
+  return `<section class="idea-team-workspace idea-team-split">
+    <div class="idea-team-pane"><header><h2>Zaproś osoby</h2></header>
+      <div class="idea-team-search"><label>${IC.search}<input id="project-invite-query" type="search" aria-label="Szukaj osób lub kompetencji" placeholder="Szukaj osób lub kompetencji" value="${escAttr(view.query)}" oninput="filterProjectInvitePage()"></label>
+      <button type="button" class="idea-team-workflow-action" ${ideaTeamHint('Filtry osób')} aria-expanded="${view.filters}" onclick="toggleProjectInviteFilters(${id},this)">${resourceReferenceControlIcon('filter')}${view.city||view.points?`<small>${Number(!!view.city)+Number(!!view.points)}</small>`:''}</button></div>
+      <div id="project-invite-filters" class="idea-team-search-filters" ${view.filters?'':'hidden'}><label>Miasto<input id="project-invite-city" value="${escAttr(view.city)}" oninput="filterProjectInvitePage()"></label><label>Minimum punktów<input id="project-invite-points" type="number" min="0" value="${escAttr(view.points)}" oninput="filterProjectInvitePage()"></label></div>
+      <div id="project-invite-candidates">${projectInviteMatchingPeople(idea).map(member=>projectInvitePersonCard(member)).join('')||'<p class="idea-team-empty">Brak pasujących osób.</p>'}</div>
+    </div>
+    <div class="idea-team-pane"><header><h2>Wybrane osoby <small>${selected.length}</small></h2><div class="idea-team-workflow-actions">
+      ${ideaTeamWorkflowAction('Wróć do zespołu',draftHeaderIcon('discard'),'closeProjectInviteWorkflow()')}
+      ${ideaTeamWorkflowAction('Wyślij zaproszenia',draftHeaderIcon('publish'),'saveProjectInviteWorkflow()',true,!selected.length)}</div></header>
+      ${selected.map(member=>projectInvitePersonCard(member,true)).join('')||'<p class="idea-team-empty">Wybierz osoby z listy.</p>'}
+      ${selected.length?`<p class="idea-team-info">${IC.info} Każda osoba otrzyma osobne zaproszenie.</p>`:''}
+    </div></section>`;
+}
+function rememberProjectInvitePerson(details,id,mid){
+  if(!details.isConnected)return;
+  const open=projectInviteView(id).open;
+  if(details.open)open.add(mid);else open.delete(mid);
+}
+function setProjectInviteRole(button,id,mid,skill){
+  const idea=ideas.find(item=>item.id===id);
+  if(!idea||!projectInviteDraft(idea).selected.includes(mid))return;
+  projectInviteDraft(idea).skills[mid]=skill?[skill]:[];
+  button.closest('details').open=false;
+  projectInviteView(id).open.add(mid);
+  queuePersistence();renderProjectInviteWorkflow();
+}
+function toggleProjectInviteFilters(id,button){
+  const view=projectInviteView(id);
+  view.filters=!view.filters;
+  document.getElementById('project-invite-filters').hidden=!view.filters;
+  button.setAttribute('aria-expanded',String(view.filters));
+}
+function filterProjectInvitePage(){
+  const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId),host=document.getElementById('project-invite-candidates');
+  if(!idea||!host)return;
+  const view=projectInviteView(idea.id);
+  for(const key of ['query','city','points'])view[key]=document.getElementById('project-invite-'+key)?.value||'';
+  const trigger=document.querySelector('[aria-label="Filtry osób"]'),count=Number(!!view.city)+Number(!!view.points);
+  if(trigger){trigger.querySelector('small')?.remove();if(count)trigger.insertAdjacentHTML('beforeend',`<small>${count}</small>`);}
+  host.innerHTML=projectInviteMatchingPeople(idea).map(member=>projectInvitePersonCard(member)).join('')||'<p class="idea-team-empty">Brak pasujących osób.</p>';
+}
+function selectProjectInvitePerson(ideaId,memberId,selected){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea);d.selected=d.selected.filter(id=>id!==memberId);if(selected){d.selected.push(memberId);projectInviteView(ideaId).open.add(memberId);d.skills[memberId]=d.skills[memberId]||(m.skills||[]).filter(skill=>(idea.skillsNeeded||[]).some(row=>textNeedMatch(row.skill,skill)));d.messages[memberId]=d.messages[memberId]||`Cześć ${m.name.split(' ')[0]}! Zapraszam Cię do współpracy przy pomyśle „${idea.title}”.`;}queuePersistence();renderProjectInviteWorkflow();}
 function toggleProjectInviteSkill(ideaId,memberId,index){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea),skill=m.skills[index],list=d.skills[memberId]||[];d.skills[memberId]=list.includes(skill)?list.filter(s=>s!==skill):[...list,skill];queuePersistence();renderProjectInviteWorkflow();}
 function clearProjectInviteSelection(id){projectInviteDraft(ideas.find(i=>i.id===id)).selected=[];queuePersistence();renderProjectInviteWorkflow();}
 function saveProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea||!requireProjectMemberPermission(idea,'zapraszać osób do projektu'))return;const d=projectInviteDraft(idea),allowed=new Set(projectInviteCandidates(idea).map(m=>m.id));let count=0;d.selected.forEach(id=>{const m=members.find(m=>m.id===id);if(!m||!allowed.has(id))return;const inv={id:createPendingInviteId(idea),kind:'project',role:'Projekt',person:m.name,by:MY_NAME,date:TODAY,why:d.messages[id]||'',requestedSkills:[...(d.skills[id]||[])]};(idea.pendingInvites||(idea.pendingInvites=[])).push(inv);count++;startInvitationProtocol(idea,inv);});if(!count)return toast('Wybierz osoby do zaproszenia.','warn');d.selected=[];idea.invitationPage=false;touchPrivateIdeaDraft(idea)||queuePersistence();openIdea(idea.id,true);toast(isPrivateIdeaDraft(idea)?'Zaproszenia przygotowane do wysłania po publikacji.':'Zaproszenia utworzone zgodnie z zasadami zespołu.','ok');}
@@ -8750,20 +8839,18 @@ function openIdea(id,preserveScroll=false,opts={}){
   const tabSpotkania=renderProjectMeetingsTab(idea,id);
   const tabOcena=renderIdeaEvaluationTab(idea,id);
 
-  const partsBlock=renderIdeaParticipantsCard(idea,id);
-  const tabZespol=`
-    ${renderIdeaContributionIntro(idea,id)}
-    <div class="idea-team-cards"><div class="idea-team-layout">
-      <main class="sc team-needs-card idea-competencies-card">
-        <div class="team-needs-head"><div><h3>Nasze kompetencje</h3></div><div class="team-needs-tools">${renderTeamAddActions(id)}</div></div>
+  const tabZespol=idea.viewTab==='zespol'&&ideaCompetencyCreate[id]?.open?renderIdeaCompetencyCreate(idea):`
+    <div class="idea-team-workspace idea-team-cards">
+      ${renderIdeaContributionIntro(idea,id)}
+      <section class="team-needs-card idea-competencies-card">
+        <div class="team-needs-head"><h3>Kompetencje <small>${(idea.roleRequirements||[]).length}</small></h3><div class="team-needs-tools">${renderTeamAddActions(id)}</div></div>
         ${renderRoleRequirements(idea,id)}
-      </main>
-      ${ideaCompetencyCreate[id]?.open?renderIdeaCompetencyCreate(idea):''}
-    </div>
-    ${partsBlock}</div>
-    ${renderPendingRejoinInvites(idea,id)}
-    ${renderProjectJoinApplications(idea,id)}
-    ${renderInvitationTeamProtocol(idea)}`;
+      </section>
+      ${renderIdeaParticipantsCard(idea,id)}
+      ${renderPendingRejoinInvites(idea,id)}
+      ${renderProjectJoinApplications(idea,id)}
+      ${renderInvitationTeamProtocol(idea)}
+    </div>`;
 
   const tabBudzet=`${renderResources(idea,id)}`;
 
@@ -25251,7 +25338,7 @@ invitationTeamAction=function(id,ref,action){if(action==='support')return change
 </style>
 <script id="idea-competency-create-script">
 const ideaCompetencyCreate={};
-function openIdeaCompetencyCreate(id){const idea=ideas.find(i=>i.id===id);if(!idea||!isActiveProjectMember(idea))return;ideaCompetencyCreate[id]=ideaCompetencyCreate[id]||{termId:'',why:'',count:1,query:''};ideaCompetencyCreate[id].open=true;openIdea(id,true);}
+function openIdeaCompetencyCreate(id){const idea=ideas.find(i=>i.id===id);if(!idea||!isActiveProjectMember(idea))return;ideaCompetencyCreate[id]=ideaCompetencyCreate[id]||{termId:'',why:'',count:1,query:''};ideaCompetencyCreate[id].open=true;idea.invitationPage=false;idea.viewTab='zespol';openIdea(id,true);}
 startRoleForm=openIdeaCompetencyCreate;openSkillNeedModal=openIdeaCompetencyCreate;
 function closeIdeaCompetencyCreate(id){if(ideaCompetencyCreate[id])ideaCompetencyCreate[id].open=false;openIdea(id,true);}
 function ideaCompetencyMatchesTerm(term,role){
@@ -25269,22 +25356,68 @@ function ideaCompetencyPendingVote(idea,term){
   ));
 }
 function ideaCompetencyCreateMatches(id){
-  const idea=ideas.find(row=>row.id===id),q=(ideaCompetencyCreate[id].query||'').toLocaleLowerCase('pl');
-  return dictionaryEntries().filter(t=>t.category==='competency'&&t.status!=='archived'
-    &&!ideaCompetencyAlreadyAdded(idea,t)&&(!q||(t.name+' '+t.definition).toLocaleLowerCase('pl').includes(q)));
+  const idea=ideas.find(row=>row.id===id),d=ideaCompetencyCreate[id];
+  const q=(d.query||'').trim().toLocaleLowerCase('pl');
+  return dictionaryEntries().filter(term=>term.category==='competency'&&term.status!=='archived'
+    &&(!d.availableOnly||!ideaCompetencyAlreadyAdded(idea,term)&&!ideaCompetencyPendingVote(idea,term))
+    &&(!q||[term.name,term.definition,...(term.synonyms||[])].join(' ').toLocaleLowerCase('pl').includes(q)))
+    .sort((a,b)=>a.name.localeCompare(b.name,'pl'));
+}
+function ideaTeamTermPicture(term){
+  return `<span class="idea-team-term-picture" aria-hidden="true">${typeof duEntryIcon==='function'?duEntryIcon(term):dictionarySkillIcon(term.name)}</span>`;
+}
+function ideaTeamWorkflowAction(label,icon,action,primary=false,disabled=false){
+  return `<button type="button" class="idea-team-workflow-action ${primary?'primary':''}" ${ideaTeamHint(label)} onclick="${action}" ${disabled?'disabled':''}>${icon}</button>`;
 }
 function ideaCompetencyCreateOptions(id){
-  const idea=ideas.find(row=>row.id===id);
-  return ideaCompetencyCreateMatches(id).map(t=>{
-    const pending=ideaCompetencyPendingVote(idea,t);
-    const badge=pending?`<i class="icc-vote-badge" aria-hidden="true">${projectVoteGavelIcon()}</i>`:'';
-    const action=pending?`disabled title="Trwa głosowanie" aria-label="${escAttr(t.name)} — trwa głosowanie"`:`onclick="selectIdeaCompetencyCreate(${id},'${escAttr(t.id)}')"`;
-    return `<button type="button" class="icc-option${pending?' icc-option-pending':''}" ${action}><span class="icc-option-visual">${dictionarySkillIcon(t.name)}${badge}</span><span><b>${escHtml(t.name)}</b><p>${escHtml(t.definition||'')}</p></span></button>`;
-  }).join('')||'<p>Brak pasujących kompetencji.</p>';
+  const idea=ideas.find(row=>row.id===id),d=ideaCompetencyCreate[id];
+  return ideaCompetencyCreateMatches(id).map(term=>{
+    const added=ideaCompetencyAlreadyAdded(idea,term),pending=ideaCompetencyPendingVote(idea,term),selected=term.id===d.termId&&!added&&!pending;
+    return `<button type="button" class="idea-team-choice ${selected?'selected':''}" aria-pressed="${selected}" ${added||pending?'disabled':`onclick="selectIdeaCompetencyCreate(${id},${escAttr(JSON.stringify(term.id))})"`}>${ideaTeamTermPicture(term)}<span><b>${escHtml(term.name)}</b><small>${added?'Już w zespole':pending?'Trwa głosowanie':escHtml(term.definition||'')}</small></span></button>`;
+  }).join('')||'<p class="idea-team-empty">Brak pasujących kompetencji.</p>';
 }
-function filterIdeaCompetencyCreate(id,value){ideaCompetencyCreate[id].query=value;const host=document.getElementById('icc-options-'+id);if(host)host.innerHTML=ideaCompetencyCreateOptions(id);}
-function adjustIdeaCompetencyCount(id,delta){const d=ideaCompetencyCreate[id];d.count=Math.max(1,(Number(d.count)||1)+delta);document.getElementById('icc-count-'+id).value=d.count;}
-function renderIdeaCompetencyCreate(idea){const id=idea.id,d=ideaCompetencyCreate[id],term=dictionaryEntries().find(t=>t.id===d.termId&&t.category==='competency'&&t.status!=='archived'&&!ideaCompetencyAlreadyAdded(idea,t)&&!ideaCompetencyPendingVote(idea,t));return `<aside class="idea-competency-create"><header><h3>Dodaj kompetencję</h3><button aria-label="Zamknij" onclick="closeIdeaCompetencyCreate(${id})">×</button></header><p>Wybierz kompetencję ze słownika i określ jej rolę w pomyśle.</p>${!term?`<div class="icc-search">${resourceWorkspaceIcon('search')}<input aria-label="Szukaj kompetencji w słowniku" placeholder="Szukaj kompetencji w słowniku…" value="${escAttr(d.query)}" oninput="filterIdeaCompetencyCreate(${id},this.value)"></div><div class="icc-options" id="icc-options-${id}">${ideaCompetencyCreateOptions(id)}</div>`:''}${term?`<button type="button" class="icc-selected" aria-label="Odznacz kompetencję" aria-pressed="true" onclick="clearIdeaCompetencyCreate(${id})">${dictionarySkillIcon(term.name)}<span><b>${escHtml(term.name)}</b><p>${escHtml(term.definition||'')}</p></span></button>`:''}<label>Po co jest potrzebna w tym pomyśle?<textarea maxlength="4000" oninput="ideaCompetencyCreate[${id}].why=this.value" placeholder="Opisz, do czego potrzebujecie tej kompetencji…">${escHtml(d.why)}</textarea></label><div class="icc-count"><b>Ile osób potrzebujemy?</b><div><button aria-label="Mniej osób" onclick="adjustIdeaCompetencyCount(${id},-1)">−</button><input id="icc-count-${id}" type="number" min="1" step="1" aria-label="Liczba osób" value="${d.count}" oninput="ideaCompetencyCreate[${id}].count=this.value"><button aria-label="Więcej osób" onclick="adjustIdeaCompetencyCount(${id},1)">＋</button></div></div><footer><button onclick="closeIdeaCompetencyCreate(${id})">Anuluj</button><button onclick="submitIdeaCompetencyCreate(${id})">Dodaj do pomysłu</button></footer></aside>`;}
+function filterIdeaCompetencyCreate(id,value){
+  ideaCompetencyCreate[id].query=value;
+  const host=document.getElementById('icc-options-'+id);
+  if(host)host.innerHTML=ideaCompetencyCreateOptions(id);
+}
+function toggleIdeaCompetencyAvailable(id,button){
+  const d=ideaCompetencyCreate[id];d.availableOnly=!d.availableOnly;
+  button.setAttribute('aria-pressed',String(d.availableOnly));
+  filterIdeaCompetencyCreate(id,d.query);
+}
+function updateIdeaCompetencyPreview(id,key,value){
+  const d=ideaCompetencyCreate[id];d[key]=value;
+  const target=document.getElementById('icc-preview-'+key+'-'+id);
+  if(target)target.textContent=key==='count'?'0/'+(Number(d.count)||1):d.why;
+}
+function adjustIdeaCompetencyCount(id,delta){
+  const count=Math.max(1,(Number(ideaCompetencyCreate[id].count)||1)+delta);
+  document.getElementById('icc-count-'+id).value=count;
+  updateIdeaCompetencyPreview(id,'count',count);
+}
+function renderIdeaCompetencyCreate(idea){
+  const id=idea.id,d=ideaCompetencyCreate[id],term=dictionaryEntries().find(t=>t.id===d.termId&&t.category==='competency'&&t.status!=='archived'&&!ideaCompetencyAlreadyAdded(idea,t)&&!ideaCompetencyPendingVote(idea,t));
+  return `<section class="idea-team-workspace idea-team-split">
+    <div class="idea-team-pane"><header><h2>Dodaj kompetencję</h2></header>
+      <div class="idea-team-search"><label>${IC.search}<input type="search" aria-label="Szukaj w słowniku" placeholder="Szukaj w słowniku…" value="${escAttr(d.query)}" oninput="filterIdeaCompetencyCreate(${id},this.value)"></label>
+      <button type="button" class="idea-team-workflow-action" ${ideaTeamHint('Pokaż tylko kompetencje dostępne do dodania')} aria-pressed="${!!d.availableOnly}" onclick="toggleIdeaCompetencyAvailable(${id},this)">${resourceReferenceControlIcon('filter')}</button></div>
+      <div id="icc-options-${id}">${ideaCompetencyCreateOptions(id)}</div>
+    </div>
+    <div class="idea-team-pane"><header><h2>${term?ideaTeamTermPicture(term)+escHtml(term.name):'Wybierz kompetencję'}</h2><div class="idea-team-workflow-actions">
+      ${ideaTeamWorkflowAction('Anuluj',draftHeaderIcon('discard'),`closeIdeaCompetencyCreate(${id})`)}
+      ${ideaTeamWorkflowAction('Zatwierdź kompetencję',IC.check,`submitIdeaCompetencyCreate(${id})`,true,!term)}
+    </div></header>
+    ${term?`<a class="idea-team-dictionary-link" target="_blank" rel="noopener" href="#dictionary/${encodeURIComponent(term.id)}">${IC.log} Zobacz w słowniku</a>
+      ${term.definition?`<p class="idea-team-definition">${escHtml(term.definition)}</p>`:''}
+      <section class="idea-team-fields"><label><b>Do czego potrzebujemy tej kompetencji?</b><textarea maxlength="4000" rows="4" oninput="updateIdeaCompetencyPreview(${id},'why',this.value)">${escHtml(d.why)}</textarea></label>
+      <div class="idea-team-count"><b>Ile osób potrzebujemy?</b><div class="idea-team-workflow-actions">${ideaTeamWorkflowAction('Mniej osób',removeIconForTeam(),`adjustIdeaCompetencyCount(${id},-1)`)}
+      <input id="icc-count-${id}" type="number" min="1" step="1" aria-label="Liczba osób" value="${escAttr(d.count)}" oninput="updateIdeaCompetencyPreview(${id},'count',this.value)">${ideaTeamWorkflowAction('Więcej osób',IC.plus,`adjustIdeaCompetencyCount(${id},1)`)}</div></div></section>
+      <section class="idea-team-fields"><h3>Podgląd kafelka</h3><article class="idea-team-preview"><div>${ideaTeamTermPicture(term)}<span><b>${escHtml(term.name)}</b><p id="icc-preview-why-${id}">${escHtml(d.why)}</p></span></div><footer><span class="need-status missing" id="icc-preview-count-${id}">0/${Number(d.count)||1}</span></footer></article></section>`:
+      '<p class="idea-team-empty">Wybierz pozycję z listy, aby opisać jej rolę w pomyśle.</p>'}
+    </div></section>`;
+}
+function removeIconForTeam(){return IC.minus||'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';}
 function ideaCompetencyCreatePayload(idea,d){const term=dictionaryEntries().find(t=>t.id===d.termId&&t.category==='competency'&&t.status!=='archived'),count=Number(d.count);if(!term||!d.why?.trim())throw Error('Wybierz kompetencję i opisz jej rolę w pomyśle.');if(!Number.isInteger(count)||count<1)throw Error('Podaj poprawną liczbę osób.');if(ideaCompetencyAlreadyAdded(idea,term))throw Error('Ta kompetencja jest już dodana do pomysłu.');if(ideaCompetencyPendingVote(idea,term))throw Error('Ta kompetencja ma już otwartą propozycję.');return {termId:term.id,role:term.name,task:d.why.trim(),min:count,max:count,exclusive:false,skills:[{name:term.name,termId:term.id,lvl:1}],filledBy:[],status:'open'};}
 function submitIdeaCompetencyCreate(id){const idea=ideas.find(i=>i.id===id);if(!idea||!isActiveProjectMember(idea))return;let roleData;try{roleData=ideaCompetencyCreatePayload(idea,ideaCompetencyCreate[id]);}catch(e){return toast(e.message,'warn');}if(isPrivateIdeaDraft(idea)){(idea.roleRequirements||(idea.roleRequirements=[])).push(roleData);(idea.skillsNeeded||(idea.skillsNeeded=[])).push({skill:roleData.role,termId:roleData.termId,why:roleData.task,minLvl:1,filled:false,date:TODAY});touchPrivateIdeaDraft(idea);}else{const createdAt=Date.now();(idea.votes||(idea.votes=[])).push({id:'v'+createdAt,createdAt,kind:'role',roleData,prop:'Dodać kompetencję: '+roleData.role,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),reasons:[{rid:'r'+Date.now(),stance:'za',author:MY_NAME,text:roleData.task,date:TODAY,supporters:[],debunks:[]}]});notifyVote(idea);}(idea.log||(idea.log=[])).push({text:'Zgłoszono kompetencję: '+roleData.role,date:TODAY,time:NOW_TIME(),type:'zespół'});delete ideaCompetencyCreate[id];queuePersistence();openIdea(id,true);toast(isPrivateIdeaDraft(idea)?'Kompetencja dodana.':'Kompetencja zgłoszona do decyzji zespołu.','ok');}
 </script>
@@ -25302,8 +25435,8 @@ function clearIdeaCompetencyCreate(id){const d=ideaCompetencyCreate[id];if(!d)re
 function selectIdeaCompetencyCreate(id,termId){
   const idea=ideas.find(row=>row.id===id),d=ideaCompetencyCreate[id];
   const term=d&&ideaCompetencyCreateMatches(id).find(t=>t.id===termId);
-  if(!term||ideaCompetencyPendingVote(idea,term))return;
-  d.termId=termId;d.pickerOpen=false;d.query='';openIdea(id,true);
+  if(!term||ideaCompetencyAlreadyAdded(idea,term)||ideaCompetencyPendingVote(idea,term))return;
+  d.termId=termId;d.pickerOpen=false;refreshIdeaTeamSplit(id);
 }
 </script>
 <style id="invitation-compact-columns-style">
@@ -26044,16 +26177,16 @@ document.addEventListener('click',event=>{
 }
 @media(max-width:900px){#s-idea{--idea-workspace-list-min:280px}}
 @media(max-width:760px){#s-idea{--idea-workspace-detail-title-size:24px}}
-body:has(#s-idea.on .irw-reference){overflow:hidden;--resource-rail-width:72px}
-body:has(#s-idea.on .irw-reference):has(.dc-rail.expanded){--resource-rail-width:268px}
-#s-idea.on:has(.irw-reference){
+body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace)){overflow:hidden;--resource-rail-width:72px}
+body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace)):has(.dc-rail.expanded){--resource-rail-width:268px}
+#s-idea.on:has(:is(.irw-reference,.idea-team-workspace)){
   box-sizing:border-box;height:100dvh;min-height:0!important;overflow:hidden;
   padding-top:var(--global-nav-height)!important;padding-bottom:0!important;padding-right:var(--resource-rail-width)!important;
   grid-template-columns:var(--idea-workspace-nav-width) minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;background:var(--surf)
 }
-#s-idea:has(.irw-reference)>#idea-ph{display:none!important}
-#s-idea:has(.irw-reference)>#idea-body{grid-row:1;grid-column:2;box-sizing:border-box;width:100%;height:100%;max-width:none!important;min-height:0;margin:0!important;padding:0!important;overflow:hidden}
-#s-idea:has(.irw-reference) #idea-body>.idea-main{width:100%;height:100%;max-width:none;min-height:0;margin:0;padding:0;overflow:hidden}
+#s-idea:has(:is(.irw-reference,.idea-team-workspace))>#idea-ph{display:none!important}
+#s-idea:has(:is(.irw-reference,.idea-team-workspace))>#idea-body{grid-row:1;grid-column:2;box-sizing:border-box;width:100%;height:100%;max-width:none!important;min-height:0;margin:0!important;padding:0!important;overflow:hidden}
+#s-idea:has(:is(.irw-reference,.idea-team-workspace)) #idea-body>.idea-main{width:100%;height:100%;max-width:none;min-height:0;margin:0;padding:0;overflow:hidden}
 #s-idea .irw.irw-reference{width:100%;height:100%;min-height:0;gap:0;align-items:stretch;grid-template-rows:minmax(0,1fr);margin:0;border:0;border-radius:0;box-sizing:border-box;background:var(--surf);overflow:hidden}
 #s-idea .irw.irw-reference:has(>.irw-detail,>.irw-catalog){grid-template-columns:minmax(var(--idea-workspace-list-min),var(--idea-workspace-list-width)) minmax(0,1fr)}
 #s-idea .irw-reference>.irw-main,#s-idea .irw-reference>.irw-detail,#s-idea .irw-reference>.irw-catalog{
@@ -26167,7 +26300,7 @@ body:has(#s-idea.on .irw-reference):has(.dc-rail.expanded){--resource-rail-width
 #s-idea .irw-reference.grid-view .irw-reference-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;padding:10px}
 #s-idea .irw-reference.grid-view .irw-need{border:1px solid var(--bdr);border-radius:10px}
 @media(max-width:1100px){#s-idea .irw-reference .irw-head{flex-wrap:wrap}#s-idea .irw-reference .irw-head-actions{margin-left:auto}#s-idea .irw-reference>.irw-detail{padding:20px 16px}.irw-reference-columns{grid-template-columns:1fr}.irw-reference-columns>section+section{border-left:0;border-top:1px solid var(--bdr);padding:12px 0 0}#s-idea .irw-reference .irw-detail-tabs button{font-size:12px;gap:3px}#s-idea .irw-reference .irw-detail-tabs svg{width:16px;height:16px}}
-@media(max-width:900px){#s-idea.on:has(.irw-reference){display:flex;flex-direction:column;align-items:stretch}#s-idea:has(.irw-reference)>#idea-body{flex:1;height:auto;min-height:0}#s-idea:has(.irw-reference)>.idea-section-nav{flex:none}}
+@media(max-width:900px){#s-idea.on:has(:is(.irw-reference,.idea-team-workspace)){display:flex;flex-direction:column;align-items:stretch}#s-idea:has(:is(.irw-reference,.idea-team-workspace))>#idea-body{flex:1;height:auto;min-height:0}#s-idea:has(:is(.irw-reference,.idea-team-workspace))>.idea-section-nav{flex:none}}
 @media(max-width:760px){#s-idea .irw.irw-reference:has(>.irw-detail,>.irw-catalog){grid-template-columns:1fr;grid-template-rows:minmax(130px,40%) minmax(0,1fr)}#s-idea .irw-reference>.irw-main{border-right:0;border-bottom:1px solid var(--bdr)}.irw-reference-facts>div{padding:0 3px;gap:5px}.irw-reference-facts b{font-size:13px}}
 </style>
 <script id="idea-resource-reference-script">
@@ -26476,8 +26609,8 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 </style>
 <style>
 /* Team cards inside an idea. */
-#s-idea .idea-team-cards{container-type:inline-size;padding:clamp(12px,2vw,24px);background:var(--p050,var(--surf2));border-radius:16px}
-#s-idea .idea-team-cards .idea-team-layout{margin-bottom:22px}
+#s-idea .idea-team-cards{container-type:inline-size;padding:clamp(12px,2vw,24px);background:var(--p050,var(--surf2));overflow:auto}
+#s-idea .idea-team-cards .idea-competencies-card{margin-bottom:20px!important}
 #s-idea .idea-team-cards :is(.idea-competencies-card,.idea-participants-card){background:transparent;border:0;box-shadow:none;padding:0;margin:0}
 #s-idea .idea-team-cards :is(.team-needs-head,.idea-participants-head){display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:0;margin:0 0 14px;border:0;gap:12px}
 #s-idea .idea-team-cards h3{margin:0;color:var(--txt);font-size:clamp(18px,2vw,24px);font-weight:750}
@@ -26517,6 +26650,78 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 @container(max-width:850px){#s-idea .idea-team-cards .idea-competency-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:510px){#s-idea .idea-team-cards :is(.idea-competency-list,.idea-participants-list){grid-template-columns:minmax(0,1fr)}}
 @container(max-width:380px){#s-idea .idea-team-cards .idea-participant-tile>header{grid-template-columns:38px minmax(0,1fr)}#s-idea .idea-team-cards .idea-participant-actions{grid-column:2}}
+</style>
+<style>
+#s-idea .idea-team-workspace{box-sizing:border-box;height:100%;min-height:0;width:100%;min-width:0}
+#s-idea .idea-team-cards .team-needs-head small,#s-idea .idea-team-split h2 small{display:inline-grid;place-items:center;min-width:24px;padding:3px 6px;border-radius:20px;background:var(--p100);color:var(--p700);font-size:13px;vertical-align:middle}
+#s-idea .idea-team-split{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);background:var(--surf)}
+.idea-team-pane{min-width:0;min-height:0;overflow:auto;padding:clamp(12px,2vw,26px);scrollbar-width:thin}
+.idea-team-pane+.idea-team-pane{border-inline-start:1px solid var(--bdr)}
+.idea-team-pane>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-height:42px;margin-bottom:16px}
+.idea-team-pane h2{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0;margin:0;font:750 var(--idea-workspace-heading-size)/1.2 'DM Sans',sans-serif;color:var(--txt);overflow-wrap:anywhere}
+.idea-team-workflow-actions{display:flex;align-items:center;gap:7px;flex:none}
+.idea-team-workflow-action{position:relative;display:grid;place-items:center;width:38px;height:38px;flex:none;padding:0;border:1px solid var(--bdr);border-radius:9px;background:var(--surf);color:var(--p700);cursor:pointer}
+.idea-team-workflow-action.primary{background:var(--p600);color:white;border-color:transparent}
+.idea-team-workflow-action.primary:hover{background:var(--p700);color:white}
+.idea-team-workflow-action:is(:hover,[aria-pressed=true]):not(.primary){background:var(--p100)}
+.idea-team-workflow-action:disabled{opacity:.5;cursor:default}
+.idea-team-workflow-action svg{width:20px;height:20px}
+.idea-team-workflow-action small{position:absolute;inset:1px 2px auto auto;color:var(--surf);background:var(--p700);border-radius:8px;min-width:12px;font-size:9px}
+.idea-team-search{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.idea-team-search label{display:flex;align-items:center;flex:1;min-width:0;gap:8px;border:1px solid var(--bdr);border-radius:10px;padding:3px 9px;background:var(--surf2)}
+.idea-team-search svg,.idea-team-info svg,.idea-team-dictionary-link svg{width:18px;height:18px;flex:none;color:var(--p700)}
+.idea-team-search input{width:100%;min-width:0;height:32px;border:0;background:transparent;color:var(--txt);font:inherit}
+.idea-team-search-filters{display:flex;gap:8px;margin-bottom:10px}
+.idea-team-search-filters[hidden]{display:none}
+.idea-team-search-filters label{flex:1;min-width:0}
+.idea-team-search-filters input,.idea-team-pane textarea,.idea-team-count input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);color:var(--txt);font:inherit}
+.idea-team-choice{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;width:100%;min-width:0;padding:10px;border:0;border-inline-start:3px solid transparent;border-bottom:1px solid var(--bdr);background:transparent;color:var(--txt);font:inherit;text-align:start;cursor:pointer}
+.idea-team-choice:is(:hover,.selected){background:var(--p100)}
+.idea-team-choice.selected{border-inline-start-color:var(--p600);border-radius:7px}
+.idea-team-choice:disabled{color:var(--txs);cursor:default}
+.idea-team-choice b,.idea-team-selected-person summary b{display:block;color:var(--txt);font-size:16px}
+.idea-team-choice small,.idea-team-selected-person summary small{display:block;color:var(--txs);line-height:1.35;overflow-wrap:anywhere}
+.idea-team-choice small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.idea-team-term-picture{display:inline-grid;place-items:center;flex:none;width:42px;height:42px;overflow:hidden;border-radius:9px;background:var(--p100);color:var(--p700)}
+.idea-team-term-picture :is(.competency-formatted-icon,.dictionary-row-icon){width:100%;height:100%;margin:0}
+.idea-team-term-picture img{width:100%;height:100%;object-fit:cover}
+.idea-team-term-picture svg{width:24px;height:24px}
+.idea-team-dictionary-link,.idea-team-info{display:flex;align-items:center;gap:8px}
+.idea-team-definition,.idea-team-empty,.idea-team-info{color:var(--txs)}
+.idea-team-fields{margin-top:16px;padding-top:16px;border-top:1px solid var(--bdr)}
+.idea-team-fields h3{margin:0 0 10px}
+.idea-team-fields textarea,.idea-team-invite-fields textarea{display:block;margin-top:8px;resize:vertical}
+.idea-team-count{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.idea-team-count input{width:54px;text-align:center;padding:5px}
+.idea-team-preview{max-width:510px;padding:12px;border:1px solid var(--bdr);border-radius:12px}
+.idea-team-preview>div{display:flex;align-items:flex-start;gap:12px}
+.idea-team-preview p{margin:3px 0;color:var(--txs);overflow-wrap:anywhere;white-space:pre-wrap}
+.idea-team-preview footer{margin-top:12px;padding-top:9px;border-top:1px solid var(--bdr)}
+.idea-team-invite-choice{grid-template-columns:auto minmax(0,1fr) auto}
+.idea-team-invite-avatar{display:block;width:46px;height:46px;flex:none}
+.idea-team-invite-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.idea-team-skill-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.idea-team-skill-pills>span{padding:2px 6px;border-radius:20px;background:var(--p100);color:var(--p700);font-size:11px}
+.idea-team-check{display:grid;place-items:center;width:19px;height:19px;border:1px solid var(--txs);border-radius:5px}
+.idea-team-check svg{width:15px;height:15px}
+.selected .idea-team-check{background:var(--p600);color:white;border-color:var(--p600)}
+.idea-team-selected-person{position:relative;border-bottom:1px solid var(--bdr);padding:9px 0}
+.idea-team-selected-person>.idea-team-workflow-action{position:absolute;inset:12px 0 auto auto}
+.idea-team-selected-person summary,.idea-team-role-picker summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer}
+.idea-team-selected-person summary::-webkit-details-marker,.idea-team-role-picker summary::-webkit-details-marker{display:none}
+.idea-team-selected-person>details>summary{min-height:46px;padding-inline-end:47px}
+.idea-team-selected-person summary>span:nth-child(2){flex:1;min-width:0}
+.idea-team-selected-person summary>svg:last-child,.idea-team-role-picker summary>svg:last-child{width:17px;height:17px;margin-inline-start:auto;flex:none}
+.idea-team-selected-person details[open]>summary>svg:last-child{transform:rotate(180deg)}
+.idea-team-invite-fields{display:grid;gap:8px;margin:12px 0 6px}
+.idea-team-invite-fields b small{margin-inline-start:6px;color:var(--txs);font-weight:400}
+.idea-team-role-picker{border:1px solid var(--bdr);border-radius:8px;padding:7px 10px}
+.idea-team-role-picker .idea-team-term-picture{width:26px;height:26px}
+.idea-team-role-picker .idea-team-term-picture svg{width:17px;height:17px}
+.idea-team-role-picker>div{display:grid;gap:3px;margin-top:8px}
+.idea-team-role-picker button{display:flex;align-items:center;gap:7px;padding:6px;border:0;border-radius:6px;background:var(--surf);color:var(--txt);text-align:start;font:inherit;cursor:pointer}
+.idea-team-role-picker button:is(:hover,[aria-pressed=true]){background:var(--p100)}
+@media(max-width:760px){#s-idea .idea-team-split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(130px,40%) minmax(0,1fr)}.idea-team-pane+.idea-team-pane{border-inline-start:0;border-top:1px solid var(--bdr)}}
 </style>
 </body>
 </html>
