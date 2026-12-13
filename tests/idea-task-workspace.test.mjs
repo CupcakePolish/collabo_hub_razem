@@ -225,3 +225,26 @@ test('task history keeps word-level changes, prior dates and phase document refe
   idea.locked=true;
   assert.equal(env.thCanRestore(idea,task,edit),false);
 });
+
+test('removed phases can be previewed and restored without restoring unrelated fields',()=>{
+  const env=context(),phase={id:'p1',tytul:'Badanie',opis:'Opis fazy',pliki:[],stan:'nieobsadzona'};
+  const task={id:'a',title:'Projekt',createdBy:'Anna',deadline:'2026-12-15',fazy:[phase]};
+  const idea={id:1,member:true,tasks:[task]};
+  env.ideas.push(idea);
+  env.thCapture(idea,task,{baseline:true});
+  task.removedPhases=[phase];task.fazy=[];
+  env.thCapture(idea,task);
+  const event=task.changeLog.find(row=>row.field==='phase');
+  let dialog='';
+  env.appModal=html=>{dialog=html;};env.closeAppModal=()=>{};env.twRefresh=()=>{};
+  env.thRemoved(1,'a',event.id);
+  assert.match(dialog,/Opis fazy/);
+  task.deadline='2026-12-18';
+  env.thRestore(1,'a',event.id,true);
+  assert.equal(task.fazy[0].id,'p1');
+  assert.equal(task.deadline,'2026-12-18');
+  assert.equal(task.changeLog.at(-1).restoredFrom,event.id);
+  const historical=env.thHistoricDetail(idea,task,event);
+  assert.match(historical,/Wersja historyczna/);
+  assert.doesNotMatch(historical,/tw-edit-field|twStartPhase|twWorkEditor/);
+});

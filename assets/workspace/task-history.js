@@ -153,14 +153,14 @@ function thDate(row){
   const day=workspaceDateKey(row.date);
   return day?new Date(day+'T'+(/^\d{2}:\d{2}/.test(row.time||'')?row.time.slice(0,5):'12:00')):null;
 }
-function thTime(row,now=Date.now()){
+function thTime(row,now=Date.now(),clockOnly=false){
   const date=thDate(row);
   if(!date||!Number.isFinite(+date))return escHtml(row.time||'');
   const elapsed=Math.floor((now-date)/60000),day=workspaceDateKey(date);
   const exact=workspaceDeadline(day)?.exact||day;
   const clock=row.at?date.toLocaleTimeString('pl',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'}):row.time||'';
   const relative=new Intl.RelativeTimeFormat('pl',{numeric:'always'});
-  const label=typeof boardRelativeDateLabel==='function'&&(row.at||row.time)
+  const label=clockOnly&&clock?clock:typeof boardRelativeDateLabel==='function'&&(row.at||row.time)
     ?boardRelativeDateLabel(row.at?date:row.date,row.at?'':row.time,now)
     :elapsed>=0&&elapsed<60?(elapsed?relative.format(-elapsed,'minute'):'Przed chwilą'):elapsed>=60&&elapsed<1440?relative.format(-Math.floor(elapsed/60),'hour'):clock||exact;
   const full=[exact,clock].filter(Boolean).join(' · ');
@@ -306,7 +306,7 @@ function thEntry(idea,task,session){
     <div class="th-entry-head">${thProfile(row)}${thTime(row)}${menu?twMenu('Opcje zdarzenia','⋯',menu):''}</div>
     <p>${escHtml(thLabel(row))}</p>
     ${row.phaseTitle?target?`<button class="tw-link" onclick="thJump(${args})">${escHtml(row.phaseTitle)}</button>`:eventDetails?`<button class="tw-link" onclick="thRemoved(${args})">${escHtml(row.phaseTitle)}</button>`:`<small>${escHtml(row.phaseTitle)}</small>`:''}
-    ${text?`<details class="th-change" ontoggle="thExpand(this,${args})"><summary>${session.length>1?`${thTime(session.at(-1))} – ${thTime(row)} · ${session.length} zmiany`:'Rozwiń zmianę'} ${twIcon('chevron')}</summary><div data-th-diff data-th-ids="${escAttr(session.map(item=>item.id).join(','))}"></div></details>`:
+    ${text?`<details class="th-change" ontoggle="thExpand(this,${args})"><summary>${session.length>1?`${thTime(session.at(-1),Date.now(),true)}–${thTime(row,Date.now(),true)} · ${session.length} ${session.length%10>=2&&session.length%10<=4&&!(session.length%100>=12&&session.length%100<=14)?'zmiany':'zmian'}`:'Rozwiń zmianę'} ${twIcon('chevron')}</summary><div data-th-diff data-th-ids="${escAttr(session.map(item=>item.id).join(','))}"></div></details>`:
       row.before!==undefined&&!['created','phase'].includes(row.field)?`<div class="th-values"><span>${thValue(idea,task,row,row.before)}</span><span aria-hidden="true">→</span><span>${thValue(idea,task,row,row.after)}</span></div>`:''}
     ${row.legacy&&row.attachment?.documentId?thValue(idea,task,{field:'resultDoc'},row.attachment.documentId):''}
   </div></li>`;
@@ -369,8 +369,11 @@ function thCanRestore(idea,task,row){
   const current=row.phaseId?task.fazy?.find(phase=>phase.id===row.phaseId):task;
   if(row.field==='phase')return !current&&!!row.before&&!row.after&&task.removedPhases?.some(phase=>
     phase.id===row.phaseId&&phase.stan!=='zrobiona'&&!phase.resources?.length&&!phase.dependencies?.length&&!phase.joinRequests?.length&&!twPhasePeople(phase).length);
-  return !!current&&current.stan!=='zrobiona'&&thRestorable.has(row.field)&&(row.field!=='title'||!!row.before)
-    &&(row.field!=='deadline'||!row.before||!!workspaceDateKey(row.before));
+  if(!current||current.stan==='zrobiona'||!thRestorable.has(row.field)||row.field==='title'&&!row.before
+    ||row.field==='deadline'&&row.before&&!workspaceDateKey(row.before))return false;
+  const live=row.field==='title'?twTitle(current):row.field==='deadline'?current.deadline||current.termin:
+    row.field==='opis'&&!row.phaseId?current.opis||current.desc:row.field==='deliverable'?current.deliverable||current.rezultat:current[row.field];
+  return !thEqual(live||'',row.before||'');
 }
 function thOpenDate(id,key){
   const day=taskWorkspaceState(id).thFilters?.[key]||workspaceDateKey(new Date());

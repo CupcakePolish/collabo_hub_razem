@@ -412,7 +412,7 @@ function twPhaseOptions(idea,task,phase,historical=false){
     ${twWorkResult(idea,phase,'result')}${twWorkResult(idea,phase,'materials')}
     ${(phase.links||[]).filter(link=>/^https?:\/\//i.test(safeUserUrl(link.url))).map(link=>`<a class="tw-link tw-phase-link" href="${escAttr(safeUserUrl(link.url))}" target="_blank" rel="noopener noreferrer">${twIcon('file')} ${escHtml(link.title||link.url)}</a>`).join('')}
     ${twWorkLinks(idea,phase)}
-    ${(phase.pliki||[]).map(file=>`<button class="tw-link tw-phase-link ${/\.pdf$/i.test(file.nazwa||file.name||'')?'tw-phase-pdf':''}" onclick="downloadTaskPhaseFile(${args},${twArgs(file.id)})">${twIcon('document')} ${escHtml(file.nazwa||file.name)}</button>`).join('')}
+    ${(phase.pliki||[]).map(file=>`<button class="tw-link tw-phase-link ${/\.pdf$/i.test(file.nazwa||file.name||'')?'tw-phase-pdf':''}" onclick="${historical?'twDownloadWorkFile':'downloadTaskPhaseFile'}(${args},${twArgs(file.id)})">${twIcon('document')} ${escHtml(file.nazwa||file.name)}</button>`).join('')}
     ${(phase.postep||[]).map(update=>`<p>${escHtml(update.tekst||update.text||'')}</p>${(update.pliki||[]).map((file,index)=>`<button class="tw-link" onclick="downloadPhaseUpdateFile(${args},${twArgs(update.id,index)})">${escHtml(file.nazwa||file.name||'Załącznik')}</button>`).join('')}`).join('')}
     ${(phase.komentarze||[]).map(comment=>`<p><b>${escHtml(comment.osoba||'')}</b> ${escHtml(comment.tekst||'')}</p>`).join('')}
 
