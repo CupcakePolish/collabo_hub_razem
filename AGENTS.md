@@ -38,6 +38,31 @@ Stosuj te zasady również w nowych zakładkach, panelach bocznych, modalach, li
 - Identyfikuj osobę po ID, jeśli jest dostępne. Nie zgaduj profilu przy niejednoznacznym nazwisku. Dla osoby usuniętej lub niedostępnej zachowaj dozwolony podpis bez martwego linku. Nie pokazuj danych spoza uprawnień użytkownika.
 - Kliknięcie osoby w interaktywnym wierszu nie może jednocześnie otworzyć zadania. Nie zagnieżdżaj przycisków ani linków. W polu edycji lub selektorze osób zachowaj podstawową funkcję kontrolki.
 
+### Podgląd i edycja
+
+- Opublikowane obiekty domyślnie otwierają się w trybie podglądu. Edycja ich założeń wymaga świadomego przełączenia trybu ikoną zębatki.
+- Tryb edycji zachowuje układ podglądu. Zmiany można zatwierdzić lub anulować.
+- Bieżące działania związane z wykonywaniem pracy pozostają dostępne bez przełączania trybu.
+- Nowo tworzone obiekty i szkice mogą domyślnie otwierać się w trybie edycji.
+
+### Globalny standard przycisków akcji
+
+- Domyślnie przyciski akcji zawierają wyłącznie ikonę. Każda ikona ma odpowiedni `aria-label` i podpowiedź widoczną po najechaniu oraz przy fokusie klawiatury.
+- Przed dodaniem ikony wyszukaj jej odpowiednik w repozytorium i wykorzystaj go z tą samą geometrią, grubością linii, rozmiarem i stylistyką. Nie używaj emoji, znaków Unicode ani przypadkowych zamienników SVG.
+- Utrzymuj spójne wymiary, promienie zaokrągleń oraz stany hover, active, focus i disabled.
+- Aktywne filtry oznaczaj kolorem i niewielkim licznikiem.
+- Zachowuj tekst w nawigacji, zakładkach, rozwijanych menu oraz przy złożonych lub niejednoznacznych działaniach wymagających wyjaśnienia.
+- Stosuj standard podczas kolejnych prac nad danym modułem. Nie usuwaj masowo etykiet z istniejących przycisków.
+
+### Globalny standard rozmieszczenia akcji
+
+- Akcje dotyczące całego obiektu umieszczaj w prawym górnym rogu jego nagłówka, a akcje sekcji po prawej stronie nagłówka danej sekcji.
+- Przyciski jednej grupy wyrównuj do wspólnej osi z jednakowymi odstępami. Nie rozdzielaj powiązanych akcji ani nie dodawaj osobnego wiersza dla przycisku, który mieści się w nagłówku.
+- Zachowuj kolejność ikon: rozmowa, historia, edycja, więcej opcji.
+- W trybie edycji w miejscu zębatki umieszczaj anulowanie i zatwierdzenie, w tej kolejności. Używaj ikon krzyżyka i znacznika wyboru. Anulowanie ma neutralny styl, a zatwierdzenie jest akcją główną. Utrzymuj tę samą kolejność, kolorystykę i położenie w modułach.
+- Rzadziej używane akcje grupuj w menu kontekstowym. Przy ograniczonej przestrzeni przenoś do niego również akcje drugorzędne, żeby grupa nie zawijała się przypadkowo.
+- Przed zmianą rozmieszczenia wyszukaj analogiczny widok w projekcie i zastosuj jego wzorzec. Utrzymuj pozycje i wymiary kontrolek przy najechaniu kursorem oraz po przełączeniu trybu.
+
 ## Wspólne wzorce
 
 - Kolory, typografię, odstępy, cienie i promienie bierz z istniejących zmiennych i reguł. Nowe wspólne reguły dodawaj w assets/ui. Uwzględnij arkusz w każdym miejscu użycia.
