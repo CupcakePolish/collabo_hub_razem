@@ -13867,7 +13867,7 @@ function boardPersonHoverNeedsExactName(target){return target.matches('.tw-skill
 function closeOtherTaskSkillPreviews(target){
   document.querySelectorAll('.tw-skill-preview.board-person-hover-open').forEach(item=>{if(item!==target)cancelBoardPersonHover(item);});
 }
-function scheduleBoardPersonHover(target,anchor){if(!target||!anchor)return;clearTimeout(boardPersonHoverTimers.get(target));const timer=setTimeout(()=>{closeOtherTaskSkillPreviews(target);target.classList.add('board-person-hover-open');positionBoardPersonHoverCard(anchor);},500);boardPersonHoverTimers.set(target,timer);}
+function scheduleBoardPersonHover(target,anchor){if(!target||!anchor)return;clearTimeout(boardPersonHoverTimers.get(target));const delay=target.closest('[data-task-workspace]')?350:500;const timer=setTimeout(()=>{closeOtherTaskSkillPreviews(target);target.classList.add('board-person-hover-open');positionBoardPersonHoverCard(anchor);},delay);boardPersonHoverTimers.set(target,timer);}
 function cancelBoardPersonHover(target){if(!target)return;clearTimeout(boardPersonHoverTimers.get(target));boardPersonHoverTimers.delete(target);target.classList.remove('board-person-hover-open');}
 document.addEventListener('pointerover',event=>{const element=event.target instanceof Element?event.target:null,target=element?.closest('.board-person-hover-target');const date=element?.closest('.board-author-date time');
   if(date)date.closest('.board-author-layout')?.querySelectorAll('.board-author-name-target').forEach(cancelBoardPersonHover);
