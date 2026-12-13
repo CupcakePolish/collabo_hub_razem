@@ -794,7 +794,7 @@ function twWorkDraftMaterial(id,tid,key,kind,value,remove=false){
   const context=twWorkDraftContext(id,tid);
   if(!context)return;
   const data=context.draft.data,target=key==='materials'?data:twWorkRow(data,key);
-  if(!target||target!==data&&target.type!=='materials')return;
+  if(!target||target!==data&&!['materials','result'].includes(target.type))return;
   if(kind==='doc'){
     if(remove){
       target.materialDocs=(target.materialDocs||[]).filter(doc=>String(doc)!==value);
@@ -816,7 +816,7 @@ async function twWorkDraftFile(input,id,tid,key){
   input.value='';
   if(file.size>2000000)return toast('Maksymalny rozmiar pliku to 2 MB.','warn');
   const {draft}=context,target=key==='materials'?draft.data:twWorkRow(draft.data,key);
-  if(!target||target!==draft.data&&target.type!=='materials')return;
+  if(!target||target!==draft.data&&!['materials','result'].includes(target.type))return;
   draft.reading++;
   try{
     const dane=await fileAsData(file);
@@ -849,6 +849,12 @@ function twWorkMaterialsEditor(idea,work,args,looseDocs=[]){
     <label>Dodaj plik <input type="file" onchange="twWorkDraftFile(this,${args})"></label>
   </div>`;
 }
+function twWorkCreatedMarkup(row){
+  const exact=row?.createdAt&&boardExactDateLabel(row.createdAt);
+  if(!exact)return '';
+  const relative=boardRelativeDateLabel(row.createdAt);
+  return `<footer class="tw-work-created">Utworzono ${boardRelativeTimeHTML(relative==='teraz'?'przed chwilą':relative+' temu',exact)}</footer>`;
+}
 function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[]){
   const data=draft.data,row=twWorkRow(data,key),args=twArgs(idea.id,task.id,key);
   const locked=row?.type==='poll'&&twPollLocked((task.workElements||[]).find(item=>item.id===row.id));
@@ -856,6 +862,10 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
   const controls=twAction('Usuń kafelek','close',`twWorkDraftRemove(${args})`);
   if(type==='checklist')body=twWorkChecklistEditor(args,row?.rows||data.checklist);
   else if(type==='materials'&&key!=='links')body+=twWorkMaterialsEditor(idea,row||data,args,looseDocs);
+  else if(type==='result'&&row){
+    body=`<label>Opis rezultatu<textarea maxlength="1600" rows="2" oninput="twWorkDraftField(${args},'text',this.value)">${escHtml(row.text||'')}</textarea></label>`
+      +twWorkMaterialsEditor(idea,row,args);
+  }
   else if(type==='resources'&&row)body=twWorkLinks(idea,row,twPhaseItem);
   else if(type==='link'&&row)body=`<label>Adres URL<input type="url" value="${escAttr(row.url||'')}" oninput="twWorkDraftField(${args},'url',this.value)"></label>`;
   else if(row&&['poll','note','consultation','support','block','deadline','dependency'].includes(type)){
@@ -864,7 +874,7 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
     if(type==='poll')body+=`<label>Odpowiedzi, każda w osobnym wierszu<textarea maxlength="600" rows="3" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'optionText',this.value)">${escHtml(row.optionText??(row.options||[]).join('\n'))}</textarea></label>`;
     if(locked)body+='<p class="tw-work-edit-note">Oddano pierwszy głos. Nazwa, pytanie i odpowiedzi są zablokowane.</p>';
   }
-  return twWorkTile(type,title,body,controls,`data-work-card="${escAttr(key)}"`,true);
+  return twWorkTile(type,title,body+twWorkCreatedMarkup(row),controls,`data-work-card="${escAttr(key)}"`,true);
 }
 function twWorkTileChecks(idea,task,rows,editable,key=''){
   return `<div class="tw-work-checklist">${rows.map(row=>`<div class="tw-work-check-row ${row.done?'is-done':''}" data-work-point="${escAttr(row.id)}"><label class="tw-check">
@@ -892,8 +902,8 @@ function twWorkModuleTile(idea,task,row,editable){
     body=twWorkTileChecks(idea,task,rows,editable,row.id);
     summary=`<small aria-label="${done} z ${rows.length} punktów ukończonych">${done}/${rows.length}</small>`;
   }
-  if(type==='materials'){
-    body=twWorkResult(idea,row,'materials',twPhaseItem)+(row.pliki||[]).map(file=>twPhaseItem('Plik',file.nazwa,
+  if(['materials','result'].includes(type)){
+    body=(type==='result'&&row.text?text:'')+twWorkResult(idea,row,'materials',twPhaseItem)+(row.pliki||[]).map(file=>twPhaseItem('Plik',file.nazwa,
       `onclick="twDownloadWorkFile(${twArgs(idea.id,task.id,'',file.id)})"`)).join('');
   }
   if(type==='resources')body=twWorkLinks(idea,row,twPhaseItem)||'<p>Zasób niedostępny.</p>';
@@ -925,7 +935,7 @@ function twWorkModuleTile(idea,task,row,editable){
     body=(target?twPhaseItem(taskWorkspaceStatus(target).label,twTitle(target),
       `href="#idea/${idea.id}/zadania?task=${encodeURIComponent(target.id)}"`,'a','list'):'<p>Zadanie niedostępne.</p>')+(row.text?text:'');
   }
-  return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body,summary,row.resolved?'data-resolved="true"':'');
+  return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body+twWorkCreatedMarkup(row),summary,row.resolved?'data-resolved="true"':'');
 }
 function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',links='',looseDocs=[],hasResults=false}={}){
   const args=twArgs(idea.id,task.id),draft=editable?twActiveWorkDraft(idea.id,task.id):null;
@@ -942,16 +952,16 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
   }
   if(materials)add('materials','materials','Materiały',materials,'','data-tw-section="materials"');
   if(links)add('resources','resources','Zasoby i potrzeby',links,'','data-tw-section="resources"');
-  for(const row of data?.workElements||task.workElements||[]){
-    if(!Object.hasOwn(twWorkModuleTypes,row.type))continue;
-    const key='module:'+row.id;
-    items.set(key,draft?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,editable));
-  }
   const linkRows=(task.links||[]).flatMap(link=>{
     const url=safeUserUrl(link.url);
     return /^https?:\/\//i.test(url)?[twPhaseItem('Link',link.title||url,`href="${escAttr(url)}" target="_blank" rel="noopener noreferrer"`,'a')]:[];
   }).join('');
   if(linkRows)add('links','materials','Linki',linkRows);
+  for(const row of data?.workElements||task.workElements||[]){
+    if(!Object.hasOwn(twWorkModuleTypes,row.type))continue;
+    const key='module:'+row.id;
+    items.set(key,draft?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,editable));
+  }
   const tiles=[...items.values()].join('');
   if(historical&&!tiles)return '';
   const menu=editable&&!draft?twMenu('Dodaj element',`${twIcon('plus')}<span>Dodaj element</span>`,
@@ -992,9 +1002,13 @@ function twWorkNeeds(idea){
 }
 function twCreateModule(id,tid,type){
   const {idea,t}=twFindTask(id,tid);
-  if(!twCanLiveWork(idea,t)||!Object.hasOwn(twWorkModuleTypes,type)||type==='result')return;
+  if(!twCanLiveWork(idea,t)||!Object.hasOwn(twWorkModuleTypes,type))return;
+  const area=twWorkAreaElement(id);
+  if(area?.dataset.workTask!==String(tid)||!area.hasAttribute('data-work-add-available'))return;
+  const grid=area.querySelector('.tw-work-grid'),pending=grid.querySelector('.tw-work-create');
+  if(pending)return pending.querySelector('[name=title]')?.focus();
   const args=twArgs(id,tid,type);
-  const label={poll:'Pytanie',note:'Treść notatki',block:'Co blokuje pracę?',consultation:'Co chcesz skonsultować?',support:'Jakiego wsparcia potrzebujesz?',deadline:'Opis terminu',dependency:'Opis zależności',link:'Adres URL'}[type];
+  const label={result:'Opis rezultatu',poll:'Pytanie',note:'Treść notatki',block:'Co blokuje pracę?',consultation:'Co chcesz skonsultować?',support:'Jakiego wsparcia potrzebujesz?',deadline:'Opis terminu',dependency:'Opis zależności',link:'Adres URL'}[type];
   const options=type==='poll'?'<label>Opcje, każda w osobnym wierszu<textarea name="options" required maxlength="600" rows="3"></textarea></label>':'';
   const day=type==='deadline'?reTemporalField('day','Termin','date','',''):'';
   const dependency=type==='dependency'?`<label>Zadanie<select name="target" required><option value="">Wybierz zadanie</option>${(idea.tasks||[]).filter(task=>task!==t).map(task=>`<option value="${escAttr(task.id)}">${escHtml(twTitle(task))}</option>`).join('')}</select></label>`:'';
@@ -1002,19 +1016,29 @@ function twCreateModule(id,tid,type){
     <option value="">${type==='block'?'Bez powiązania':'Wybierz zasób'}</option>
     ${[...twWorkNeeds(idea).values()].map(need=>`<option value="${escAttr('material:'+need.id)}">${escHtml(need.name)}</option>`).join('')}
     ${type==='resources'?(idea.sharedResources||[]).map(resource=>`<option value="${escAttr('resource:'+resource.id)}">${escHtml(resource.name)}</option>`).join(''):''}</select></label>`:'';
-  const material=type==='materials'?`<label>Dokument <select name="doc"><option value="">Wybierz dokument</option>
+  const material=['materials','result'].includes(type)?`<label>Dokument <select name="doc"><option value="">Wybierz dokument</option>
     ${(idea.docs||[]).map(doc=>`<option value="${escAttr(doc.did)}">${escHtml(doc.title)}</option>`).join('')}</select></label><label>Lub plik <input type="file" name="file"></label>`:'';
   const checklist=type==='checklist'?'<label>Pierwszy krok <input name="point" maxlength="160" placeholder="Opcjonalnie"></label>':'';
-  appModal(`<h3>Dodaj element</h3><form class="tw-form" onsubmit="event.preventDefault();twSaveModule(${args},this)">
+  const [name,tone]=twWorkModuleTypes[type];
+  grid.insertAdjacentHTML('beforeend',`<section class="tw-work-tile tw-work-create" data-tone="${tone}">
+    <header class="tw-work-tile-head"><h5>${twWorkModuleIcon(type)}${escHtml(name)}</h5></header>
+    <form class="tw-form" onsubmit="event.preventDefault();twSaveModule(${args},this)"
+      onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twCancelModule(this)}">
     <label>Nazwa <input name="title" maxlength="100" placeholder="${escAttr(type==='checklist'?'Do zrobienia':twWorkModuleTypes[type][0])}"></label>
-    ${dependency}${day}${label?`<label>${label}<textarea name="value" maxlength="1600" rows="3" ${day||dependency?'':'required'}></textarea></label>`:''}${options}${needs}${material}${checklist}
-    ${type==='resources'?`<button type="button" class="tw-link" onclick="closeAppModal();twCreateWorkNeed(${twArgs(id,tid,'')})">Zgłoś nową potrzebę zasobu</button>`:''}
-    <div class="app-modal-actions"><button type="button" class="inv-secondary" onclick="closeAppModal()">Anuluj</button><button type="submit" class="inv-primary">Dodaj</button></div>
-  </form>`);
+    ${dependency}${day}${label?`<label>${label}<textarea name="value" maxlength="1600" rows="3" ${day||dependency||type==='result'?'':'required'}></textarea></label>`:''}${options}${needs}${material}${checklist}
+    ${type==='resources'?`<button type="button" class="tw-link" onclick="twCreateWorkNeed(${twArgs(id,tid,'')})">Zgłoś nową potrzebę zasobu</button>`:''}
+    <div class="tw-work-create-actions"><button type="button" class="inv-secondary" onclick="twCancelModule(this)">Anuluj</button><button type="submit" class="inv-primary">Dodaj</button></div>
+  </form></section>`);
+  grid.lastElementChild.querySelector('[name=title]').focus();
+}
+function twCancelModule(control){
+  const card=control.closest('.tw-work-create'),area=card?.closest('.tw-work-area');
+  card?.remove();
+  area?.querySelector('.tw-work-add-menu>summary')?.focus({preventScroll:true});
 }
 async function twSaveModule(id,tid,type,form){
   const {idea,t}=twFindTask(id,tid);
-  if(!twCanLiveWork(idea,t)||twActiveWorkDraft(id,tid)||!Object.hasOwn(twWorkModuleTypes,type)||type==='result'||form.dataset.saving)return;
+  if(!twCanLiveWork(idea,t)||twActiveWorkDraft(id,tid)||!Object.hasOwn(twWorkModuleTypes,type)||form.dataset.saving)return;
   const data=new FormData(form),text=String(data.get('value')||'').trim().slice(0,1600);
   if(!text&&['poll','note','block','consultation','support','link'].includes(type))return;
   const patch={name:String(data.get('title')||'').trim().slice(0,100),text};
@@ -1051,9 +1075,9 @@ async function twSaveModule(id,tid,type,form){
     if(!/^https?:\/\//i.test(url))return toast('Podaj adres zaczynający się od https:// lub http://.','warn');
     patch.url=url;patch.text='';
   }
-  if(type==='materials'){
+  if(['materials','result'].includes(type)){
     const doc=(idea.docs||[]).find(item=>String(item.did)===data.get('doc')),file=data.get('file');
-    if(!doc&&!file?.size)return toast('Wybierz dokument lub plik.','warn');
+    if(!doc&&!file?.size&&!(type==='result'&&text))return toast(type==='result'?'Dodaj opis, dokument lub plik.':'Wybierz dokument lub plik.','warn');
     if(file?.size>2000000)return toast('Maksymalny rozmiar pliku to 2 MB.','warn');
     patch.materialDocs=doc?[doc.did]:[];patch.pliki=[];
     if(file?.size){
@@ -1068,8 +1092,10 @@ async function twSaveModule(id,tid,type,form){
     }
   }
   if(twActiveWorkDraft(id,tid))return;
-  (t.workElements||=[]).push({id:crypto.randomUUID(),type,...patch});
-  closeAppModal();twWorkChanged(idea,t,null,'Dodano element pracy');
+  (t.workElements||=[]).push({id:crypto.randomUUID(),type,createdAt:new Date().toISOString(),...patch});
+  form.closest('.tw-work-create')?.remove();
+  twWorkChanged(idea,t,null,'Dodano element pracy');
+  twWorkAreaFocus(id,'.tw-work-add-menu>summary');
 }
 function twVoteModule(id,tid,key,index){
   const {idea,t}=twFindTask(id,tid),row=t?.workElements?.find(item=>item.id===key&&item.type==='poll');
@@ -2004,8 +2030,15 @@ function twRefresh(id,focusSearch=false){
   const position=root.querySelector('.tw-search')?.selectionStart;
   const filtersOpen=!!root.querySelector('.tw-filter-popover[open]');
   twCloseDescriptionEmoji();
+  const creating=root.querySelector('.tw-work-create'),creatingTask=creating?.closest('[data-work-task]')?.dataset.workTask;
   root.outerHTML=twRender(idea,id);
   const next=twRoot(id);
+  if(creating){
+    const area=twWorkAreaElement(id);
+    if(area?.dataset.workTask===creatingTask&&area.hasAttribute('data-work-add-available')){
+      area.querySelector('.tw-work-grid')?.append(creating);
+    }
+  }
   selectors.forEach((selector,index)=>{const el=next.querySelector(selector);if(el){el.scrollLeft=offsets[index][0];el.scrollTop=offsets[index][1];}});
   next.querySelectorAll('.tw-column').forEach(column=>{
     const cards=column.querySelector('.tw-cards');
