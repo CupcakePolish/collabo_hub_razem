@@ -4,10 +4,11 @@ import test from 'node:test';
 import vm from 'node:vm';
 const deadline=await readFile(new URL('../assets/workspace/task-deadline.js',import.meta.url),'utf8');
 const workspace=await readFile(new URL('../assets/workspace/idea-tasks.js',import.meta.url),'utf8');
+const history=await readFile(new URL('../assets/workspace/task-history.js',import.meta.url),'utf8');
 function context(){
   const data=new Map(),states=new Map();
   const env=vm.createContext({
-    Date,Intl,crypto,MY_NAME:'Anna',currentUserSubject:()=> 'anna',canOpenPrivateIdeaDraft:()=>false,isPrivateIdeaDraft:idea=>idea.private,
+    Date,Intl,crypto,MY_NAME:'Anna',members:[{id:'m-anna',name:'Anna'}],projectWorkLocked:idea=>!!idea.locked,currentUserSubject:()=> 'anna',canOpenPrivateIdeaDraft:()=>false,isPrivateIdeaDraft:idea=>idea.private,
     localStorage:{getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)},parsePlDateTime:value=>new Date(value),
     taskWorkspaceCanEdit:idea=>!!idea.member&&!idea.locked,authorOf:idea=>({name:idea.manager?'Anna':'Inna osoba'}),isActiveProjectMember:idea=>!!idea.member,
     taskWorkspacePeople:task=>task.people||[],taskWorkspaceStatus:task=>({key:task.done?'done':'open',label:task.done?'Gotowe':'Do podjęcia'}),
@@ -19,7 +20,7 @@ function context(){
     taskWorkspaceMaterialCount:()=>0,chatSetting:()=>null,memberAvatarContent:()=>'<img alt="">',
     renderTaskFileManager:()=>'',taskWorkspaceActivityHTML:()=>'',fmtDate:String
   });
-  vm.runInContext(deadline+'\n'+workspace,env);
+  vm.runInContext(deadline+'\n'+history+'\n'+workspace,env);
   return env;
 }
 test('relative task deadlines use Polish plurals and exclude completed tasks from overdue',()=>{
@@ -174,13 +175,53 @@ test('change history is rendered beside the selected task and filters real entri
   state.historyTask=task.id;
   const html=env.twRender(idea,1);
   assert.match(html,/tw-with-history/);
-  assert.match(html,/15 gru → 18 gru/);
-  assert.match(html,/<del>Stary opis<\/del><ins>Nowy opis<\/ins>/);
-  state.historyFilter='material';
+  assert.match(html,/15 grudnia 2026.*18 grudnia 2026/);
+  assert.match(env.thDiff('Stary opis','Nowy opis'),/<del>Stary<\/del><ins>Nowy<\/ins> opis/);
+  state.thFilters={kind:'material'};
   assert.match(env.twHistoryPanel(idea,task,state),/Dodano materiał/);
   assert.doesNotMatch(env.twHistoryPanel(idea,task,state),/Nowy opis/);
   const rows=env.twHistoryRows(task,'all',new Date('2026-12-13T10:12:00Z'));
   assert.equal(rows[0].group,'Dzisiaj');
   assert.equal(rows[0].label,'12 min temu');
   assert.equal(rows[1].group,'Wczoraj');
+});
+
+test('task history keeps word-level changes, prior dates and phase document references after serialization',()=>{
+  const env=context(),phase={id:'p1',tytul:'Badanie',opis:'Opis fazy',pliki:[]};
+  const task={id:'a',title:'Projekt',createdBy:'Anna',opis:'Porównaj trzy warianty',deadline:'2026-12-15',fazy:[phase]};
+  const idea={id:1,member:true,tasks:[task],docs:[{did:'d1',title:'Analiza.docx'}]};
+  env.ideas.push(idea);
+  env.thCapture(idea,task,{baseline:true});
+  task.opis='Porównaj dwa warianty';
+  env.thCapture(idea,task);
+  const edit=task.changeLog[0];
+  assert.equal(env.thDiff(edit.before,edit.after),'Porównaj <del>trzy</del><ins>dwa</ins> warianty');
+  task.deadline='2026-12-18';
+  phase.materialDocs=['d1'];
+  phase.pliki=[{id:'file-id',nazwa:'plik.pdf',dane:'data:application/pdf;base64,verylongdata'}];
+  env.thCapture(idea,task);
+  task.removedPhases=[phase];task.fazy=[];
+  env.thCapture(idea,task);
+  const persisted=JSON.parse(JSON.stringify(task));
+  assert.doesNotMatch(JSON.stringify(persisted.changeLog),/verylongdata/);
+  const date=persisted.changeLog.find(row=>row.field==='deadline');
+  assert.equal(date.before,'2026-12-15');
+  assert.equal(date.after,'2026-12-18');
+  const removed=persisted.changeLog.find(row=>row.field==='phase');
+  assert.equal(removed.before.opis,'Opis fazy');
+  const link=persisted.changeLog.find(row=>row.field==='materialDocs'&&row.phaseId==='p1');
+  assert.match(env.thValue(idea,persisted,link,link.after),/openDoc/);
+  assert.match(env.thValue(idea,persisted,link,link.after),/Analiza.docx/);
+  const state=env.thStateAt(env.thSnapshot(idea,persisted),persisted.changeLog,edit.id);
+  assert.equal(state.task.deadline,'2026-12-15');
+  assert.deepEqual([...state.phaseOrder],['p1']);
+  assert.equal(env.thRows(idea,persisted,{person:'m-anna',query:'trzy'}).length,1);
+  assert.equal(env.thRows(idea,persisted,{person:'inna'}).length,0);
+  env.queuePersistence=()=>{};env.closeAppModal=()=>{};env.twRefresh=()=>{};
+  env.thRestore(idea.id,task.id,edit.id,true);
+  assert.equal(task.opis,'Porównaj trzy warianty');
+  assert.equal(task.deadline,'2026-12-18');
+  assert.equal(task.changeLog.at(-1).restoredFrom,edit.id);
+  idea.locked=true;
+  assert.equal(env.thCanRestore(idea,task,edit),false);
 });

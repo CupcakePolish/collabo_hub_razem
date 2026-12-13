@@ -19173,7 +19173,7 @@ function decodePersistentEnvelope(envelope){
 function persistNow({silent=true}={}){
   if(!__persistenceEnabled)return false;
   let dataJson;
-  try{dataJson=persistentDataJson();}
+  try{if(typeof thCaptureAll==='function')thCaptureAll();dataJson=persistentDataJson();}
   catch(e){persistenceError('Nie udało się przygotować danych do zapisu.');return false;}
   if(dataJson===__persistenceLastDataJson){if(!silent)toast('Wszystkie zmiany są już zapisane lokalnie.','ok');return true;}
   const savedAt=new Date().toISOString();
@@ -19191,6 +19191,7 @@ function persistNow({silent=true}={}){
 }
 function queuePersistence(){
   if(!__persistenceEnabled)return;
+  if(typeof thCaptureVisible==='function')thCaptureVisible();
   clearTimeout(__persistenceTimer);
   __persistenceTimer=setTimeout(()=>persistNow(),500);
 }
@@ -24831,9 +24832,10 @@ function followWorkspaceTaskLink(){
   const state=taskWorkspaceState(idea.id);
   if(typeof twMode==='function')twMode(idea.id);
   Object.assign(state,{selected:task.id,detailTab:'description',search:'',participant:'',mine:false,free:false,status:'',skill:'',boardFilters:{status:'',skill:''}});
-  setAppHash('#idea/'+idea.id+'/zadania',true);
+  const change=new URLSearchParams(location.hash.split('?')[1]||'').get('change');
+  if(!change)setAppHash('#idea/'+idea.id+'/zadania',true);
   switchIdeaTab(idea.id,'zadania');
-  if(typeof twOpenTask==='function')requestAnimationFrame(()=>twOpenTask(idea.id,task.id));
+  if(typeof twOpenTask==='function')requestAnimationFrame(()=>{twOpenTask(idea.id,task.id);if(change&&typeof thRoute==='function')thRoute(idea.id,task.id,change);});
 }
 window.addEventListener('hashchange',followWorkspaceTaskLink);document.addEventListener('DOMContentLoaded',()=>setTimeout(followWorkspaceTaskLink,0));
 function taskWorkspaceDetailTab(id,taskId,tab){const state=taskWorkspaceState(id);state.selected=taskId;state.detailTab=tab;taskWorkspaceRefresh(id);}
@@ -26325,7 +26327,11 @@ mountResourceSharedChat=function(force=false){
 <script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
 <link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=9c560457606c">
+<script src="assets/workspace/task-history.js?v=local"></script>
 <script src="assets/workspace/idea-tasks.js?v=9c1a73958138"></script>
+<script>
+thCaptureAll(true);
+</script>
 <script id="app-ready-script">
 (()=>{
   const refreshVisibleView=()=>{
