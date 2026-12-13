@@ -7827,7 +7827,9 @@ function dictionaryPicker(inputId,items,{placeholder='Wybierz',empty='',multi=fa
     const name=typeof x==='string'?x:x.name;
     const meta=typeof x==='string'?'':(x.meta||x.cat||'');
     const label=(name+' '+meta).trim();
-    const fn=multi?`addPlatformSkill('${inputId}','${escAttr(name)}')`:(leveled?`platformPickLeveled('${inputId}','${escAttr(name)}')`:`platformPick('${inputId}','${escAttr(name)}')`);
+    const args=[inputId,name].map(value=>escAttr(JSON.stringify(value))).join(',');
+    const pick=multi?'addPlatformSkill':leveled?'platformPickLeveled':'platformPick';
+    const fn=`${pick}(${args})`;
     return `<button type="button" data-label="${escAttr(label)}" onclick="${fn}">${escHtml(name)}${meta?`<small>${escHtml(meta)}</small>`:''}</button>`;
   }).join('');
   const selected=multi?renderSkillPickerChips(inputId,value):(leveled?renderLeveledPickerChip(inputId,value,empty):renderSinglePickerChip(inputId,value,empty));
@@ -13754,8 +13756,17 @@ function boardPostContextRecord(context,postId,locator=''){
   }
   return null;
 }
-const boardPostAuthorHeaderHTMLWithRelativeDate=boardPostAuthorHeaderHTML;
-boardPostAuthorHeaderHTML=function(author,avatar,date){const current=boardPostModalCurrent,data=current?boardPostContextRecord(current.context,current.postId,current.locator):null,profile=personProfileByName(author),dateNode=boardRelativeTimeHTML(date,data?.dateTitle||'','board-relative-time board-post-relative-time'),content=`<span class="board-post-modal-avatar">${avatar}</span><span><b>${escHtml(author)}</b>${dateNode}</span>`;if(!profile)return `<span class="board-post-person-static">${content}</span>`;return `<span class="board-person-hover-target post-modal-author"><button type="button" class="board-post-person-trigger" aria-label="Otwórz profil: ${escAttr(author)}" onclick="event.stopPropagation();openMember(${Number(profile.id)||0})">${content}</button>${boardPersonHoverCardHTML(author)}</span>`;};
+function boardPostAuthorHeaderHTML(author,avatar,date){
+  const current=boardPostModalCurrent,data=current?boardPostContextRecord(current.context,current.postId,current.locator):null;
+  const profile=personProfileByName(author),action=profile?`event.stopPropagation();openMember(${Number(profile.id)||0})`:'';
+  const time=boardRelativeTimeHTML(date,data?.dateTitle||'','board-relative-time board-post-relative-time')
+    .replace('<time ','<time ontouchend="showBoardDateTooltip(this)" ');
+  const image=`<span class="board-post-modal-avatar">${avatar}</span>`;
+  return `<span class="board-author-layout board-post-person-static">
+    ${action?`<button type="button" class="board-author-avatar" aria-label="Otwórz profil: ${escAttr(author)}" onclick="${action}">${image}</button>`:image}
+    <span>${boardAuthorNameHTML(author,action,boardPersonHoverCardHTML(author),'post-modal-author')}<span class="board-author-date">${time}</span></span>
+  </span>`;
+}
 function boardPostReactionCall(context,postId,locator=''){return context==='discover'?`toggleDiscoverPostReaction('${escAttr(postId)}',__REACTION__)`:context==='profile'?`toggleProfileBoardPostReaction(${Number(locator)},'${escAttr(postId)}',__REACTION__)`:context==='project-person'?`toggleProjectParticipantBoardReaction(${Number(String(locator).split('|')[0])},'${escAttr(decodeURIComponent(String(locator).slice(String(locator).indexOf('|')+1)))}','${escAttr(postId)}',__REACTION__)`:`toggleTeamBoardPostReaction('${escAttr(locator)}','${escAttr(postId)}',__REACTION__)`;}
 let boardPostModalScrollRestore=null,boardPostCommentComposer={key:'',replyId:'',replyAuthor:'',replyDepth:0,editId:''},boardPostCommentAttachments=[],boardPostCommentAttachmentKey='',boardReactionDetailsState=null,boardPostModalCurrent=null,boardExpandedCommentThreads=new Set();
 function boardPostModalKey(context,postId,locator=''){return `${context}|${locator}|${postId}`;}
@@ -13787,21 +13798,34 @@ function boardTeamHoverCardHTML(team){
   const count=teamAcceptedMembers(team).length,description=team.desc||team.description||'Wspólna przestrzeń do pracy, decyzji i wymiany informacji.',id=String(team.id),followed=boardTeamFollowed(team),teamName=`<button type="button" class="board-person-card-name board-team-card-name" onclick="event.stopPropagation();closeAppModal();openTeam('${escAttr(id)}')">${escHtml(team.name||'Zespół')}</button>`;
   return `<span class="board-team-hover-card board-person-hover-card"><button type="button" class="board-person-card-follow board-team-card-follow${followed?' on':''}" data-team-follow-id="${escAttr(id)}" aria-label="${followed?'Przestań obserwować':'Obserwuj'} ${escAttr(team.name||'zespół')}" aria-pressed="${followed}" title="${followed?'Obserwujesz':'Obserwuj'}" onclick="toggleBoardTeamFollow('${escAttr(id)}',event)">${profileStarIcon()}</button><span class="board-person-card-head"><span class="board-person-card-avatar team">${teamBoardAvatar(team)}</span><span>${teamName}<small>Zespół · ${count} ${plural(count,['osoba','osoby','osób'])}</small></span></span><span class="board-team-card-description">${escHtml(globalSearchExcerpt(description,112))}</span><span class="board-person-card-actions team icon-only"><button type="button" aria-label="Napisz do zespołu" title="Napisz do zespołu" onclick="event.stopPropagation();closeAppModal();openTeamInbox('${escAttr(id)}')">${chatPersonActionIcon('message')}</button></span></span>`;
 }
-function positionBoardPersonHoverCard(anchor){const target=anchor?.closest('.board-person-hover-target'),card=target?.querySelector('.board-person-hover-card');if(!target||!card)return;card.style.setProperty('--board-person-card-left','16px');card.style.setProperty('--board-person-card-top','16px');card.style.zIndex='2147483000';requestAnimationFrame(()=>{const anchorRect=anchor.getBoundingClientRect(),rect=card.getBoundingClientRect(),gap=0,pad=16,left=Math.max(pad,Math.min(window.innerWidth-rect.width-pad,anchorRect.left+(anchorRect.width-rect.width)/2)),below=anchorRect.bottom+gap,above=anchorRect.top-rect.height-gap,top=below+rect.height<=window.innerHeight-pad?below:above>=pad?above:Math.max(pad,Math.min(window.innerHeight-rect.height-pad,below));card.style.setProperty('--board-person-card-left',`${left}px`);card.style.setProperty('--board-person-card-top',`${top}px`);card.classList.toggle('hover-card-above',top<anchorRect.top);});}
+function positionBoardPersonHoverCard(anchor){const target=anchor?.closest('.board-person-hover-target'),card=target?.querySelector('.board-person-hover-card');if(!target||!card)return;card.style.setProperty('--board-person-card-left','16px');card.style.setProperty('--board-person-card-top','16px');card.style.zIndex='2147483000';requestAnimationFrame(()=>{const anchorRect=anchor.getBoundingClientRect(),layout=target.matches('.board-author-name-target')?target.closest('.board-author-layout'):null,edge=layout?.getBoundingClientRect()||anchorRect,rect=card.getBoundingClientRect(),gap=0,pad=16,left=Math.max(pad,Math.min(window.innerWidth-rect.width-pad,anchorRect.left+(anchorRect.width-rect.width)/2)),below=edge.bottom+gap,above=edge.top-rect.height-gap,top=below+rect.height<=window.innerHeight-pad?below:above>=pad?above:Math.max(pad,Math.min(window.innerHeight-rect.height-pad,below));card.style.setProperty('--board-person-card-left',`${left}px`);card.style.setProperty('--board-person-card-top',`${top}px`);card.classList.toggle('hover-card-above',top<anchorRect.top);});}
 function positionBoardCommentPersonCard(button){positionBoardPersonHoverCard(button);}
 const boardPersonHoverTimers=new WeakMap();
-const boardPersonHoverAnchorSelector='.board-comment-author-name,.board-comment-reply-name,.discover-post-author b,.board-post-person-trigger b,.board-image-viewer-author';
+const boardPersonHoverAnchorSelector='.board-author-name,.board-comment-author-name,.board-comment-reply-name,.discover-post-author b,.board-post-person-trigger b,.board-image-viewer-author';
 function boardPersonHoverAnchor(target,element){return element.closest(boardPersonHoverAnchorSelector)||target.querySelector(boardPersonHoverAnchorSelector+',button,b');}
 function boardPersonHoverNeedsExactName(target){return target.matches('.discover-author,.post-modal-author,.image-viewer-author,.board-comment-person-hover,.discover-team-author-team,.discover-team-publisher-text');}
 function scheduleBoardPersonHover(target,anchor){if(!target||!anchor)return;clearTimeout(boardPersonHoverTimers.get(target));const timer=setTimeout(()=>{target.classList.add('board-person-hover-open');positionBoardPersonHoverCard(anchor);},500);boardPersonHoverTimers.set(target,timer);}
 function cancelBoardPersonHover(target){if(!target)return;clearTimeout(boardPersonHoverTimers.get(target));boardPersonHoverTimers.delete(target);target.classList.remove('board-person-hover-open');}
-document.addEventListener('pointerover',event=>{const element=event.target instanceof Element?event.target:null,target=element?.closest('.board-person-hover-target');if(!target||element.closest('.board-person-hover-card'))return;if(boardPersonHoverNeedsExactName(target)&&!element.closest(boardPersonHoverAnchorSelector)){cancelBoardPersonHover(target);return;}const anchor=boardPersonHoverAnchor(target,element);if(anchor)scheduleBoardPersonHover(target,anchor);});
-document.addEventListener('pointerout',event=>{const element=event.target instanceof Element?event.target:null,target=element?.closest('.board-person-hover-target');if(!target)return;const related=event.relatedTarget;if(related instanceof Node&&target.contains(related))return;cancelBoardPersonHover(target);});
+document.addEventListener('pointerover',event=>{const element=event.target instanceof Element?event.target:null,target=element?.closest('.board-person-hover-target');const date=element?.closest('.board-author-date time');
+  if(date)date.closest('.board-author-layout')?.querySelectorAll('.board-author-name-target').forEach(cancelBoardPersonHover);
+  if(!target)return;
+  if(element.closest('.board-person-hover-card')){
+    if(target.matches('.board-author-name-target'))clearTimeout(boardPersonHoverTimers.get(target));
+    return;
+  }
+  if(boardPersonHoverNeedsExactName(target)&&!element.closest(boardPersonHoverAnchorSelector)){cancelBoardPersonHover(target);return;}const anchor=boardPersonHoverAnchor(target,element);if(anchor)scheduleBoardPersonHover(target,anchor);});
+document.addEventListener('pointerout',event=>{const element=event.target instanceof Element?event.target:null,target=element?.closest('.board-person-hover-target');if(!target)return;const related=event.relatedTarget;if(related instanceof Node&&target.contains(related))return;
+  if(target.matches('.board-author-name-target.board-person-hover-open')){
+    clearTimeout(boardPersonHoverTimers.get(target));
+    boardPersonHoverTimers.set(target,setTimeout(()=>cancelBoardPersonHover(target),220));
+    return;
+  }
+  cancelBoardPersonHover(target);
+});
 document.addEventListener('focusin',event=>{const element=event.target instanceof Element?event.target:null,target=element?.closest('.board-person-hover-target');if(!target||element.closest('.board-person-hover-card'))return;if(boardPersonHoverNeedsExactName(target)&&!element.closest(boardPersonHoverAnchorSelector))return;const anchor=boardPersonHoverAnchor(target,element);if(anchor){clearTimeout(boardPersonHoverTimers.get(target));target.classList.add('board-person-hover-open');positionBoardPersonHoverCard(anchor);}});
 document.addEventListener('focusout',event=>{const element=event.target instanceof Element?event.target:null,target=element?.closest('.board-person-hover-target');if(!target)return;const related=event.relatedTarget;if(related instanceof Node&&target.contains(related))return;cancelBoardPersonHover(target);});
 function boardCommentPersonHTML(name,kind='author'){const profile=personProfileByName(name);if(!profile)return `<strong class="board-comment-${kind}-name">${kind==='reply'?'@':''}${escHtml(name)}</strong>`;const id=Number(profile.id)||0;return `<span class="board-person-hover-target board-comment-person-hover ${kind}"><button type="button" class="board-comment-${kind}-name" aria-label="Otwórz profil ${escAttr(name)}" onclick="event.stopPropagation();openMember(${id})" onmouseenter="positionBoardCommentPersonCard(this)" onfocus="positionBoardCommentPersonCard(this)">${kind==='reply'?'@':''}${escHtml(name)}</button>${boardPersonHoverCardHTML(name)}</span>`;}
 function boardReplyMentionHTML(name){return boardCommentPersonHTML(name,'reply');}
-function boardPostAuthorHeaderHTML(author,avatar,date){const profile=personProfileByName(author),content=`<span class="board-post-modal-avatar">${avatar}</span><span><b>${escHtml(author)}</b><small>${escHtml(date||'')}</small></span>`;if(!profile)return `<span class="board-post-person-static">${content}</span>`;return `<span class="board-person-hover-target post-modal-author"><button type="button" class="board-post-person-trigger" aria-label="Otwórz profil: ${escAttr(author)}" onclick="event.stopPropagation();openMember(${Number(profile.id)||0})">${content}</button>${boardPersonHoverCardHTML(author)}</span>`;}
 async function copyBoardPersonName(name,event){event?.stopPropagation();try{await navigator.clipboard.writeText(name);}catch{const input=document.createElement('textarea');input.value=name;input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();document.execCommand('copy');input.remove();}event?.currentTarget?.closest('details')?.removeAttribute('open');toast('Skopiowano imię i nazwisko.','ok');}
 function toggleBoardPersonFollow(name,event){event?.preventDefault();event?.stopPropagation();const profile=personProfileByName(name),id=Number(profile?.id)||0;if(!id||name===MY_NAME)return;followedMemberProfiles.has(id)?followedMemberProfiles.delete(id):followedMemberProfiles.add(id);const followed=followedMemberProfiles.has(id);document.querySelectorAll(`[data-person-follow-id="${id}"]`).forEach(button=>{button.classList.toggle('on',followed);button.setAttribute('aria-pressed',String(followed));button.setAttribute('aria-label',`${followed?'Przestań obserwować':'Obserwuj'} ${name}`);button.title=followed?'Obserwujesz':'Obserwuj';});queuePersistence();toast(followed?`Obserwujesz profil: ${name}`:`Nie obserwujesz już profilu: ${name}`,'ok');}
 function toggleBoardPersonBlocked(name,event){event?.stopPropagation();if(typeof toggleChatPersonBlocked!=='function')return;const blocked=toggleChatPersonBlocked(name);event.currentTarget.textContent=(blocked?'Odblokuj':'Zablokuj')+' w komunikatorze';event.currentTarget.closest('details')?.removeAttribute('open');toast(blocked?`${name} został(a) zablokowany(-a).`:`${name} został(a) odblokowany(-a).`,blocked?'warn':'ok');}
@@ -18910,7 +18934,7 @@ function showBoardDateTooltip(anchor){hideBoardDateTooltip();const title=anchor?
 function boardRelativeTimeHTML(label,title,className='board-relative-time'){return `<time class="${className}"${title?` aria-label="${escAttr(title)}" data-date-tooltip="${escAttr(title)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()" tabindex="0"`:''}>${escHtml(label||'Teraz')}</time>`;}
 function boardPostDateLabel(post,index=0,referenceNow=Date.now()){const stamp=discoverPostTime(post,index,referenceNow);return Number.isFinite(stamp)?boardRelativeDateLabel(new Date(stamp),'',referenceNow):String(post?.date||'Teraz');}
 function boardPostDateTitle(post,index=0,referenceNow=Date.now()){const stamp=discoverPostTime(post,index,referenceNow);return Number.isFinite(stamp)?boardExactDateLabel(new Date(stamp)):'';}
-function boardPostDateMarkup(post,index=0,referenceNow=Date.now()){return boardRelativeTimeHTML(boardPostDateLabel(post,index,referenceNow),boardPostDateTitle(post,index,referenceNow),'board-relative-time board-post-relative-time');}
+function boardPostDateMarkup(post,index=0,referenceNow=Date.now()){return boardRelativeTimeHTML(boardPostDateLabel(post,index,referenceNow),boardPostDateTitle(post,index,referenceNow),'board-relative-time board-post-relative-time').replace('<time ','<time ontouchend="showBoardDateTooltip(this)" ');}
 function boardCommentDateLabel(date,time='',referenceNow=Date.now()){return boardRelativeDateLabel(date,time,referenceNow);}
 function boardCommentDateTitle(date,time=''){return boardExactDateLabel(date,time);}
 function discoverTimeThreshold(){
@@ -18962,28 +18986,28 @@ function discoverTeamPublisher(post,team){
   const source=(team?.boardPosts||[]).find(row=>String(row.id)===String(post.teamBoardPostId));
   return source?.by||post.by||team?.owner||team?.createdBy||MY_NAME;
 }
-function discoverPostAuthorButton(post,avatar){
-  const team=post.sourceType==='team'?(projectTeams||[]).find(row=>String(row.id)===String(post.sourceId)):null,legacyDateLabel=discoverPostDateLabel(post);
-  if(post.sourceType==='team'){
-    const publisher=discoverTeamPublisher(post,team),publisherAvatar=publisher?memberAvatarContent(publisher,members.find(row=>row.name===publisher)?.ini||memberInitials(publisher)):'';
-    const button=`<button type="button" class="discover-author-button discover-team-author-button" onclick="openDiscoverAuthor('${escAttr(post.id)}')"><span class="discover-post-avatar-stack"><span class="discover-post-avatar">${avatar}</span>${publisher?`<span class="discover-post-avatar publisher">${publisherAvatar}</span>`:''}</span><span class="discover-post-author"><b>${escHtml(team?.name||post.author)}</b><span>${publisher?`${escHtml(publisher)} · `:''}${boardPostDateMarkup(post)}${post.editedAt?' · Edytowane':''} · Zespół</span></span></button>`;
-    return `<span class="board-person-hover-target discover-team-author">${button}${boardTeamHoverCardHTML(team)}</span>`;
-  }
-  const button=`<button type="button" class="discover-author-button" onclick="openDiscoverAuthor('${escAttr(post.id)}')"><span class="discover-post-avatar">${avatar}</span><span class="discover-post-author"><b>${escHtml(post.author)}</b><span>${boardPostDateMarkup(post)}${post.editedAt?' · Edytowane':''}</span></span></button>`;
-  return !personProfileByName(post.author)?button:`<span class="board-person-hover-target discover-author">${button}${boardPersonHoverCardHTML(post.author)}</span>`;
+function boardAuthorNameHTML(name,action,card,variant='discover-author'){
+  const label=`<b>${escHtml(name)}</b>`;
+  if(!action)return label;
+  const button=`<button type="button" class="board-author-name" onclick="${action}">${label}</button>`;
+  return card?`<span class="board-person-hover-target board-author-name-target ${variant}">${button}${card}</span>`:button;
 }
 function discoverPostAuthorButton(post,avatar){
   const team=post.sourceType==='team'?(projectTeams||[]).find(row=>String(row.id)===String(post.sourceId)):null;
-  if(post.sourceType==='team'){
-    const publisher=discoverTeamPublisher(post,team),publisherProfile=publisher?personProfileByName(publisher):null,publisherAvatar=publisher?memberAvatarContent(publisher,members.find(row=>row.name===publisher)?.ini||memberInitials(publisher)):'';
-    const publisherText=publisher?`<span class="board-person-hover-target discover-team-publisher-text">${publisherProfile?`<button type="button" class="discover-team-publisher-text-button" aria-label="Otwórz profil: ${escAttr(publisher)}" onclick="event.stopPropagation();openMember(${Number(publisherProfile.id)||0})">${escHtml(publisher)}</button>`:escHtml(publisher)}${publisherProfile?boardPersonHoverCardHTML(publisher):''}</span>`:'';
-    const teamButton=`<button type="button" class="discover-author-button discover-team-author-button" onclick="openDiscoverAuthor('${escAttr(post.id)}')"><span class="discover-post-avatar-stack"><span class="discover-post-avatar">${avatar}</span></span><span class="discover-post-author"><b>${escHtml(team?.name||post.author)}</b></span></button>`;
-    const teamMeta=`<span class="discover-team-author-meta">${publisherText?`${publisherText} · `:''}${boardPostDateMarkup(post)}${post.editedAt?' · Edytowane':''} · Zespół</span>`;
-    const publisherTarget=publisher?`<span class="board-person-hover-target discover-team-publisher"><button type="button" class="discover-team-publisher-button" aria-label="Otwórz profil: ${escAttr(publisher)}" onclick="event.stopPropagation();${publisherProfile?`openMember(${Number(publisherProfile.id)||0})`:`openDiscoverAuthor('${escAttr(post.id)}')`}">${publisherAvatar}</button>${publisherProfile?boardPersonHoverCardHTML(publisher):''}</span>`:'';
-    return `<span class="discover-team-author"><span class="board-person-hover-target discover-team-author-team"><span class="discover-team-author-block">${teamButton}${teamMeta}</span>${boardTeamHoverCardHTML(team)}</span>${publisherTarget}</span>`;
-  }
-  const button=`<button type="button" class="discover-author-button" onclick="openDiscoverAuthor('${escAttr(post.id)}')"><span class="discover-post-avatar">${avatar}</span><span class="discover-post-author"><b>${escHtml(post.author)}</b><span>${boardPostDateMarkup(post)}${post.editedAt?' · Edytowane':''}</span></span></button>`;
-  return !personProfileByName(post.author)?button:`<span class="board-person-hover-target discover-author">${button}${boardPersonHoverCardHTML(post.author)}</span>`;
+  const name=team?.name||post.author,action=`openDiscoverAuthor(${escAttr(JSON.stringify(String(post.id)))})`;
+  const card=team?boardTeamHoverCardHTML(team):boardPersonHoverCardHTML(post.author);
+  const avatarButton=`<button type="button" class="board-author-avatar" aria-label="Otwórz profil: ${escAttr(name)}" onclick="${action}"><span class="discover-post-avatar">${avatar}</span></button>`;
+  const publisher=discoverTeamPublisher(post,team),publisherProfile=publisher&&personProfileByName(publisher);
+  const publisherAction=publisherProfile?`openMember(${Number(publisherProfile.id)||0})`:'';
+  const publisherName=publisher?boardAuthorNameHTML(publisher,publisherAction,boardPersonHoverCardHTML(publisher)):'';
+  const publisherAvatar=publisher?`<span class="discover-team-publisher"><button type="button" class="discover-team-publisher-button" aria-label="Otwórz profil: ${escAttr(publisher)}" onclick="${publisherAction||action}">${memberAvatarContent(publisher,publisherProfile?.ini||memberInitials(publisher))}</button></span>`:'';
+  return `<span class="board-author-layout discover-author-layout ${post.sourceType==='team'?'discover-team-author':''}">
+    <span class="board-author-avatar-group">${avatarButton}${publisherAvatar}</span>
+    <span class="discover-post-author">
+      ${boardAuthorNameHTML(name,action,card)}
+      <span class="board-author-date">${publisherName?`${publisherName} · `:''}${boardPostDateMarkup(post)}${post.editedAt?' · Edytowane':''}${post.sourceType==='team'?' · Zespół':''}</span>
+    </span>
+  </span>`;
 }
 function discoverPostAvatar(post,team=null){
   if(post.sourceType!=='team'){
@@ -20386,9 +20410,26 @@ html.theme-dark .task-summary .t-overdue{background:#38211f;border-color:#693b34
 .discover-results-summary{min-height:19px;margin:2px 2px 8px;color:#85899f;font-size:11px}
 #s-discover .discover-feed{gap:14px;margin-top:0}
 #s-discover .discover-post{padding:18px 19px;border-color:#dfe0ec;border-radius:13px;box-shadow:0 3px 14px rgba(45,36,82,.035)}
-#s-discover .discover-post-head{align-items:flex-start}.discover-author-button{display:flex;align-items:center;gap:10px;min-width:0;padding:0;border:0;background:transparent;text-align:left;cursor:pointer}.discover-post-author b:hover{text-decoration:underline;color:#5b31ad}
+#s-discover .discover-post-head{align-items:flex-start}
+.board-author-layout{display:flex;align-items:center;gap:10px;min-width:0}
+.board-author-avatar-group{position:relative;flex:none}
+.discover-team-author .board-author-avatar-group{width:50px;min-height:42px}
+.board-author-date{color:var(--txs);font-size:11px}
+.board-author-layout .board-author-name-target{display:inline-flex;width:fit-content;max-width:100%}
+.board-author-layout .board-author-name,.board-author-layout .board-author-avatar{
+  display:block;width:fit-content;max-width:100%;padding:0;border:0;background:transparent;
+  box-shadow:none;color:var(--txt);font:inherit;text-align:start
+}
+.board-author-layout .board-author-avatar{border-radius:50%}
+.board-author-layout .board-author-name:is(:hover,:focus-visible){
+  color:var(--p700);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px
+}
+.board-author-layout .board-author-name-target::after,.board-author-layout .board-author-name-target>.board-person-hover-card::before{content:none}
+.board-author-layout .board-person-hover-target.post-modal-author>.board-person-hover-card{
+  top:var(--board-person-card-top,-10000px)!important;bottom:auto!important;left:var(--board-person-card-left,-10000px)!important
+}
 #s-discover .discover-post-avatar{position:relative;display:grid;place-items:center;width:42px;height:42px;flex-basis:42px;color:#5b31ad;font-size:11px;font-weight:800}.discover-avatar-fallback{display:grid;place-items:center;width:100%;height:100%}.discover-avatar-image{position:absolute;inset:0}
-#s-discover .discover-post-author b{font-size:13px}.discover-post-author span{font-size:11px}
+#s-discover .discover-post-author b{font-size:13px}.board-author-layout .discover-post-author b,.board-author-layout .board-author-name b{color:inherit}.board-author-layout .board-author-date .board-author-name b{font-size:inherit;font-weight:inherit}.discover-post-author span{font-size:11px}
 #s-discover .discover-post-head-actions{display:flex;align-items:flex-start;gap:7px;margin-left:auto}.discover-post-head-actions .discover-follow{margin-left:0}.discover-post-menu{position:relative;flex:0 0 auto;font-weight:800}.discover-post-menu-button{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:7px;background:transparent;color:#737694;font-size:18px;font-weight:900;letter-spacing:2px;cursor:pointer}.discover-post-menu-button:hover,.discover-post-menu.on .discover-post-menu-button{background:#f2edff;color:#5831aa}.discover-post-menu-pop{position:absolute;z-index:120;top:calc(100% + 6px);right:0;display:none;width:218px;padding:7px;border:1px solid #dedbea;border-radius:11px;background:#fff;box-shadow:0 15px 38px rgba(43,32,76,.18)}.discover-post-menu.on .discover-post-menu-pop{display:grid}.discover-post-menu-pop:before{content:'';position:absolute;top:-6px;right:11px;width:10px;height:10px;border-top:1px solid #dedbea;border-left:1px solid #dedbea;background:#fff;transform:rotate(45deg)}.discover-post-menu-label{padding:7px 9px 5px;color:#9699ad;font-size:10px;font-weight:650}.discover-post-menu-pop button{display:flex;align-items:center;gap:10px;width:100%;min-height:39px;padding:8px 9px;border:0;border-radius:7px;background:transparent;color:#343b63;font:650 12px 'DM Sans',sans-serif;text-align:left;cursor:pointer}.discover-post-menu-pop button:hover{background:#f3effd;color:#5831aa}.discover-post-menu-pop button.danger{margin-top:3px;border-top:1px solid #ecebf3;border-radius:0 0 7px 7px;color:#d83e65}.discover-post-menu-pop button:disabled{color:#9699ad;cursor:default}.discover-post-menu-pop button:disabled:hover{background:transparent}.discover-post-menu-pop svg{width:18px;height:18px;flex:0 0 18px}
 #s-discover .discover-post-text{margin:13px 2px 11px;font-size:14px;line-height:1.5}.discover-post-text h2{font-size:19px!important;line-height:1.25!important}
 #s-discover .discover-post-image{max-height:330px;margin:10px 0 8px;border-radius:9px}
@@ -21337,7 +21378,7 @@ html.theme-dark #s-idea-person{background:#121019}html.theme-dark .project-perso
 @media(max-width:700px){.board-person-hover-target.discover-author>.board-person-hover-card,.board-person-hover-target.post-modal-author>.board-person-hover-card,.board-person-hover-target.competency>.board-person-hover-card{position:fixed;top:auto;right:12px;bottom:82px;left:12px;width:auto}.board-person-card-info.compact{display:flex}.board-person-card-actions.icon-only{justify-content:flex-end}}
 .board-person-card-actions.icon-only>button,.board-person-card-actions.icon-only>details>summary{border-color:var(--bdr)!important;background:var(--surf)!important;color:var(--p700)!important;transition:border-color .14s,background .14s,color .14s,transform .14s}.board-person-card-actions.icon-only>button:hover,.board-person-card-actions.icon-only>button:focus-visible,.board-person-card-actions.icon-only>details>summary:hover,.board-person-card-actions.icon-only>details>summary:focus-visible{border-color:var(--p300)!important;background:var(--p100)!important;color:var(--p800)!important;}
 .board-person-hover-card{display:block!important;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(4px);transition:opacity .14s ease,transform .14s ease,visibility 0s linear .14s}.board-comment-person-hover:hover>.board-person-hover-card,.board-person-hover-target:hover>.board-person-hover-card{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0);transition-delay:.7s,.7s,.7s}.board-comment-person-hover:focus-within>.board-person-hover-card,.board-person-hover-target:focus-within>.board-person-hover-card{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0);transition-delay:0s}
-.app-modal.board-post-discussion-modal{width:min(860px,calc(100vw - 64px));height:min(810px,calc(100dvh - 64px))}.board-post-modal-scroll{overflow-x:hidden}.board-post-modal-head>button{border:1px solid var(--bdr);background:var(--surf);box-shadow:none!important;filter:none!important;outline-offset:2px}.board-post-modal-head>button:hover{border-color:var(--p300);background:var(--p100)}.board-post-person-trigger b,.board-post-person-static b{color:var(--txt)!important}.board-post-person-trigger small,.board-post-person-static small{color:var(--txs)!important}
+.app-modal.board-post-discussion-modal{width:min(860px,calc(100vw - 64px));height:min(810px,calc(100dvh - 64px))}.board-post-modal-scroll{overflow-x:hidden}.board-post-modal-head>button{border:1px solid var(--bdr);background:var(--surf);box-shadow:none!important;filter:none!important;outline-offset:2px}.board-post-modal-head>button:hover{border-color:var(--p300);background:var(--p100)}.board-post-person-trigger b,.board-post-person-static>span>b{color:var(--txt)!important}.board-post-person-trigger small,.board-post-person-static small{color:var(--txs)!important}
 .board-post-modal-composer>.board-post-comment-compose-box{position:relative;display:grid;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;border:1px solid var(--bdr);border-radius:18px;background:var(--surf2);overflow:visible}.app-modal .board-post-modal-composer .board-post-comment-compose-box textarea{grid-column:1;min-height:47px;max-height:120px;padding:12px 14px 5px;border:0!important;background:transparent;box-shadow:none!important;resize:none}.board-post-comment-tools{display:flex!important;grid-column:1!important;align-items:center!important;justify-content:space-between!important;padding:2px 8px 8px!important}.board-post-comment-tools>span{display:flex;align-items:center;gap:2px}.board-post-modal-tool,.board-post-modal-send{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--txs);font:800 19px/1 'DM Sans',sans-serif;cursor:pointer}.board-post-modal-tool:hover,.board-post-modal-tool:focus-visible{background:var(--p100);color:var(--p700)}.board-post-modal-tool svg{width:20px;height:20px}.board-post-modal-gif{font-size:10px;border:1.5px solid currentColor;border-radius:7px;width:30px;height:23px;margin:0 3px}.board-post-modal-send{background:var(--p700);color:#fff;font-size:15px}.board-post-modal-send:hover{background:var(--p800)}
 .board-comment-attachment-tray-host:empty{display:none}.board-comment-attachment-tray{display:flex;gap:8px;overflow-x:auto;padding:9px 11px 2px}.board-comment-attachment-tray>span{position:relative;display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:7px;min-width:115px;max-width:190px;padding:5px 26px 5px 5px;border:1px solid var(--bdr);border-radius:11px;background:var(--surf)}.board-comment-attachment-tray img{width:46px;height:46px;object-fit:cover;border-radius:8px}.board-comment-attachment-tray svg{width:32px;height:32px;color:var(--p700)}.board-comment-attachment-tray b{overflow:hidden;color:var(--txm);font-size:10px;text-overflow:ellipsis;white-space:nowrap}.board-comment-attachment-tray button{position:absolute;top:3px;right:3px;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:var(--surf2);color:var(--txs);cursor:pointer}.board-comment-attachments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}.board-comment-image{display:block;overflow:hidden;padding:0;border:0;border-radius:10px;background:var(--p050);cursor:pointer}.board-comment-image img{display:block;width:100%;max-height:220px;object-fit:cover}.board-comment-file{grid-column:1/-1;display:flex;align-items:center;gap:8px;max-width:320px;padding:9px 11px;border:1px solid var(--bdr);border-radius:9px;background:var(--surf);color:var(--txm);font:700 11px 'DM Sans',sans-serif;cursor:pointer}.board-comment-file svg{width:22px;height:22px;color:var(--p700)}.board-post-comment-text{margin-top:3px;color:var(--txm);font-size:13px;line-height:1.45}.board-post-comment-text p{margin:0!important;color:inherit!important;font:inherit!important}.board-comment-media-viewer{position:fixed;z-index:10000;inset:0;display:grid;place-items:center;padding:60px;background:rgba(14,11,21,.82);backdrop-filter:blur(3px)}.board-comment-media-viewer>img{max-width:min(960px,90vw);max-height:86vh;border-radius:14px;object-fit:contain}.board-comment-media-viewer>button{position:fixed;top:22px;right:24px;display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff33;border-radius:50%;background:#ffffff18;color:#fff;font-size:30px;cursor:pointer}
 @media(max-width:700px){.app-modal.board-post-discussion-modal{width:100vw;height:100dvh}.board-post-modal-tool{width:31px;height:31px}.board-comment-media-viewer{padding:24px}.board-comment-attachments{grid-template-columns:1fr}}
@@ -26630,9 +26671,9 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=398e36610764">
 <script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=cce9379026e3">
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=7b6e57bbeedc">
 <script src="assets/workspace/task-history.js?v=991d69905702"></script>
-<script src="assets/workspace/idea-tasks.js?v=c78113561295"></script>
+<script src="assets/workspace/idea-tasks.js?v=87067cd0530d"></script>
 <script>
 thCaptureAll(true);
 </script>

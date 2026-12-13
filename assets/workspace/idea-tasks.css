@@ -114,7 +114,7 @@
 .tw-title-editor>span,.tw-title-editor>textarea{grid-area:1/1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .tw-title-editor>span{visibility:hidden}
 .tw-title-editor>textarea{height:100%;margin:0;overflow:hidden}
-.tw-skill-options .tw-check[hidden],.tw-skill-empty[hidden]{display:none}
+.tw-work-editor .platform-picker{background:var(--surf)}
 .tw-check{display:flex;align-items:center;gap:7px;margin:4px 0}
 .tw-check input{appearance:none;display:grid;place-content:center;width:16px;height:16px;flex:none;margin:0;border:1px solid var(--txs);border-radius:4px;background:var(--surf)}
 .tw-check input:checked{background:#18865e;border-color:#18865e}

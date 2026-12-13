@@ -406,7 +406,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const dateTooltip=deadline?`data-date-tooltip="${escAttr(deadline.exact)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()"`:'';
   const dateField=draft?`<button type="button" class="tw-edit-trigger tw-detail-deadline" aria-label="${escAttr(deadline?'Zmień termin: '+deadline.exact:'Wybierz termin')}" ${dateTooltip} onclick="twOpenTaskEditDate(${args})">${twIcon('calendar')}${dateValue}</button>`
     :`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}</span>`;
-  const skillField=draft?`<button type="button" class="tw-edit-trigger" aria-label="${escAttr(displayedSkills.length?'Zmień kompetencje: '+displayedSkills.join(', '):'Wybierz kompetencje')}" onclick="twWorkEditor(${workArgs},'skill')">${displayedSkills.length?displayedSkills.map(name=>`<span class="tw-chip">${escHtml(name)}</span>`).join(''):'<span class="tw-field-placeholder">Wybierz kompetencje</span>'}</button>`:twSkillChips(displayedSkills);
+  const skillField=draft?`<button type="button" class="tw-edit-trigger" aria-label="${escAttr(displayedSkills.length?'Zmień kompetencje: '+displayedSkills.join(', '):'Wybierz kompetencje')}" onclick="twWorkEditor(${workArgs},'skill',this)">${displayedSkills.length?displayedSkills.map(name=>`<span class="tw-chip">${escHtml(name)}</span>`).join(''):'<span class="tw-field-placeholder">Wybierz kompetencje</span>'}</button>`:twSkillChips(displayedSkills);
   const historyOpen=taskWorkspaceState(id).historyTask===task.id;
   const authorName=escHtml(task.createdBy||'Nieznana osoba');
   const canLeave=!task.ukonczone&&twTaskOwners(task).includes(MY_NAME)&&taskWorkspaceCanEdit(idea);
@@ -966,28 +966,30 @@ function twChooseWorkValue(button,value){
   const input=container.querySelector('input');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));details.querySelector('summary b').textContent=button.textContent;
   details.open=false;
 }
-function twFilterWorkSkills(input){
-  const query=input.value.trim().toLocaleLowerCase('pl');
-  const options=[...input.nextElementSibling.children];
-  options.forEach(option=>{option.hidden=!option.textContent.toLocaleLowerCase('pl').includes(query);});
-  input.nextElementSibling.nextElementSibling.hidden=options.some(option=>!option.hidden);
-}
-function twWorkEditor(id,tid,pid,field){
+function twWorkEditor(id,tid,pid,field,trigger){
   const context=twPhaseContext(id,tid,pid),{idea,t,phase,work,draft,setupPhase}=context;
   const setup=twSetupFields.has(field);
   if(setup?!twCanStageField(context,pid,field):(!work||pid&&!phase))return;
   const item=setup?(setupPhase||{...t,...draft.setup}):(phase||t),args=twArgs(id,tid,pid,field);
-  const title={tytul:'Nazwa fazy',opis:'Opis pracy',people:'Wykonawcy',skill:'Kompetencja',deadline:'Termin',estymata:'Szacowany czas',checklist:'Checklista',materials:'Materiał pomocniczy',link:'Dodaj link',expected:'Oczekiwany rezultat',result:'Rezultat pracy',dependencies:'Zależności',resources:'Zasób lub potrzeba',support:'Szukaj wsparcia',blockReason:'Przyczyna blokady',complete:'Ukończ fazę'}[field];
+  const title={tytul:'Nazwa fazy',opis:'Opis pracy',people:'Wykonawcy',skill:'Kompetencje',deadline:'Termin',estymata:'Szacowany czas',checklist:'Checklista',materials:'Materiał pomocniczy',link:'Dodaj link',expected:'Oczekiwany rezultat',result:'Rezultat pracy',dependencies:'Zależności',resources:'Zasób lub potrzeba',support:'Szukaj wsparcia',blockReason:'Przyczyna blokady',complete:'Ukończ fazę'}[field];
   if(!title)return;
   const docs=(idea.docs||[]).map(doc=>[doc.did,doc.title]);
-  const skills=[['','Bez kompetencji'],...dictionaryEntries().filter(term=>term.category==='competency'&&term.status==='active').map(term=>[term.id,term.name])];
+  const competencies=field==='skill'||field==='support'
+    ?dictionaryEntries().filter(term=>term.category==='competency'&&term.status==='active'):[];
+  const skillPickerId='tw-work-skills-'+safeId([id,tid,pid].join('-'));
   const text=(name,value='',required=false)=>`<textarea name="${name}" aria-label="${escAttr(title)}" rows="2" ${required?'required':''}>${escHtml(value)}</textarea>`;
   const choice=(name,value,options,label)=>twChoiceInput(name,value,options,label);
   let body;
   switch(field){
     case 'people': body=participantsOf(idea).map(name=>`<label class="tw-check"><input type="checkbox" name="people" value="${escAttr(name)}" ${(pid?twPhasePeople(item):twTaskOwners(item)).includes(name)?'checked':''}>${escHtml(name)}</label>`).join('');break;
     case 'dependencies': body=twDraftPhases(t,draft).filter(other=>other.id!==pid).map(other=>`<label class="tw-check"><input type="checkbox" name="dependencies" value="${escAttr(other.id)}" ${item.dependencies?.includes(other.id)?'checked':''}>${escHtml(other.tytul)}</label>`).join('')||'<p>Dodaj inną fazę, aby określić zależność.</p>';break;
-    case 'skill': body=`<input type="search" class="tw-skill-search" aria-label="Szukaj kompetencji w słowniku" placeholder="Szukaj w słowniku…" oninput="twFilterWorkSkills(this)"><div class="tw-skill-options">`+skills.slice(1).map(([key,label])=>`<label class="tw-check"><input type="checkbox" name="skills" value="${escAttr(key)}" ${(item.skillTermIds||[item.skillTermId]).includes(key)?'checked':''}>${escHtml(label)}</label>`).join('')+'</div><p class="tw-skill-empty" hidden>Brak pasujących kompetencji.</p>';break;
+    case 'skill': {
+      const current=twWorkSkills(item);
+      body=dictionaryPicker(skillPickerId,competencies,{
+        kind:'competency',multi:true,value:current.join(','),placeholder:'Szukaj kompetencji w słowniku…'
+      });
+      break;
+    }
     case 'deadline': body=reTemporalField('value',title,'date',workspaceDateKey(item.deadline),'');break;
     case 'checklist': body=twChecklist(idea,t,phase,true,true);break;
     case 'link': body='<label>Nazwa linku<input name="title" maxlength="160"></label><label>Adres URL<input type="url" name="value" required></label>';break;
@@ -999,7 +1001,7 @@ function twWorkEditor(id,tid,pid,field){
       const current=item.support||{};
       body=`<label class="tw-check"><input name="enabled" type="checkbox" ${current.enabled!==false?'checked':''}> Szukamy wsparcia</label>
       <label>Liczba wykonawców<input type="number" min="1" max="30" name="count" value="${current.count||1}" required></label>
-      ${choice('skill',current.skill,skills,'Kompetencja')}
+      ${choice('skill',current.skill,[['','Bez kompetencji'],...competencies.map(term=>[term.id,term.name])],'Kompetencja')}
       <label>Zakres pomocy${text('note',current.note)}</label>
       ${reTemporalField('deadline','Termin','date',current.deadline,'')}
       <label>Szacowany czas<input name="estimate" value="${escAttr(current.estimate||'')}" placeholder="Np. około 2 godz."></label>
@@ -1008,9 +1010,10 @@ function twWorkEditor(id,tid,pid,field){
     }
     default: body=text('value',typeof item[field]==='string'?item[field]:'',['tytul','blockReason'].includes(field));
   }
-  const root=twRoot(id),panel=root?.querySelector('.tw-modal .tw-detail-content')||root?.querySelector('.tw-selected-detail .tw-detail-content');
+  const root=twRoot(id),panel=trigger?.closest('.tw-detail-content')||
+    root?.querySelector('.tw-modal .tw-detail-content')||root?.querySelector('.tw-selected-detail .tw-detail-content');
   const phaseRow=pid&&[...(panel?.querySelectorAll('[data-tw-phase]')||[])].find(el=>el.dataset.twPhase===pid);
-  const owner=phaseRow?.querySelector('.tw-phase-body')||panel?.querySelector('[data-tw-section="'+({result:'result',materials:'materials',resources:'resources',checklist:'timeline'}[field]||'meta')+'"]')||
+  const owner=trigger?.closest('[data-tw-section=meta]')||phaseRow?.querySelector('.tw-phase-body')||panel?.querySelector('[data-tw-section="'+({result:'result',materials:'materials',resources:'resources',checklist:'timeline'}[field]||'meta')+'"]')||
     (['result','materials','resources'].includes(field)?panel?.querySelector('[data-tw-section="add-work"]'):null);
   if(!owner)return;
   panel.querySelector('.tw-work-editor')?.remove();
@@ -1020,7 +1023,13 @@ function twWorkEditor(id,tid,pid,field){
   const heading=`<div class="tw-section-heading"><b>${title}</b>${actions}</div>`;
   owner.insertAdjacentHTML('beforeend',field==='checklist'?`<div class="tw-work-editor">${heading}${body}</div>`:`<form class="tw-form tw-work-editor" onsubmit="event.preventDefault();twSaveWork(${args},this)">${heading}${body}</form>`);
   const edit=owner.querySelector('.tw-work-editor');
-  (edit.querySelector('.tw-skill-search')||edit.querySelector('textarea,input:not([type=hidden]),summary,button'))?.focus({preventScroll:true});
+  const search=field==='skill'?edit.querySelector('.platform-picker input:not([type=hidden])'):null;
+  if(search){
+    search.type='search';
+    search.setAttribute('aria-label','Szukaj kompetencji w słowniku');
+    search.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing)event.preventDefault();});
+  }
+  (search||edit.querySelector('textarea,input:not([type=hidden]),summary,button'))?.focus({preventScroll:true});
   edit.scrollIntoView({block:'nearest'});
 }
 async function twSaveWork(id,tid,pid,field,form){
@@ -1045,8 +1054,15 @@ async function twSaveWork(id,tid,pid,field,form){
         patch={dependencies};break;
       }
       case 'skill': {
-        const terms=data.getAll('skills').map(key=>duRecord(key)).filter(term=>term?.category==='competency'&&term.status==='active');
-        patch={skillTermIds:[...new Set(terms.map(term=>term.id))],skillTermId:terms[0]?.id||'',[pid?'kompetencja':'skill']:terms[0]?.name||''};break;
+        const picker=form.querySelector('.platform-picker input[type=hidden]');
+        if(!picker)return;
+        const names=picker.value.split(',').map(name=>name.trim()).filter(Boolean);
+        const current=twWorkSkills(setupPhase||{...t,...draft.setup});
+        const catalog=dictionaryEntries().filter(term=>term.category==='competency');
+        const terms=names.map(name=>duFind(name,'competency',catalog))
+          .filter(term=>term&&(term.status==='active'||current.includes(term.name)));
+        patch={skillTermIds:[...new Set(terms.map(term=>term.id))],skillTermId:terms[0]?.id||'',
+          [pid?'kompetencja':'skill']:terms[0]?.name||names.find(name=>current.includes(name))||''};break;
       }
       case 'support': {
         const deadline=String(data.get('deadline')||''),count=Number(data.get('count')),skill=duRecord(data.get('skill'));
