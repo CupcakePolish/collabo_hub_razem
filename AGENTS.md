@@ -1,0 +1,52 @@
+# CollaboHub · zasady pracy nad interfejsem
+
+## Tryb pracy
+
+- Użytkowniczka samodzielnie weryfikuje zmiany. Domyślnie ogranicz pracę do czytania i edycji lokalnych plików. Nie wykonuj osobnego etapu weryfikacji.
+- Bez wyraźnego zlecenia nie uruchamiaj serwerów, aplikacji, przeglądarek, podglądów, testów, kompilacji, linterów ani innych narzędzi sprawdzających. Nie korzystaj z internetu i nie pobieraj zależności. Nie proś o uprawnienia do tych czynności ani nie czekaj na zgodę na testy.
+- Wzorce odczytuj z kodu Pomysłów. Wyszukaj odpowiednie klasy, selektory zależne od kontenera i obsługę zdarzeń w lokalnych plikach.
+- Przy zmianach wyglądu zachowaj obsługę danych, uprawnienia, linki, kolejność i znaczenie akcji.
+
+## Standard wszystkich zmienianych widoków
+
+Stosuj te zasady również w nowych zakładkach, panelach bocznych, modalach, listach, historii i po ponownym renderowaniu. Ogranicz zmiany do zakresu zadania. Samo dodanie tej instrukcji nie jest zleceniem przebudowy aplikacji.
+
+### Nawigacja i przestrzeń
+
+- Wewnątrz jednego pomysłu nawigacja po lewej ma wspólny kontener, szerokość, odstępy, położenie ikon, wyróżnienie aktywnej pozycji i progi responsywne. Wzorcem jest zakładka Przegląd tego pomysłu. Korzystaj z jej reguł. Jeśli brakuje wspólnej szerokości, wyznacz ją raz na poziomie układu pomysłu na podstawie Przeglądu. Nie wpisuj lokalnych szerokości w modułach.
+- Przy tej samej szerokości okna przełączenie między Przeglądem, Zespołem, Zasobami i Zadaniami ma zostawić prawą krawędź nawigacji w tym samym miejscu. Długi tytuł, scrollbar, otwarta historia ani szeroka tablica nie mogą jej ścisnąć. Dla zawartości użyj min-width: 0 i w razie potrzeby przewijania wewnątrz tablicy. Na małych ekranach stosuj wspólny tryb zwinięty.
+- W układzie lista i szczegóły wzoruj się na Zasobach pomysłu. Szukaj, filtry i akcje listy mieszczą się nad listą. Szczegóły zaczynają się od tytułu na górze własnej kolumny. Tablica zajmuje całą dostępną przestrzeń roboczą.
+- Nie rezerwuj miejsca na puste sekcje opcjonalne. Zapewnij dostępną akcję dodania pierwszego elementu. Menu, podpowiedzi i panele nie mogą ucinać treści ani zasłaniać ostatniego wiersza lub przycisku.
+
+### Typografia
+
+- Odtwarzaj hierarchię według funkcji tekstu. Porównaj w kodzie reguły CSS dla tytułu modułu, tytułu otwartego elementu, nagłówka sekcji, tekstu, metadanych i etykiet z ich odpowiednikami w Zasobach pomysłu. Współdziel klasy lub zmienne dla rodziny, rozmiaru, grubości, interlinii i koloru. Kontrolki dziedziczą typografię aplikacji.
+- Wypełniony tytuł jest ciemny w jasnym motywie i czytelny w ciemnym. Kolor pomocniczy służy metadanym i placeholderom. Edytowalność sygnalizuj na hover i focus. Makieta z szarym placeholderem nie określa koloru wpisanego tytułu.
+- Zachowaj czytelne zawijanie długich nazw. Nie zmniejszaj lokalnie fontu, aby zmieścić element w jednym wierszu.
+
+### Daty i czas
+
+- Dla zdarzeń i terminów używaj naturalnych polskich określeń względnych, np. „przed chwilą”, „wczoraj”, „za 2 dni”, „3 dni po terminie”. W kalendarzach, polach edycji i porównaniach terminów zachowaj dokładną datę, gdy jest potrzebna do podjęcia decyzji. Odróżniaj datę utworzenia od terminu. Nie oznaczaj ukończonego zadania jako nadal zaległego.
+- Każda data względna ma podpowiedź z pełną datą i rokiem oraz godziną, jeśli ją zapisano. Pokaż ją po najechaniu i przy fokusie klawiatury, zapewnij dostęp dotykiem i czytnikiem ekranu. Nie polegaj wyłącznie na systemowym title. Przykład „wczoraj” → „12 grudnia 2026, 23:45”.
+- W index.html sprawdź `boardRelativeDateLabel`, `boardRelativeTimeHTML` i `showBoardDateTooltip`. Wykorzystaj wspólny kod i uzupełnij brakujące przypadki, zwłaszcza przyszłe terminy. Zachowaj źródłową datę. Daty bez czasu porównuj jako dni kalendarzowe, bez przesunięcia strefą czasową i bez dopisywania północy. Odświeżaj etykiety po zmianie dnia i powrocie do karty. Nie twórz osobnego zegara dla każdego wiersza.
+
+### Osoby i miniatury profilu
+
+- Domyślnie renderuj każdą rozpoznaną osobę wspólnym komponentem także w podpisach autorów, przy wykonawcach, w fazach, wpisach historii, komentarzach, dokumentach i zaproszeniach. Zachowaj kontekst roli. Na liście zadań wystarczy imię i nazwisko autora bez awatara.
+- Kliknięcie nazwiska otwiera profil. Po krótkim najechaniu albo fokusie pokaż istniejącą małą kartę osoby. Użytkownik może przesunąć kursor na kartę i wejść do niej klawiaturą. Zamknij ją po opuszczeniu obu obszarów, przez Escape lub kliknięcie poza. Na dotyku udostępnij podgląd z przejściem do profilu. Pokazuj tylko jedną kartę naraz.
+- W index.html sprawdź `boardPersonHoverCardHTML`, `scheduleBoardPersonHover`, `positionBoardPersonHoverCard` i `.board-person-hover-target`. Sprawdź aktywną definicję i obsługę zdarzeń. Wykorzystaj istniejący wygląd, pozycjonowanie i reguły widoczności. Podgląd ma mieścić się w oknie również przy krawędzi i w przewijanym panelu.
+- Identyfikuj osobę po ID, jeśli jest dostępne. Nie zgaduj profilu przy niejednoznacznym nazwisku. Dla osoby usuniętej lub niedostępnej zachowaj dozwolony podpis bez martwego linku. Nie pokazuj danych spoza uprawnień użytkownika.
+- Kliknięcie osoby w interaktywnym wierszu nie może jednocześnie otworzyć zadania. Nie zagnieżdżaj przycisków ani linków. W polu edycji lub selektorze osób zachowaj podstawową funkcję kontrolki.
+
+## Wspólne wzorce
+
+- Kolory, typografię, odstępy, cienie i promienie bierz z istniejących zmiennych i reguł. Nowe wspólne reguły dodawaj w assets/ui. Uwzględnij arkusz w każdym miejscu użycia.
+- Dodawanie w katalogach korzysta z .catalog-add-button, ikony SVG z Pomysłów, aria-label i podpowiedzi. Przyciski formularzy korzystają z .btn-p i .btn-g.
+- Filtry korzystają z istniejącej obsługi .shared-filter-toggle, .shared-filter-content i .filter-reset-icon. Zachowaj chevron po prawej, liczniki, klawiaturę i stan po ponownym renderze.
+- Dla sortowania sprawdź .ch-sort, dla pól wyboru .ch-fields w assets/ui/controls.css, jeśli jest dostępny. Unikaj systemowego wyglądu rozwiniętych kontrolek. Uwzględnij wariant dla przeglądarek bez obsługi base-select. Zachowaj semantykę i obsługę klawiatury.
+- Kalendarz zakresu dat znajdziesz w rcFilterCalendar w assets/workspace/resource-catalog.js. Oddziel zależności od danych modułu przed ponownym użyciem. Nie kopiuj całej logiki.
+- Przy drugim użyciu nowej kontrolki wydziel wspólny komponent. Jeśli istnieje dev/design-system.html, dodaj przykład oparty na kodzie aplikacji i wskaż źródło. Nie dodawaj biblioteki do nawigacji użytkowników.
+
+## Po zmianach
+
+- Krótko opisz, co zmieniono i w których plikach. Zaznacz, że sprawdzenie działania pozostawiono użytkowniczce. Nie proś jej o potwierdzenie, żeby zakończyć zadanie.
