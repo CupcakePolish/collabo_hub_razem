@@ -771,7 +771,7 @@ function twSaveWorkSection(id,tid){
   for(const [key,previous,current] of [
     ['checklist',before.checklist.map(({id,title})=>({id,title})),checklist.map(({id,title})=>({id,title}))],
     ['materials',[before.materialDocs,before.pliki,before.hiddenDocs],[data.materialDocs,data.pliki,data.hiddenDocs]],
-    ['resources',before.resources,data.resources],['links',before.links,data.links]
+    ['resources',before.resources,data.resources],['links',before.links,data.links],['result',null,null]
   ]){
     if(JSON.stringify(previous)!==JSON.stringify(current)||(before.names[key]||'')!==(data.names[key]?.trim()||'')){
       data.metadata[key]={...data.metadata[key],edited:editor};
@@ -804,7 +804,7 @@ function twWorkDraftField(id,tid,key,field,value){
       const [kind,resourceId]=value.split(':');
       row.resources=resourceId?[{kind,id:resourceId}]:[];
     }else row[field]=value;
-  }else if(field==='name'&&['checklist','materials','resources','links'].includes(key)){
+  }else if(field==='name'&&['checklist','materials','resources','links','result'].includes(key)){
     twRememberWorkEdit(id,context.draft,key+':name');
     data.names[key]=value;
   }
@@ -834,7 +834,7 @@ function twWorkDraftRemove(id,tid,key){
   twRememberWorkEdit(id,draft);
   const removed=twWorkRemoval(key,row,data.workElements);
   if(row)data.workElements=data.workElements.filter(item=>item!==row);
-  else if(['checklist','materials','resources','links'].includes(key)&&!data.hidden.includes(key))data.hidden.push(key);
+  else if(['checklist','materials','resources','links','result'].includes(key)&&!data.hidden.includes(key))data.hidden.push(key);
   else return;
   draft.removed.push(removed);
   twRefresh(id);twWorkAreaFocus(id,'[data-work-undo]');
@@ -1045,7 +1045,7 @@ function twWorkModuleTile(idea,task,row,editable){
   }
   return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body+twWorkCreatedMarkup(task,row),summary,row.resolved?'data-resolved="true"':'');
 }
-function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',links='',looseDocs=[],hasResults=false}={}){
+function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',links='',looseDocs=[]}={}){
   const args=twArgs(idea.id,task.id),draft=editable?twActiveWorkDraft(idea.id,task.id):null;
   const layout=draft?.data.layout||task.workLayout||{};
   const types=new Map(),titles=new Map();
@@ -1068,6 +1068,10 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     return /^https?:\/\//i.test(url)?[twPhaseItem('Link',link.title||url,`href="${escAttr(url)}" target="_blank" rel="noopener noreferrer"`,'a')]:[];
   }).join('');
   if(linkRows)add('links','materials','Linki',linkRows);
+  // Older tasks store results directly on the task. Keep their original references.
+  const expected=twExpected(task),results=twWorkResult(idea,task,'result',twPhaseItem);
+  if(expected||results)add('result','result','Rezultat',
+    (expected?`<p><b>Oczekiwany rezultat</b> ${escHtml(expected)}</p>`:'')+results,'','data-tw-section="result"');
   for(const row of data?.workElements||task.workElements||[]){
     if(!Object.hasOwn(twWorkModuleTypes,row.type))continue;
     const key='module:'+row.id;
@@ -1101,11 +1105,11 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     ${menu}
   </div>`:editable?`<div class="tw-work-section-actions"><button type="button" class="tw-action inv-secondary" data-work-edit
     ${twHint('Edytuj elementy pracy')} onclick="twToggleWorkEdit(${args},true)">${twActionIcon('gear')}</button>${menu}</div>`:'';
-  const heading=tiles||hasResults||draft||editable?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:'';
+  const heading=tiles||draft||editable?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:'';
   return `<section class="tw-work-area" data-tw-section="timeline" data-work-task="${escAttr(task.id)}" ${editable?`data-work-add-available="${draft?'draft':'live'}"`: ''}
     ${draft?`onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twToggleWorkEdit(${args},false)}"`:''}>
     ${heading}
-    ${!tiles&&!hasResults?`<div class="tw-work-empty"><p>${draft?'W tej sekcji nie ma już kafelków.':editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p></div>`:''}
+    ${!tiles?`<div class="tw-work-empty"><p>${draft?'W tej sekcji nie ma już kafelków.':editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p></div>`:''}
     <div data-tw-section="add-work"></div><div class="tw-work-grid"
       ${editable?`data-work-organize onpointerdown="twWorkHold(event,this,${args})"`:''}
       data-work-idea="${escAttr(idea.id)}">${tiles}</div>
@@ -1188,17 +1192,15 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const support=task.support?.enabled?twSupportSlots(task):0,supportInfo=task.support||{},supportSkill=supportInfo.skill?duRecord(supportInfo.skill)?.name:'';
   const taskJoin=!historical&&canAccessTw(idea)&&taskWorkspaceCanEdit(idea)&&twJoinTargets(task).includes(null);
   const pendingJoin=!historical&&(task.joinRequests||[]).some(request=>request.person===MY_NAME&&request.status==='pending');
-  const results=twWorkResult(idea,task,'result'),materials=twWorkResult(idea,task,'materials',twPhaseItem);
+  const materials=twWorkResult(idea,task,'materials',twPhaseItem);
   const resources=[...new Map([task,...(task.fazy||[])].flatMap(work=>work.resources||[]).map(link=>[link.kind+':'+link.id,link])).values()];
   const links=twWorkLinks(idea,{resources},twPhaseItem);
   const linkedDocs=new Set([...(task.materialDocs||[]),...[task,...(task.fazy||[]),...(task.removedPhases||[])].flatMap(work=>[...(work.materialDocs||[]),...twResultItems(work).filter(row=>row.kind==='document').map(row=>row.id)])]);
   const looseDocs=(idea.docs||[]).filter(doc=>doc.taskId===task.id&&!linkedDocs.has(doc.did)&&!task.workHiddenDocs?.includes(String(doc.did))).map(doc=>doc.did);
   const looseMaterials=looseDocs.length?twWorkResult(idea,{materialDocs:looseDocs},'materials',twPhaseItem):'';
   const taskFiles=(task.pliki||[]).filter(file=>!file.descriptionAttachment).map(file=>twPhaseItem('Plik',file.nazwa||file.name||'Plik',`onclick="twDownloadWorkFile(${twArgs(id,task.id,'',file.id)})"`)).join('');
-  const expected=twExpected(task);
   const displayedPeople=draft?.setup.assignees??people;
   const take=taskJoin?`<button type="button" class="tw-take-task" onclick="twJoinTask(${args})">Dołącz do zadania</button>`:'';
-  const showResults=!!(expected||results||draft);
   const displayedSkills=historicSkills??twWorkSkills(setup);
   const dateValue=deadline?escHtml(deadline.label):'<span class="tw-field-placeholder">Wybierz termin</span>';
   const dateTooltip=deadline?twHint(deadline.exact):'';
@@ -1233,12 +1235,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
       ${task.opis||task.desc||twDescriptionFiles(task).length||draft?`<section class="tw-detail-section" data-tw-section="goal"><h4>Opis zadania</h4>${draft
         ?twDescriptionEditor(idea,task,draft,draft.values.opis??task.opis??task.desc)
         :`<div class="tw-description-copy">${typeof mdRender==='function'?mdRender(task.opis||task.desc||''):escHtml(task.opis||task.desc||'')}</div>${twDescriptionFiles(task).length?`<div class="project-card-attachments tw-description-files">${twDescriptionFiles(task).map(file=>twDescriptionDownload(idea,task,file)).join('')}</div>`:''}`}</section>`:''}
-      ${twTaskWorkArea(idea,task,{editable:liveWork,historical,materials:materials+looseMaterials+taskFiles,links,looseDocs,hasResults:!!results})}
-      ${showResults?`<section class="tw-detail-section tw-result" data-tw-section="result">
-        <div class="tw-section-heading"><h4>Rezultat zadania</h4>${liveWork?twAction('Dodaj rezultat','plus',`twWorkEditor(${workArgs},'result')`):''}</div>
-        ${expected||draft?`<div class="tw-result-expected"><b>Oczekiwany rezultat</b> ${historical?escHtml(expected):twTaskField(idea,task,'deliverable','Oczekiwany rezultat',expected,true)}</div>`:''}
-        ${results?`<div class="tw-delivered"><b>Dostarczone rezultaty</b>${results}</div>`:''}
-      </section>`:''}
+      ${twTaskWorkArea(idea,task,{editable:liveWork,historical,materials:materials+looseMaterials+taskFiles,links,looseDocs})}
 
     </div>
     ${historical?'':twProposals(idea,task)}
@@ -2553,7 +2550,6 @@ function twCreateTaskView(idea,draft){
     <dl class="tw-facts"><div><dt class="tw-visually-hidden">Status</dt><dd><span class="tw-chip">Do podjęcia</span></dd></div><div><dt class="tw-visually-hidden">Termin</dt><dd>${reTemporalField('deadline','Termin','date',draft.deadline,'')}</dd></div>
     <div><dt>Wymagane kompetencje</dt><dd>${twSkillPicker(draft,'',true)}</dd></div></dl>
     <section class="tw-detail-section"><h4>Opis zadania</h4>${twDescriptionEditor(idea,null,draft,draft.description)}</section>
-    <section class="tw-detail-section"><h4>Oczekiwany rezultat</h4><textarea class="tw-edit-field" name="expected" rows="2" placeholder="Dodaj oczekiwany rezultat" aria-label="Oczekiwany rezultat">${escHtml(draft.expected)}</textarea></section>
     </form>`;
 }
 function twUpdateTaskDraft(id,field){
@@ -2570,7 +2566,7 @@ function twCommitTaskDraft(id,form){
   if(twPrepareDescriptionFiles(draft,()=>taskWorkspaceState(id).createTask===draft&&form.isConnected,()=>form.requestSubmit()))return;
   const task=taskWorkspaceBuildTask(title,null);
   const description=form.elements.description.value.trim();
-  Object.assign(task,twCompetencyPatch(draft,form.querySelector('.tw-skill-picker')),{workTimeline:true,fazy:[],opis:description,desc:description,deliverable:form.elements.expected.value.trim(),deadline,termin:deadline,createdAt:new Date().toISOString()});
+  Object.assign(task,twCompetencyPatch(draft,form.querySelector('.tw-skill-picker')),{workTimeline:true,fazy:[],opis:description,desc:description,deadline,termin:deadline,createdAt:new Date().toISOString()});
   twApplyDescriptionFiles(task,draft);
   (idea.tasks||=[]).push(task);taskActivity(task,'Utworzono zadanie');
   const target=draft.target;

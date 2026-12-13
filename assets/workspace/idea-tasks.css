@@ -591,6 +591,19 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-work-unit{min-width:0;grid-column:auto}
 .tw-work-grid[data-work-organize]>.tw-work-unit{cursor:grab}
 .tw-work-grid[data-work-organize]>.tw-work-unit :is(p,h5,.tw-work-created){cursor:inherit}
+@media (hover:hover) and (pointer:fine){
+  .tw-work-grid[data-work-organize]:not(.is-work-sorting)>.tw-work-unit>.tw-work-unit-content{
+    border-radius:11px;
+    transition:translate 150ms ease,box-shadow 150ms ease;
+  }
+  .tw-work-grid[data-work-organize]:not(.is-work-sorting)>.tw-work-unit:hover:not(:has(:is(button,a,input,select,textarea,summary,time,[contenteditable],[role=button],[onclick],.tw-phase-item,.tw-material-add,.tw-check):hover))>.tw-work-unit-content{
+    translate:0 -2px;
+    box-shadow:0 0 0 1px var(--p500),0 5px 13px #56329b21;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  .tw-work-grid[data-work-organize]>.tw-work-unit>.tw-work-unit-content{translate:none!important;transition:none!important}
+}
 .tw-work-grid.is-work-sorting,.tw-work-grid.is-work-sorting .tw-work-unit{cursor:grabbing;user-select:none}
 .tw-work-unit.is-pair{grid-column:1/-1}
 .tw-work-unit-content{display:grid}
