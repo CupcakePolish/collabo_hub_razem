@@ -237,11 +237,11 @@ function twFitMenu(menu){
   if(up)content.style.setProperty('--tw-menu-block-offset',(anchor.top-5-box.height-box.top)+'px');
 }
 function twMenu(label,button,content,extra='',summaryClass=''){
-  return `<details class="tw-menu ${extra}" ontoggle="twFitMenu(this)" onkeydown="if(event.key==='Escape'&&this.open){event.stopPropagation();this.open=false;this.querySelector('summary').focus()}" onfocusout="if(!this.contains(event.relatedTarget))this.open=false"><summary ${summaryClass?`class="${summaryClass}"`: ''} ${twHint(label)}>${button}</summary><div class="tw-menu-content">${content}</div></details>`;
+  return `<details class="tw-menu ${extra}" ontoggle="twFitMenu(this)" onkeydown="if(event.key==='Escape'&&this.open){event.stopPropagation();this.open=false;this.querySelector('summary').focus()}" onfocusout="if(!this.contains(event.relatedTarget))this.open=false"><summary ${summaryClass?`class="${summaryClass}"`: ''} ${label?twHint(label):''}>${button}</summary><div class="tw-menu-content">${content}</div></details>`;
 }
 function twOption(label,action,selected=false){return `<button type="button" aria-pressed="${selected}" onclick="${action}">${escHtml(label)}</button>`;}
-function twDropdown(label,current,choices,action){
-  return twMenu(label,`${escHtml(label)}: <b>${escHtml(choices.find(([id])=>id===current)?.[1]||'—')}</b>${twIcon('chevron')}`,choices.map(([value,name])=>twOption(name,action(value),value===current)).join(''));
+function twDropdown(label,current,choices,action,{hint=true}={}){
+  return twMenu(hint?label:'',`${escHtml(label)}: <b>${escHtml(choices.find(([id])=>id===current)?.[1]||'—')}</b>${twIcon('chevron')}`,choices.map(([value,name])=>twOption(name,action(value),value===current)).join(''));
 }
 function twQuickFilter(id,key){
   const state=taskWorkspaceState(id);
@@ -263,7 +263,7 @@ function twToolbar(idea,state,view,part="all"){
   const skills=[...new Set((idea.tasks||[]).flatMap(twSkills))].sort((a,b)=>a.localeCompare(b,'pl'));
   const filters=board?{...view.filters,...state.boardFilters}:state;
   const sort=board?state.boardSort||view.sort:state.listSort||'manual';
-  const filterBody=twDropdown('Status',filters.status||'',[['','Wszystkie'],...Object.entries(twLanes)],key=>`twFilter(${twArgs(id,'status',key)})`)+
+  const filterBody=twDropdown('Status',filters.status||'',[['','Wszystkie'],...Object.entries(twLanes)],key=>`twFilter(${twArgs(id,'status',key)})`,{hint:false})+
     twDropdown('Kompetencje',filters.skill||(state.skillTermId?duRecord(state.skillTermId)?.name:'')||'',[['','Wszystkie'],...skills.map(name=>[name,name])],name=>`twFilter(${twArgs(id,'skill',name)})`)+
     twDropdown('Sortowanie',sort,Object.entries(twSorts),key=>`twFilter(${twArgs(id,board?'boardSort':'listSort',key)})`)+
     (board?twDropdown('Zakres',state.mine?'mine':state.free?'free':'all',[['all','Wszystkie'],['mine','Moje'],['free','Do dołączenia']],key=>`twQuickFilter(${twArgs(id,key)})`):'');
