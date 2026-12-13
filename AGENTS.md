@@ -52,7 +52,7 @@ Stosuj te zasady również w nowych zakładkach, panelach bocznych, modalach, li
 ### Podgląd i edycja
 
 - Opublikowane obiekty domyślnie otwierają się w trybie podglądu. Edycja ich założeń wymaga świadomego przełączenia trybu ikoną zębatki.
-- Tryb edycji zachowuje układ podglądu. Zmiany można zatwierdzić lub anulować.
+- Tryb edycji zachowuje układ podglądu. Po jego aktywowaniu edytuj pola bezpośrednio w miejscu ich wyświetlania. Wartość lub placeholder otwiera właściwą kontrolkę bez dodatkowych ołówków przy poszczególnych polach. Edytowalność sygnalizuj na hover i focus. Zmiany można zatwierdzić lub anulować.
 - Bieżące działania związane z wykonywaniem pracy pozostają dostępne bez przełączania trybu.
 - Nowo tworzone obiekty i szkice mogą domyślnie otwierać się w trybie edycji.
 
@@ -88,6 +88,7 @@ Stosuj te zasady również w nowych zakładkach, panelach bocznych, modalach, li
 - Przyciski jednej grupy wyrównuj do wspólnej osi z jednakowymi odstępami. Nie rozdzielaj powiązanych akcji ani nie dodawaj osobnego wiersza dla przycisku, który mieści się w nagłówku.
 - Zachowuj kolejność ikon: rozmowa, historia, edycja, więcej opcji.
 - W trybie edycji w miejscu zębatki umieszczaj anulowanie i zatwierdzenie, w tej kolejności. Używaj ikon krzyżyka i znacznika wyboru. Anulowanie ma neutralny styl, a zatwierdzenie jest akcją główną. Utrzymuj tę samą kolejność, kolorystykę i położenie w modułach.
+- Grupa akcji nagłówka zachowuje wspólną oś poziomą i wyrównanie do pierwszego wiersza tytułu niezależnie od jego długości i trybu widoku. Zawinięcie tytułu nie przesuwa grupy w pionie.
 - Rzadziej używane akcje grupuj w menu kontekstowym. Przy ograniczonej przestrzeni przenoś do niego również akcje drugorzędne, żeby grupa nie zawijała się przypadkowo.
 - Przed zmianą rozmieszczenia wyszukaj analogiczny widok w projekcie i zastosuj jego wzorzec. Utrzymuj pozycje i wymiary kontrolek przy najechaniu kursorem oraz po przełączeniu trybu.
 

@@ -350,12 +350,16 @@ function twSkillChips(skills){
 function twPerson(name){
   return typeof thProfile==='function'?thProfile({by:name}):escHtml(name);
 }
-function twTaskField(idea,task,key,label,value,multiline=false){
+function twTaskField(idea,task,key,label,value,multiline=false,placeholder=label){
   const draft=twTaskDraft(idea.id,task.id);
   if(!draft||!twCanChange(idea,task)||task.ukonczone||projectWorkLocked(idea))return escHtml(value||'—');
   const current=draft.values[key]??value??'';
-  const attrs=`class="tw-edit-field" aria-label="${escAttr(label)}" placeholder="${escAttr(label)}" data-tw-draft-field="${key}" oninput="twEditTaskValue(${twArgs(idea.id,task.id,key)},this.value)"`;
-  return multiline?`<textarea rows="2" ${attrs}>${escHtml(current)}</textarea>`:`<input ${attrs} value="${escAttr(current)}" maxlength="160" required>`;
+  const attrs=`class="tw-edit-field" aria-label="${escAttr(label)}" placeholder="${escAttr(placeholder)}" data-tw-draft-field="${key}"`;
+  const save=`twEditTaskValue(${twArgs(idea.id,task.id,key)},this.value)`;
+  if(key==='title')return `<span class="tw-title-editor"><span aria-hidden="true">${escHtml(current||label)}</span><textarea rows="1" maxlength="160" required ${attrs}
+    onkeydown="if(event.key==='Enter')event.preventDefault()"
+    oninput="this.previousElementSibling.textContent=this.value||this.placeholder;${save}">${escHtml(current)}</textarea></span>`;
+  return multiline?`<textarea rows="2" ${attrs} oninput="${save}">${escHtml(current)}</textarea>`:`<input ${attrs} oninput="${save}" value="${escAttr(current)}">`;
 }
 function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}={}){
   const id=idea.id,args=twArgs(id,task.id),workArgs=twArgs(id,task.id,'');
@@ -370,7 +374,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const deadline=draft?workspaceDeadline(draft.values.deadline??(task.deadline||task.termin)):historical?workspaceDeadline(task.deadline):twTaskDeadline(task,status),created=workspaceDeadline(task.createdAt||task.date),unread=twUnread(idea,task);
   const {total,done}=twProgress(task);
   const edit=(label,key)=>twAction(label,'plus',`twWorkEditor(${workArgs},${twArgs(key)})`);
-  const line=(label,body,action='')=>`<div><dt><span>${label}</span>${action}</dt><dd>${body}</dd></div>`;
+  const line=(label,body)=>`<div><dt>${label}</dt><dd>${body}</dd></div>`;
   const statusMarkForDetail=twStatusIndicator(status.key);
   const taskStatus=mine?twMenu('Zmień status',statusMarkForDetail+' '+status.label+' '+twIcon('chevron'),
     twOption('W toku',`twSetWorkStatus(${args},'progress')`)+
@@ -398,11 +402,17 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
     !showResources&&twOption('Powiąż zasób lub potrzebę',`twWorkEditor(${workArgs},'resources')`)
   ].filter(Boolean).join(''):'';
   const displayedSkills=draft?twWorkSkills(setup):skills;
+  const dateValue=deadline?escHtml(deadline.label):'<span class="tw-field-placeholder">Wybierz termin</span>';
+  const dateTooltip=deadline?`data-date-tooltip="${escAttr(deadline.exact)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()"`:'';
+  const dateField=draft?`<button type="button" class="tw-edit-trigger tw-detail-deadline" aria-label="${escAttr(deadline?'Zmień termin: '+deadline.exact:'Wybierz termin')}" ${dateTooltip} onclick="twOpenTaskEditDate(${args})">${twIcon('calendar')}${dateValue}</button>`
+    :`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}</span>`;
+  const skillField=draft?`<button type="button" class="tw-edit-trigger" aria-label="${escAttr(displayedSkills.length?'Zmień kompetencje: '+displayedSkills.join(', '):'Wybierz kompetencje')}" onclick="twWorkEditor(${workArgs},'skill')">${displayedSkills.length?displayedSkills.map(name=>`<span class="tw-chip">${escHtml(name)}</span>`).join(''):'<span class="tw-field-placeholder">Wybierz kompetencje</span>'}</button>`:twSkillChips(displayedSkills);
   const historyOpen=taskWorkspaceState(id).historyTask===task.id;
   const authorName=escHtml(task.createdBy||'Nieznana osoba');
   const canLeave=!task.ukonczone&&twTaskOwners(task).includes(MY_NAME)&&taskWorkspaceCanEdit(idea);
   return `<div class="tw-detail-content"><header><div class="tw-detail-bar">
-    <div class="tw-title-status"><h3>${historical?escHtml(twTitle(task)):twTaskField(idea,task,'title','Nazwa zadania',twTitle(task))}</h3>${taskStatus}</div><div class="tw-title-actions" ${historical?'hidden':''}>
+    <h3>${historical?escHtml(twTitle(task)):twTaskField(idea,task,'title','Nazwa zadania',draft?(task.tytul||task.title||''):twTitle(task))}</h3><div class="tw-title-actions tw-task-header-actions ${canEditSetup&&!editSession?'tw-preview-actions':''}">
+    ${taskStatus}
     ${historical?'':`
     <button class="tw-chat" type="button" ${twHint("Rozmowa o zadaniu"+(unread?', nieprzeczytane: '+unread:''))} onclick="twOpenChat(${args})">${twIcon('chat')}${unread?`<sup>${unread}</sup>`:''}</button>
     <button class="tw-history-trigger" type="button" ${twHint('Historia zmian')} aria-expanded="${historyOpen}" onclick="twToggleHistory(${args})">${twIcon('history')}</button>
@@ -411,14 +421,13 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
     <p class="tw-created">Utworzył(a) ${task.createdBy?twPerson(task.createdBy):authorName}${created?` · ${twDateMarkup(created,twCreated(created))}`:''}</p></header>
     <div data-tw-section="meta"><dl class="tw-facts">
      ${line(displayedPeople.length===1?'Wykonawca':'Wykonawcy',
-       displayedPeople.map(name=>`<span class="tw-assignee">${memberAvatarContent(name)}${twPerson(name)}</span>`).join('')+
-       (!displayedPeople.length&&!take?'<span class="tw-unassigned">Brak wykonawców</span>':'')+take+
-       (pendingJoin?'<small class="tw-unassigned">Prośba oczekuje na akceptację</small>':'')+
-       (draft?twMenu('Zarządzaj wykonawcami',twIcon('plus'),twOption('Zmień wykonawców',`twWorkEditor(${workArgs},'people')`)+twOption('Szukaj wsparcia',`twWorkEditor(${workArgs},'support')`),'tw-person-options tw-action-menu'):''))}
-
-     ${line('Termin',`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}</span>`,draft?twAction('Zmień termin','pen',`twOpenTaskEditDate(${args})`):'')}
-     ${displayedSkills.length||draft?line('Kompetencje',twSkillChips(displayedSkills),draft?twAction('Edytuj kompetencje','pen',`twWorkEditor(${workArgs},'skill')`):''):''}
-     ${setup.estymata||draft?line('Szacowany czas',escHtml(setup.estymata||'—'),draft?twAction('Zmień szacowany czas','pen',`twWorkEditor(${workArgs},'estymata')`):''):''}
+       `<div class="tw-assignee-group">${displayedPeople.map(name=>`<span class="tw-assignee">${memberAvatarContent(name)}${twPerson(name)}</span>`).join('')+
+       (!displayedPeople.length&&!take?'<span class="tw-unassigned">Brak wykonawców</span>':'')+
+       (draft?twMenu('Zarządzaj wykonawcami',twIcon('plus'),twOption('Zmień wykonawców',`twWorkEditor(${workArgs},'people')`)+twOption('Szukaj wsparcia',`twWorkEditor(${workArgs},'support')`),'tw-person-options tw-action-menu'):'')+take}</div>`+
+       (pendingJoin?'<small class="tw-unassigned">Prośba oczekuje na akceptację</small>':''))}
+     ${line('Termin',dateField)}
+     ${displayedSkills.length||draft?line('Kompetencje',skillField):''}
+     ${setup.estymata||draft?line('Szacowany czas',draft?twTaskField(idea,task,'estymata','Szacowany czas',setup.estymata,false,'Np. 2 godz.'):escHtml(setup.estymata)):''}
     </dl>
     ${support?`<div class="tw-task-support"><span class="tw-support">Szukamy ${support} ${support===1?'osoby':'osób'}</span> ${escHtml([supportSkill,supportInfo.estimate,supportInfo.note].filter(Boolean).join(' · '))}</div>`:''}
     ${mine?(task.joinRequests||[]).filter(request=>request.status==='pending').map(request=>`<p>${escHtml(request.person)} <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},true)">Akceptuj</button> <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},false)">Odrzuć</button></p>`).join(''):''}
@@ -836,6 +845,12 @@ function twChooseWorkValue(button,value){
   const input=container.querySelector('input');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));details.querySelector('summary b').textContent=button.textContent;
   details.open=false;
 }
+function twFilterWorkSkills(input){
+  const query=input.value.trim().toLocaleLowerCase('pl');
+  const options=[...input.nextElementSibling.children];
+  options.forEach(option=>{option.hidden=!option.textContent.toLocaleLowerCase('pl').includes(query);});
+  input.nextElementSibling.nextElementSibling.hidden=options.some(option=>!option.hidden);
+}
 function twWorkEditor(id,tid,pid,field){
   const context=twPhaseContext(id,tid,pid),{idea,t,phase,work,draft,setupPhase}=context;
   const setup=twSetupFields.has(field);
@@ -851,7 +866,7 @@ function twWorkEditor(id,tid,pid,field){
   switch(field){
     case 'people': body=participantsOf(idea).map(name=>`<label class="tw-check"><input type="checkbox" name="people" value="${escAttr(name)}" ${(pid?twPhasePeople(item):twTaskOwners(item)).includes(name)?'checked':''}>${escHtml(name)}</label>`).join('');break;
     case 'dependencies': body=twDraftPhases(t,draft).filter(other=>other.id!==pid).map(other=>`<label class="tw-check"><input type="checkbox" name="dependencies" value="${escAttr(other.id)}" ${item.dependencies?.includes(other.id)?'checked':''}>${escHtml(other.tytul)}</label>`).join('')||'<p>Dodaj inną fazę, aby określić zależność.</p>';break;
-    case 'skill': body=skills.slice(1).map(([key,label])=>`<label class="tw-check"><input type="checkbox" name="skills" value="${escAttr(key)}" ${(item.skillTermIds||[item.skillTermId]).includes(key)?'checked':''}>${escHtml(label)}</label>`).join('');break;
+    case 'skill': body=`<input type="search" class="tw-skill-search" aria-label="Szukaj kompetencji w słowniku" placeholder="Szukaj w słowniku…" oninput="twFilterWorkSkills(this)"><div class="tw-skill-options">`+skills.slice(1).map(([key,label])=>`<label class="tw-check"><input type="checkbox" name="skills" value="${escAttr(key)}" ${(item.skillTermIds||[item.skillTermId]).includes(key)?'checked':''}>${escHtml(label)}</label>`).join('')+'</div><p class="tw-skill-empty" hidden>Brak pasujących kompetencji.</p>';break;
     case 'deadline': body=reTemporalField('value',title,'date',workspaceDateKey(item.deadline),'');break;
     case 'checklist': body=twChecklist(idea,t,phase,true,true);break;
     case 'link': body='<label>Nazwa linku<input name="title" maxlength="160"></label><label>Adres URL<input type="url" name="value" required></label>';break;
@@ -884,7 +899,7 @@ function twWorkEditor(id,tid,pid,field){
   const heading=`<div class="tw-section-heading"><b>${title}</b>${actions}</div>`;
   owner.insertAdjacentHTML('beforeend',field==='checklist'?`<div class="tw-work-editor">${heading}${body}</div>`:`<form class="tw-form tw-work-editor" onsubmit="event.preventDefault();twSaveWork(${args},this)">${heading}${body}</form>`);
   const edit=owner.querySelector('.tw-work-editor');
-  edit.querySelector('textarea,input:not([type=hidden]),summary,button')?.focus({preventScroll:true});
+  (edit.querySelector('.tw-skill-search')||edit.querySelector('textarea,input:not([type=hidden]),summary,button'))?.focus({preventScroll:true});
   edit.scrollIntoView({block:'nearest'});
 }
 async function twSaveWork(id,tid,pid,field,form){
@@ -1189,7 +1204,7 @@ function twStartTaskEdit(id,tid){
 function twEditTaskValue(id,tid,key,value){
   const draft=twTaskDraft(id,tid);
   const {idea,t}=twFindTask(id,tid);
-  if(draft&&t&&twCanChange(idea,t)&&['title','opis','deliverable','deadline'].includes(key))draft.values[key]=value;
+  if(draft&&t&&twCanChange(idea,t)&&['title','opis','deliverable','deadline','estymata'].includes(key))draft.values[key]=value;
 }
 function twOpenTaskEditDate(id,tid){
   const {idea,t}=twFindTask(id,tid),draft=twTaskDraft(id,tid);
@@ -1218,7 +1233,7 @@ function twFinishTaskEdit(id,tid,save){
       const input=twRoot(id)?.querySelector('[data-tw-draft-field="title"]');
       input?.reportValidity();input?.focus();return;
     }
-    const before={title:twTitle(t),opis:t.opis||t.desc||'',deliverable:twExpected(t),deadline:workspaceDateKey(t.deadline||t.termin)};
+    const before={title:twTitle(t),opis:t.opis||t.desc||'',deliverable:twExpected(t),estymata:t.estymata||'',deadline:workspaceDateKey(t.deadline||t.termin)};
     let changed=false;
     for(const [key,raw] of Object.entries(draft.values)){
       const value=raw.trim();
