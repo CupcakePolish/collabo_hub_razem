@@ -555,7 +555,7 @@ function reRelatedIdeas(row){
 function reLinkIdea(){
   const state=rdState();state.detailsOpen=true;
   if(rdTargets('idea').length)rdChange('scope','idea');
-  rdTab('availability');
+  rdTab('overview');
 }
 function reChevron(){
   return '<svg class="re-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -854,22 +854,20 @@ function reHeading(row,draft,editing,preview,sectionTitle){
 }
 function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='overview'}={}){
   const type=rcType(row,duRecord(row.termId)),manage=!preview&&(editing||!draft&&rdEditor(row));
-  const bookable=(!draft||row.termId)&&rdBookable(row)||editing&&!row.termId;
+  const configuring=editing&&tab==='availability'&&(rdBookable(row)||!row.termId||['service','consumable'].includes(type));
   const tabs=[['overview','Przegląd','box']];
-  if(bookable||editing&&['service','consumable'].includes(type))tabs.push(['availability','Dostępność','calendar']);
   if(!draft){
-    if(bookable||['service','consumable'].includes(type))tabs.push(['reservations','Rezerwacje','calendar']);
     tabs.push(['ideas','Powiązane pomysły','idea'],['opinions','Opinie','opinion'],['history','Historia','clock']);
   }
   if(manage)tabs.push(['settings','Ustawienia','settings']);
-  const activeTab=tabs.find(([key])=>key===tab)||tabs[0];
+  if(tab==='reservations')tab='history';
+  const activeTab=configuring?['availability','Dostępność']:tabs.find(([key])=>key===tab)||tabs[0];
   tab=activeTab[0];
   const reviews=!draft?catalogReviewsFor(row):[];
   const average=reviews.length?catalogRatingLabel(reviews.reduce((sum,item)=>sum+Number(item.rating||0),0)/reviews.length):'';
   const content={
     overview:()=>reOverview(row,editing,preview),
     availability:()=>`${manage&&rdBookable(row)?rePaintCalendar(row):''}${editing?reSchedule(row):rdBookable(row)?rdAvailability(row):''}`,
-    reservations:()=>rdHistory(row,true),
     ideas:()=>reRelatedIdeas(row),
     opinions:()=>catalogResourceOpinionsViewV2(row,{showHeading:false}),
     history:()=>rdHistory(row),
@@ -880,7 +878,7 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
     ? reRight(row,editing,preview,tab)
     : '';
   const reserveAside=!!right||(draft&&preview&&!row.termId&&tab==='overview');
-  host.innerHTML=`<div class="rd-resource re-layout${reserveAside?'':' re-no-aside'}" ${rdSample?'data-booking-sample':''}><nav class="idea-section-nav" aria-label="Sekcje zasobu">${tabs.map(([key,label,icon])=>`<button class="idea-section-link ${key===tab?'on':''}" type="button" ${key===tab?'aria-current="page"':''} onclick="reTab('${key}',${draft})"><span aria-hidden="true">${icon==='calendar'?IC.cal:catalogResourceIcon(icon)}</span>${label}${key==='opinions'&&average?` <small>${average} ★</small>`:''}</button>`).join('')}</nav>
+  host.innerHTML=`<div class="rd-resource re-layout${reserveAside?'':' re-no-aside'}" ${rdSample?'data-booking-sample':''}><nav class="idea-section-nav" aria-label="Sekcje zasobu">${tabs.map(([key,label,icon])=>`<button class="idea-section-link ${key===(configuring?'overview':tab)?'on':''}" type="button" ${key===tab?'aria-current="page"':''} onclick="reTab('${key}',${draft})"><span aria-hidden="true">${icon==='calendar'?IC.cal:catalogResourceIcon(icon)}</span>${label}${key==='opinions'&&average?` <small>${average} ★</small>`:''}</button>`).join('')}</nav>
   <div class="re-main">${reHeading(row,draft,editing,preview,tab==='overview'?'':activeTab[1])}${content[tab]()}</div>
   ${right?`<aside class="re-right" data-resource-id="${escAttr(row.id)}" aria-label="${editing?'Zasady dostępności':'Dostępność i rezerwacje'}">${right}</aside>`:''}</div>`;
   const titleField=host.querySelector('#re-resource-name');
