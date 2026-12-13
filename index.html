@@ -13674,7 +13674,7 @@ const boardPersonHoverTimers=new WeakMap();
 const boardPersonHoverAnchorSelector='.board-comment-author-name,.board-comment-reply-name,.discover-post-author b,.board-post-person-trigger b,.board-image-viewer-author';
 function boardPersonHoverAnchor(target,element){return element.closest(boardPersonHoverAnchorSelector)||target.querySelector(boardPersonHoverAnchorSelector+',button,b');}
 function boardPersonHoverNeedsExactName(target){return target.matches('.discover-author,.post-modal-author,.image-viewer-author,.board-comment-person-hover,.discover-team-author-team,.discover-team-publisher-text');}
-function scheduleBoardPersonHover(target,anchor){if(!target||!anchor)return;clearTimeout(boardPersonHoverTimers.get(target));const timer=setTimeout(()=>{target.classList.add('board-person-hover-open');positionBoardPersonHoverCard(anchor);},700);boardPersonHoverTimers.set(target,timer);}
+function scheduleBoardPersonHover(target,anchor){if(!target||!anchor)return;clearTimeout(boardPersonHoverTimers.get(target));const timer=setTimeout(()=>{target.classList.add('board-person-hover-open');positionBoardPersonHoverCard(anchor);},500);boardPersonHoverTimers.set(target,timer);}
 function cancelBoardPersonHover(target){if(!target)return;clearTimeout(boardPersonHoverTimers.get(target));boardPersonHoverTimers.delete(target);target.classList.remove('board-person-hover-open');}
 document.addEventListener('pointerover',event=>{const element=event.target instanceof Element?event.target:null,target=element?.closest('.board-person-hover-target');if(!target||element.closest('.board-person-hover-card'))return;if(boardPersonHoverNeedsExactName(target)&&!element.closest(boardPersonHoverAnchorSelector)){cancelBoardPersonHover(target);return;}const anchor=boardPersonHoverAnchor(target,element);if(anchor)scheduleBoardPersonHover(target,anchor);});
 document.addEventListener('pointerout',event=>{const element=event.target instanceof Element?event.target:null,target=element?.closest('.board-person-hover-target');if(!target)return;const related=event.relatedTarget;if(related instanceof Node&&target.contains(related))return;cancelBoardPersonHover(target);});
@@ -22312,7 +22312,7 @@ new MutationObserver(observeInvitationReadMessages).observe(document.body,{child
 </style>
 <style>
 .pv-ballot{background:var(--surf)!important;padding:16px!important;border-radius:15px!important}.pv-ballot-heading b{font:700 13px 'DM Sans',sans-serif}.pv-ballot-heading p{font:400 12px/1.4 'DM Sans',sans-serif;color:var(--txs)}.pv-ballot-options{gap:16px}.pv-ballot .pv-choice{min-height:50px;font:700 12px 'DM Sans',sans-serif;padding:10px 14px;gap:12px;box-shadow:none;justify-content:flex-start}.pv-ballot .pv-choice svg{width:22px;height:22px;flex:none}.pv-ballot .pv-choice.yes{background:#e7f9f0;border-color:#a5dccc;color:#267766}.pv-ballot .pv-choice.abstain{background:#fff9e8;border-color:#fae7ac;color:#984f26}.pv-ballot .pv-choice.no{background:#ffedf0;border-color:#ffc6d0;color:#bc344a}.pv-ballot .pv-choice small{font:700 12px 'DM Sans',sans-serif;background:#ffffffb3;border-radius:8px;padding:5px 9px}.pv-proposal-description p{white-space:pre-wrap;font-size:14px;line-height:1.65}.pv-author-line{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--txm);font-size:12px}.pv-author-avatar{width:30px;height:30px;padding:0;border:0;border-radius:50%;overflow:hidden;background:var(--p100);cursor:pointer}.pv-author-avatar img{width:100%;height:100%;object-fit:cover}.pv-author{display:inline-flex}.npp-custom-icon{display:flex;align-items:center;gap:12px;margin-top:16px}.npp-custom-icon label{position:relative;display:flex;align-items:center;gap:12px;cursor:pointer;color:var(--p700);font-size:13px}.npp-custom-icon img,.npp-custom-icon svg{width:42px;height:42px;object-fit:contain;border-radius:10px}.npp-custom-icon input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.npp-custom-icon button{border:0;background:var(--p50);color:var(--p700);border-radius:50%;width:28px;height:28px;cursor:pointer}
-.board-person-hover-open .board-comment-author-name,.board-person-hover-open .board-comment-reply-name,.board-person-hover-open .discover-post-author b,.board-person-hover-open .board-post-person-trigger b,.board-person-hover-open .board-image-viewer-author,.board-person-hover-card .board-person-card-name:hover{color:var(--p700)!important;text-decoration:underline;text-underline-offset:3px}
+
 </style>
 <style>
 .pv-detail>.pv-tabs{margin-bottom:24px}
@@ -26326,7 +26326,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=49cbe8adadd4">
 <script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=e340641448d5">
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=0f3c6767c29d">
 <script src="assets/workspace/task-history.js?v=991d69905702"></script>
 <script src="assets/workspace/idea-tasks.js?v=8fa193ffef21"></script>
 <script>
@@ -26419,5 +26419,22 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 
 
 
+<style>
+/* Shared profile links and the name controls that open a member card. */
+body :is(a[href^="#member/"], button.board-comment-author-name, button.board-comment-reply-name,
+  .board-person-hover-target .discover-post-author b, .board-post-person-trigger b,
+  .board-image-viewer-author, .board-person-card-name){
+  color:var(--txt)!important;text-decoration:none!important;
+}
+body :is(a[href^="#member/"], button.board-comment-author-name, button.board-comment-reply-name,
+  .board-person-hover-target .discover-post-author b, .board-post-person-trigger b,
+  .board-image-viewer-author, .board-person-card-name):is(:hover,:focus-visible),
+body .board-person-hover-target :is(button:focus-visible,a:focus-visible) .discover-post-author b,
+body .board-post-person-trigger:focus-visible b,
+body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-name, .board-comment-reply-name,
+  .discover-post-author b, .board-post-person-trigger b){
+  color:var(--p700)!important;text-decoration:underline!important;text-underline-offset:3px;
+}
+</style>
 </body>
 </html>

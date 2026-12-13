@@ -257,7 +257,7 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-detail-bar>.tw-title-status{flex:1}
 .tw-title-status h3{flex:0 1 auto}
 .tw-title-status h3:has(input){flex:1 1 270px}
-.tw-created a{color:var(--p700);font-weight:750}
+.tw-created a{font-weight:750}
 .tw-history-trigger{display:grid;place-items:center;width:37px;height:37px;border:1px solid var(--bdr);border-radius:50%;background:var(--surf);color:var(--p700);cursor:pointer}
 .tw-history-trigger[aria-expanded=true],.tw-history-trigger:hover{background:var(--p100)}
 .tw-detail-content .tw-facts{margin:18px 0;grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
@@ -327,7 +327,7 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw :is(.tw-history-panel,.tw-modal){scrollbar-width:none;scrollbar-gutter:auto}
 
 .tw-history-mark svg{width:15px;height:15px}
-.th-entry-head a{color:var(--p700);font-weight:700}
+.th-entry-head a{font-weight:700}
 .tw-history-panel time{color:var(--txs);font-size:.82em;cursor:help;white-space:nowrap;margin-inline-start:auto}
 .th-entry-head .tw-menu summary{padding:0 6px;min-height:22px;border:0}
 .th-entry-head .tw-menu-content{min-width:190px}
