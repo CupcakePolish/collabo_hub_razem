@@ -282,6 +282,9 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-facts dt{color:var(--txs);font-size:12px}
 .tw-facts dt{overflow-wrap:anywhere}
 .tw-facts dd{min-height:24px}
+.tw-facts dd :is(.tw-name-item,.board-comment-author-name,.tw-skill-name,.tw-detail-deadline,.tw-detail-deadline time,.tw-unassigned){
+  font-size:14px;line-height:21px
+}
 .tw-status-menu>summary .tw-status-icon,.tw-chip .tw-status-icon{margin:0}
 .tw-task-options>summary{border-radius:50%;width:32px;min-height:32px;padding:0;justify-content:center}
 .tw-competency-add svg{width:15px;height:15px}
@@ -314,7 +317,7 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-created a{font-weight:750}
 .tw-history-trigger{display:grid;place-items:center;width:37px;height:37px;border:1px solid var(--bdr);border-radius:50%;background:var(--surf);color:var(--p700);cursor:pointer}
 .tw-history-trigger[aria-expanded=true],.tw-history-trigger:hover{background:var(--p100)}
-.tw-detail-deadline,.tw-assignee{font-weight:750;color:var(--txt)}
+.tw-detail-deadline,.tw-assignee{font-weight:700;color:var(--txt)}
 .tw-detail-deadline svg{color:var(--p700)}
 .tw-detail-tabs[hidden]{display:none}
 .tw-detail-tab-content>section:first-child{padding-top:2px}
@@ -595,7 +598,7 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-work-tile[data-work-kind=materials] button.tw-phase-item.document-row:hover{border-color:var(--p500)}
 .tw-work-tile .tw-module-material-edit .tw-action{flex-shrink:0}
 @media (pointer:coarse){
-  .tw-work-tile .tw-work-check-row>label,.tw-work-tile .tw-material-tools .tw-material-add{min-height:44px}
+  .tw-work-tile .tw-work-check-row>label,.tw-work-tile .tw-material-tools .tw-material-add{--tw-touch-height:44px;min-height:44px}
 }
 .tw-work-tile .tw-work-check-row>label input:disabled{cursor:default}
 
@@ -651,7 +654,7 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tw-work-tile .tw-material-tools{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
 .tw-work-tile .tw-material-tools .tw-material-add{
   position:relative;display:inline-flex;align-items:center;gap:3px;margin:0;
-  min-height:38px;min-width:64px;justify-content:center;padding:0 9px;border:0;border-radius:8px;background:transparent;
+  min-height:var(--tw-touch-height,38px);min-width:64px;justify-content:center;padding:0 9px;border:0;border-radius:8px;background:transparent;
   color:var(--p700);font:inherit;font-size:15px;font-weight:600;cursor:pointer;overflow:hidden
 }
 .tw-material-tools>input[hidden]{display:none}
