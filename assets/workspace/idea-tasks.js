@@ -316,10 +316,10 @@ function twToolbar(idea,state,view,part="all"){
     twDropdown('Sortowanie',sort,Object.entries(twSorts),key=>`twFilter(${twArgs(id,board?'boardSort':'listSort',key)})`,{hint:false})+
     (board?twDropdown('Zakres',state.mine?'mine':state.free?'free':'all',[['all','Wszystkie'],['mine','Moje'],['free','Do dołączenia']],key=>`twQuickFilter(${twArgs(id,key)})`):'');
   const filterCount=[filters.status,filters.skill||state.skillTermId,board&&(state.mine||state.free)].filter(Boolean).length;
-  const filtersMenu=twMenu(filterCount?`Filtry · aktywne: ${filterCount}`:'Filtry',twIcon('filter')+(filterCount?`<small class="tw-filter-count">${filterCount}</small>`:''),filterBody,'tw-filter-popover tw-action-menu'+(filterCount?' tw-action-active':''),'',{hint:false});
+  const filtersMenu=twMenu(filterCount?`Filtry · aktywne: ${filterCount}`:'Filtry',resourceReferenceControlIcon('filter')+(filterCount?`<small class="tw-filter-count">${filterCount}</small>`:''),filterBody,'tw-filter-popover tw-action-menu'+(filterCount?' tw-action-active':''),'',{hint:false});
   const add=taskWorkspaceCanEdit(idea)?ideaAddButton('Dodaj zadanie',`openWorkspaceTaskCreate(${args})`):'';
   const controls=`<h2>Zadania</h2><nav class="tw-mode" aria-label="Widok zadań">${[['list','Lista'],['board','Tablica']].map(([key,label])=>`<button type="button" ${twHint(label)} aria-pressed="${state.view===key}" onclick="twFilter(${twArgs(id,'view',key)})">${twIcon(key)}</button>`).join('')}</nav>`;
-  const search=`<label class="itw-search global-search-form">${twIcon('search')}<input class="global-search-input tw-search" type="search" aria-label="Szukaj zadań" placeholder="Szukaj zadań…" value="${escAttr(state.search||'')}" oninput="twFilter(${twArgs(id,'search')},this.value)"></label>${filtersMenu}`;
+  const search=`<label class="itw-search global-search-form">${twIcon('search')}<input class="global-search-input tw-search" type="search" aria-label="Szukaj zadań" placeholder="Szukaj zadań" value="${escAttr(state.search||'')}" oninput="twFilter(${twArgs(id,'search')},this.value)"></label>${filtersMenu}`;
   if(part==='search')return search;
   return `<header class="tw-toolbar">${controls}${part==='all'?filtersMenu:''}${add}</header>`;
 }
@@ -2030,7 +2030,7 @@ function twList(idea,state,view,rows){
   const tasks=idea.tasks||[];
   const counts={all:tasks.length,mine:tasks.filter(task=>taskWorkspacePeople(task).includes(MY_NAME)).length,free:taskWorkspaceCanEdit(idea)?tasks.filter(twUnclaimed).length:0};
   const quick=[['all','Wszystkie'],['mine','Moje'],['free','Do dołączenia']].map(([key,label])=>
-    `<button type="button" aria-pressed="${filter===key}" onclick="twQuickFilter(${twArgs(id,key)})">${label} <small>${counts[key]}</small></button>`).join('');
+    `<button type="button" aria-pressed="${filter===key}" onclick="twQuickFilter(${twArgs(id,key)})">${label}<small>${counts[key]}</small></button>`).join('');
   const groups=twLanesFor(idea,rows,view,group).filter(lane=>lane.tasks.length);
   const selected=rows.find(task=>String(task.id)===String(state.selected))||rows[0];
   state.selected=selected?.id||'';

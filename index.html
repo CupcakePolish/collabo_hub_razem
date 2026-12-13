@@ -6614,6 +6614,7 @@ html.theme-dark #s-profile-me .mp-composer-field{color:var(--txm)}
 <datalist id="dict-roles"></datalist>
 <datalist id="dict-skills"></datalist>
 
+<script src="assets/workspace/idea-library.js"></script>
 <script>
 const AV=[
   {bg:'#ddd4fc',tx:'#3d2580'},{bg:'#c4b4f8',tx:'#261558'},{bg:'#d1f0e0',tx:'#1b5e3b'},
@@ -8985,20 +8986,7 @@ function openIdea(id,preserveScroll=false,opts={}){
   if(!tabDokumenty){
     const docCreateMode=idea.docCreateMode||'editor';
     const docCreatePanel=idea.docCreate?`<div class="doc-create-panel"><div class="file-add-h">Dodaj dokument</div><div class="doc-add-choice"><label><input type="radio" name="doc-add-mode-${id}" ${docCreateMode==='editor'?'checked':''} onchange="setDocCreateMode(${id},'editor')">Nowy współtworzony<span>Otwiera edytor CollaboHub i zapisuje dokument w projekcie.</span></label><label><input type="radio" name="doc-add-mode-${id}" ${docCreateMode==='upload'?'checked':''} onchange="setDocCreateMode(${id},'upload')">Załącz z dysku<span>Dodaje gotowy plik do wspólnej biblioteki.</span></label></div><div class="doc-add-pane ${docCreateMode==='editor'?'on':''}"><input id="doc-title-${id}" placeholder="Tytuł dokumentu"><textarea id="doc-desc-${id}" placeholder="Krótki opis dokumentu i po co powstaje"></textarea><div class="doc-kind-box"><div class="doc-kind-box-title">Ten dokument jest:</div><label class="doc-kind-choice"><input type="radio" name="doc-kind-${id}" value="project" checked onchange="toggleDocTaskLink(${id})"> Dokumentem projektu</label><label class="doc-kind-choice"><input type="radio" name="doc-kind-${id}" value="task" onchange="toggleDocTaskLink(${id})"> Dokumentem powiązanym z zadaniem</label><div class="doc-task-link" id="doc-task-link-${id}"><select id="doc-task-id-${id}">${(idea.tasks||[]).filter(t=>t.status!=='usunięte').map(t=>`<option value="${escAttr(t.id)}">${escHtml(t.tytul||t.title)}</option>`).join('')}</select></div></div><div class="role-actions"><button class="vbtn voted-yes" onclick="createDocInline(${id})">Otwórz w edytorze</button><button class="vbtn" onclick="cancelDocCreate(${id})">Anuluj</button></div></div><div class="doc-add-pane ${docCreateMode==='upload'?'on':''}"><input type="text" id="file-title-${id}" placeholder="Tytuł pliku"><input type="text" id="file-desc-${id}" placeholder="Krótki opis — co zawiera i po co go dodajesz?"><select id="file-wip-${id}" style="width:100%;padding:7px 10px;border:1px solid var(--bdr);border-radius:var(--rsm);font-size:13px;font-family:'DM Sans',sans-serif;color:var(--txt);background:var(--surf);margin-bottom:8px"><option value="wip">Wersja robocza</option><option value="final">Wersja końcowa</option></select><input type="file" id="file-inp-${id}"><div class="role-actions"><button class="vbtn voted-yes" onclick="addFile(${id})">Dodaj plik</button><button class="vbtn" onclick="cancelDocCreate(${id})">Anuluj</button></div></div></div>`:'';
-    const docRows=idea.docs.map(d=>fileManagerRow(d.title,docLibraryMeta(idea,d),'doc',`openDoc(${id},'${d.did}')`,(d.desc||'')+' '+(d.by||''),d.desc||'Dokument współtworzony w projekcie.')).join('');
-    const fileRows=idea.files.map((f,fi)=>fileManagerRow(f.title||f.name,`${f.wip?'Wersja robocza':'Wersja końcowa'} · ${f.by||''} · ${f.date||''}`,'file',`downloadFile(${id},${fi})`,(f.desc||'')+' '+(f.name||''))).join('');
-    const taskFileRows=taskLibrary.map(r=>fileManagerRow(r.title,r.meta,r.kind,r.action,r.search)).join('');
-    tabDokumenty=`
-      <div class="library-head"><div><div class="sc-title" style="margin-bottom:4px">Dokumenty i pliki</div><div class="hint">Jedna biblioteka projektu: dokumenty współtworzone, pliki z dysku i pliki powstałe w zadaniach.</div></div><div class="library-actions"><button type="button" class="prop-btn" onclick="startDocCreate(${id})">+ Dodaj dokument</button></div></div>
-      ${docCreatePanel}
-      <div class="library-search"><input id="library-search-${id}" placeholder="Szukaj po tytule, opisie lub autorze…" oninput="filterDocumentLibrary(${id})"></div>
-      ${(()=>{const ad=idea.docs.filter(x=>x.adopted);if(!ad.length)return '';return `<div class="library-group-title">Uchwalone dokumenty (${ad.length})</div>`+ad.map(d=>`<div class="adopted-doc"><div class="adopted-seal">✓</div><div class="adopted-main"><div class="adopted-title">${escHtml(d.title)}</div><div class="adopted-meta">Uchwalony ${escHtml(d.adoptedDate||'')}${d.adoptCount>1?` · uchwalany ${d.adoptCount}×`:''} · ${(d.adoptedSectionIds||[]).length} ${plural((d.adoptedSectionIds||[]).length,['sekcja','sekcje','sekcji'])}</div><div class="adopted-acts"><button onclick="openDoc(${id},'${d.did}')">Otwórz</button>${(idea.votes||[]).some(v=>v.open&&v.kind==='doc-unadopt'&&v.did===d.did)?'<button disabled>Trwa głosowanie nad obaleniem…</button>':`<button class="danger" onclick="startDocUnadopt(${id},'${d.did}')">Wnioskuj o obalenie</button>`}</div></div></div>`).join('');})()}
-      <div class="library-group-title">Dokumenty współtworzone (${idea.docs.length})</div>
-      <div id="library-docs-${id}" class="file-manager">${docRows||'<div class="library-empty">Brak dokumentów tworzonych wspólnie.</div>'}</div>
-      <div class="library-group-title">Załączone pliki (${idea.files.length})</div>
-      <div id="library-files-${id}" class="file-manager">${fileRows||'<div class="library-empty">Brak gotowych plików.</div>'}</div>
-      <div class="library-group-title">Pliki z zadań (${taskLibrary.length})</div>
-      <div id="library-task-files-${id}" class="file-manager">${taskFileRows||'<div class="library-empty">Brak plików dodanych w zadaniach.</div>'}</div>`;
+    if(idea.viewTab==='dokumenty')tabDokumenty=ideaLibrary.render(idea,docCreatePanel,taskLibrary);
   }
   const showIdeaBreadcrumb=true;
   if(showIdeaBreadcrumb&&!ideaBreadcrumb)ideaBreadcrumb=renderIdeaBreadcrumb(idea,null,false);
@@ -11806,10 +11794,10 @@ function docLibraryMeta(idea,d){
 function taskFileLibraryEntries(idea){
   const rows=[];
   (idea.tasks||[]).forEach(t=>{migrateTaskModel(t);
-    (t.pliki||[]).forEach(p=>rows.push({title:p.nazwa||p.name||'Plik zadania',meta:`Zadanie: ${t.tytul||t.title} · ${p.kto||''} · ${p.kiedy||''}`,kind:'task',action:`downloadTaskGeneralFile(${idea.id},'${escAttr(t.id)}','${escAttr(p.id)}')`,search:[p.nazwa,p.name,t.tytul,t.title,p.kto].filter(Boolean).join(' ')}));
+    (t.pliki||[]).forEach(p=>rows.push({source:p,task:t,title:p.nazwa||p.name||'Plik zadania',meta:`Zadanie: ${t.tytul||t.title} · ${p.kto||''} · ${p.kiedy||''}`,kind:'task',action:`downloadTaskGeneralFile(${idea.id},'${escAttr(t.id)}','${escAttr(p.id)}')`,search:[p.nazwa,p.name,t.tytul,t.title,p.kto].filter(Boolean).join(' ')}));
     (t.fazy||[]).forEach(f=>{
-      (f.pliki||[]).forEach(p=>rows.push({title:p.nazwa||p.name||'Plik fazy',meta:`${t.tytul||t.title} / ${f.tytul} · ${p.kto||''} · ${p.kiedy||''}`,kind:p.ref?'doc':'task',action:p.ref?`openPhaseRef(${idea.id},'${escAttr(p.ref)}')`:`downloadTaskPhaseFile(${idea.id},'${escAttr(t.id)}','${escAttr(f.id)}','${escAttr(p.id)}')`,search:[p.nazwa,p.name,t.tytul,t.title,f.tytul,p.kto].filter(Boolean).join(' ')}));
-      (f.postep||[]).forEach(up=>(up.pliki||[]).forEach((p,pi)=>rows.push({title:p.name||'Plik z aktualizacji',meta:`${t.tytul||t.title} / ${f.tytul} · ${up.osoba||''} · ${up.kiedy||''}`,kind:'task',action:`downloadPhaseUpdateFile(${idea.id},'${escAttr(t.id)}','${escAttr(f.id)}','${escAttr(up.id||'')}',${pi})`,search:[p.name,t.tytul,t.title,f.tytul,up.osoba,up.tekst].filter(Boolean).join(' ')})));
+      (f.pliki||[]).forEach(p=>rows.push({source:p,task:t,title:p.nazwa||p.name||'Plik fazy',meta:`${t.tytul||t.title} / ${f.tytul} · ${p.kto||''} · ${p.kiedy||''}`,kind:p.ref?'doc':'task',action:p.ref?`openPhaseRef(${idea.id},'${escAttr(p.ref)}')`:`downloadTaskPhaseFile(${idea.id},'${escAttr(t.id)}','${escAttr(f.id)}','${escAttr(p.id)}')`,search:[p.nazwa,p.name,t.tytul,t.title,f.tytul,p.kto].filter(Boolean).join(' ')}));
+      (f.postep||[]).forEach(up=>(up.pliki||[]).forEach((p,pi)=>rows.push({source:p,task:t,title:p.name||'Plik z aktualizacji',meta:`${t.tytul||t.title} / ${f.tytul} · ${up.osoba||''} · ${up.kiedy||''}`,kind:'task',action:`downloadPhaseUpdateFile(${idea.id},'${escAttr(t.id)}','${escAttr(f.id)}','${escAttr(up.id||'')}',${pi})`,search:[p.name,t.tytul,t.title,f.tytul,up.osoba,up.tekst].filter(Boolean).join(' ')})));
     });
   });
   return rows;
@@ -18934,6 +18922,7 @@ function parseAppRoute(hash=location.hash){
     const tab=ROUTE_IDEA_TABS[section]||null;
     if(!tab)return {kind:'invalid'};
     if(tab==='zadania'&&segment.includes('?task='))return {kind:'idea',ideaId,tab,taskId:safeRoutePart(segment.split('?task=')[1].split('&')[0])};
+    if(tab==='dokumenty'&&parts[3]==='item'&&parts[4])return {kind:'idea',ideaId,tab,libraryKey:safeRoutePart(parts[4])};
     if(tab==='dokumenty'&&parts[3]==='doc'&&parts[4])return {kind:'idea',ideaId,tab,docId:safeRoutePart(parts[4])};
     return {kind:'idea',ideaId,tab,invitationPage:tab==='zespol'&&parts[3]==='zapraszanie'};
   }
@@ -18971,6 +18960,7 @@ function routeFromLocation(){
   if(route.kind==='idea-person')return members.some(person=>person.id===route.personId)&&isActiveProjectMember(idea,members.find(person=>person.id===route.personId)?.name)?openProjectParticipantProfilePage(idea.id,route.personId,{fromRoute:true}):returnToIdea(idea.id,'zespol');
   if(route.kind==='idea'){
     idea.viewTab=route.tab||'przeglad';idea.invitationPage=!!route.invitationPage;idea.openDoc=null;
+    if(route.libraryKey)ideaLibrary.select(idea,route.libraryKey);
     if(route.docId){
       const doc=(idea.docs||[]).find(d=>d.did===route.docId);
       if(doc)idea.openDoc=doc.did;else setAppHash(`#idea/${idea.id}/dokumenty`,true);
@@ -26551,8 +26541,9 @@ body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace)):has(.dc-rail.expan
 }
 #s-idea .irw-reference>:is(.irw-main,.irw-detail,.irw-catalog)::-webkit-scrollbar{display:none}
 #s-idea .irw-reference>.irw-main{border-right:1px solid var(--bdr)}
-#s-idea .irw-reference .irw-head{min-height:0;align-items:center;gap:10px;padding:20px 18px 16px}
-#s-idea .irw-reference .irw-head h2{font-size:var(--idea-workspace-heading-size);font-weight:750;margin:0;line-height:1.2}
+#s-idea :is(.irw-reference .irw-head,.tw-list-scroll .tw-toolbar){min-height:0;align-items:center;gap:10px;padding:20px 18px 9px}
+#s-idea .tw-list-scroll .tw-toolbar{margin-inline:-12px}
+#s-idea :is(.irw-reference .irw-head,.tw-list-scroll .tw-toolbar) h2{font:750 var(--idea-workspace-heading-size)/1.2 'DM Sans',sans-serif;letter-spacing:normal;margin:0}
 #s-idea .irw-reference .irw-head p,#s-idea .irw-reference .irw-summary{display:none}
 #s-idea .irw-reference .irw-head-actions{flex-direction:row;align-items:center;gap:7px;flex-wrap:nowrap;margin:0}
 #s-idea .irw-reference .irw-head-actions .irw-btn{width:auto;min-height:35px;padding:7px 10px;font-size:13px;border-radius:8px}
@@ -26561,13 +26552,33 @@ body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace)):has(.dc-rail.expan
 .irw-add-menu{position:relative}.irw-add-menu summary{list-style:none;cursor:pointer}.irw-add-menu summary::-webkit-details-marker{display:none}
 .irw-add-menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:10;min-width:190px;padding:7px;background:var(--surf);border:1px solid var(--bdr);border-radius:10px;box-shadow:0 10px 28px #24103d22}
 #s-idea .irw-reference .irw-add-menu>div button{width:100%;margin:3px 0}
-#s-idea .irw-reference .irw-tabs{margin:0 14px;padding:0;gap:0}
-#s-idea .irw-reference .irw-tabs button{flex:1;background:transparent;border-radius:0;padding:12px 4px;font-size:13px}
-#s-idea .irw-reference .irw-tabs small{background:var(--p100);border-radius:20px;padding:1px 5px}
-#s-idea .irw-reference .irw-filters{padding:12px 14px 14px;gap:7px;flex-wrap:wrap}
-#s-idea .irw-reference .irw-search{flex:1;min-width:110px}
-#s-idea .irw-reference .irw-search.global-search-form{height:36px;border-radius:8px}
-#s-idea .irw-reference .irw-filters>.irw-btn{padding:7px 9px}
+#s-idea .irw-reference .irw-tabs{margin:0;padding:0;gap:0}
+#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick) button{
+  flex:1;min-width:0;background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;
+  padding:12px 4px;font:600 13px/1.35 'DM Sans',sans-serif;color:var(--txs)
+}
+#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick) button:is(.on,[aria-pressed=true]){
+  border-bottom-color:var(--p600);color:var(--p700)
+}
+#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick) button:hover{color:var(--p700)}
+#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick) small{
+  margin-left:5px;background:var(--p100);border-radius:20px;padding:1px 5px;font-size:11px
+}
+#s-idea :is(.irw-reference .irw-filters,.tw-list-scroll .tw-list-tools){padding:12px 14px 14px;gap:7px;flex-wrap:wrap}
+#s-idea .tw-list-scroll .tw-list-tools{margin-inline:-12px}
+#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search).global-search-form{
+  flex:1;min-width:110px;box-sizing:border-box;height:36px;border-radius:8px;
+  padding:0 12px;gap:8px;background:var(--surf2);border:1px solid var(--bdr);color:var(--txs)
+}
+#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search).global-search-form:focus-within{background:var(--surf);border-color:var(--p400)}
+#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search) svg{width:17px;height:17px;flex:none;color:var(--txs)}
+#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search) input.global-search-input{
+  flex:1;width:0;min-width:0;padding:0!important;font-size:13px!important;background:transparent!important;border:0!important;box-shadow:none!important
+}
+#s-idea :is(.irw-reference .irw-filters>.irw-btn,.tw-list-tools .tw-filter-popover>summary){
+  box-sizing:border-box;width:36px;height:36px;padding:7px 9px;color:var(--p700);border:1px solid var(--p200);border-radius:7px
+}
+#s-idea :is(.irw-reference .irw-filters>.irw-btn,.tw-list-tools .tw-filter-popover>summary) svg{width:16px;height:16px}
 #s-idea .irw-reference .irw-filter-options{width:100%;display:flex;gap:7px}
 #s-idea .irw-reference .irw-filter-options select{flex:1;min-width:0;max-width:100%}
 #s-idea .irw-reference .irw-filter-options[hidden]{display:none}
@@ -26878,9 +26889,10 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=7812b2d9998a" integrity="sha256-eBKy2ZmKpZv9RQYkqVWg0V5aPhQSlgcDMcjecDxV6Hw=">
 <script src="assets/workspace/resource-editor.js?v=7dba230341b5" integrity="sha256-fbojA0G1QKDkuo8tURIrSRk4yse4r33+SbIxyVyiyiQ="></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898" integrity="sha256-NfSR3YiY8Spq3IfSpcuR9leofpFdZmohC5WwB74o38k="></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=82eec854d1e6" integrity="sha256-gu7IVNHm3ObIWAyc1uAG6xXMaxvAEvFgsUBkPGITTTc=">
+<link rel="stylesheet" href="assets/workspace/idea-library.css">
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=173cb5677c77" integrity="sha256-Fzy1Z3x3bvbVPJ18KriRqHKqVFh2z0VGuH5KRgFbVtU=">
 <script src="assets/workspace/task-history.js?v=17cf220ba64b" integrity="sha256-F88iC6ZLKDtb0TrDQxnKMxpRvi7KJZmxF8tf2OV6Q68="></script>
-<script src="assets/workspace/idea-tasks.js?v=da75cbde5235" integrity="sha256-2nXL3lI1oJn7tTCnLZW1B48BwjISKnB6fwDIdopLjJw="></script>
+<script src="assets/workspace/idea-tasks.js?v=52f5a74ac387" integrity="sha256-UvWnSsOHGDLXNMAF/tQtyW2YbfhYAMzK8Q1fJfoqBMg="></script>
 <script>
 thCaptureAll(true);
 </script>

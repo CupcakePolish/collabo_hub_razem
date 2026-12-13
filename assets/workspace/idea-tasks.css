@@ -32,12 +32,8 @@
 .tw-list-scroll,.tw-detail-scroll{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;scrollbar-gutter:auto}
 .tw-list-scroll{border-right:1px solid color-mix(in srgb,var(--bdr) 65%,transparent);padding:0 12px 16px}
 .tw-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--bdr)}
-.tw-quick button{position:relative;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;min-height:43px;padding:5px 2px;border:0;border-radius:0;background:transparent;color:var(--txs);font:inherit;font-weight:700;cursor:pointer}
-.tw-quick button:hover{background:var(--surf2);color:var(--p700)}
+.tw-quick button{cursor:pointer}
 .tw-quick button:focus-visible{outline-offset:-3px}
-.tw-quick button[aria-pressed=true]{color:var(--p700);font-weight:750}
-.tw-quick button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--p700)}
-.tw-quick small{display:inline-grid;place-items:center;min-inline-size:20px;min-block-size:20px;box-sizing:border-box;padding-inline:4px;border-radius:50px;background:var(--p050,var(--p100));color:var(--p700);font-size:12px;font-variant-numeric:tabular-nums}
 .tw-list-tools{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0;padding:5px 2px 8px}
 .tw-list-group{display:flex;justify-content:flex-end}
 .tw-list-group summary{min-height:29px;border:0;background:transparent}
@@ -307,11 +303,10 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-doc-arrow{margin-inline-start:auto;transform:rotate(-90deg)}
 /* List controls stay with the list when the task history takes a third column. */
 .tw[data-mode=list] .tw-list-layout.tw-with-history{grid-template-columns:minmax(255px,27fr) minmax(0,44fr) minmax(270px,29fr)}
-.tw-list-scroll .tw-toolbar{padding:14px 0 8px;gap:8px;background:var(--surf);border-bottom:0}
+.tw-list-scroll .tw-toolbar{background:var(--surf);border-bottom:0}
 .tw-list-scroll .tw-toolbar h2{flex:1}
-.tw-list-scroll .tw-quick{margin:0 -12px 10px}
-.tw-list-scroll .tw-list-tools{padding:0 0 12px;gap:5px}
-.tw-list-tools .itw-search{flex:1;min-width:0;margin:0;background:var(--p050,var(--surf2))}
+.tw-list-scroll .tw-quick{margin:0 -12px}
+.tw-list-tools .itw-search{margin:0}
 .tw-list-tools .itw-search input{min-width:0}
 .tw-list-tools .tw-list-group summary,.tw-list-tools .tw-filter-popover>summary{border:1px solid var(--bdr);min-height:34px;background:var(--surf)}
 .tw-created a{font-weight:750}
