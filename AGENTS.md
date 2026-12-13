@@ -60,7 +60,9 @@ Stosuj te zasady również w nowych zakładkach, panelach bocznych, modalach, li
 
 - Domyślnie przyciski akcji zawierają wyłącznie ikonę. Każda ikona ma odpowiedni `aria-label` i podpowiedź widoczną po najechaniu oraz przy fokusie klawiatury.
 - Przed dodaniem ikony wyszukaj jej odpowiednik w repozytorium i wykorzystaj go z tą samą geometrią, grubością linii, rozmiarem i stylistyką. Nie używaj emoji, znaków Unicode ani przypadkowych zamienników SVG.
-- Utrzymuj spójne wymiary, promienie zaokrągleń oraz stany hover, active, focus i disabled.
+- Utrzymuj spójny rozmiar i grubość linii ikon, jednakowy obszar interakcji, wyrównanie do osi grupy, promienie zaokrągleń oraz stany hover, active, focus i disabled. Dla kompaktowej akcji nagłówka stosuj przycisk 36 × 36 px z wyśrodkowaną ikoną 20 × 20 px.
+- W akcjach zamknięcia, minimalizacji, zatwierdzenia i dodawania stosuj ikony SVG z istniejącego zestawu. Znaki tekstowe nie mogą ich zastępować.
+- Dodawaj mechanizm minimalizacji wyłącznie na wyraźne zlecenie.
 - Aktywne filtry oznaczaj kolorem i niewielkim licznikiem.
 - Zachowuj tekst w nawigacji, zakładkach, rozwijanych menu oraz przy złożonych lub niejednoznacznych działaniach wymagających wyjaśnienia.
 - Stosuj standard podczas kolejnych prac nad danym modułem. Nie usuwaj masowo etykiet z istniejących przycisków.
