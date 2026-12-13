@@ -899,12 +899,12 @@ function twMaterialPickers(docs,args=''){
     ${args?'':'<output></output><output class="tw-selected-doc"></output>'}
   </div>`;
 }
-function twWorkMaterialsEditor(idea,work,args,looseDocs=[]){
+function twWorkMaterialsEditor(idea,task,work,args,looseDocs=[]){
   const docs=[...new Set([...(work.materialDocs||[]),...looseDocs.filter(id=>!work.hiddenDocs?.includes(String(id)))])].map(id=>[id,(idea.docs||[]).find(doc=>doc.did===id)?.title||'Dokument niedostępny']);
   const files=(work.pliki||[]).filter(file=>!file.descriptionAttachment);
   return `<div class="tw-module-material-edit">
-    ${docs.map(([id,title])=>`<div><span>${escHtml(title)}</span>${twAction('Odłącz dokument','close',`twWorkDraftMaterial(${args},'doc',${twArgs(String(id))},true)`)}</div>`).join('')}
-    ${files.map(file=>`<div><span>${escHtml(file.nazwa||file.name||'Plik')}</span>${file.id!=null?twAction('Usuń plik','close',`twWorkDraftMaterial(${args},'file',${twArgs(String(file.id))},true)`):''}</div>`).join('')}
+    ${docs.map(([id,title])=>`<div>${twWorkResult(idea,{materialDocs:[id]},'materials',twPhaseItem)||`<span>${escHtml(title)}</span>`}${twAction('Odłącz dokument','close',`twWorkDraftMaterial(${args},'doc',${twArgs(String(id))},true)`)}</div>`).join('')}
+    ${files.map(file=>`<div>${twPhaseItem('Plik',file.nazwa||file.name||'Plik',file.id!=null?`onclick="twDownloadWorkFile(${twArgs(idea.id,task.id,'',file.id)})"`:'',file.id!=null?'button':'div')}${file.id!=null?twAction('Usuń plik','close',`twWorkDraftMaterial(${args},'file',${twArgs(String(file.id))},true)`):''}</div>`).join('')}
     ${twMaterialPickers((idea.docs||[]).filter(doc=>!docs.some(([id])=>id===doc.did)),args)}
   </div>`;
 }
@@ -952,10 +952,10 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
   const title=`<input aria-label="Nazwa kafelka" placeholder="${escAttr(label)}" maxlength="100" value="${escAttr((row?row.name:data.names[key])||label)}" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'name',this.value)">`;
   const controls=twAction('Usuń kafelek','close',`twWorkDraftRemove(${args})`);
   if(type==='checklist')body=twWorkChecklistEditor(args,row?.rows||data.checklist);
-  else if(type==='materials'&&key!=='links')body+=twWorkMaterialsEditor(idea,row||data,args,looseDocs);
+  else if(type==='materials'&&key!=='links')body+=twWorkMaterialsEditor(idea,task,row||data,args,looseDocs);
   else if(type==='result'&&row){
     body=`<label>Opis rezultatu<textarea maxlength="1600" rows="2" oninput="twWorkDraftField(${args},'text',this.value)">${escHtml(row.text||'')}</textarea></label>`
-      +twWorkMaterialsEditor(idea,row,args);
+      +twWorkMaterialsEditor(idea,task,row,args);
   }
   else if(type==='resources'&&row)body=twWorkLinks(idea,row,twPhaseItem);
   else if(type==='link'&&row)body=`<label>Adres URL<input type="url" value="${escAttr(row.url||'')}" oninput="twWorkDraftField(${args},'url',this.value)"></label>`;
@@ -1316,7 +1316,8 @@ function twDownloadWorkFile(id,tid,pid,fileId){
   const {idea,t}=twFindTask(id,tid);
   if(!t||!canAccessTw(idea))return;
   const phase=[...(t.fazy||[]),...(t.removedPhases||[]),...(t.archivedPhases||[])].find(item=>item.id===pid);
-  const item=phase||t,file=[...(item.pliki||[]),...(item.postep||[]).flatMap(update=>update.pliki||[]),...twResultFiles(item),...(!pid?(t.workElements||[]).flatMap(row=>row.pliki||[]):[])].find(record=>record?.id===fileId);
+  const draft=!pid&&twWorkDraftContext(id,tid)?.draft.data;
+  const item=phase||t,file=[...(draft?.pliki||[]),...(draft?.workElements||[]).flatMap(row=>row.pliki||[]),...(item.pliki||[]),...(item.postep||[]).flatMap(update=>update.pliki||[]),...twResultFiles(item),...(!pid?(t.workElements||[]).flatMap(row=>row.pliki||[]):[])].find(record=>record?.id===fileId);
   if(file?.ref?.startsWith('doc:')){
     const did=file.ref.slice(4);
     if(idea.docs?.some(doc=>doc.did===did))openDoc(id,did);

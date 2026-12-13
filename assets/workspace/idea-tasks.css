@@ -578,6 +578,7 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 }
 .tw-module-check-edit,.tw-module-material-edit{display:grid;gap:5px}
 .tw-module-check-edit>div,.tw-module-check-edit>form,.tw-module-material-edit>div{display:flex;align-items:center;gap:5px}
+.tw-module-material-edit>div>.tw-phase-item{flex:1;min-width:0;border-bottom:0}
 .tw-module-material-edit>div>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .tw-work-edit-note{font-size:12px;color:var(--txs)}
 .tw-work-tile .tw-work-check-row>label{flex:1;min-width:0;cursor:pointer}
