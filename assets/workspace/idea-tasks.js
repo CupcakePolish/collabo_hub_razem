@@ -287,7 +287,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const deadline=draft?workspaceDeadline(draft.values.deadline??(task.deadline||task.termin)):historical?workspaceDeadline(task.deadline):twTaskDeadline(task,status),created=workspaceDeadline(task.createdAt||task.date),unread=twUnread(idea,task);
   const {total,done}=twProgress(task);
   const edit=(label,key)=>twAction(label,'plus',`twWorkEditor(${workArgs},${twArgs(key)})`);
-  const line=(label,body)=>`<div><dt>${label}</dt><dd>${body}</dd></div>`;
+  const line=(label,body,action='')=>`<div><dt><span>${label}</span>${action}</dt><dd>${body}</dd></div>`;
   const statusMarkForDetail=`<span class="tw-status-icon ${status.key}" aria-hidden="true">${status.key==='done'?twIcon('check'):''}</span>`;
   const taskStatus=mine?twMenu('Zmień status',statusMarkForDetail+' '+status.label+' '+twIcon('chevron'),
     twOption('W toku',`twSetWorkStatus(${args},'progress')`)+
@@ -313,14 +313,14 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
     ${historical?'':`
     <button class="tw-chat" type="button" ${twHint("Rozmowa o zadaniu"+(unread?', nieprzeczytane: '+unread:''))} onclick="twOpenChat(${args})">${twIcon('chat')}${unread?`<sup>${unread}</sup>`:''}</button>
     <button class="tw-history-trigger" type="button" ${twHint('Historia zmian')} aria-expanded="${historyOpen}" onclick="twToggleHistory(${args})">${twIcon('history')}</button>
-    ${editControls?`<div class="tw-edit-slot">${editControls}</div>`:''}<div class="tw-edit-menu">${twMenu('Opcje zadania',twActionIcon('more'),(modal?twOption('Poprzednie zadanie',`twStep(${id},-1)`)+twOption('Następne zadanie',`twStep(${id},1)`):'')+twOption('Kopiuj link',`copyWorkspaceTaskLink(${args})`)+(mine?twOption('Przenieś do…',`twMovePicker(${args})`):'')+(mine?twOption(task.checklist?.length?'Zarządzaj checklistą':'Dodaj listę kontrolną',`twOpenTaskChecklist(${args})`):'')+(canLeave?twOption('Zrezygnuj z zadania',`twLeaveSupport(${workArgs})`):''),'tw-task-options tw-action-menu')}</div>
+    ${editControls}<div class="tw-edit-menu">${twMenu('Opcje zadania',twActionIcon('more'),(modal?twOption('Poprzednie zadanie',`twStep(${id},-1)`)+twOption('Następne zadanie',`twStep(${id},1)`):'')+twOption('Kopiuj link',`copyWorkspaceTaskLink(${args})`)+(mine?twOption('Przenieś do…',`twMovePicker(${args})`):'')+(mine?twOption(task.checklist?.length?'Zarządzaj checklistą':'Dodaj listę kontrolną',`twOpenTaskChecklist(${args})`):'')+(canLeave?twOption('Zrezygnuj z zadania',`twLeaveSupport(${workArgs})`):''),'tw-task-options tw-action-menu')}</div>
     ${modal?`<button class="tw-icon" aria-label="Zamknij szczegóły" onclick="twCloseTask(${id})">${twActionIcon('close')}</button>`:''}`}</div></div>
     <p class="tw-created">Utworzył(a) ${task.createdBy?twPerson(task.createdBy):authorName}${created?` · ${twDateMarkup(created,twCreated(created))}`:''}</p></header>
     <div data-tw-section="meta"><dl class="tw-facts">
      ${displayedPeople.length||draft?line(displayedPeople.length===1?'Wykonawca':'Wykonawcy',displayedPeople.map(name=>`<span class="tw-assignee">${memberAvatarContent(name)}${twPerson(name)}</span>`).join('')+(draft?twMenu('Wykonawcy',twIcon('plus'),twOption('Zmień wykonawców',`twWorkEditor(${workArgs},'people')`)+twOption('Szukaj wsparcia',`twWorkEditor(${workArgs},'support')`),'tw-person-options tw-action-menu'):'')):''}
-     ${line('Termin',`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}${draft?twAction('Zmień termin','pen',`twOpenTaskEditDate(${args})`):''}</span>`)}
-     ${displayedSkills.length||draft?line('Kompetencje',twSkillChips(displayedSkills)+(draft?twAction('Edytuj kompetencje','pen',`twWorkEditor(${workArgs},'skill')`):'')):''}
-     ${setup.estymata||draft?line('Szacowany czas',`${escHtml(setup.estymata||'—')}${draft?twAction('Zmień szacowany czas','pen',`twWorkEditor(${workArgs},'estymata')`):''}`):''}
+     ${line('Termin',`<span class="tw-detail-deadline">${twIcon('calendar')}${twDateMarkup(deadline)}</span>`,draft?twAction('Zmień termin','pen',`twOpenTaskEditDate(${args})`):'')}
+     ${displayedSkills.length||draft?line('Kompetencje',twSkillChips(displayedSkills),draft?twAction('Edytuj kompetencje','pen',`twWorkEditor(${workArgs},'skill')`):''):''}
+     ${setup.estymata||draft?line('Szacowany czas',escHtml(setup.estymata||'—'),draft?twAction('Zmień szacowany czas','pen',`twWorkEditor(${workArgs},'estymata')`):''):''}
     </dl>
     ${support?`<div class="tw-task-support"><span class="tw-support">Szukamy ${support} ${support===1?'osoby':'osób'}</span> ${escHtml([supportSkill,supportInfo.estimate,supportInfo.note].filter(Boolean).join(' · '))} ${taskJoin?`<button class="inv-primary" onclick="twConfirmSupport(${workArgs})">Dołącz do zadania</button>`:''}</div>`:''}
     ${mine?(task.joinRequests||[]).filter(request=>request.status==='pending').map(request=>`<p>${escHtml(request.person)} <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},true)">Akceptuj</button> <button class="tw-link" onclick="twSupportAnswer(${workArgs},${twArgs(request.id)},false)">Odrzuć</button></p>`).join(''):''}

@@ -211,10 +211,14 @@ body:has(#s-idea.on .tw):has(#app-modal-bg.on .task-detail-modal) #discover-chat
 .tw-list-meta{gap:4px 7px;margin-top:1px;font-size:13px}
 .tw-list-meta>span+span::before{content:'·';margin-inline-end:3px;color:var(--txs)}
 .tw-list-meta .tw-support{padding:1px 4px}
-.tw-detail-deadline{display:flex;align-items:center;gap:6px}
+.tw-detail-deadline{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0}
+.tw-detail-deadline time{white-space:normal;overflow-wrap:anywhere}
 .tw-detail-deadline .tw-link{color:inherit}
 .tw-detail-deadline:is(.late,.due-soon),.tw-list-meta .late{color:var(--danger,#bf2634)}
 .tw-facts dt{color:var(--txs);font-size:12px}
+.tw-facts:has(dt>.tw-action) dt{min-height:34px}
+.tw-facts dt>.tw-action{margin-inline-start:auto}
+.tw-facts dt>span{min-width:0;overflow-wrap:anywhere}
 .tw-facts dd{min-height:32px}
 .tw-status-menu>summary .tw-status-icon,.tw-chip .tw-status-icon{margin:0}
 .tw-task-options>summary,.tw-person-options>summary{border-radius:50%;width:32px;min-height:32px;padding:0;justify-content:center}
@@ -378,9 +382,7 @@ html.theme-dark .tw-history-diff ins{background:#194734;color:#caf6dd}
   .tw-title-actions{gap:4px}
   .tw-title-actions>.tw-step{display:none}
 }
-.tw-edit-slot{display:flex;justify-content:flex-end;align-items:center;gap:inherit;min-inline-size:74px}
 .tw-step-prev svg{transform:rotate(180deg)}
-@media(max-width:680px){.tw-edit-slot{min-inline-size:72px}}
 
 .tw-detail-content textarea{resize:none}
 .tw-delivered{display:grid;gap:5px}
