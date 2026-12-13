@@ -7447,7 +7447,7 @@ function toggleProjectParticipantMenu(event,ideaId,name){event?.stopPropagation(
 function openParticipantWork(ideaId,name,tab){
   if(tab==='zadania'){
     Object.assign(taskWorkspaceState(ideaId),{
-      search:name,participant:name,selected:'',mine:false,free:false,status:'',skill:'',view:'list',collapsed:{}
+      search:name,participant:name,selected:'',mine:false,free:false,status:'',skill:'',skillTermId:'',modalTask:'',view:'list',collapsed:{}
     });
   }else{
     Object.assign(ideaDecisionState(ideaId),{
@@ -12237,17 +12237,22 @@ function pickDate(inputId,iso){
 // ===== TASK PHASES V2 =====
 function migrateTaskModel(t){
   t.tytul=t.tytul||t.title||'Zadanie';t.title=t.tytul;
-  const legacyTaskSkill=t.umiejetnosc||t.skill||'';t.umiejetnosc='';if(!t.skillTermId&&!t.workTimeline)t.skill='';
+  const legacyTaskSkill=t.skill||t.umiejetnosc||'';
+  const hadPhases=Array.isArray(t.fazy);
   t.aktywnosc=t.aktywnosc||t.history||[];t.history=t.aktywnosc;
   if(!Array.isArray(t.dyskusja))t.dyskusja=(t.comments||[]).map(c=>({id:c.cid||'td'+Math.random().toString(36).slice(2),osoba:c.who||c.osoba||'Nieznana osoba',tekst:c.text||c.tekst||'',kiedy:[c.date,c.time].filter(Boolean).join(' ')}));
   if(!Array.isArray(t.watki)){const legacy=t.dyskusja||[];t.watki=legacy.length?[{id:'tw-'+t.id+'-legacy',tytul:'Ogólna dyskusja zadania',autor:legacy[0]?.osoba||MY_NAME,kiedy:legacy[0]?.kiedy||TODAY,posty:legacy.map(c=>({id:c.id||'tp'+Math.random().toString(36).slice(2),osoba:c.osoba,tekst:c.tekst,kiedy:c.kiedy,pliki:[],reakcje:{},odpowiedzi:[]}))}]:[];}
-  if(!Array.isArray(t.fazy))t.fazy=[];
-  if(!t.fazy.length&&!t.workTimeline){
+  if(!hadPhases)t.fazy=[];
+  if(hadPhases&&!t.fazy.length&&!t.workTimeline){
+    if(t.status==='zrobione')t.ukonczone=true;
+    else if(t.status==='w toku'||t.status==='w_toku')t.workStatus='progress';
+  }
+  if(!hadPhases&&!t.workTimeline){
     const legacyState=t.status==='zrobione'?'zrobiona':(['w toku','wstrzymane','oczekuje'].includes(t.status)?'w_toku':'nieobsadzona');
     const comments=(t.comments||[]).map(c=>({osoba:c.who||c.osoba||'Nieznana osoba',tekst:c.text||c.tekst||'',kiedy:[c.date,c.time].filter(Boolean).join(' ')}));
-    t.fazy=[{id:'ph-'+t.id+'-1',tytul:t.deliverable||'Realizacja zadania',kolejnosc:1,wlasciciel:t.assignedTo||null,wlasciciele:t.assignedTo?[t.assignedTo]:[],stan:legacyState,ruszyla:legacyState!=='nieobsadzona',pliki:[],komentarze:comments,postep:[]}];
+    t.fazy=[{id:'ph-'+t.id+'-1',tytul:t.deliverable||'Realizacja zadania',kompetencja:legacyTaskSkill,kolejnosc:1,wlasciciel:t.assignedTo||null,wlasciciele:t.assignedTo?[t.assignedTo]:[],stan:legacyState,ruszyla:legacyState!=='nieobsadzona',pliki:[],komentarze:comments,postep:[]}];
   }
-  t.fazy.forEach((f,i)=>{f.id=f.id||'ph-'+t.id+'-'+(i+1);f.tytul=f.tytul||`Faza ${i+1}`;f.opis=f.opis||'';f.estymata=f.estymata||'';f.kompetencja=f.kompetencja||(!t.workTimeline&&i===0?legacyTaskSkill:'');f.utworzona=f.utworzona||t.date||TODAY;f.kolejnosc=Number(f.kolejnosc||i+1);if(!Array.isArray(f.wlasciciele))f.wlasciciele=f.wlasciciel?[f.wlasciciel]:[];f.wlasciciel=f.wlasciciele[0]||null;f.zaproszeni=Array.isArray(f.zaproszeni)?f.zaproszeni:[];f.stan=['nieobsadzona','w_toku','zrobiona'].includes(f.stan)?f.stan:'nieobsadzona';f.pliki=f.pliki||[];f.komentarze=f.komentarze||[];f.postep=f.postep||[];f.postep.forEach(p=>{p.pliki=p.pliki||[];});f.joinRequests=f.joinRequests||[];});
+  t.fazy.forEach((f,i)=>{f.id=f.id||'ph-'+t.id+'-'+(i+1);f.tytul=f.tytul||`Faza ${i+1}`;f.opis=f.opis||'';f.estymata=f.estymata||'';f.kompetencja=f.kompetencja||'';f.utworzona=f.utworzona||t.date||TODAY;f.kolejnosc=Number(f.kolejnosc||i+1);if(!Array.isArray(f.wlasciciele))f.wlasciciele=f.wlasciciel?[f.wlasciciel]:[];f.wlasciciel=f.wlasciciele[0]||null;f.zaproszeni=Array.isArray(f.zaproszeni)?f.zaproszeni:[];f.stan=['nieobsadzona','w_toku','zrobiona'].includes(f.stan)?f.stan:'nieobsadzona';f.pliki=f.pliki||[];f.komentarze=f.komentarze||[];f.postep=f.postep||[];f.postep.forEach(p=>{p.pliki=p.pliki||[];});f.joinRequests=f.joinRequests||[];});
   t.fazy.forEach(f=>{const owner=(f.wlasciciele||[])[0]||f.wlasciciel||null;f.wspolpracownicy=[...new Set([...(f.wspolpracownicy||[]),...(f.wlasciciele||[]).slice(1)])].filter(x=>x&&x!==owner);f.wlasciciel=owner;f.wlasciciele=owner?[owner]:[];});
   t.pliki=t.pliki||[];
   if(t.id==='t1'){t.createdBy=t.createdBy||'Anna Wiśniewska';if(!t.pliki.length)t.pliki.push({id:'tgf-api-brief',nazwa:'brief-api-budżetowe.txt',dane:'data:text/plain;base64,'+utf8ToBase64('Założenia prototypu API\n- endpointy: wydatki, faktury, umowy\n- format odpowiedzi: JSON\n- filtrowanie po dacie i jednostce samorządu'),kto:'Anna Wiśniewska',kiedy:'26 maj 2026'});}
@@ -24940,7 +24945,7 @@ formatIdeaWorkspaceConversation=function(host,c){discussionTimeTooltipFormatBefo
 const ideaTaskWorkspaceUI={};
 function taskWorkspaceState(id){return ideaTaskWorkspaceUI[id]||(ideaTaskWorkspaceUI[id]={selected:'',search:'',mine:false,free:false,status:'',skill:'',view:'list',collapsed:{}});}
 function taskWorkspaceStatus(task){const status=taskComputedStatus(task);return status==='zrobione'?{key:'done',label:'Gotowe',icon:'✓'}:status==='w_toku'?{key:'progress',label:'W toku',icon:''}:{key:'open',label:'Do podjęcia',icon:''};}
-function taskWorkspacePeople(task){return [...new Set([...(taskContributors(task)||[]),...(task.assignedTo?[task.assignedTo]:[]),...(task.assignees||[])])];}
+function taskWorkspacePeople(task){return task.fazy?.length?taskContributors(task):[...new Set([task.assignedTo,...(task.assignees||[])].filter(Boolean))];}
 function taskWorkspaceProjects(idea){return Array.isArray(idea.taskProjects)?idea.taskProjects:[];}
 function taskWorkspaceRefresh(id){openIdea(id,true);}
 function taskWorkspaceSelect(id,taskId){taskWorkspaceState(id).selected=taskId;taskWorkspaceRefresh(id);}
@@ -24951,7 +24956,7 @@ function renderIdeaTaskWorkspace(idea,id){const state=taskWorkspaceState(id),all
 function renderTaskWorkspaceDetail(idea,task){const id=idea.id,status=taskWorkspaceStatus(task),people=taskWorkspacePeople(task),project=taskWorkspaceProjects(idea).find(p=>p.id===task.taskProjectId),owned=(task.fazy||[]).filter(f=>(f.wlasciciele||[])[0]===MY_NAME&&f.stan!=='zrobiona'),editable=taskWorkspaceCanEdit(idea);return `<aside class="itw-detail"><header><button class="itw-detail-close" aria-label="Zamknij szczegóły" onclick="taskWorkspaceSelect(${id},'')">×</button></header><h3>${escHtml(task.tytul||task.title)}</h3><span class="itw-status ${status.key}">○ ${status.label}</span><dl><dt>Wykonawcy</dt><dd><span class="itw-people">${people.map(taskWorkspacePersonAvatar).join('')||'Jeszcze nikt'}</span>${editable&&status.key!=='done'&&!people.includes(MY_NAME)?`<button class="itw-secondary" onclick="taskWorkspaceJoin(${id},'${escAttr(task.id)}')">Dołącz</button>`:''}</dd><dt>Termin</dt><dd>${escHtml(task.deadline||task.termin?fmtDate(task.deadline||task.termin):'Bez terminu')}</dd><dt>Projekt</dt><dd>${escHtml(project?.name||'Pojedyncze zadanie')}${editable?`<select aria-label="Przenieś zadanie do projektu" onchange="taskWorkspaceMove(${id},'${escAttr(task.id)}',this.value)"><option value="">Bez projektu</option>${taskWorkspaceProjects(idea).map(p=>`<option value="${escAttr(p.id)}"${p.id===task.taskProjectId?' selected':''}>${escHtml(p.name)}</option>`).join('')}</select>`:''}</dd><dt>Kompetencje</dt><dd>${escHtml([task.skill,...(task.fazy||[]).map(f=>f.kompetencja)].filter(Boolean).join(', ')||'Nie określono')}</dd></dl><h4>Opis</h4><p>${escHtml(task.opis||task.desc||'Brak opisu.')}</p><h4>Oczekiwany rezultat</h4><p>${escHtml(task.deliverable||task.rezultat||'Nie określono.')}</p><h4>Materiały</h4>${(task.pliki||[]).map(file=>`<a class="itw-material" href="${escAttr(safeUserUrl(file.dane||file.data||'','file'))}" download="${escAttr(file.nazwa||file.name||'plik')}">📎 ${escHtml(file.nazwa||file.name||'Plik')}</a>`).join('')||'<p>Brak podpiętych materiałów.</p>'}<button class="itw-secondary" onclick="openTaskDetail(${id},'${escAttr(task.id)}')">Szczegóły pracy i materiały ↗</button><footer><button class="itw-secondary" onclick="openTaskDetail(${id},'${escAttr(task.id)}',true)">Dyskusja · ${(task.watki||[]).reduce((n,w)=>n+(w.posty||[]).length,0)}</button><button class="itw-secondary" onclick="openTaskWorkspaceHistory(${id},'${escAttr(task.id)}')">Historia</button>${owned.length&&editable?`<button class="itw-primary" onclick="taskWorkspaceComplete(${id},'${escAttr(task.id)}')">✓ Oznacz moją pracę jako gotową</button>`:''}</footer></aside>`;}
 function renderTaskProjectDetail(idea,project){const tasks=(idea.tasks||[]).filter(t=>t.taskProjectId===project.id),done=tasks.filter(t=>taskWorkspaceStatus(t).key==='done').length;return `<aside class="itw-detail"><header><small>PROJEKT · ${tasks.length} PODZADAŃ</small><button class="itw-detail-close" aria-label="Zamknij szczegóły" onclick="taskWorkspaceSelect(${idea.id},'')">×</button></header><h3>${escHtml(project.name)}</h3><p>${escHtml(project.description||'')}</p><h4>Postęp projektu</h4><p>${done} z ${tasks.length} podzadań gotowych</p><progress max="${tasks.length||1}" value="${done}" style="width:100%"></progress>${tasks.map(t=>`<button class="itw-material" style="width:100%;text-align:left;cursor:pointer" onclick="taskWorkspaceSelect(${idea.id},'${escAttr(t.id)}')">${taskWorkspaceStatus(t).key==='done'?'✓':'○'} ${escHtml(t.tytul||t.title)}</button>`).join('')}${taskWorkspaceCanEdit(idea)?`<footer><button class="itw-primary" onclick="openWorkspaceTaskCreate(${idea.id},'${escAttr(project.id)}')">＋ Dodaj podzadanie</button></footer>`:''}</aside>`;}
 let taskWorkspaceCreateProject='';
-function openWorkspaceTaskCreate(id,projectId=''){const idea=ideas.find(i=>i.id===id);if(!idea||!taskWorkspaceCanEdit(idea))return;taskWorkspaceCreateProject=projectId;openTaskModal(id);const label=document.createElement('label');label.innerHTML='Projekt<select id="workspace-task-project"><option value="">Pojedyncze zadanie</option>'+taskWorkspaceProjects(idea).map(p=>`<option value="${escAttr(p.id)}"${p.id===projectId?' selected':''}>${escHtml(p.name)}</option>`).join('')+'</select>';document.getElementById('task-title-'+id)?.closest('.modal-form-grid')?.insertBefore(label,document.getElementById('task-title-'+id)?.closest('label'));}
+function openWorkspaceTaskCreate(id){const idea=ideas.find(i=>i.id===id);if(!idea||!taskWorkspaceCanEdit(idea))return;taskWorkspaceCreateProject='';openTaskModal(id);}
 const addTaskBeforeWorkspace=addTask;
 addTask=function(id){const idea=ideas.find(i=>i.id===id),existing=new Set((idea?.tasks||[]).map(t=>t.id)),projectId=document.getElementById('workspace-task-project')?.value||'';addTaskBeforeWorkspace(id);const created=idea?.tasks?.find(t=>!existing.has(t.id));if(created){created.taskProjectId=taskWorkspaceProjects(idea).some(p=>p.id===projectId)?projectId:null;taskWorkspaceState(id).selected=String(created.id);queuePersistence();taskWorkspaceRefresh(id);}};
 function openTaskProjectCreate(id){const idea=ideas.find(i=>i.id===id);if(!idea||!taskWorkspaceCanEdit(idea))return;appModal(`<h3>Dodaj projekt</h3><p class="itw-project-summary">Większy zakres pracy z osobnymi podzadaniami, np. „Projekt przepisów”.</p><div class="itw-project-form"><label>Nazwa projektu<input id="itw-project-name" maxlength="140" placeholder="Np. Projekt przepisów"></label><label>Termin projektu<input id="itw-project-deadline" type="date"></label><label>Opis<textarea id="itw-project-description" maxlength="4000" placeholder="Co chcemy wspólnie osiągnąć?"></textarea></label><label>Pierwsze podzadania <small>Opcjonalnie — każde w nowym wierszu</small><textarea id="itw-project-tasks" maxlength="6000" placeholder="Napisać szkielet dokumentu\nOpracować wariant regulaminowy\nNapisać uzasadnienie"></textarea></label><div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Anuluj</button><button class="vbtn voted-yes" onclick="saveTaskWorkspaceProject(${id})">Utwórz projekt</button></div></div>`);document.getElementById('itw-project-name')?.focus();}
@@ -26686,9 +26691,9 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=398e36610764">
 <script src="assets/workspace/resource-editor.js?v=802117f69059"></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898"></script>
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=964de340e535">
-<script src="assets/workspace/task-history.js?v=991d69905702"></script>
-<script src="assets/workspace/idea-tasks.js?v=e355226edeb3"></script>
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=123ca0b01db7">
+<script src="assets/workspace/task-history.js?v=1eabad3ce48d"></script>
+<script src="assets/workspace/idea-tasks.js?v=b3b14b840dbd"></script>
 <script>
 thCaptureAll(true);
 </script>

@@ -394,7 +394,9 @@ function thRestore(id,tid,eventId,confirmed=false){
     const old=task.removedPhases.find(item=>item.id===row.phaseId);
     const order=task.changeLog.find(item=>item.batchId===row.batchId&&item.field==='phaseOrder')?.before||[];
     const index=order.indexOf(old.id);
+    const previousPhases=task.fazy.slice();
     task.fazy.splice(index<0?task.fazy.length:index,0,old);
+    twCarryTaskAssignments(task,previousPhases);
     task.removedPhases=task.removedPhases.filter(item=>item!==old);
     twRenumber(task);
   }else{

@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 const deadline=await readFile(new URL('../assets/workspace/task-deadline.js',import.meta.url),'utf8');
 const workspace=await readFile(new URL('../assets/workspace/idea-tasks.js',import.meta.url),'utf8');
+const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
 const history=await readFile(new URL('../assets/workspace/task-history.js',import.meta.url),'utf8');
 function context(){
   const data=new Map(),states=new Map();
@@ -11,16 +12,21 @@ function context(){
     Date,Intl,crypto,MY_NAME:'Anna',members:[{id:'m-anna',name:'Anna'}],projectWorkLocked:idea=>!!idea.locked,currentUserSubject:()=> 'anna',canOpenPrivateIdeaDraft:()=>false,isPrivateIdeaDraft:idea=>idea.private,
     localStorage:{getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)},parsePlDateTime:value=>new Date(value),
     taskWorkspaceCanEdit:idea=>!!idea.member&&!idea.locked,authorOf:idea=>({name:idea.manager?'Anna':'Inna osoba'}),isActiveProjectMember:idea=>!!idea.member,
-    taskWorkspacePeople:task=>task.people||[],taskWorkspaceStatus:task=>({key:task.done?'done':'open',label:task.done?'Gotowe':'Do podjęcia'}),
+    taskWorkspaceStatus:task=>({key:task.done?'done':'open',label:task.done?'Gotowe':'Do podjęcia'}),
     taskWorkspaceProjects:idea=>idea.projects||[],participantsOf:()=>['Anna'],taskWorkspaceState:id=>states.get(id)||states.set(id,{view:'list',search:''}).get(id),
     openWorkspaceTaskCreate(){},openWorkspaceTaskMaterial(){},taskWorkspaceRefresh(){},openTaskThreadFromDiscussion(){},toggleTaskDiscussion(){},addTask(){},discoverChatContacts:()=>[],discoverChatMessages:()=>[],persistChatMessages(){},
     renderProjectSettingsTab:()=>'',taskWorkspaceSelect(){},followWorkspaceTaskLink(){},parseAppRoute:()=>({}),
-    document:{getElementById:()=>null},ideas:[],queuePersistence(){},migrateTaskModel(){},processTaskCompletion(){},
-    escHtml:String,escAttr:String,profileGearIcon:()=>'<svg></svg>',draftHeaderIcon:()=>'<svg></svg>',IC:{cal:'<svg></svg>'},dictionaryEntries:()=>[],duRecord:()=>null,
+    setInterval(){},document:{getElementById:()=>null,addEventListener(){}},ideas:[],queuePersistence(){},migrateTaskModel(){},processTaskCompletion(){},
+    escHtml:String,escAttr:String,safeUserUrl:value=>String(value||''),profileGearIcon:()=>'<svg></svg>',draftHeaderIcon:()=>'<svg></svg>',IC:{cal:'<svg></svg>'},dictionaryEntries:()=>[],duRecord:()=>null,
+    duCatalog:()=>({rows:[]}),duResolveId:id=>id,duFind:()=>null,duNorm:value=>String(value||'').trim().toLowerCase(),duUnlevel:value=>String(value||'').replace(/\s+[Pp]\d+$/, ''),
+    ideaAddButton:(label,action)=>`<button onclick="${action}">${label}</button>`,ideaAddIcon:()=>'<svg></svg>',
+    boardRelativeTimeHTML:label=>`<time>${label}</time>`,duEntryIcon:()=>'<svg></svg>',
     taskWorkspaceMaterialCount:()=>0,chatSetting:()=>null,memberAvatarContent:()=>'<img alt="">',
     renderTaskFileManager:()=>'',taskWorkspaceActivityHTML:()=>'',fmtDate:String
   });
-  vm.runInContext(deadline+'\n'+history+'\n'+workspace,env);
+  const people=html.match(/^function taskWorkspacePeople.*$/m)[0];
+  const contributors=html.match(/^function taskContributors.*$/m)[0];
+  vm.runInContext([deadline,contributors,people,history,workspace].join('\n'),env);
   return env;
 }
 test('relative task deadlines use Polish plurals and exclude completed tasks from overdue',()=>{
@@ -33,7 +39,7 @@ test('relative task deadlines use Polish plurals and exclude completed tasks fro
   assert.equal(env.twDeadGroup({done:true,deadline:'2026-12-10'},today),'pastDone');
 });
 test('date groups are exclusive and custom views share task objects but keep separate placement',()=>{
-  const env=context(),today='2026-12-12',task={id:'a',deadline:'2026-12-13',people:['Anna','Marta']};
+  const env=context(),today='2026-12-12',task={id:'a',deadline:'2026-12-13',assignees:['Anna','Marta']};
   const rows=[task,{id:'b',deadline:'2026-12-14'},{id:'c',deadline:'2026-12-25'},{id:'d'}];
   const idea={id:1,tasks:rows,member:true};
   const dates=env.twLanesFor(idea,rows,{positions:{},columns:[]},'deadline',today);
@@ -142,24 +148,15 @@ test('list and modal share a timeline with legacy phase labels and independent d
   assert.equal(env.workspaceDeadline('2026-07-12',{today:'2026-12-12'}).label,'5 miesięcy po terminie');
 });
 
-test('task details separate overview, materials, resources and activity',()=>{
+test('task details keep the description, materials and resources available in separate sections',()=>{
   const env=context(),task={id:'task',title:'Projekt',createdBy:'Marta',opis:'Opis zadania',materialDocs:['doc'],resources:[{id:'room',kind:'resource'}],fazy:[]};
   const idea={id:1,member:true,tasks:[task],docs:[{did:'doc',title:'Notatki'}],sharedResources:[{id:'room',name:'Sala'}]};
   env.ideas.push(idea);
-  const state=env.taskWorkspaceState(1);
-  state.detailTabs=new Map();
-  const overview=env.twDetail(idea,task);
-  assert.match(overview,/Cel zadania/);
-  assert.match(overview,/Materiały <small>1<\/small>/);
-  assert.match(overview,/Zasoby <small>1<\/small>/);
-  assert.doesNotMatch(overview,/Notatki|>Sala</);
-  state.detailTabs.set(task.id,'materials');
-  assert.match(env.twDetail(idea,task),/Notatki/);
-  assert.doesNotMatch(env.twDetail(idea,task),/Cel zadania/);
-  state.detailTabs.set(task.id,'resources');
-  assert.match(env.twDetail(idea,task),/>Sala</);
-  state.detailTabs.set(task.id,'activity');
-  assert.match(env.twDetail(idea,task),/Brak wpisów/);
+  const detail=env.twDetail(idea,task);
+  assert.match(detail,/data-tw-section="goal"[\s\S]*Opis zadania/);
+  assert.match(detail,/data-tw-section="materials"[\s\S]*Notatki/);
+  assert.match(detail,/data-tw-section="resources"[\s\S]*>Sala</);
+  assert.match(detail,/Dołącz do zadania/);
 });
 
 test('change history is rendered beside the selected task and filters real entries',()=>{
@@ -247,4 +244,123 @@ test('removed phases can be previewed and restored without restoring unrelated f
   const historical=env.thHistoricDetail(idea,task,event);
   assert.match(historical,/Wersja historyczna/);
   assert.doesNotMatch(historical,/tw-edit-field|twStartPhase|twWorkEditor/);
+});
+
+test('a task joins directly until phases exist and keeps assignments across both transitions',()=>{
+  const env=context(),task={id:'new',createdBy:'Anna',fazy:[]},idea={id:1,tasks:[task],member:true};
+  env.ideas.push(idea);
+  env.twWorkChanged=()=>{};
+  env.closeAppModal=()=>{};
+  env.notifyDemoPerson=()=>{};
+  assert.deepEqual(Array.from(env.twJoinTargets(task)),[null]);
+  env.twJoinTask(1,'new');
+  assert.deepEqual(Array.from(task.assignees),['Anna']);
+  task.fazy=[{id:'p',stan:'nieobsadzona',wlasciciele:[],wspolpracownicy:[]}];
+  env.twCarryTaskAssignments(task,[]);
+  assert.deepEqual(Array.from(env.twPeopleAcrossPhases(task.fazy)),['Anna']);
+  assert.deepEqual(Array.from(env.twJoinTargets(task)),[]);
+  const previous=task.fazy;
+  previous[0].wspolpracownicy=['Marta','Anna'];
+  task.fazy=[];
+  env.twCarryTaskAssignments(task,previous);
+  assert.deepEqual(Array.from(task.assignees),['Anna','Marta']);
+  assert.equal(task.assignedTo,'Anna');
+});
+
+test('existing phased tasks expose only phase workers and phase join targets',()=>{
+  const env=context(),first={id:'a',stan:'w_toku',wlasciciele:['Marta'],wspolpracownicy:['Piotr']};
+  const second={id:'b',stan:'nieobsadzona',wlasciciele:[]};
+  const existing={assignedTo:'Anna',assignees:['Anna'],fazy:[first,second]};
+  assert.deepEqual(Array.from(env.taskWorkspacePeople(existing)),['Marta','Piotr']);
+  assert.deepEqual(Array.from(env.twJoinTargets(existing),phase=>phase.id),['b']);
+  assert.deepEqual(Array.from(env.taskWorkspacePeople({...existing,fazy:[]})),['Anna']);
+});
+
+test('new task selection stores dictionary IDs and existing phases supply deduplicated competency references',()=>{
+  const env=context();
+  const law={id:'law',name:'Analiza prawna',category:'competency',status:'active'};
+  const data={id:'data',name:'Analiza danych',category:'competency',status:'active'};
+  env.dictionaryEntries=()=>[law,data];env.duCatalog=()=>({rows:env.dictionaryEntries()});
+  env.duRecord=id=>env.dictionaryEntries().find(term=>term.id===id);
+  env.duFind=(name,category,terms=env.dictionaryEntries())=>terms.find(term=>term.name===name&&term.category===category);
+  const picker={querySelectorAll:()=>[{value:law.name}]};
+  const task={...env.twCompetencyPatch({},picker),fazy:[{skillTermIds:['law','data']}]};
+  assert.deepEqual(Array.from(task.skillTermIds),['law']);
+  assert.deepEqual(Array.from(env.twTaskCompetencyIds(task)),['law','data']);
+  assert.match(env.twSkillPicker(task,'',true),/type="checkbox" value="Analiza prawna" checked/);
+  assert.doesNotMatch(env.twSkillNames([law.name]),/tw-chip/);
+});
+
+test('the existing law task keeps its phases and a stored project remains linked without project controls',()=>{
+  const env=context();
+  env.utf8ToBase64=()=> 'encoded';
+  const seed=html.split('\n').find(line=>line.trimStart().startsWith("{id:'t-law',"));
+  const task=vm.runInContext('('+seed.trim().replace(/,$/,'')+')',env);
+  Object.assign(task,{taskProjectId:'old-project'});
+  const idea={id:1,tasks:[task],taskProjects:[{id:'old-project',name:'Historyczny projekt'}],member:true};
+  env.ideas.push(idea);
+  env.localStorage.setItem('collabohub-task-workspace:anna:1:listGroup',JSON.stringify('project'));
+  const detail=env.twRender(idea,1);
+  assert.match(detail,/Napisać projekt przepisów/);
+  assert.doesNotMatch(detail,/Dodaj projekt zadań|Historyczny projekt|Dołącz do zadania/);
+  assert.equal(task.taskProjectId,'old-project');
+  assert.equal(idea.taskProjects.length,1);
+  assert.equal(task.fazy.length,2);
+});
+
+test('the new-task form opens from the header and commits a phase-free task',()=>{
+  const env=context(),idea={id:1,tasks:[],member:true};
+  env.ideas.push(idea);
+  env.document.querySelector=()=>null;
+  env.twRoot=()=>({querySelector:()=>null});
+  env.twRefresh=()=>{};
+  env.reTemporalField=()=>'<input name="deadline">';
+  env.matchMedia=()=>({matches:false});
+  env.taskActivity=()=>{};
+  env.taskWorkspaceBuildTask=(title,projectId)=>({id:'new',title,taskProjectId:projectId});
+  assert.match(env.twToolbar(idea,env.taskWorkspaceState(1),{sort:'manual'},'title'),/openWorkspaceTaskCreate/);
+  env.openWorkspaceTaskCreate(1);
+  const draft=env.taskWorkspaceState(1).createTask;
+  assert.match(env.twCreateTaskView(idea,draft),/tw-skill-picker/);
+  const field=value=>({value});
+  env.twCommitTaskDraft(1,{elements:{title:field('Nowe zadanie'),deadline:field(''),description:field('Cel'),expected:field('')},querySelector:()=>null});
+  assert.equal(idea.tasks[0].title,'Nowe zadanie');
+  assert.equal(idea.tasks[0].fazy.length,0);
+  assert.equal(idea.tasks[0].taskProjectId,null);
+  assert.deepEqual(Array.from(env.twJoinTargets(idea.tasks[0])),[null]);
+});
+
+test('saving the first and removing the last phase carry assignments through the editor',()=>{
+  const env=context(),task={id:'a',title:'Zadanie',createdBy:'Anna',assignedTo:'Marta',assignees:['Marta','Piotr'],fazy:[]};
+  const idea={id:1,tasks:[task],member:true};
+  env.ideas.push(idea);
+  env.document.querySelector=()=>null;
+  env.twRefresh=()=>{};
+  env.taskActivity=()=>{};
+  env.notifyDemoPerson=()=>{};
+  env.TODAY='2026-12-13';
+  env.twStartTaskEdit(1,'a');
+  env.twStartPhase(1,'a');
+  env.twSavePhase(1,'a','Pierwsza faza');
+  env.twFinishTaskEdit(1,'a',true);
+  assert.equal(task.fazy.length,1);
+  assert.deepEqual(Array.from(env.twPeopleAcrossPhases(task.fazy)),['Marta','Piotr']);
+  env.twStartTaskEdit(1,'a');
+  env.twPhaseRemove(1,'a',task.fazy[0].id);
+  env.twFinishTaskEdit(1,'a',true);
+  assert.equal(task.fazy.length,0);
+  assert.equal(task.removedPhases.length,1);
+  assert.deepEqual(Array.from(task.assignees),['Marta','Piotr']);
+});
+
+test('migration leaves explicit phase-free tasks phase-free and retains their direct competencies',()=>{
+  const env=context();
+  const migration=html.slice(html.indexOf('function migrateTaskModel('),html.indexOf('function taskContributors('));
+  vm.runInContext(migration,env);
+  const task={id:'legacy',title:'Zadanie bez faz',status:'w toku',skill:'Analiza prawna',assignedTo:'Anna',fazy:[]};
+  env.migrateTaskModel(task);
+  assert.equal(task.fazy.length,0);
+  assert.equal(task.skill,'Analiza prawna');
+  assert.equal(task.assignedTo,'Anna');
+  assert.equal(task.status,'w_toku');
 });

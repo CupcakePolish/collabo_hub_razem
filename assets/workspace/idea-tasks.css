@@ -469,3 +469,33 @@ html.theme-dark .tw-history-diff ins{background:#194734;color:#caf6dd}
 .tw-skill-picture svg{width:24px;height:24px}
 .tw-skill-copy{display:grid;gap:3px;color:var(--txs);font-size:13px;line-height:1.4;overflow-wrap:anywhere}
 .tw-skill-copy strong{color:var(--txt);font-size:14px}
+
+.tw-facts dd:has(.tw-skill-picker){display:block}
+.tw-skill-picker{position:relative;max-width:100%;font-size:13px}
+.tw-skill-picker summary{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:30px;padding:3px 7px;border:1px solid var(--bdr);border-radius:7px;background:var(--surf);color:var(--txt);cursor:pointer;list-style:none}
+.tw-skill-picker summary::-webkit-details-marker{display:none}
+.tw-skill-picker summary>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tw-skill-picker[open] summary{border-color:var(--p500)}
+.tw-skill-picker .tw-skill-options{position:absolute;z-index:28;top:calc(100% + 4px);inset-inline-start:0;box-sizing:border-box;width:min(270px,100%);padding:6px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);box-shadow:0 6px 16px #2113381a}
+.tw-work-editor .tw-skill-options{position:static;width:100%;margin-top:4px;box-shadow:none}
+.tw-skill-search{display:flex;align-items:center;gap:6px;padding:0 5px 4px;border-bottom:1px solid var(--bdr);color:var(--txs)}
+.tw-skill-search input[type=search]{width:100%;min-width:0;padding:5px 0;border:0;background:transparent;color:var(--txt);font:inherit}
+.tw-skill-choices{max-height:min(190px,32vh);overflow:auto;padding:3px 0}
+.tw-skill-choices .tw-check{min-height:26px;margin:0;padding:2px 6px;border-radius:4px;cursor:pointer}
+.tw-skill-choices .tw-check:hover{background:var(--surf2)}
+.tw-skill-choices .tw-check input:checked{background:var(--p700);border-color:var(--p700)}
+.tw-skill-choices .tw-check[hidden],.tw-names-more[hidden],.tw-name-item[hidden]{display:none}
+.tw-skill-empty,.tw-phase-skill-source{color:var(--txs);font-size:12px}
+.tw-phase-skill-source{display:block;margin-top:5px}
+.tw-skill-name{font-weight:700;color:var(--txt)}
+tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;gap:1px 7px;width:100%;min-width:0}
+.tw-name-item{max-width:100%;line-height:21px;overflow-wrap:anywhere}
+.tw-name-item:not(:has(~ .tw-name-item:not([hidden])))::after{content:none}
+.tw-name-item::after{content:','}
+.tw-names-more{min-height:21px;padding:0 3px;font-size:12px;line-height:21px;white-space:nowrap}
+.tw-card-meta tw-compact-names{color:var(--txt)}
+.tw-list-people{margin:-5px 12px 6px 54px;font-size:12px}
+.tw-list-scroll .tw-card:has(.tw-list-people) .tw-card-open{min-height:0;padding-block:9px}
+.tw-list-scroll .tw-card:has(.tw-card-support) .tw-card-open{padding-inline-end:142px}
+.tw-list-scroll .tw-card-support{max-width:126px}
+.tw-list-scroll .tw-card-support.tw-take-task{white-space:normal}
