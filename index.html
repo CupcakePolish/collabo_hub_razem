@@ -7630,7 +7630,7 @@ function renderIdeaParticipantsCard(idea,ideaId){
       ${work(IC.users,'W zespole',relative(joined),'all',joined?'Data dołączenia: '+createdLabel(projectMemberJoinedText(idea,row)):'Brak daty dołączenia')}
       ${work(IC.check,'Zadania',tasks,'zadania')}
       ${work(projectVoteGavelIcon(),'Głosowania',votes.participated+' / '+votes.total,'glosowania')}
-      ${work(IC.clock,'Aktywność',relative(activity),'latest',preciseActivityLabel(activity))}
+      ${work(IC.clock,'Aktywność',activity?polishRelative(activity):'—','latest',preciseActivityLabel(activity))}
     </div></article>`;
   }).join('');
   return `<section class="idea-participants-card"><div class="idea-participants-head">${teamListTools(ideaId,'people',active.length)}<div class="idea-participants-head-actions">${renderProjectInviteAction(ideaId,true)}</div></div>
@@ -27709,6 +27709,62 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 @container register-list (max-width:420px){.jr-filter summary{padding:0 6px;gap:3px}.jr-filter summary svg:first-child{display:none}.jr .jr-row{gap:8px;padding:10px 5px}}
 .jr:has(>.jr-detail[hidden]){grid-template-columns:minmax(0,1fr)}
 @media(max-width:760px){.jr{display:flex;flex-direction:column}.jr-detail{border-left:0;border-top:1px solid var(--bdr);flex-basis:48%}.jr-main{min-height:0}.jr-main>h2{margin-block:10px}}
+</style>
+<style id="idea-team-directory">
+#s-idea .idea-team-cards::-webkit-scrollbar{display:none}
+#s-idea .idea-team-cards :is(.team-needs-head,.idea-participants-head){justify-content:flex-start;flex-wrap:wrap}
+#s-idea .idea-team-cards :is(.team-needs-tools,.idea-participants-head-actions){margin-inline-start:auto;flex:none}
+#s-idea .idea-team-cards h3 output{font:inherit;color:var(--txf);font-size:.86em;margin-inline-start:6px}
+.team-directory-tools{display:flex;align-items:center;gap:8px;min-width:0;margin-inline-start:8px}
+.team-directory-tools label,.team-directory-tools summary{display:flex;align-items:center;gap:8px;box-sizing:border-box;height:38px;border:1px solid var(--bdr);border-radius:10px;padding:0 11px;color:var(--txs);background:var(--surf)}
+.team-directory-tools label{width:clamp(210px,19vw,300px);min-width:0;background:var(--surf2)}
+.team-directory-tools label:focus-within{border-color:var(--p500)}
+.team-directory-tools input{border:0;outline:none;width:100%;min-width:0;padding:0;background:transparent;color:var(--txt);font:500 14px 'DM Sans',sans-serif}
+.team-directory-tools details{position:relative;flex:none}
+.team-directory-tools summary{font-size:13px;font-weight:650;cursor:pointer;list-style:none}
+.team-directory-tools summary::-webkit-details-marker{display:none}
+.team-directory-tools svg{width:18px;height:18px;flex:none}
+.team-directory-tools summary svg:last-child{width:15px}
+.team-directory-tools details[open] summary svg:last-child{transform:rotate(180deg)}
+.team-directory-tools details>div{position:absolute;right:0;top:calc(100% + 6px);z-index:110;padding:6px;width:210px;border:1px solid var(--bdr);border-radius:12px;background:var(--surf);box-shadow:0 8px 26px #20123b20}
+.team-directory-tools button{display:block;width:100%;border:0;border-radius:7px;background:transparent;text-align:start;padding:9px 10px;color:var(--txt);font:500 14px 'DM Sans',sans-serif}
+.team-directory-tools :is(button:hover,summary:hover,summary[data-active=true],button[aria-pressed=true]){color:var(--p700);background:var(--p100)}
+.team-no-match{padding:16px 0;color:var(--txs)}
+#s-idea .idea-team-cards .idea-competencies-card{border-radius:0;overflow:visible}
+#s-idea .idea-team-cards .idea-competency-tile-top{gap:10px;grid-template-columns:38px minmax(0,1fr) auto}
+#s-idea .idea-team-cards .idea-competency-tile-icon{display:grid;place-items:center;background:var(--p050);border-radius:10px;width:38px;height:38px}
+#s-idea .idea-team-cards .idea-competency-row .idea-competency-copy p{font-size:14px!important;line-height:1.4!important;overflow-wrap:anywhere}
+#s-idea .idea-team-cards .idea-competency-row .idea-competency-actions{gap:12px}
+#s-idea .idea-team-cards .idea-participants-card{--people-cols:52px minmax(0,1fr) minmax(0,54%) 110px;--stats-cols:1.1fr .9fr 1.05fr 1.35fr;overflow:visible}
+.team-column-heads{display:none}
+#s-idea .idea-team-cards .idea-participant-menu{top:calc(100% - 6px);right:6px}
+#s-idea .idea-team-cards .idea-participant-tile:has(.idea-participant-menu){z-index:100}
+#s-idea .idea-team-cards .idea-participant-tile .idea-participant-fact{min-height:44px}
+@container(min-width:880px){
+  #s-idea .idea-team-cards .idea-participants-card :is(.idea-participant-tile:not([hidden]),.team-column-heads:not([hidden])){
+    display:grid;grid-template-columns:var(--people-cols);align-items:center;gap:12px;padding:11px 6px
+  }
+  #s-idea .idea-team-cards .idea-participants-card .team-column-heads:not([hidden]){padding-block:3px 0;color:var(--txs);font-size:13px}
+  #s-idea .idea-team-cards .idea-participant-tile>header{display:contents}
+  #s-idea .idea-team-cards .idea-participant-avatar{grid-column:1;grid-row:1;width:52px;height:52px}
+  #s-idea .idea-team-cards .idea-participant-main{grid-column:2;grid-row:1}
+  #s-idea .idea-team-cards .idea-participant-name{font-size:17px}
+  #s-idea .idea-team-cards .participant-skills:not(:empty){font-size:14px;margin-top:1px}
+  #s-idea .idea-team-cards .idea-participant-actions{grid-column:4;grid-row:1;justify-content:flex-end}
+  #s-idea .idea-team-cards .team-column-heads>div,
+  #s-idea .idea-team-cards .idea-participant-tile>.idea-participant-facts:last-child{
+    display:grid;grid-column:3;grid-row:1;grid-template-columns:var(--stats-cols);gap:4px;padding:0;margin:0;border:0;min-width:0
+  }
+  .team-column-heads span{padding-left:7px}
+  #s-idea .idea-team-cards .idea-participant-tile .idea-participant-fact{padding:7px;gap:8px;border-radius:8px}
+  #s-idea .idea-team-cards .idea-participant-fact small{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #s-idea .idea-team-cards .idea-participant-fact b{font-size:15px;margin:0;white-space:normal;line-height:1.3}
+  #s-idea .idea-team-cards .idea-participant-fact svg{margin:0}
+}
+@container(max-width:760px){
+  #s-idea .idea-team-cards .team-directory-tools{order:3;flex:1 0 100%;margin:0}
+  .team-directory-tools label{flex:1}
+}
 </style>
 <style id="project-evaluation-layout">
 #s-idea:has(.work-evaluation-tab.pe) #idea-body{padding:10px clamp(14px,2vw,32px) 32px;width:100%;max-width:none;box-sizing:border-box}
