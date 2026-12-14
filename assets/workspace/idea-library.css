@@ -141,3 +141,37 @@ span.il-preview{padding:14px}
 .il-library .il-tabs button{border-radius:0;border-width:0 0 2px;box-shadow:none}
 .il-library .il-tabs button:not(.active){border-color:transparent}
 .il-library .il-tabs button:focus-visible{outline-offset:-3px}
+.il-library .il-path{display:flex;align-items:center;gap:4px;flex-wrap:wrap;color:var(--txs);margin-block:12px}
+.il-library .il-path button{background:transparent;border:0;color:var(--p700);min-height:30px;padding:4px 7px;overflow-wrap:anywhere}
+.il-library .il-path button:hover{background:var(--p100)}
+.il-item{position:relative;min-width:0}
+.il-library .il-item>button:first-of-type{width:100%;height:100%}
+.il-library .il-item .il-more,.il-library .il-path .il-more{min-height:28px;width:28px;padding:0;justify-content:center;color:var(--p700);background:var(--surf);border:0;font-size:19px;border-radius:8px}
+.il-library .il-item .il-more{position:absolute;right:6px;top:50%;transform:translateY(-50%)}
+.il-library .il-item .il-more:hover{background:var(--p100)}
+.il-library .tiles .il-item .il-more{top:12px;right:12px;transform:none}
+.il-library .il-item .il-check{position:absolute;z-index:1;left:10px;top:50%;transform:translateY(-50%);margin:0;width:16px;height:16px;accent-color:var(--p700);cursor:pointer}
+.il-library .tiles .il-check{top:17px;left:16px;transform:none}
+.il-library .il-item:has(.il-check:checked) .il-card{border-color:var(--p500);background:var(--p050)}
+.il-library .il-table .il-card.row,.il-library .pins .il-card{padding-inline:34px 38px}
+.il-library .il-table .il-card.row{grid-template-columns:2fr 1.15fr 1.15fr 1fr}
+.il-library .il-table .row>svg{display:none}
+.il-library .tiles .il-preview:not(img){padding-top:32px}
+.il-library .folders .il-item>button:first-child{padding-right:36px}
+.il-library .folders [data-color="2"] svg{color:#4395e8}
+.il-library .folders [data-color="3"] svg{color:#36ae70}
+.il-library .folders [data-color="4"] svg{color:#eaae20}
+.il-library .folders [data-color="5"] svg{color:#f374a3}
+.il-library.il-menu{display:grid;gap:4px;height:auto;padding:0;background:transparent;overflow-wrap:anywhere}
+.il-menu>button,.il-menu summary{justify-content:flex-start;border:0;text-align:left}
+.il-access,.il-history{font-size:14px;overflow-wrap:anywhere}
+.il-access p,.il-history p{margin:7px 0}
+#il-create{overflow-wrap:anywhere}
+#il-create fieldset{border:1px solid var(--bdr);border-radius:10px;min-width:0}
+#il-create fieldset label{display:flex;align-items:center}
+#il-create input[type=checkbox]{min-height:0;width:17px;height:17px;accent-color:var(--p700)}
+#il-create select{max-width:100%;min-width:0}
+#il-create>div{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@container(max-width:540px){
+  .il-library .il-table .il-card.row{grid-template-columns:1fr 1fr}
+}
