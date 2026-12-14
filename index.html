@@ -20103,7 +20103,30 @@ function resetCollaboHubData(){
 
 // === PLATFORM DICTIONARY ===
 let dictionaryCategory='all',dictionaryStatus='all',dictionarySearch='',dictionarySort='points',dictionaryPage=1;
-const dictionaryPageSize=10;
+const dictionarySizes=[10,20,30,50,100];
+let dictionaryPageSize=10;
+try{
+  const saved=Number(localStorage.getItem('collabohub.dictionary.pageSize'));
+  if(dictionarySizes.includes(saved))dictionaryPageSize=saved;
+}catch{}
+function chooseDictionarySize(size){
+  if(!dictionarySizes.includes(size))return;
+  const first=(dictionaryPage-1)*dictionaryPageSize;
+  dictionaryPageSize=size;
+  try{localStorage.setItem('collabohub.dictionary.pageSize',String(size));}catch{}
+  setDictionaryPage(Math.floor(first/size)+1);
+  document.querySelector('.dictionary-pagination summary')?.focus({preventScroll:true});
+}
+document.addEventListener('pointerdown',event=>{
+  const picker=document.querySelector('.dictionary-pagination details[open]');
+  if(picker&&!picker.contains(event.target))picker.open=false;
+});
+function dictionarySizePicker(){
+  return `<details class="dict-size" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}" onfocusout="if(event.relatedTarget&&!this.contains(event.relatedTarget))this.open=false">
+    <summary aria-label="Liczba pojęć na stronie, obecnie ${dictionaryPageSize}">${dictionaryPageSize} na stronę<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div role="group" aria-label="Pojęcia na stronie">${dictionarySizes.map(n=>`<button type="button" aria-pressed="${n===dictionaryPageSize}" onclick="chooseDictionarySize(${n})">${n} na stronę</button>`).join('')}</div>
+  </details>`;
+}
 let dictionaryProposalTypes=new Set();
 let dictionaryBaseEntries=[
   {id:'city-wroclaw',name:'Wrocław',category:'city',definition:'Miasto na prawach powiatu w województwie dolnośląskim.',people:17,teams:'2 zespoły lokalne',projects:'',status:'active',added:'12 maj 2026',by:'Katarzyna Zielińska'},
@@ -20285,13 +20308,15 @@ function renderPlatform(){
   renderDictionarySidebar(all);
   const pages=Math.max(1,Math.ceil(filtered.length/dictionaryPageSize));dictionaryPage=Math.min(dictionaryPage,pages);
   const rows=filtered.slice((dictionaryPage-1)*dictionaryPageSize,dictionaryPage*dictionaryPageSize);
-  const pageButtons=Array.from({length:pages},(_,i)=>i+1).slice(0,9).map(p=>`<button class="dictionary-page${p===dictionaryPage?' active':''}" onclick="setDictionaryPage(${p})">${p}</button>`).join('');
+  const pageButtons=Array.from({length:Math.min(5,pages)},(_,i)=>Math.max(1,Math.min(dictionaryPage-2,pages-4))+i).map(p=>`<button class="dictionary-page${p===dictionaryPage?' active':''}" onclick="setDictionaryPage(${p})">${p}</button>`).join('');
   dictionaryTargets.clear();
   dictionaryVisibleResources=null;dictionaryActiveNeeds=null;
   body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong></div>
     <div class="dictionary-table">
     <div class="dictionary-rows ${dictionaryCatalogView==='grid'?'grid-view':''}">${rows.length?rows.map(dictionaryCatalogView==='grid'?dictionaryRow:dictionaryListTile).join(''):'<div class="dictionary-empty"><strong>Brak pojęć pasujących do filtrów</strong><span>Zmień filtry albo wyszukiwaną frazę.</span></div>'}</div></div>
-    ${pages>1?`<div class="dictionary-pagination"><button onclick="setDictionaryPage(${Math.max(1,dictionaryPage-1)})">‹</button>${pageButtons}<button onclick="setDictionaryPage(${Math.min(pages,dictionaryPage+1)})">›</button><span>${dictionaryPageSize} na stronę</span></div>`:''}`;
+    ${filtered.length?`<nav class="dictionary-pagination" aria-label="Strony słownika">
+      ${pages>1?`<button aria-label="Poprzednia strona" ${dictionaryPage===1?'disabled':''} onclick="setDictionaryPage(${dictionaryPage-1})">‹</button>${pageButtons}<button aria-label="Następna strona" ${dictionaryPage===pages?'disabled':''} onclick="setDictionaryPage(${dictionaryPage+1})">›</button>`:''}
+      ${dictionarySizePicker()}</nav>`:''}`;
   const input=document.getElementById('dictionary-search');if(input&&input.value!==dictionarySearch)input.value=dictionarySearch;
 }
 function setDictionarySearch(value){dictionarySearch=value;dictionaryPage=1;renderPlatform();setTimeout(()=>{const el=document.getElementById('dictionary-search');el?.focus();if(el)el.setSelectionRange(el.value.length,el.value.length)},0)}
@@ -28425,6 +28450,18 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 #s-platform :is(.dict-usage,.dict-summary){font-size:14px;gap:5px}
 #s-platform .dict-usage svg{width:18px;height:18px}
 #s-platform .dict-summary>.dict-stat{color:var(--p700);font-weight:700}
+
+#s-platform .dictionary-pagination{flex-wrap:wrap;row-gap:12px}
+#s-platform .dictionary-pagination>button:not(.active),.dict-size summary,.dict-size>div{background:var(--surf);color:var(--txm);border:1px solid var(--bdr)}
+.dict-size{position:relative;margin-inline:6px}
+.dict-size summary{display:flex;align-items:center;gap:12px;padding:0 12px;box-sizing:border-box;height:38px;cursor:pointer;border-radius:10px;font:600 14px 'DM Sans',sans-serif;list-style:none}
+.dict-size summary::-webkit-details-marker{display:none}
+.dict-size[open] summary svg{transform:rotate(180deg)}
+.dict-size>div{position:absolute;bottom:calc(100% + 7px);right:0;z-index:20;min-width:100%;width:max-content;padding:5px;border-radius:12px;box-shadow:0 8px 26px #24174420;max-height:55vh;overflow:auto}
+#s-platform .dict-size button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;border-radius:7px;background:transparent;color:var(--txt);padding:0 10px;font:500 14px 'DM Sans',sans-serif}
+#s-platform .dict-size button[aria-pressed=true]::after{content:'✓'}
+#s-platform .dict-size button[aria-pressed=true],#s-platform .dict-size button:hover,.dict-size summary:hover,.dict-size[open] summary{background:var(--p100);color:var(--p700)}
+#s-platform .dictionary-pagination :is(button,summary):focus-visible{outline:2px solid var(--p500);outline-offset:1px}
 </style>
 </body>
 </html>
