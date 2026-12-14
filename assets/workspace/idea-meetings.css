@@ -8,12 +8,17 @@ body:has(#s-idea.on .im-workspace):has(.dc-rail.expanded){--im-rail:268px}
 .im-workspace :is(h2,h3,h4,p){margin:0}
 .im-workspace button,.im-editor button{font:inherit;cursor:pointer}
 .im-workspace svg,.im-editor svg{width:20px;height:20px;flex:none;vertical-align:middle}
-.im-toolbar{display:flex;align-items:center;gap:15px;padding:18px clamp(14px,1.5vw,24px);border-bottom:1px solid var(--bdr);z-index:3}
-.im-toolbar h2{flex:0 0 min(18%,210px);font-size:25px;line-height:1.15;letter-spacing:-.03em}
-.im-modes{display:flex;border:1px solid var(--bdr);border-radius:11px;overflow:hidden}
-.im-modes button{min-height:36px;border:0;background:var(--surf);color:inherit;display:flex;align-items:center;gap:8px;padding:5px 13px}
+.im-browser{display:flex;flex-direction:column;min-width:0;min-height:0;border-inline-end:1px solid var(--bdr)}
+.im-toolbar,.im-tools{display:flex;align-items:center}
+.im-toolbar h2{flex:1}
+.im-scope{display:flex;border-bottom:1px solid var(--bdr)}
+.im-scope button{overflow-wrap:anywhere}
+.im-tools summary:is(:hover,.on),.im-tools details[open] summary{background:var(--p100)}
+.im-modes{display:flex;border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
+.im-modes button{height:34px;width:35px;border:0;background:var(--surf);color:inherit;display:grid;place-items:center;padding:0}
+.im-modes button:focus-visible{outline-offset:-3px}
 .im-modes button[aria-pressed=true],.im-modes button:hover{background:var(--p100);color:var(--p700)}
-.im-search{display:flex;align-items:center;gap:8px;margin-inline-start:auto;border:1px solid var(--bdr);border-radius:30px;padding:0 12px;width:min(24%,260px);color:var(--txs)}
+.im-search{display:flex;align-items:center}
 .im-search input{width:100%;min-width:0;height:36px;background:none;border:0;color:var(--txt);font:inherit}
 .im-primary,.im-secondary,.im-menu>summary,.im-round-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:5px 12px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:10px;font:inherit;cursor:pointer}
 .im-primary{background:var(--p700);border-color:var(--p700);color:white;font-weight:700}
@@ -28,7 +33,8 @@ body:has(#s-idea.on .im-workspace):has(.dc-rail.expanded){--im-rail:268px}
 .im-menu>div>button:hover,.im-menu>div>button[aria-pressed=true],.im-round-button:hover{background:var(--p100);color:var(--p700)}
 .im-layout{display:grid;grid-template-columns:minmax(var(--idea-workspace-list-min),var(--idea-workspace-list-width)) minmax(0,1fr);min-height:0;flex:1}
 .im-list,.im-panel{min-width:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
-.im-list{border-inline-end:1px solid var(--bdr);padding:24px 0}
+.im-list{flex:1;min-height:0;padding:0 0 24px;scrollbar-width:none}
+.im-list::-webkit-scrollbar{display:none}
 .im-list .im-muted{margin-inline:17px}
 .im-list h3{margin:0 17px 13px;font-size:19px;letter-spacing:-.02em}
 .im-list section+section{margin-top:27px}
@@ -109,7 +115,7 @@ body:has(#s-idea.on .im-workspace):has(.dc-rail.expanded){--im-rail:268px}
 .im-editor label{display:grid;gap:4px}
 @media(max-width:900px){#s-idea.on:has(.im-workspace){display:flex;flex-direction:column}#s-idea:has(.im-workspace)>#idea-body{flex:1}}
 @media(max-width:980px){.im-toolbar{flex-wrap:wrap;gap:8px}.im-toolbar h2{flex-basis:auto}.im-layout{grid-template-columns:minmax(240px,40%) minmax(0,1fr)}}
-@media(max-width:760px){body:has(#s-idea.on .im-workspace){--im-rail:0px}.im-layout{display:block;overflow:auto}.im-list,.im-panel{overflow:visible}.im-list{border-inline-end:0;border-bottom:1px solid var(--bdr);padding:12px 0}.im-search{width:auto;flex:1;min-width:125px}.im-detail{padding:14px}.im-attendance-actions{margin-inline-start:0}}
+@media(max-width:760px){body:has(#s-idea.on .im-workspace){--im-rail:0px}.im-layout{display:block;overflow:auto}.im-browser{border:0}.im-list,.im-panel{overflow:visible}.im-list{border-inline-end:0;border-bottom:1px solid var(--bdr);padding:12px 0}.im-search{width:auto;flex:1;min-width:125px}.im-detail{padding:14px}.im-attendance-actions{margin-inline-start:0}}
 .im-row.on .im-date.mint{background:var(--p100);color:var(--p800)}
 .im-editor fieldset{margin:0;border:1px solid var(--bdr);border-radius:8px}
 .im-editor fieldset label{display:flex;align-items:center;gap:6px}

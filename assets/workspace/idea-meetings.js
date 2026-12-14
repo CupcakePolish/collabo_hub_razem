@@ -30,7 +30,7 @@ function imIcon(key){
 }
 const imArgs=(...values)=>values.map(value=>escAttr(JSON.stringify(value))).join(',');
 function imState(id){
-  if(!imViews.has(id))imViews.set(id,{selected:'',tab:'agenda',mode:'list',query:'',filter:'all',month:''});
+  if(!imViews.has(id))imViews.set(id,{selected:'',tab:'agenda',mode:'list',query:'',format:'all',filter:'all',month:''});
   return imViews.get(id);
 }
 function imRecords(value){
@@ -46,8 +46,8 @@ function imLookup(id,key){
 function imRows(idea,state){
   const query=state.query.trim().toLocaleLowerCase('pl');
   return imRecords(idea.meetings).filter(row=>{
-    const ended=projectMeetingEnded(row);
-    return (state.filter==='all'||(state.filter==='past'?ended:!ended))&&(!query||[row.title,row.description,row.location].join(' ').toLocaleLowerCase('pl').includes(query));
+    const format=row.link?'online':'onsite';
+    return (!state.format||state.format==='all'||state.format===format)&&(!query||[row.title,row.description,row.location].join(' ').toLocaleLowerCase('pl').includes(query));
   }).sort((a,b)=>new Date(a.date)-new Date(b.date));
 }
 function imOptions(label,icon,body,extra=''){
@@ -146,18 +146,28 @@ function imDetail(idea,meeting,state){
       ${canEdit&&ended?`<button class="im-secondary" onclick="imProtocol(${args})">${imIcon('file')} ${meeting.protocol?.published?'Edytuj protokół':'Uzupełnij protokół'}</button>`:''}` }</div></article>`;
 }
 function renderIdeaMeetings(idea,id){
-  const state=imState(id),rows=imRows(idea,state),running=rows.filter(imLive),future=rows.filter(row=>!imLive(row)&&!projectMeetingEnded(row)),past=rows.filter(projectMeetingEnded).reverse();
+  const state=imState(id),matches=imRows(idea,state);
+  const ended=matches.filter(projectMeetingEnded);
+  const scopes=[['all','Wszystkie',matches.length],['future','Nadchodzące',matches.length-ended.length],['past','Minione',ended.length]];
+  const rows=state.filter==='past'?ended:state.filter==='future'?matches.filter(row=>!projectMeetingEnded(row)):matches;
+  const running=rows.filter(imLive),future=rows.filter(row=>!imLive(row)&&!projectMeetingEnded(row)),past=rows.filter(projectMeetingEnded).reverse();
   const selected=rows.find(row=>row.id===state.selected)||running[0]||future[0]||past[0];
   if(selected?.id!==state.selected){state.selected=selected?.id||'';state.tab=selected&&projectMeetingEnded(selected)?'protocol':'agenda';}
   const showPlan=imLive(selected)&&state.mode==='list'&&state.browse!==selected.id&&!state.query;
   const create=isActiveProjectMember(idea)&&projectLifecycleStatus(idea)==='in_progress';
-  return `<section class="im-workspace" data-im-idea="${id}"><header class="im-toolbar"><h2>Spotkania</h2>
-    <nav class="im-modes" aria-label="Widok spotkań">${[['list','Lista','list'],['calendar','Kalendarz','calendar']].map(([key,label,icon])=>`<button type="button" aria-pressed="${state.mode===key}" onclick="imSet(${imArgs(id,'mode',key)})">${imIcon(icon)}${label}</button>`).join('')}</nav>
-    <label class="im-search">${imIcon('search')}<input type="search" aria-label="Szukaj spotkań" placeholder="Szukaj spotkań" value="${escAttr(state.query)}" oninput="imSearch(${id},this)"></label>
-    ${imOptions('Filtry','filter',[['all','Wszystkie'],['future','Nadchodzące'],['past','Minione']].map(([key,label])=>`<button type="button" aria-pressed="${state.filter===key}" onclick="imSet(${imArgs(id,'filter',key)})">${label}</button>`).join(''))}
+  return `<section class="im-workspace" data-im-idea="${id}"><div class="im-layout"><div class="im-browser"><header class="im-toolbar"><h2>Spotkania</h2>
+    <nav class="im-modes" aria-label="Widok spotkań">${[['list','Lista','list'],['calendar','Kalendarz','calendar']].map(([key,label,icon])=>`<button type="button" ${ideaTeamHint(label)} aria-pressed="${state.mode===key}" onclick="imSet(${imArgs(id,'mode',key)})">${imIcon(icon)}</button>`).join('')}</nav>
     ${create?ideaAddButton('Dodaj spotkanie',`openScheduleProjectMeeting(${id})`):''}</header>
-    <div class="im-layout"><aside class="im-list" aria-label="${showPlan?'Agenda':'Spotkania'}">${showPlan?imSidebar(idea,selected,state):state.mode==='calendar'?imCalendar(id,state,rows):
-      [...(running.length?[['Trwające',running]]:[]),['Nadchodzące',future],['Minione',past]].map(([label,group])=>`<section><h3>${label}</h3>${group.map(row=>imRow(idea,row,state)).join('')||'<p class="im-muted">Brak spotkań.</p>'}</section>`).join('')}</aside>
+    <nav class="im-scope" aria-label="Termin spotkań">${scopes.map(([key,label,count])=>`<button type="button" aria-pressed="${state.filter===key}" onclick="imSet(${imArgs(id,'filter',key)})">${label}<small>${count}</small></button>`).join('')}</nav>
+    <div class="im-tools">
+      <label class="im-search global-search-form">${imIcon('search')}<input class="global-search-input" type="search" aria-label="Szukaj spotkań" placeholder="Szukaj spotkań" value="${escAttr(state.query)}" oninput="imSearch(${id},this)"></label>
+      <details class="im-menu" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}">
+        <summary ${ideaTeamHint('Filtry spotkań')} class="${state.format && state.format!=='all'?'on':''}">${resourceReferenceControlIcon('filter')}</summary>
+        <div>${[['all','Wszystkie formy'],['online','Online'],['onsite','Stacjonarne']].map(([key,label])=>`<button type="button" aria-pressed="${(state.format||'all')===key}" onclick="imSet(${imArgs(id,'format',key)})">${label}</button>`).join('')}</div>
+      </details>
+    </div>
+    <aside class="im-list" aria-label="${showPlan?'Agenda':'Spotkania'}">${showPlan?imSidebar(idea,selected,state):state.mode==='calendar'?imCalendar(id,state,rows):
+      [...(running.length?[['Trwające',running]]:[]),...(state.filter==='past'||(running.length&&!future.length)?[]:[['Nadchodzące',future]]),...(state.filter==='future'?[]:[['Minione',past]])].map(([label,group])=>`<section><h3>${label}</h3>${group.map(row=>imRow(idea,row,state)).join('')||'<p class="im-muted">Brak spotkań.</p>'}</section>`).join('')}</aside></div>
       <div class="im-panel">${imDetail(idea,selected,state)}</div></div></section>`;
 }
 function imRefresh(id){
@@ -176,7 +186,15 @@ function imRefresh(id){
   next.querySelector('.im-list').scrollTop=list;next.querySelector('.im-panel').scrollTop=panel;
 }
 function imSet(id,key,value){
+  hideBoardDateTooltip();
   imState(id)[key]=value;imRefresh(id);
+  if(['filter','format','query','mode'].includes(key)){
+    const root=document.querySelector(`[data-im-idea="${id}"]`);
+    if(!root)return;
+    root.querySelector('.im-list').scrollTop=0;
+    const target={filter:'.im-scope',mode:'.im-modes'}[key];
+    if(key!=='query')root.querySelector(target?target+' [aria-pressed=true]':'.im-tools summary')?.focus({preventScroll:true});
+  }
 }
 function imSearch(id,input){
   const position=input.selectionStart;
@@ -256,7 +274,7 @@ const imOpenMeetingPageBefore=openMeetingPage;
 openMeetingPage=function(scope,id,key){
   if(scope!=='idea')return imOpenMeetingPageBefore(scope,id,key);
   id=Number(id);const {meeting}=imLookup(id,key);if(!meeting)return;
-  closeAppModal();Object.assign(imState(id),{selected:meeting.id,query:'',filter:'all',tab:projectMeetingEnded(meeting)?'protocol':'agenda'});
+  closeAppModal();Object.assign(imState(id),{selected:meeting.id,query:'',format:'all',filter:'all',tab:projectMeetingEnded(meeting)?'protocol':'agenda'});
   switchIdeaTab(id,'spotkania');
 };
 

@@ -26981,9 +26981,9 @@ body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace,.jr)):has(.dc-rail.e
 }
 #s-idea .irw-reference>:is(.irw-main,.irw-detail,.irw-catalog)::-webkit-scrollbar{display:none}
 #s-idea .irw-reference>.irw-main{border-right:1px solid var(--bdr)}
-#s-idea :is(.irw-reference .irw-head,.tw-list-scroll .tw-toolbar,.idc-toolbar .idc-title){min-height:0;align-items:center;gap:10px;padding:20px 18px 9px}
+#s-idea :is(.irw-reference .irw-head,.tw-list-scroll .tw-toolbar,.idc-toolbar .idc-title,.im-browser .im-toolbar){min-height:0;align-items:center;gap:10px;padding:20px 18px 9px}
 #s-idea .tw-list-scroll .tw-toolbar{margin-inline:-12px}
-#s-idea :is(.irw-reference .irw-head,.tw-list-scroll .tw-toolbar,.idc-toolbar .idc-title) h2{font:750 var(--idea-workspace-heading-size)/1.2 'DM Sans',sans-serif;letter-spacing:normal;margin:0}
+#s-idea :is(.irw-reference .irw-head,.tw-list-scroll .tw-toolbar,.idc-toolbar .idc-title,.im-browser .im-toolbar) h2{font:750 var(--idea-workspace-heading-size)/1.2 'DM Sans',sans-serif;letter-spacing:normal;margin:0}
 #s-idea .irw-reference .irw-head p,#s-idea .irw-reference .irw-summary{display:none}
 #s-idea .irw-reference .irw-head-actions{flex-direction:row;align-items:center;gap:7px;flex-wrap:nowrap;margin:0}
 #s-idea .irw-reference .irw-head-actions .irw-btn{width:auto;min-height:35px;padding:7px 10px;font-size:13px;border-radius:8px}
@@ -26993,32 +26993,32 @@ body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace,.jr)):has(.dc-rail.e
 .irw-add-menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:10;min-width:190px;padding:7px;background:var(--surf);border:1px solid var(--bdr);border-radius:10px;box-shadow:0 10px 28px #24103d22}
 #s-idea .irw-reference .irw-add-menu>div button{width:100%;margin:3px 0}
 #s-idea .irw-reference .irw-tabs{margin:0;padding:0;gap:0}
-#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick,.idc-toolbar .idc-status-filters) button{
+#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick,.idc-toolbar .idc-status-filters,.im-browser .im-scope) button{
   flex:1;min-width:0;background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;
   padding:12px 4px;font:600 13px/1.35 'DM Sans',sans-serif;color:var(--txs)
 }
-#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick,.idc-toolbar .idc-status-filters) button:is(.on,[aria-pressed=true]){
+#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick,.idc-toolbar .idc-status-filters,.im-browser .im-scope) button:is(.on,[aria-pressed=true]){
   border-bottom-color:var(--p600);color:var(--p700)
 }
-#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick,.idc-toolbar .idc-status-filters) button:hover{color:var(--p700)}
-#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick,.idc-toolbar .idc-status-filters) small{
+#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick,.idc-toolbar .idc-status-filters,.im-browser .im-scope) button:hover{color:var(--p700)}
+#s-idea :is(.irw-reference .irw-tabs,.tw-list-scroll .tw-quick,.idc-toolbar .idc-status-filters,.im-browser .im-scope) small{
   margin-left:5px;background:var(--p100);border-radius:20px;padding:1px 5px;font-size:11px
 }
-#s-idea :is(.irw-reference .irw-filters,.tw-list-scroll .tw-list-tools,.idc-toolbar .idc-search-row){padding:12px 14px 14px;gap:7px;flex-wrap:wrap}
+#s-idea :is(.irw-reference .irw-filters,.tw-list-scroll .tw-list-tools,.idc-toolbar .idc-search-row,.im-browser .im-tools){padding:12px 14px 14px;gap:7px;flex-wrap:wrap}
 #s-idea .tw-list-scroll .tw-list-tools{margin-inline:-12px}
-#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search,.idc-toolbar .idc-search-field).global-search-form{
+#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search,.idc-toolbar .idc-search-field,.im-browser .im-search).global-search-form{
   flex:1;min-width:110px;box-sizing:border-box;height:36px;border-radius:8px;
   padding:0 12px;gap:8px;background:var(--surf2);border:1px solid var(--bdr);color:var(--txs)
 }
-#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search,.idc-toolbar .idc-search-field).global-search-form:focus-within{background:var(--surf);border-color:var(--p400)}
-#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search,.idc-toolbar .idc-search-field) svg{width:17px;height:17px;flex:none;color:var(--txs)}
-#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search,.idc-toolbar .idc-search-field) input.global-search-input{
+#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search,.idc-toolbar .idc-search-field,.im-browser .im-search).global-search-form:focus-within{background:var(--surf);border-color:var(--p400)}
+#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search,.idc-toolbar .idc-search-field,.im-browser .im-search) svg{width:17px;height:17px;flex:none;color:var(--txs)}
+#s-idea :is(.irw-reference .irw-search,.tw-list-tools .itw-search,.idc-toolbar .idc-search-field,.im-browser .im-search) input.global-search-input{
   flex:1;width:0;min-width:0;padding:0!important;font-size:13px!important;background:transparent!important;border:0!important;box-shadow:none!important
 }
-#s-idea :is(.irw-reference .irw-filters>.irw-btn,.tw-list-tools .tw-filter-popover>summary,.idc-toolbar .idc-filter-toggle){
+#s-idea :is(.irw-reference .irw-filters>.irw-btn,.tw-list-tools .tw-filter-popover>summary,.idc-toolbar .idc-filter-toggle,.im-browser .im-tools .im-menu>summary){
   box-sizing:border-box;width:36px;height:36px;padding:7px 9px;color:var(--p700);border:1px solid var(--p200);border-radius:7px
 }
-#s-idea :is(.irw-reference .irw-filters>.irw-btn,.tw-list-tools .tw-filter-popover>summary,.idc-toolbar .idc-filter-toggle) svg{width:16px;height:16px}
+#s-idea :is(.irw-reference .irw-filters>.irw-btn,.tw-list-tools .tw-filter-popover>summary,.idc-toolbar .idc-filter-toggle,.im-browser .im-tools .im-menu>summary) svg{width:16px;height:16px}
 #s-idea .irw-reference .irw-filter-options{width:100%;display:flex;gap:7px}
 #s-idea .irw-reference .irw-filter-options select{flex:1;min-width:0;max-width:100%}
 #s-idea .irw-reference .irw-filter-options[hidden]{display:none}
@@ -27401,8 +27401,8 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 <script>
 (()=>{let anchor=null;const selector='.global-nav .nl,.global-nav .theme-toggle,.global-nav .bell-pill';function hide(){document.getElementById('global-nav-tooltip')?.remove();anchor=null;}function show(el){hide();const label=el.dataset.navLabel||el.getAttribute('title');if(!label)return;el.dataset.navLabel=label;el.removeAttribute('title');if(!el.hasAttribute('aria-label'))el.setAttribute('aria-label',label);const tip=document.createElement('div');tip.id='global-nav-tooltip';tip.setAttribute('role','tooltip');tip.textContent=label;document.body.append(tip);anchor=el;const rect=el.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+rect.width/2-tip.offsetWidth/2))+'px';tip.style.top=(rect.top-tip.offsetHeight-8>=8?rect.top-tip.offsetHeight-8:rect.bottom+8)+'px';}document.addEventListener('pointerover',e=>{const el=e.target.closest(selector);if(el&&el!==anchor)show(el);});document.addEventListener('pointerout',e=>{if(anchor&&e.target.closest(selector)===anchor&&!anchor.contains(e.relatedTarget))hide();});document.addEventListener('focusin',e=>{const el=e.target.closest(selector);if(el)show(el);});document.addEventListener('focusout',hide);document.addEventListener('pointerdown',hide);window.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);})();
 </script>
-<link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=706c3be4b2fc" integrity="sha256-cGw75LL8BP25gVIHmvBVv2FW25BxNFEGpdszSsjZUps=">
-<script src="assets/workspace/idea-meetings.js?v=2c0d7bd6aa95" integrity="sha256-LA171qqVY+9wviMt1gFBsFdESwcd6qCaZ84YIa/x/Mk="></script>
+<link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=e035c61c62e6" integrity="sha256-4DXGHGLmS2vsh+M8wvCNa2hEwDP44AIGe9ATTGpZI2A=">
+<script src="assets/workspace/idea-meetings.js?v=b77d3472fdaf" integrity="sha256-t300cv2vV5DDGbGB9R3q6KfhPzEYT9WI/wmtj4OZCZA="></script>
 <link rel="stylesheet" href="assets/workspace/shared-document.css?v=6af4faf0c909" integrity="sha256-avT68MkJHgNTLo/u9f17ZxMMawIChVg/6FevyN+UfZ0=">
 <script src="assets/workspace/shared-document.js?v=af86dcbe5f8b" integrity="sha256-r4bcvl+LFIldXkMIbZ72v5kYW1cBUkKG8eBQoURrX38="></script>
 <script>installProjectMemberGuards();</script>
