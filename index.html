@@ -5903,10 +5903,12 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
         <p>Wspólne nazwy używane w całym CollaboHubie. Kompetencje, miejsca, regiony i zasoby są utrzymywane tutaj, aby zapewnić spójność i łatwe wyszukiwanie.</p>
       </header>
       <div class="dictionary-toolbar">
-        <label class="dictionary-search-wrap">
+        <div class="dictionary-search-wrap" id="dict-search-box">
           <span aria-hidden="true">⌕</span>
-          <input id="dictionary-search" type="search" placeholder="Szukaj w słowniku — nazwa, definicja, kategoria..." oninput="setDictionarySearch(this.value)">
-        </label>
+          <input id="dictionary-search" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Szukaj w słowniku" aria-controls="dict-recent" placeholder="Szukaj w słowniku — nazwa, definicja, kategoria...">
+          <button type="button" class="dict-reset" hidden aria-label="Wyczyść wyszukiwanie">×</button>
+          <div id="dict-recent" role="group" aria-label="Ostatnie wyszukiwania" hidden></div>
+        </div>
         <button type="button" class="catalog-add-button" aria-label="Zaproponuj pojęcie" onclick="openDictionaryProposal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button><div class="resource-inline-controls" id="dictionary-inline-controls"></div>
       </div>
       <div id="platform-body"></div>
@@ -20318,8 +20320,70 @@ function renderPlatform(){
       ${pages>1?`<button aria-label="Poprzednia strona" ${dictionaryPage===1?'disabled':''} onclick="setDictionaryPage(${dictionaryPage-1})">‹</button>${pageButtons}<button aria-label="Następna strona" ${dictionaryPage===pages?'disabled':''} onclick="setDictionaryPage(${dictionaryPage+1})">›</button>`:''}
       ${dictionarySizePicker()}</nav>`:''}`;
   const input=document.getElementById('dictionary-search');if(input&&input.value!==dictionarySearch)input.value=dictionarySearch;
+  document.querySelector('#dict-search-box .dict-reset').hidden=!dictionarySearch;
 }
-function setDictionarySearch(value){dictionarySearch=value;dictionaryPage=1;renderPlatform();setTimeout(()=>{const el=document.getElementById('dictionary-search');el?.focus();if(el)el.setSelectionRange(el.value.length,el.value.length)},0)}
+function setDictionarySearch(value){dictionarySearch=value;dictionaryPage=1;renderPlatform();}
+(function setupDictionaryHistory(){
+  const box=document.getElementById('dict-search-box'),input=document.getElementById('dictionary-search');
+  const menu=document.getElementById('dict-recent'),reset=box.querySelector('.dict-reset');
+  const storageKey=()=> 'collabohub.dictionary.recent:'+MY_NAME;
+  const normalize=q=>q.trim().toLocaleLowerCase('pl');
+  let dirty=false;
+  function read(){
+    try{
+      const data=JSON.parse(localStorage.getItem(storageKey())||'[]');
+      return Array.isArray(data)?data.filter(q=>typeof q==='string').slice(0,6):[];
+    }catch{return [];}
+  }
+  function save(list){try{localStorage.setItem(storageKey(),JSON.stringify(list.slice(0,6)));}catch{}}
+  function remember(){
+    const q=input.value.trim();
+    if(dirty&&q)save([q,...read().filter(s=>normalize(s)!==normalize(q))]);
+    dirty=false;
+  }
+  function close(){menu.hidden=true;}
+  function show(){
+    const query=normalize(input.value);
+    const rows=read().filter(s=>normalize(s).includes(query));
+    menu.hidden=!rows.length;
+    menu.innerHTML='<strong>Ostatnie wyszukiwania</strong>';
+    rows.forEach(q=>{
+      const row=document.createElement('div');
+      row.innerHTML=`<button type="button" class="dict-recall">${competencyGlyph('clock')}${escHtml(q)}</button><button type="button" class="dict-forget" aria-label="Usuń z historii: ${escAttr(q)}">×</button>`;
+      row.firstElementChild.onclick=()=>{
+        input.value=q;dirty=true;remember();setDictionarySearch(q);input.focus();close();
+      };
+      row.lastElementChild.onclick=()=>{
+        save(read().filter(s=>s!==q));input.focus();show();
+      };
+      menu.append(row);
+    });
+  }
+  input.addEventListener('focus',show);
+  input.addEventListener('click',show);
+  input.addEventListener('input',()=>{dirty=true;setDictionarySearch(input.value);show();});
+  reset.onclick=()=>{dirty=false;setDictionarySearch('');input.focus();show();};
+  box.addEventListener('keydown',event=>{
+    if(event.isComposing)return;
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();input.focus();close();return;}
+    if(event.key==='Enter'&&event.target===input){event.preventDefault();remember();close();return;}
+    if(!['ArrowDown','ArrowUp'].includes(event.key))return;
+    if(menu.hidden)show();
+    const options=[...menu.querySelectorAll('.dict-recall')];
+    if(!options.length)return;
+    event.preventDefault();
+    const i=options.indexOf(event.target.closest('#dict-recent>div')?.firstElementChild);
+    const next=event.key==='ArrowDown'?i+1:i<0?options.length-1:i-1;
+    (options[next]||input).focus();
+  });
+  box.addEventListener('focusout',event=>{
+    if(!box.contains(event.relatedTarget)){remember();close();}
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(!box.contains(event.target)&&!menu.hidden){remember();close();}
+  });
+  box.addEventListener('mousedown',event=>{if(event.target!==input)event.preventDefault();});
+})();
 function setDictionaryCategory(value){dictionaryCategory=dictionaryCategory===value?'all':value;dictionaryPage=1;renderPlatform()}
 function setDictionaryStatus(value){dictionaryStatus=dictionaryStatus===value?'all':value;dictionaryPage=1;renderPlatform()}
 function toggleDictionaryProposalType(value){dictionaryProposalTypes.has(value)?dictionaryProposalTypes.delete(value):dictionaryProposalTypes.add(value);dictionaryPage=1;renderPlatform()}
@@ -28466,6 +28530,17 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 
 #s-platform:not(.competency-open) .dictionary-main{background:var(--surf)}
 #s-platform .dictionary-search-wrap #dictionary-search::placeholder{font-size:inherit}
+
+#s-platform #dict-search-box{position:relative;overflow:visible}
+#s-platform #dictionary-search{min-width:0;flex:1}
+#dict-search-box [hidden]{display:none!important}
+#dict-recent{position:absolute;inset:calc(100% + 8px) 0 auto;z-index:90;max-height:min(350px,50vh);overflow:auto;padding:8px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:14px;box-shadow:0 12px 30px #27144819}
+#dict-recent strong{display:block;color:var(--txs);font-size:13px;padding:7px 12px}
+#dict-recent>div{display:flex;align-items:center;gap:4px}
+#dict-search-box button{display:flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;color:var(--txs);border:0;border-radius:8px;font-size:21px;width:32px;height:32px}
+#dict-search-box .dict-recall{flex:1;justify-content:flex-start;gap:12px;padding:9px 12px;min-height:40px;height:auto;font:500 15px/1.4 'DM Sans',sans-serif;color:var(--txt);text-align:left;overflow-wrap:anywhere}
+#dict-recent svg{width:18px;height:18px;flex:none;color:var(--p600)}
+#dict-search-box button:is(:hover,:focus-visible){background:var(--p100);color:var(--p700)}
 </style>
 </body>
 </html>
