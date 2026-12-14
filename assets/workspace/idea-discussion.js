@@ -20,13 +20,16 @@ const discussionDesk=(()=>{
   function filter(idea,rows){
     const saved=discussionPreferences().bookmarks||{};
     const groups={all:rows,unread:[],mentions:[],saved:[]};
+    const mention='@'+MY_NAME.split(' ')[0].toLowerCase();
+    const mentionsMe=post=>String(post?.text||'').toLowerCase().includes(mention);
     for(const row of rows){
-      const c=ideaWorkspaceContact(idea,row),messages=discoverChatMessages(c);
+      const c=ideaWorkspaceContact(idea,row);
+      const messages=row.contact?discoverChatMessages(c):ideaThreadMessages(row);
       if(discussionThreadUnread(messages))groups.unread.push(row);
-      if(messages.some(m=>[m,...(m.discussionReplies||[])].some(x=>String(x.text||'').toLowerCase().includes('@'+MY_NAME.split(' ')[0].toLowerCase()))))groups.mentions.push(row);
+      if(messages.some(m=>mentionsMe(m)||m.discussionReplies?.some(mentionsMe)))groups.mentions.push(row);
       if(messages.some(m=>saved[bookmark(c,m)]))groups.saved.push(row);
     }
-    const current=ideaDiscussionUI.filter||'all';
+    const current=Object.hasOwn(groups,ideaDiscussionUI.filter)?ideaDiscussionUI.filter:'all';
     const html='<div class="desk-views">'+Object.entries({all:'Wszystkie wątki',unread:'Nieprzeczytane',mentions:'Wzmianki',saved:'Zapisane'}).map(([k,label])=>
       `<button type="button" aria-pressed="${current===k}" onclick="ideaDiscussionUI.filter='${k}';openIdea(${idea.id},true)">${icon(k)}${label}${k!=='all'&&groups[k].length?`<b>${groups[k].length}</b>`:''}</button>`).join('')+'</div>';
     return {rows:groups[current]||rows,html};
