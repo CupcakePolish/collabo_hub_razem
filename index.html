@@ -8732,6 +8732,16 @@ function compactRoleTags(idea,wide=false){
     if(!roleStatus(r)&&skills.some(skill=>textNeedMatch(name,skill)))g.matches=true;
     groups.set(name,g);
   });
+  if(wide&&!groups.size){
+    for(const row of idea.skillsNeeded||[]){
+      const name=String(row?.skill||'').trim();
+      if(!name)continue;
+      const group=groups.get(name)||{name,min:0,filled:0,matches:skills.some(skill=>textNeedMatch(name,skill))};
+      group.min++;
+      if(row.filled)group.filled++;
+      groups.set(name,group);
+    }
+  }
   return Array.from(groups.values()).filter(g=>g.filled<g.min).map(g=>{
     if(wide)return `<span class="proposal-need"${g.matches?' title="Masz tę kompetencję"':''}><span>${escHtml(g.name)}</span><span>${g.filled}/${g.min}</span></span>`;
     const state=g.candidate?'rt-candidate':'rt-miss';
@@ -8817,6 +8827,8 @@ function renderIdeaCatalogCard(idea,wide=false){
     const rosterSummary = roles.length ? `<div class="ros-tags">${compactRoleTags(idea)}</div>` : '';
     if(wide===true){
       const support=compactRoleTags(idea,true);
+      const age=created?polishRelative(created).replace(/\s+temu$/,''):'';
+      const since=age==='przed chwilą'?'Od chwili':age?'Od '+age:'—';
       const status=archived?'Archiwum':lifecycle==='in_progress'?'W toku':ideaPhaseLabel(idea);
       return `<article class="proposal-line" data-idea-id="${idea.id}">
         <a href="#idea/${idea.id}" class="proposal-link" aria-label="Otwórz pomysł: ${escAttr(displayTitle)}">
@@ -8828,8 +8840,8 @@ function renderIdeaCatalogCard(idea,wide=false){
             <div class="proposal-info">
               <strong>${escHtml(status)}</strong>
               ${metadata(IC.users,participantCount+' '+plural(participantCount,['osoba','osoby','osób']),'Uczestnicy projektu: '+participantCount)}
-              ${metadata(IC.clock,'Aktywność '+polishRelative(activity),preciseActivityLabel(activity))}
-              ${metadata(IC.cal,created?'Od '+polishRelative(created).replace(/\s+temu$/,''):'—',created?'Data utworzenia: '+createdLabel(idea.date):'Brak daty utworzenia')}
+              ${metadata(IC.clock,activity?'Aktywność '+polishRelative(activity):'Brak aktywności',preciseActivityLabel(activity))}
+              ${metadata(IC.cal,since,created?'Data utworzenia: '+createdLabel(idea.date):'Brak daty utworzenia')}
             </div>
           </div>
           <div class="proposal-needs"><h3>${support?'Szukają wsparcia':'Zespół'}</h3>${support||'<span>Brak otwartych potrzeb</span>'}</div>
@@ -28774,6 +28786,10 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 }
 
 /* Główny katalog pomysłów */
+#s-ideas .ideas-catalog-main .ideas-catalog-heading,
+#s-ideas .ideas-catalog-main>.search-hint{display:none}
+#s-ideas .ideas-catalog-main .ideas-search-row{margin:0}
+#s-ideas .ideas-catalog-main #idea-results-count{font-size:15px}
 #s-ideas .ideas-catalog-main{--edge:clamp(16px,1.65vw,28px);padding:20px var(--edge) 48px;background:var(--surf)}
 #s-ideas .ideas-catalog-main .ideas-scope-tabs{margin:12px 0 0;gap:clamp(12px,2vw,32px)}
 #s-ideas .ideas-catalog-main .ideas-scope-tabs .tab{font-size:15px!important}
@@ -28782,7 +28798,7 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 #s-ideas .proposal-link{display:grid;grid-template-columns:clamp(124px,14cqi,188px) minmax(0,1fr) minmax(204px,29%);gap:clamp(16px,1.8cqi,26px);padding:19px var(--edge);text-decoration:none;color:var(--txt);transition:background .15s}
 #s-ideas .proposal-link:hover{background:var(--p050);text-decoration:none}
 #s-ideas .proposal-cover{aspect-ratio:1.1;align-self:start;display:grid;place-items:center;overflow:hidden;border-radius:14px;background:var(--p100);color:var(--p700);font-size:36px;font-weight:700}
-.proposal-cover img{width:100%;height:100%;min-height:0;object-fit:cover}
+.proposal-cover img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:cover}
 .proposal-copy,.proposal-needs{overflow-wrap:anywhere;min-width:0}
 .proposal-copy h2{margin:5px 0 7px;font:750 clamp(19px,1.85cqi,25px)/1.24 'DM Sans',sans-serif;letter-spacing:-.025em}
 .proposal-copy p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:clamp(15px,1.4cqi,18px);line-height:1.5}
@@ -28798,15 +28814,21 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 #s-ideas #ideas-list .proposal-line>.idea-quick-follow:is(:hover,.on){color:var(--p700)}
 #s-ideas .proposal-line>.idea-quick-follow svg{width:24px;height:24px}
 #s-ideas .proposal-line>.idea-quick-follow.on svg{fill:currentColor}
+@container(max-width:960px){
+  #s-ideas .proposal-link{gap:16px}
+  #s-ideas .proposal-info{gap:8px 14px;margin-top:12px}
+  #s-ideas .proposal-needs{font-size:15px;padding-left:15px}
+  #s-ideas .proposal-needs h3{font-size:16px}
+}
 @container(max-width:740px){
   #s-ideas .proposal-link{grid-template-columns:100px minmax(0,1fr)}
   .proposal-copy h2{padding-right:34px}
-  .proposal-needs{grid-column:2;border:0;padding:0}
+  #s-ideas .proposal-needs{grid-column:2;border:0;padding:0}
   .proposal-needs h3{margin-bottom:5px}
 }
 @container(max-width:460px){
   #s-ideas .proposal-link{grid-template-columns:1fr}
-  .proposal-needs{grid-column:1}
+  #s-ideas .proposal-needs{grid-column:1}
   #s-ideas .proposal-cover{width:calc(100% - 42px);aspect-ratio:2}
 }
 </style>
