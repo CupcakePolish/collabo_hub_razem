@@ -20199,10 +20199,11 @@ function dictionarySkillIcon(name){const approved=approvedCompetencyIcon(name);i
 }
 
 const dictionaryTargets=new Map(),dictionaryFilters=new Map();
+let dictionaryVisibleResources,dictionaryActiveNeeds;
 function dictionaryMatches(page,q){
   const filter=dictionaryFilters.get(page);
   if(!filter)return null;
-  if(duNorm(q)!==duNorm(filter.name)){dictionaryFilters.delete(page);return null;}
+  if(duNorm(q||'')!==duNorm(filter.name)){dictionaryFilters.delete(page);return null;}
   return filter.ids;
 }
 function openDictionaryTarget(button){
@@ -20249,9 +20250,9 @@ function dictionaryListTile(item){
     summary=`<span>Szukają wsparcia</span><strong>${stat('ideas',seeking,projects)}</strong><span>☆ ${data.total} pkt pracy</span>`;
   }else if(!pending){
     const data=duUsageData(item);
-    const visible=new Set(rcRows().filter(r=>!r.paused).map(r=>r.id));
+    const visible=dictionaryVisibleResources??=new Set(rcRows().filter(r=>!r.paused).map(r=>r.id));
     if(item.category==='resource'){
-      const active=new Set(rcNeeds().map(r=>r.idea.id+':'+r.need.id));
+      const active=dictionaryActiveNeeds??=new Set(rcNeeds().map(r=>r.idea.id+':'+r.need.id));
       usage=stat('resources',data.catalog.filter(r=>visible.has(r.id)),Array(3).fill('w katalogu'))+
         stat('needs',data.needs.filter(r=>active.has(r.ideaId+':'+r.id)),['potrzeba','potrzeby','potrzeb'])+stat('ideas',data.projects,projects);
       summary=stat('usages',data.usages,['udostępnienie','udostępnienia','udostępnień']);
@@ -20286,6 +20287,7 @@ function renderPlatform(){
   const rows=filtered.slice((dictionaryPage-1)*dictionaryPageSize,dictionaryPage*dictionaryPageSize);
   const pageButtons=Array.from({length:pages},(_,i)=>i+1).slice(0,9).map(p=>`<button class="dictionary-page${p===dictionaryPage?' active':''}" onclick="setDictionaryPage(${p})">${p}</button>`).join('');
   dictionaryTargets.clear();
+  dictionaryVisibleResources=null;dictionaryActiveNeeds=null;
   body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong></div>
     <div class="dictionary-table">
     <div class="dictionary-rows ${dictionaryCatalogView==='grid'?'grid-view':''}">${rows.length?rows.map(dictionaryCatalogView==='grid'?dictionaryRow:dictionaryListTile).join(''):'<div class="dictionary-empty"><strong>Brak pojęć pasujących do filtrów</strong><span>Zmień filtry albo wyszukiwaną frazę.</span></div>'}</div></div>
@@ -28410,7 +28412,8 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 .overview-proposal img{width:160px;aspect-ratio:1;object-fit:cover;border-radius:12px}
 .overview-proposal p{white-space:pre-wrap;overflow-wrap:anywhere}
 
-#s-platform .dictionary-main:has(.dict-tile){padding-inline:0!important}
+#s-platform .dictionary-main:has(.dict-tile){padding-inline:0!important;scrollbar-gutter:auto}
+#s-platform #platform-body:has(.dict-tile){margin-inline:0;padding-inline:0;width:100%;max-width:none}
 #s-platform .dictionary-main:has(.dict-tile) :is(.dictionary-toolbar,.dictionary-list-toolbar,.dictionary-pagination){margin-inline:clamp(16px,2vw,28px);width:auto}
 #s-platform .dict-tile{position:relative;isolation:isolate;cursor:default;padding-inline:clamp(16px,1.8vw,28px)}
 #s-platform .dict-description{padding-right:14px;margin-top:8px}
