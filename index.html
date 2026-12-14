@@ -5686,7 +5686,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
     </aside>
     <main class="ideas-catalog-main"><h1 class="catalog-mobile-title">Pomysły</h1><header class="ideas-catalog-heading"><div class="ideas-hero-art" aria-hidden="true"></div><div class="eyebrow">Pomysły</div><h1>Pomysły</h1><p>Propozycje działań, projektów i inicjatyw, które możemy rozwijać razem.<br>Dodawaj, komentuj, wspieraj i pomagaj je realizować.</p></header>
       <div class="ideas-search-row">
-        <div class="search-wrap"><input id="idea-search" aria-label="Szukaj propozycji" placeholder="Szukaj pomysłów po nazwie, opisie, tagach lub autorze…" oninput="searchQ=this.value;renderIdeas()" /></div>
+        <div class="search-wrap"><input id="idea-search" type="search" autocomplete="off" spellcheck="false" aria-label="Szukaj propozycji" placeholder="Szukaj pomysłów po nazwie, opisie, tagach lub autorze…" oninput="searchQ=this.value;renderIdeas()" /></div>
         <button type="button" class="catalog-add-button" aria-label="Dodaj pomysł" onclick="beginNewIdea()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
         <div class="idea-filter-dropdown idea-sort-dropdown">
           <button type="button" class="idea-filter-select" id="idea-sort-button" onclick="toggleIdeaFilterMenu('sort',event)">Sortuj: <b id="idea-sort-label">Ostatnia aktywność ↓</b><span>⌄</span></button>
@@ -5806,7 +5806,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
       <div class="members-catalog-tools">
         <label class="members-main-search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
-          <input id="members-search" aria-label="Szukaj członków" placeholder="Szukaj członków po imieniu, nazwisku, kompetencjach lub mieście…" oninput="memberSearchQ=this.value;renderMembers()">
+          <input id="members-search" type="search" autocomplete="off" spellcheck="false" aria-label="Szukaj członków" placeholder="Szukaj członków po imieniu, nazwisku, kompetencjach lub mieście…" oninput="memberSearchQ=this.value;renderMembers()">
         </label>
         <div class="members-sort" id="members-sort">
           <button class="members-sort-trigger" id="members-sort-trigger" onclick="toggleMemberSort(event)" aria-expanded="false"><span>Sortuj: <b id="members-sort-label">Ostatnia aktywność: najnowsze</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
@@ -5866,7 +5866,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
         <p>Stałe grupy współpracy, ich skład, historia projektów i wspólnie dowiezione rezultaty.<br>Odkrywaj zespoły, dołączaj do inicjatyw i łatwiej znajduj ludzi o podobnych kompetencjach.</p>
       </header>
       <div class="teams-catalog-tools">
-        <label class="members-main-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="teams-search" aria-label="Szukaj zespołów" placeholder="Szukaj zespołów… (nazwa, opis, kompetencje…)" oninput="teamSearchQ=this.value;renderTeams()"></label>
+        <label class="members-main-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="teams-search" type="search" autocomplete="off" spellcheck="false" aria-label="Szukaj zespołów" placeholder="Szukaj zespołów… (nazwa, opis, kompetencje…)" oninput="teamSearchQ=this.value;renderTeams()"></label>
         <button type="button" class="catalog-add-button" aria-label="Utwórz zespół" onclick="startGlobalTeamForm()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
         <div class="resource-inline-controls">
         <div class="members-sort teams-sort" id="teams-sort">
@@ -5907,7 +5907,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
           <span aria-hidden="true">⌕</span>
           <input id="dictionary-search" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Szukaj w słowniku" aria-controls="dict-recent" placeholder="Szukaj w słowniku — nazwa, definicja, kategoria...">
           <button type="button" class="dict-reset" hidden aria-label="Wyczyść wyszukiwanie">×</button>
-          <div id="dict-recent" role="group" aria-label="Ostatnie wyszukiwania" hidden></div>
+
         </div>
         <button type="button" class="catalog-add-button" aria-label="Zaproponuj pojęcie" onclick="openDictionaryProposal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button><div class="resource-inline-controls" id="dictionary-inline-controls"></div>
       </div>
@@ -7329,7 +7329,7 @@ function renderPlatformVotes(){
  let rulesVotesChanged=false;platformVoteRows().forEach(v=>{if(v.status==='active'&&v.endsAt&&Date.now()>=new Date(v.endsAt)){evaluatePlatformVote(v);rulesVotesChanged=true;}});if(rulesVotesChanged)savePlatformVoteRows(platformVoteRows());
  syncPlatformChangeWorkflow();
  const state=platformVoteView,all=platformVoteRows().filter(v=>!v.removedFromList),rows=all.filter(v=>(state.section==='implemented'?v.platformChangePhase==='result'&&v.accepted:state.section==='settings'?!!v.settingsChange:state.section==='platform'?v.kind==='platform-change'&&!v.settingsChange:v.kind!=='platform-change'&&!v.settingsChange)&&(state.section==='settings'?v.status===(state.settingsTab==='history'?'closed':'active'):state.section==='implemented'||(state.section==='platform'?(!v.platformChangePhase&&(!state.phase||platformChangePhaseKey(v)===state.phase)):!state.status||v.status===state.status))&&(!state.category||platformVoteCategory(v)===state.category)&&(!state.changeKind||platformVoteChangeKinds(v).includes(state.changeKind))&&(`${v.title} ${v.category} ${v.proposed}`.toLocaleLowerCase('pl').includes(state.query.toLocaleLowerCase('pl')))),selected=rows.find(v=>v.id===state.selected)||(state.section==='platform'?all.find(v=>v.id===state.selected&&v.kind==='platform-change'&&!v.settingsChange):null)||rows[0];
- host.innerHTML=`<div class="pv-catalog"><aside class="pv-filter-sidebar">${renderPlatformVoteFilters(all)}</aside><main class="pv-main"><div class="pv-search-toolbar"><label class="pv-filter-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" placeholder="Szukaj po tytule lub opisie…" value="${escAttr(state.query)}" aria-label="Szukaj głosowań" oninput="updatePlatformVoteSearch(this)"></label><button type="button" class="catalog-add-button" aria-label="Zaproponuj zmianę" onclick="go('voting-new')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>${state.editing?renderPlatformVoteForm():''}<div class="pv-toolbar"><div class="pv-tabs">${[['dictionary','Słownik'],['platform','Zmiany platformowe'],['settings','Ustawienia']].map(([key,label])=>`<button class="${state.section===key?'on':''}" onclick="setPlatformVoteView('section','${key}')">${label} ${key==='settings'?'':`<small>${all.filter(v=>key==='implemented'?v.platformChangePhase==='result'&&v.accepted:key==='platform'?v.kind==='platform-change'&&!v.settingsChange:v.kind!=='platform-change'&&!v.settingsChange).length}</small>`}</button>`).join('')}</div></div><div class="pv-layout"><div class="pv-list">${rows.length?rows.map(v=>`<button class="pv-card ${selected?.id===v.id?'on':''}" onclick="setPlatformVoteView('selected','${escAttr(v.id)}')"><span class="pv-icon">${platformVoteOriginalIcon(v)}</span><div>${v.kind==='platform-change'?'':`<small>${escHtml(v.category)}</small>`}<h3>${escHtml(v.title)}</h3><p>${escHtml(v.proposed)}</p><span class="pv-status ${v.status}">${state.section==='platform'?platformChangePhaseLabel(platformChangePhaseKey(v)):platformVoteStatusLabel(v.status)}</span><footer>${escHtml(v.author)} · ${escHtml(v.date)}</footer></div></button>`).join(''):'<div class="pv-empty"><svg class="platform-vote-gavel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 4 7 7m-9-5 7 7m-9-5 7 7m-6-8 4-4 7 7-4 4zM4 20l8-8m3 8h7"/></svg><h3>Nie ma jeszcze głosowań</h3><p>Zaproponuj zmianę, aby rozpocząć rozmowę o rozwoju platformy.</p></div>'}</div><section class="pv-detail">${selected?renderPlatformVoteDetail(selected):'<div class="pv-empty"><h3>Miejsce na szczegóły zmiany</h3><p>Wybierz propozycję, aby porównać opisy i oddać głos.</p></div>'}</section></div></main></div>`;
+ host.innerHTML=`<div class="pv-catalog"><aside class="pv-filter-sidebar">${renderPlatformVoteFilters(all)}</aside><main class="pv-main"><div class="pv-search-toolbar"><label class="pv-filter-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="votes-search" type="search" autocomplete="off" spellcheck="false" placeholder="Szukaj po tytule lub opisie…" value="${escAttr(state.query)}" aria-label="Szukaj głosowań" oninput="updatePlatformVoteSearch(this)"></label><button type="button" class="catalog-add-button" aria-label="Zaproponuj zmianę" onclick="go('voting-new')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>${state.editing?renderPlatformVoteForm():''}<div class="pv-toolbar"><div class="pv-tabs">${[['dictionary','Słownik'],['platform','Zmiany platformowe'],['settings','Ustawienia']].map(([key,label])=>`<button class="${state.section===key?'on':''}" onclick="setPlatformVoteView('section','${key}')">${label} ${key==='settings'?'':`<small>${all.filter(v=>key==='implemented'?v.platformChangePhase==='result'&&v.accepted:key==='platform'?v.kind==='platform-change'&&!v.settingsChange:v.kind!=='platform-change'&&!v.settingsChange).length}</small>`}</button>`).join('')}</div></div><div class="pv-layout"><div class="pv-list">${rows.length?rows.map(v=>`<button class="pv-card ${selected?.id===v.id?'on':''}" onclick="setPlatformVoteView('selected','${escAttr(v.id)}')"><span class="pv-icon">${platformVoteOriginalIcon(v)}</span><div>${v.kind==='platform-change'?'':`<small>${escHtml(v.category)}</small>`}<h3>${escHtml(v.title)}</h3><p>${escHtml(v.proposed)}</p><span class="pv-status ${v.status}">${state.section==='platform'?platformChangePhaseLabel(platformChangePhaseKey(v)):platformVoteStatusLabel(v.status)}</span><footer>${escHtml(v.author)} · ${escHtml(v.date)}</footer></div></button>`).join(''):'<div class="pv-empty"><svg class="platform-vote-gavel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 4 7 7m-9-5 7 7m-9-5 7 7m-6-8 4-4 7 7-4 4zM4 20l8-8m3 8h7"/></svg><h3>Nie ma jeszcze głosowań</h3><p>Zaproponuj zmianę, aby rozpocząć rozmowę o rozwoju platformy.</p></div>'}</div><section class="pv-detail">${selected?renderPlatformVoteDetail(selected):'<div class="pv-empty"><h3>Miejsce na szczegóły zmiany</h3><p>Wybierz propozycję, aby porównać opisy i oddać głos.</p></div>'}</section></div></main></div>`;
  if(state.section==='settings'){const layout=host.querySelector('.pv-layout');layout.insertAdjacentHTML('beforebegin',renderPlatformSettingsTabs());if(!state.settingsTab||state.settingsTab==='current'){layout.outerHTML=renderPlatformRulesSettings();host.querySelector('.pv-search-toolbar').hidden=true;if(platformRulesDraft)renderPlatformRulesSummary();}else{layout.classList.add('pv-settings-vote-layout');if(selected&&state.tab==='discussion')setupPlatformVoteDiscussion(selected);}}else if(selected&&state.tab==='discussion')setupPlatformVoteDiscussion(selected);
 }
 let newPlatformProposalDraft=null;
@@ -20328,66 +20328,103 @@ function renderPlatform(){
   document.querySelector('#dict-search-box .dict-reset').hidden=!dictionarySearch;
 }
 function setDictionarySearch(value){dictionarySearch=value;dictionaryPage=1;renderPlatform();}
-(function setupDictionaryHistory(){
-  const box=document.getElementById('dict-search-box'),input=document.getElementById('dictionary-search');
-  const menu=document.getElementById('dict-recent'),reset=box.querySelector('.dict-reset');
-  const storageKey=()=> 'collabohub.dictionary.recent:'+MY_NAME;
+(function setupCatalogHistory(){
+  const selector='#dictionary-search,#idea-search,#members-search,#teams-search,#rc-search,#votes-search,#discover-post-search';
+  const menu=document.createElement('div');
+  menu.id='dict-recent';
+  menu.hidden=true;
+  menu.setAttribute('role','group');
+  menu.setAttribute('aria-label','Ostatnie wyszukiwania');
+  document.body.append(menu);
+  let field=null,key='',dirty=false,query='';
   const normalize=q=>q.trim().toLocaleLowerCase('pl');
-  let dirty=false;
   function read(){
     try{
-      const data=JSON.parse(localStorage.getItem(storageKey())||'[]');
+      const data=JSON.parse(localStorage.getItem(key)||'[]');
       return Array.isArray(data)?data.filter(q=>typeof q==='string').slice(0,6):[];
     }catch{return [];}
   }
-  function save(list){try{localStorage.setItem(storageKey(),JSON.stringify(list.slice(0,6)));}catch{}}
+  function save(list){try{localStorage.setItem(key,JSON.stringify(list.slice(0,6)));}catch{}}
   function remember(){
-    const q=input.value.trim();
+    const q=query.trim();
     if(dirty&&q)save([q,...read().filter(s=>normalize(s)!==normalize(q))]);
     dirty=false;
   }
   function close(){menu.hidden=true;}
+  function finish(){remember();close();field=null;}
+  function place(){
+    if(!field?.isConnected||!field.getClientRects().length)return close();
+    const anchor=field.id==='rc-search'?field:field.parentElement;
+    const rect=anchor.getBoundingClientRect(),width=Math.min(rect.width,innerWidth-16);
+    const below=innerHeight-rect.bottom-16,above=rect.top-16,up=below<190&&above>below;
+    Object.assign(menu.style,{left:Math.max(8,Math.min(rect.left,innerWidth-width-8))+'px',width:width+'px',
+      top:up?'auto':rect.bottom+8+'px',bottom:up?innerHeight-rect.top+8+'px':'auto',
+      maxHeight:Math.max(0,Math.min(350,up?above:below))+'px'});
+  }
   function show(){
-    const query=normalize(input.value);
-    const rows=read().filter(s=>normalize(s).includes(query));
+    const rows=read().filter(s=>normalize(s).includes(normalize(field.value)));
     menu.hidden=!rows.length;
     menu.innerHTML='<strong>Ostatnie wyszukiwania</strong>';
     rows.forEach(q=>{
       const row=document.createElement('div');
       row.innerHTML=`<button type="button" class="dict-recall">${competencyGlyph('clock')}${escHtml(q)}</button><button type="button" class="dict-forget" aria-label="Usuń z historii: ${escAttr(q)}">×</button>`;
       row.firstElementChild.onclick=()=>{
-        input.value=q;dirty=true;remember();setDictionarySearch(q);input.focus();close();
+        const input=field;
+        input.focus({preventScroll:true});input.value=q;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        remember();close();
       };
       row.lastElementChild.onclick=()=>{
-        save(read().filter(s=>s!==q));input.focus();show();
+        save(read().filter(s=>s!==q));field.focus({preventScroll:true});show();
       };
       menu.append(row);
     });
+    if(rows.length)place();
   }
-  input.addEventListener('focus',show);
-  input.addEventListener('click',show);
-  input.addEventListener('input',()=>{dirty=true;setDictionarySearch(input.value);show();});
-  reset.onclick=()=>{dirty=false;setDictionarySearch('');input.focus();show();};
-  box.addEventListener('keydown',event=>{
-    if(event.isComposing)return;
-    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();input.focus();close();return;}
-    if(event.key==='Enter'&&event.target===input){event.preventDefault();remember();close();return;}
-    if(!['ArrowDown','ArrowUp'].includes(event.key))return;
+  function activate(input){
+    const scope=input.id==='dictionary-search'?'dictionary':input.id==='rc-search'?'resources-'+(typeof rcMode==='string'?rcMode:'shared'):input.id;
+    const next='collabohub.'+scope+'.recent:'+MY_NAME;
+    if(next!==key)finish();
+    field=input;key=next;query=input.value;
+    input.setAttribute('aria-controls',menu.id);
+    show();
+  }
+  document.addEventListener('focusin',e=>{
+    if(e.target.matches(selector))activate(e.target);
+    else if(!menu.contains(e.target))finish();
+  });
+  document.addEventListener('focusout',()=>{
+    queueMicrotask(()=>{if(field&&document.activeElement!==field&&!menu.contains(document.activeElement))finish();});
+  });
+  document.addEventListener('input',e=>{
+    if(!e.target.matches(selector))return;
+    activate(e.target);dirty=true;
+    if(field.id==='dictionary-search')setDictionarySearch(query);
+  },true);
+  document.addEventListener('click',e=>{if(e.target.matches(selector))activate(e.target);});
+  document.addEventListener('pointerdown',e=>{
+    if(field&&e.target!==field&&!menu.contains(e.target)&&!e.target.closest('.dict-reset')){remember();close();}
+  },true);
+  document.addEventListener('keydown',e=>{
+    if(!field||e.isComposing||e.target!==field&&!menu.contains(e.target))return;
+    if(e.key==='Escape'&&!menu.hidden){e.preventDefault();e.stopPropagation();field.focus();close();return;}
+    if(e.key==='Enter'&&e.target===field){remember();close();return;}
+    if(!['ArrowDown','ArrowUp'].includes(e.key))return;
     if(menu.hidden)show();
     const options=[...menu.querySelectorAll('.dict-recall')];
     if(!options.length)return;
-    event.preventDefault();
-    const i=options.indexOf(event.target.closest('#dict-recent>div')?.firstElementChild);
-    const next=event.key==='ArrowDown'?i+1:i<0?options.length-1:i-1;
-    (options[next]||input).focus();
-  });
-  box.addEventListener('focusout',event=>{
-    if(!box.contains(event.relatedTarget)){remember();close();}
-  });
-  document.addEventListener('pointerdown',event=>{
-    if(!box.contains(event.target)&&!menu.hidden){remember();close();}
-  });
-  box.addEventListener('mousedown',event=>{if(event.target!==input)event.preventDefault();});
+    e.preventDefault();
+    const i=options.indexOf(e.target.closest('#dict-recent>div')?.firstElementChild);
+    const next=e.key==='ArrowDown'?i+1:i<0?options.length-1:i-1;
+    (options[next]||field).focus();
+  },true);
+  menu.addEventListener('mousedown',e=>e.preventDefault());
+  const reset=document.querySelector('#dict-search-box .dict-reset');
+  reset.onmousedown=e=>e.preventDefault();
+  reset.onclick=()=>{dirty=false;setDictionarySearch('');activate(document.getElementById('dictionary-search'));field.focus();};
+  window.addEventListener('resize',()=>{if(!menu.hidden)place();});
+  window.addEventListener('scroll',e=>{if(!menu.hidden&&!menu.contains(e.target))close();},true);
+  window.addEventListener('pagehide',finish);
 })();
 function setDictionaryCategory(value){dictionaryCategory=dictionaryCategory===value?'all':value;dictionaryPage=1;renderPlatform()}
 function setDictionaryStatus(value){dictionaryStatus=dictionaryStatus===value?'all':value;dictionaryPage=1;renderPlatform()}
@@ -27708,7 +27745,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=e1bcfc8f9e36" integrity="sha256-4bz8j5426gH/h3cQ0ZtWUEnZYjKhnEkNEQ7txvwZPmA=">
-<script src="assets/workspace/resource-catalog.js?v=68027635310c" integrity="sha256-aAJ2NTEMsj/gjwn06Pa4//nq3OeqlDtZBrm06Ko+XYw="></script>
+<script src="assets/workspace/resource-catalog.js?v=8340be6607d3" integrity="sha256-g0C+ZgfTYhGJVKikce8yl7G9qBWYwiD3WHnPvNtbr5w="></script>
 <link rel="stylesheet" href="assets/workspace/resource-details.css?v=951fcbbe2002" integrity="sha256-lR/LviAC1ZsHj/j1ewPMkrYwR/n20s0yvW+LH/GYqZc=">
 <script src="assets/workspace/resource-details.js?v=dc0a6b7fb12e" integrity="sha256-3Aprf7EuOtX2/6iKnOQ2sJl717Ju6Mn3kxv1S60eRtE="></script>
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=7812b2d9998a" integrity="sha256-eBKy2ZmKpZv9RQYkqVWg0V5aPhQSlgcDMcjecDxV6Hw=">
@@ -28557,13 +28594,16 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 #s-platform #dict-search-box{position:relative;overflow:visible}
 #s-platform #dictionary-search{min-width:0;flex:1}
 #dict-search-box [hidden]{display:none!important}
-#dict-recent{position:absolute;inset:calc(100% + 8px) 0 auto;z-index:90;max-height:min(350px,50vh);overflow:auto;padding:8px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:14px;box-shadow:0 12px 30px #27144819}
+body .screen input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-search,#votes-search,#discover-post-search){font-size:16px!important}
+body input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-search,#votes-search,#discover-post-search)::placeholder{font-size:16px!important}
+#dict-recent[hidden]{display:none!important}
+#dict-recent{position:fixed;box-sizing:border-box;z-index:10000;max-height:min(350px,50vh);overflow:auto;padding:8px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:14px;box-shadow:0 12px 30px #27144819}
 #dict-recent strong{display:block;color:var(--txs);font-size:13px;padding:7px 12px}
 #dict-recent>div{display:flex;align-items:center;gap:4px}
-#dict-search-box button{display:flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;color:var(--txs);border:0;border-radius:8px;font-size:21px;width:32px;height:32px}
-#dict-search-box .dict-recall{flex:1;justify-content:flex-start;gap:12px;padding:9px 12px;min-height:40px;height:auto;font:500 15px/1.4 'DM Sans',sans-serif;color:var(--txt);text-align:left;overflow-wrap:anywhere}
+#dict-search-box button,#dict-recent button{display:flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;color:var(--txs);border:0;border-radius:8px;font-size:21px;width:32px;height:32px}
+#dict-recent .dict-recall{flex:1;justify-content:flex-start;gap:12px;padding:9px 12px;min-height:40px;height:auto;font:500 15px/1.4 'DM Sans',sans-serif;color:var(--txt);text-align:left;overflow-wrap:anywhere}
 #dict-recent svg{width:18px;height:18px;flex:none;color:var(--p600)}
-#dict-search-box button:is(:hover,:focus-visible){background:var(--p100);color:var(--p700)}
+#dict-search-box button:is(:hover,:focus-visible),#dict-recent button:is(:hover,:focus-visible){background:var(--p100);color:var(--p700)}
 
 #s-platform .dict-tile:has(.dict-skill-stats){grid-template-columns:60px minmax(0,1fr)}
 #s-platform .dict-skill-stats{grid-column:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-self:end}
