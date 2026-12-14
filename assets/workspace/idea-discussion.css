@@ -114,3 +114,13 @@
 .idw .desk-fav[aria-pressed=true] svg{fill:var(--p600);color:var(--p600)}
 .idw .desk-tree .desk-fav:hover{background:var(--p100);color:var(--p700)}
 #s-idea.on .idw .desk-count{margin-left:auto;background:var(--p100);color:var(--p700)!important;padding:1px 7px;border-radius:20px;font-size:12px!important;font-weight:700!important}
+
+.idw .desk-pins{order:3;display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:0;border-radius:9px;color:var(--txs);background:transparent;font:inherit;cursor:pointer}
+.idw .desk-pins svg{width:20px;height:20px}
+.idw .desk-pins:is(:hover,:focus-visible,[aria-expanded=true]){color:var(--p700);background:var(--p050)}
+.idw .desk-pin-list{min-height:0;overflow:auto;color:var(--txs);line-height:1.5}
+.idw .desk-pin-list article{display:flex;align-items:flex-start;border-bottom:1px solid var(--bdr);padding:10px 0}
+.idw .desk-pin-list .desk-pin{opacity:1;padding:6px}
+.idw .desk-pin-open{display:grid;flex:1;min-width:0;gap:6px;text-align:left;background:none;border:0;border-radius:8px;padding:8px;font:inherit;color:var(--txt);cursor:pointer;overflow-wrap:anywhere;white-space:pre-wrap}
+.idw .desk-pin-open:hover{background:var(--p050)}
+.idw .desk-pin-open small{color:var(--p700)}

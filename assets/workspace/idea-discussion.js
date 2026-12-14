@@ -1,5 +1,6 @@
 const discussionDesk=(()=>{
   const paths={
+    pin:'M14 3l7 7-2 2-1-1-5 5v4l-9-9h4l5-5-1-1zM8 16l-6 6',
     arrow:'m9 5 7 7-7 7',all:'M3 4h18v13H8l-5 4z',unread:'M2 5h20v14H2zM2 5l10 8L22 5',
     saved:'M5 3h14v18l-7-5-7 5z',przeglad:'M10 3 6 21M18 3l-4 18M4 9h17M3 15h17',
     zadania:'M4 4h16v16H4zM8 12l3 3 5-6',budzet:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5',
@@ -128,6 +129,86 @@ const discussionDesk=(()=>{
       ${channels.filter(r=>!favorites.has(key(r))).map(r=>line(r)).join('')}</section>
       ${sections?`<section class="idw-category desk-tree desk-linked"><h3>Powiązane dyskusje</h3>${sections}</section>`:''}</div>`;
   }
+  function mountPins(page,heading,host,c,messages){
+    const layout=page.querySelector('.idw-layout');
+    if(!layout)return;
+    const label='Przypięte wiadomości';
+    const editable=()=>{
+      const state=ideaCenterCurrent();
+      return state?.c?.key===c.key&&isActiveProjectMember(state.idea)&&!projectWorkLocked(state.idea);
+    };
+    let toggle=heading.querySelector('.desk-pins');
+    if(!toggle){
+      toggle=document.createElement('button');
+      toggle.type='button';
+      toggle.className='desk-pins';
+      toggle.setAttribute('aria-label',label);
+      heading.append(toggle);
+    }
+    if(ideaCenterReply?.key===c.key||toggle.dataset.channel!==String(c.key))toggle.setAttribute('aria-expanded','false');
+    toggle.dataset.channel=c.key;
+    const close=()=>{
+      layout.querySelector('.desk-pinned-panel')?.remove();
+      toggle.setAttribute('aria-expanded','false');
+    };
+    function draw(rows){
+      const pinned=rows.map((m,i)=>({m,i})).filter(({m})=>m.pinnedAt).sort((a,b)=>b.m.pinnedAt-a.m.pinnedAt);
+      toggle.innerHTML=icon('pin')+'<span>'+pinned.length+'</span>';
+      toggle.setAttribute('aria-label',label+', '+pinned.length);
+      toggle.dataset.tooltip=label;
+      if(toggle.getAttribute('aria-expanded')!=='true')return;
+      ideaCenterReply=null;
+      layout.querySelector('.idc-replies')?.remove();
+      const panel=document.createElement('aside');
+      panel.className='idc-replies desk-pinned-panel';
+      panel.setAttribute('aria-label',label);
+      panel.innerHTML='<header><h2>Przypięte wiadomości</h2><button type="button" aria-label="Zamknij przypięte wiadomości">×</button></header><div class="desk-pin-list"></div>';
+      panel.querySelector('button').onclick=()=>{close();toggle.focus();};
+      const list=panel.lastElementChild;
+      if(!pinned.length)list.textContent='W tym kanale nie ma jeszcze przypiętych wiadomości.';
+      for(const {m,i} of pinned){
+        const item=document.createElement('article');
+        item.innerHTML='<button type="button" class="desk-pin-open"><strong></strong><span></span><small>Otwórz wątek ›</small></button>';
+        item.querySelector('strong').textContent=m.by;
+        item.querySelector('span').textContent=m.text||'Załącznik';
+        item.firstElementChild.onclick=()=>{close();ideaCenterOpenReplies(c,i);};
+        if(editable())item.append(pinButton(m,i));
+        list.append(item);
+      }
+      layout.append(panel);
+    }
+    function pinButton(m,i){
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className='desk-save desk-pin';
+      btn.innerHTML=icon('pin');
+      btn.setAttribute('aria-pressed',String(!!m.pinnedAt));
+      btn.ariaLabel=m.pinnedAt?'Odepnij wiadomość':'Przypnij wiadomość';
+      btn.onclick=e=>{
+        e.stopPropagation();
+        if(!editable())return;
+        const rows=discoverChatMessages(c),target=rows[i];
+        if(!target||target.id!==m.id||target.at!==m.at||target.by!==m.by)return;
+        if(target.pinnedAt)delete target.pinnedAt;
+        else target.pinnedAt=Date.now();
+        persistChatMessages(c,rows);
+        const next=pinButton(target,i);
+        host.querySelectorAll('.dc-message-row')[i]?.querySelector('.desk-pin')?.replaceWith(next);
+        draw(rows);
+      };
+      return btn;
+    }
+    toggle.onclick=()=>{
+      if(toggle.getAttribute('aria-expanded')==='true')return close();
+      toggle.setAttribute('aria-expanded','true');
+      draw(discoverChatMessages(c));
+    };
+    if(editable())host.querySelectorAll('.dc-message-row').forEach((row,i)=>{
+      row.querySelector('.desk-pin')?.remove();
+      if(messages[i])row.querySelector('.idw-post-author')?.append(pinButton(messages[i],i));
+    });
+    draw(messages);
+  }
   function mount(host,c,messages){
     const page=host.closest('.idw');
     if(!page)return;
@@ -186,6 +267,7 @@ const discussionDesk=(()=>{
       header.append(button);
       if(m.settlement)row.querySelector('.idc-open-replies')?.insertAdjacentHTML('beforebegin','<span class="desk-done">✓ Rozwiązany</span>');
     });
+    if(heading)mountPins(page,heading,host,c,messages);
     const panel=page.querySelector('.idc-replies');
     if(!panel||ideaCenterReply?.key!==c.key||c.type!=='idea-thread')return;
     const index=ideaCenterReply.index,m=messages[index],{idea}=ideaCenterCurrent();
