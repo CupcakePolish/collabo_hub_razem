@@ -10202,7 +10202,9 @@ function projectCardOverview(idea,id){
   const field=(key,value,extra='')=>editing?projectCardRichEditor(key,value,card,id):`<div class="project-identity-content ${extra}">${mdRender(value||'Do uzupełnienia.')}</div>${projectCardAttachmentMarkup(id,card,key)}`;
   const editButton=isActiveProjectMember(idea)&&!editing&&!archived?`<button type="button" class="project-card-edit-button" onclick="openProjectCardEditor(${id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Edytuj założenia</button>`:'';
   const versionButton=`<div class="project-card-head-right"><button type="button" class="project-card-version-button${idea.projectCardHistoryOpen?' open':''}" onclick="toggleProjectCardHistory(${id})">Wersja ${Number(card.version||1)}<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 4 4 4-4"/></svg></button>${history}</div>`;
-  return `<article class="overview-long-card project-card-overview"><header class="overview-long-head"><div class="project-card-title-block"><h2>Karta projektu</h2><div class="project-card-meta-row">${pending&&!archived?'<span class="project-card-approval voting">W głosowaniu</span>':''}<span class="project-card-update-meta">${archived?'Utworzona':'Ostatnia aktualizacja'}: ${escHtml(card.date||'bez daty')} przez ${escHtml(card.author||'Anna Wiśniewska')}</span></div></div><div class="project-card-header-actions">${versionButton}${editButton}</div></header>${archived?'<div class="project-card-archive-note">Oglądasz wcześniejszą wersję założeń projektu.</div>':''}<div class="project-card-identity-grid"><section class="project-identity-section"><div class="project-identity-heading"><span class="project-identity-icon">${icon('problem')}</span><span>Problem</span></div>${field('problem',card.problem)}<div class="project-importance-box">${icon('star')}<div><b>Dlaczego to ważne?</b>${editing?projectCardRichEditor('importance',card.importance,card,id):`<div class="project-importance-copy">${mdRender(card.importance||'Do uzupełnienia.')}</div>${projectCardAttachmentMarkup(id,card,'importance')}`}</div></div></section><section class="project-identity-section"><div class="project-identity-heading"><span class="project-identity-icon">${icon('solution')}</span><span>Proponowane rozwiązanie</span></div>${field('solution',card.solution)}<div class="project-card-catalog-description"><div class="project-identity-heading"><span>Opis projektu</span></div>${field('description',card.description)}</div></section></div>${editing?`<div class="project-card-inline-actions"><button type="button" onclick="cancelProjectCardInlineEdit(${id})">Anuluj</button><button type="button" class="primary" onclick="submitProjectCardRevision(${id})">Przekaż zmiany pod głosowanie</button></div>`:''}</article>`;
+  return `<article class="overview-long-card project-card-overview"><header class="overview-long-head"><div class="project-card-title-block"><h2>Karta projektu</h2><div class="project-card-meta-row">${pending&&!archived?'<span class="project-card-approval voting">W głosowaniu</span>':''}<span class="project-card-update-meta">${archived?'Utworzona':'Ostatnia aktualizacja'} ${escHtml(card.date||'bez daty')}${card.author?' · '+escHtml(card.author):''}</span></div></div><div class="project-card-header-actions">${versionButton}${editButton}</div></header>${archived?'<div class="project-card-archive-note">Oglądasz wcześniejszą wersję założeń projektu.</div>':''}<div class="overview-facts">
+    ${[['problem','Problem',icon('problem')],['solution','Proponowane rozwiązanie',icon('solution')],['importance','Dlaczego to ważne?',icon('star')],['description','Opis projektu','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/></svg>']].map(([key,title,symbol])=>`<section><h3>${symbol}${title}</h3>${field(key,card[key])}</section>`).join('')}
+  </div>${editing?`<div class="project-card-inline-actions"><button type="button" onclick="cancelProjectCardInlineEdit(${id})">Anuluj</button><button type="button" class="primary" onclick="submitProjectCardRevision(${id})">Przekaż zmiany pod głosowanie</button></div>`:''}</article>`;
 }
 function toggleProjectCardHistory(ideaId){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;idea.projectCardHistoryOpen=!idea.projectCardHistoryOpen;openIdea(ideaId,true);}
 function selectProjectCardVersion(ideaId,version){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;const current=currentProjectCardVersion(idea);idea.projectCardPreviewVersion=Number(version)===Number(current.version)?null:Number(version);idea.projectCardHistoryOpen=false;idea.projectCardEditing=false;openIdea(ideaId,true);}
@@ -27961,6 +27963,57 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 .pe-share input:read-only::-webkit-inner-spin-button{appearance:none}
 @container(max-width:820px){.pe-grid{grid-template-columns:minmax(0,1fr)}.pe .work-eval-steps{grid-template-columns:1fr;gap:2px}.pe .work-eval-steps>i{display:none}}
 @container(max-width:460px){.pe-rating{grid-template-columns:1fr auto;gap:4px}.pe-stars{grid-column:1/-1}}
+
+/* Przegląd pomysłu */
+#s-idea:has(>.idea-overview-header){--overview-pad:clamp(16px,1.9vw,32px);background:var(--surf)}
+#s-idea>#idea-ph.idea-overview-header,
+#s-idea>.idea-overview-header+#idea-body,
+#s-idea:has(>.idea-overview-header)>#idea-body,
+#s-idea:has(>.idea-overview-header)>#idea-body>.idea-main{
+  width:100%!important;max-width:none!important;margin:0!important;padding:0!important;min-width:0
+}
+#s-idea .idea-overview-header #idea-header-breadcrumb{display:none}
+#s-idea .idea-overview-header .ph-idea{
+  padding:var(--overview-pad);gap:var(--overview-pad);border:0;border-radius:0;box-shadow:none
+}
+#s-idea .idea-overview-header .idea-project-photo{flex-basis:clamp(84px,10vw,148px);width:clamp(84px,10vw,148px)}
+#s-idea .idea-overview-header #idea-ph-title{font-size:clamp(23px,2.4vw,36px)!important;letter-spacing:-.035em;overflow-wrap:anywhere;margin:0}
+#s-idea .idea-overview-header .idea-header-tools-row{margin-top:20px}
+#s-idea .idea-overview-header .idea-title-meta{color:var(--p800);font-weight:550}
+#s-idea .idea-lifecycle-strip{border:solid var(--bdr);border-width:1px 0;border-radius:0;margin:0;padding:9px var(--overview-pad);overflow-x:auto;scrollbar-width:none}
+#s-idea .idea-lifecycle-step{display:flex;justify-content:center;gap:14px}
+#s-idea .idea-lifecycle-step>b{font-size:16px;font-weight:500}
+#s-idea .idea-lifecycle-step.current>b{font-weight:750}
+#s-idea .idea-lifecycle-step:not(.done)>span{background:var(--surf);color:var(--txs);flex:none}
+#s-idea .idea-lifecycle-step.current>span{border:2px solid currentColor;color:var(--p700);box-shadow:0 0 0 3px var(--p100)}
+#s-idea .project-card-overview{padding:0;border:0;border-radius:0;box-shadow:none;background:var(--surf)}
+#s-idea .project-card-overview .overview-long-head{
+  margin:0;padding:18px var(--overview-pad);align-items:center;flex-wrap:wrap;gap:14px;border-bottom:1px solid var(--bdr)
+}
+#s-idea .project-card-title-block h2{font-size:clamp(21px,1.85vw,27px);line-height:1.2;letter-spacing:-.02em;margin:0}
+#s-idea .project-card-update-meta{font-size:14px;color:var(--txs)}
+#s-idea .project-card-header-actions{flex-wrap:wrap;gap:12px}
+#s-idea .project-card-overview :is(.project-card-version-button,.project-card-edit-button){
+  min-height:38px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);color:var(--txt);padding:8px 14px;font-size:14px
+}
+#s-idea .project-card-overview .project-card-edit-button{color:var(--p700);border-color:var(--p200)}
+#s-idea .project-card-overview :is(.project-card-version-button,.project-card-edit-button):hover{background:var(--p100)}
+#s-idea .overview-facts{
+  display:grid;grid-template-columns:48% 52%;row-gap:32px;position:relative;padding:22px 0 32px;border-bottom:1px solid var(--bdr)
+}
+#s-idea .overview-facts::before{content:'';position:absolute;inset:16px auto 16px 48%;border-left:1px solid var(--bdr)}
+#s-idea .overview-facts section{min-width:0;padding:0 var(--overview-pad);overflow-wrap:anywhere}
+#s-idea .overview-facts h3{display:flex;align-items:center;gap:16px;margin:0 0 8px;color:var(--p700);font:750 clamp(18px,1.55vw,22px)/1.3 'DM Sans',sans-serif}
+#s-idea .overview-facts h3 svg{flex:none;width:26px;height:26px}
+#s-idea .overview-facts .project-identity-content{width:auto;margin:0 0 0 42px;color:var(--txt);font:400 16px/1.48 'DM Sans',sans-serif}
+#s-idea .overview-facts .project-card-content-edit{margin-left:0;width:100%}
+#s-idea .project-card-overview .project-card-inline-actions{padding:12px var(--overview-pad)}
+@media(max-width:900px){
+  #s-idea .overview-facts{grid-template-columns:minmax(0,1fr);gap:24px}
+  #s-idea .overview-facts::before{display:none}
+  #s-idea .idea-overview-header .idea-title-meta{margin-left:0;justify-content:flex-start}
+  #s-idea .idea-lifecycle-track{min-width:720px}
+}
 </style>
 </body>
 </html>
