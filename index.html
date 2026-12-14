@@ -7801,12 +7801,23 @@ function renderProjectInviteAction(ideaId,compact=false){
   if(compact)return canManageProjectMembers(idea)?ideaAddButton('Zaproś osobę',`openProjectInviteModal(${ideaId})`):'';
   return canManageProjectMembers(idea)?`<button type="button" class="prop-btn" onclick="event.stopPropagation();openProjectInviteModal(${ideaId})">+ Zaproś osobę</button>`:'';
 }
+function projectInviteStatuses(idea){
+  const statuses=new Map();
+  for(const inv of ensurePendingInviteIds(idea)){
+    if(inv.kind!=='project'||invitationIsFinished(inv))continue;
+    const label=inv.status==='draft'?'Zaproszenie w szkicu':
+      ['send_vote','join_vote'].includes(inv.status)?'Trwa głosowanie':
+      ['send_reaction','join_reaction'].includes(inv.status)?'Czeka na decyzję zespołu':'Zaproszenie wysłane';
+    statuses.set(inv.person,label);
+  }
+  for(const vote of idea.votes||[])if(vote.open&&vote.kind==='project-join')statuses.set(vote.person,'Trwa głosowanie');
+  for(const name of participantsOf(idea))statuses.set(name,'Już w zespole');
+  return statuses;
+}
 function projectInviteCandidates(idea){
   if(!idea)return [];
-  const active=new Set(participantsOf(idea));
-  const invited=new Set(ensurePendingInviteIds(idea).filter(inv=>inv.kind==='project'&&!invitationIsFinished(inv)).map(inv=>inv.person));
-  const voting=new Set((idea.votes||[]).filter(v=>v.open&&v.kind==='project-join').map(v=>v.person));
-  return members.filter(member=>member.name!==MY_NAME&&!active.has(member.name)&&!invited.has(member.name)&&!voting.has(member.name));
+  const statuses=projectInviteStatuses(idea);
+  return members.filter(member=>member.name!==MY_NAME&&!statuses.has(member.name));
 }
 function projectInvitePersonPicker(idea,inputId){
   return dictionaryPicker(inputId,projectInviteCandidates(idea).map(member=>({name:member.name,meta:(member.skills||[]).slice(0,3).join(', ')})),{placeholder:'Wyszukaj osobę',kind:'person'});
@@ -7913,13 +7924,15 @@ function inviteCompetencyQuestion(member){
   const person=Object.hasOwn(forms,first)?forms[first]:first.endsWith('a')?first.slice(0,-1)+'ę':'tę osobę';
   return `Z jakimi kompetencjami zapraszasz ${person}?`;
 }
-function projectInvitePersonCard(member,selected=false){
+function projectInvitePersonCard(member,selected=false,status=''){
   const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId),d=projectInviteDraft(idea),id=idea.id,mid=member.id;
   const avatar=`<span class="idea-team-invite-avatar">${memberAvatarContent(member.name,member.ini)}</span>`;
   if(!selected){
-    const checked=d.selected.includes(mid);
-    return `<button type="button" class="idea-team-choice idea-team-invite-choice ${checked?'selected':''}" aria-pressed="${checked}" onclick="selectProjectInvitePerson(${id},${mid},${!checked})">
+    const checked=!status&&d.selected.includes(mid);
+    const action=status?'disabled aria-disabled="true"':`aria-pressed="${checked}" onclick="selectProjectInvitePerson(${id},${mid},${!checked})"`;
+    return `<button type="button" class="idea-team-choice idea-team-invite-choice ${checked?'selected':''}" ${action}>
       ${avatar}<span><b>${escHtml(member.name)}</b>${member.city?`<small>${escHtml(member.city)}</small>`:''}<span class="idea-team-skill-pills">${(member.skills||[]).slice(0,4).map(skill=>`<span>${escHtml(skill)}</span>`).join('')}</span></span>
+      ${status?`<small class="invite-choice-status">${escHtml(status)}</small>`:''}
     </button>`;
   }
   const picked=inviteProfileSelection(member,d),name=picked.join(' · ');
@@ -7982,9 +7995,13 @@ function projectInviteMatchingPeople(idea){
   const rows=view.placeId?dictionaryEntries():[];
   const places=new Set([view.placeId,...rows.filter(t=>t.category==='city'&&t.regionId===view.placeId).map(t=>t.id)]);
   const located=member=>!view.placeId||[member.cityId,member.regionId,member.locationTermId,...(member.cityIds||[]),...(member.regionIds||[]),duLocationRecord(member.city,rows)?.id,duLocationRecord(member.region,rows)?.id].some(id=>places.has(id));
-  return projectInviteCandidates(idea).filter(member=>
+  return members.filter(member=>member.name!==MY_NAME&&
     normalize([member.name,member.bio,...(member.skills||[])].join(' ')).includes(normalize(view.query))&&
     located(member)&&Number(member.points||0)>=Number(view.points||0));
+}
+function projectInviteChoices(idea){
+  const statuses=projectInviteStatuses(idea);
+  return projectInviteMatchingPeople(idea).map(member=>projectInvitePersonCard(member,false,statuses.get(member.name))).join('')||'<p class="idea-team-empty">Brak pasujących osób.</p>';
 }
 function renderProjectInvitePage(idea){
   const id=idea.id,d=projectInviteDraft(idea),view=projectInviteView(id);
@@ -7995,7 +8012,7 @@ function renderProjectInvitePage(idea){
       <div class="idea-team-search"><label>${IC.search}<input id="project-invite-query" type="search" aria-label="Szukaj osób lub kompetencji" placeholder="Szukaj osób lub kompetencji" value="${escAttr(view.query)}" oninput="filterProjectInvitePage()"></label>
       <button type="button" class="idea-team-workflow-action" ${ideaTeamHint('Filtry osób')} aria-expanded="${view.filters}" onclick="toggleProjectInviteFilters(${id},this)">${resourceReferenceControlIcon('filter')}${view.city||view.points?`<small>${Number(!!view.city)+Number(!!view.points)}</small>`:''}</button></div>
       <div id="project-invite-filters" class="idea-team-search-filters" ${view.filters?'':'hidden'}>${inviteLocationPicker(view)}<label>Minimum punktów<input id="project-invite-points" type="number" min="0" value="${escAttr(view.points)}" oninput="filterProjectInvitePage()"></label></div>
-      <div id="project-invite-candidates">${projectInviteMatchingPeople(idea).map(member=>projectInvitePersonCard(member)).join('')||'<p class="idea-team-empty">Brak pasujących osób.</p>'}</div>
+      <div id="project-invite-candidates">${projectInviteChoices(idea)}</div>
     </div>
     <div class="idea-team-pane"><header><h2>Wybrane osoby <small>${selected.length}</small></h2><div class="idea-team-workflow-actions">
       ${ideaTeamWorkflowAction('Wróć do zespołu',draftHeaderIcon('discard'),'closeProjectInviteWorkflow()')}
@@ -8040,9 +8057,9 @@ function filterProjectInvitePage(){
   for(const key of ['query','points'])view[key]=document.getElementById('project-invite-'+key)?.value||'';
   const trigger=document.querySelector('[aria-label="Filtry osób"]'),count=Number(!!view.city)+Number(!!view.points);
   if(trigger){trigger.querySelector('small')?.remove();if(count)trigger.insertAdjacentHTML('beforeend',`<small>${count}</small>`);}
-  host.innerHTML=projectInviteMatchingPeople(idea).map(member=>projectInvitePersonCard(member)).join('')||'<p class="idea-team-empty">Brak pasujących osób.</p>';
+  host.innerHTML=projectInviteChoices(idea);
 }
-function selectProjectInvitePerson(ideaId,memberId,selected){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea);d.selected=d.selected.filter(id=>id!==memberId);if(selected){d.selected.push(memberId);projectInviteView(ideaId).open.add(memberId);d.skills[memberId]=d.skills[memberId]?inviteProfileSelection(m,d):inviteProfileOptions(idea,m).filter(option=>option.wanted).map(option=>option.skill);d.messages[memberId]=d.messages[memberId]||`Cześć ${m.name.split(' ')[0]}! Zapraszam Cię do współpracy przy pomyśle „${idea.title}”.`;}queuePersistence();renderProjectInviteWorkflow();}
+function selectProjectInvitePerson(ideaId,memberId,selected){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m||selected&&!projectInviteCandidates(idea).includes(m))return;const d=projectInviteDraft(idea);d.selected=d.selected.filter(id=>id!==memberId);if(selected){d.selected.push(memberId);projectInviteView(ideaId).open.add(memberId);d.skills[memberId]=d.skills[memberId]?inviteProfileSelection(m,d):inviteProfileOptions(idea,m).filter(option=>option.wanted).map(option=>option.skill);d.messages[memberId]=d.messages[memberId]||`Cześć ${m.name.split(' ')[0]}! Zapraszam Cię do współpracy przy pomyśle „${idea.title}”.`;}queuePersistence();renderProjectInviteWorkflow();}
 function toggleProjectInviteSkill(ideaId,memberId,index){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea),skill=m.skills[index],list=d.skills[memberId]||[];d.skills[memberId]=list.includes(skill)?list.filter(s=>s!==skill):[...list,skill];queuePersistence();renderProjectInviteWorkflow();}
 function clearProjectInviteSelection(id){projectInviteDraft(ideas.find(i=>i.id===id)).selected=[];queuePersistence();renderProjectInviteWorkflow();}
 function saveProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea||!requireProjectMemberPermission(idea,'zapraszać osób do projektu'))return;const d=projectInviteDraft(idea),allowed=new Set(projectInviteCandidates(idea).map(m=>m.id));let count=0;d.selected.forEach(id=>{const m=members.find(m=>m.id===id);if(!m||!allowed.has(id))return;const inv={id:createPendingInviteId(idea),kind:'project',role:'Projekt',person:m.name,by:MY_NAME,date:TODAY,why:d.messages[id]||'',requestedSkills:inviteProfileSelection(m,d)};(idea.pendingInvites||(idea.pendingInvites=[])).push(inv);count++;startInvitationProtocol(idea,inv);});if(!count)return toast('Wybierz osoby do zaproszenia.','warn');d.selected=[];idea.invitationPage=false;touchPrivateIdeaDraft(idea)||queuePersistence();openIdea(idea.id,true);toast(isPrivateIdeaDraft(idea)?'Zaproszenia przygotowane do wysłania po publikacji.':'Zaproszenia utworzone zgodnie z zasadami zespołu.','ok');}
@@ -27535,6 +27552,9 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .icc-options-list,#project-invite-candidates{margin-inline:calc(-1 * var(--pane-inset))}
 .icc-options-list .idea-team-empty,#project-invite-candidates .idea-team-empty{margin-inline:var(--pane-inset)}
 #project-invite-candidates .idea-team-invite-choice{box-sizing:border-box;padding-inline:14px 18px;border-inline-start-width:4px;border-radius:0}
+#project-invite-candidates .idea-team-invite-choice:disabled{opacity:1;cursor:default;background:transparent}
+#project-invite-candidates .idea-team-invite-choice:disabled>:is(.idea-team-invite-avatar,span:nth-child(2)){opacity:.64;filter:grayscale(1)}
+#project-invite-candidates .invite-choice-status{max-width:15ch;text-align:end;font-weight:600;display:block}
 #project-invite-candidates .idea-team-invite-choice:focus-visible{outline-offset:-2px}
 .idea-team-invite-avatar{display:block;width:46px;height:46px;flex:none}
 .idea-team-invite-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
