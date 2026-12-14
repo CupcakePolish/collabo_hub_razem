@@ -8720,7 +8720,7 @@ function ideaKindIcon(variant=false){
     ?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="5" r="2"/><circle cx="17" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M7 7v2.5c0 2 1.5 3.5 3.5 3.5H12m5-6v2.5c0 2-1.5 3.5-3.5 3.5H12v4"/></svg>`
     :`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M8.2 14.5A6 6 0 1 1 15.8 14.5c-.8.7-1.3 1.4-1.5 2.5h-4.6c-.2-1.1-.7-1.8-1.5-2.5Z"/></svg>`;
 }
-function compactRoleTags(idea){
+function compactRoleTags(idea,wide=false){
   const groups=new Map();
   const skills=mySkillNames();
   (idea.roleRequirements||[]).forEach((r,idx)=>{
@@ -8733,6 +8733,7 @@ function compactRoleTags(idea){
     groups.set(name,g);
   });
   return Array.from(groups.values()).filter(g=>g.filled<g.min).map(g=>{
+    if(wide)return `<span class="proposal-need"${g.matches?' title="Masz tę kompetencję"':''}><span>${escHtml(g.name)}</span><span>${g.filled}/${g.min}</span></span>`;
     const state=g.candidate?'rt-candidate':'rt-miss';
     return `<span class="rtag ${state}${g.matches?' rt-matches-user':''}"${g.matches?' title="Masz tę kompetencję"':''}>${escHtml(g.name)} ${g.filled}/${g.min}</span>`;
   }).join('');
@@ -8794,11 +8795,11 @@ function renderIdeas(){
     list.innerHTML=`<div class="empty"><div style="font-size:32px">○</div><div class="empty-t">${emptyTitle}</div>${emptyCopy?`<p>${emptyCopy}</p>`:''}</div>`;return;
   }
 
-  list.innerHTML=filtered.map(renderIdeaCatalogCard).join('');
+  list.innerHTML=filtered.map(idea=>renderIdeaCatalogCard(idea,true)).join('');
 
 }
 
-function renderIdeaCatalogCard(idea){
+function renderIdeaCatalogCard(idea,wide=false){
     const auth=authorOf(idea);
     const variant=ideaVariantInfo(idea);
     const displayTitle=ideaCatalogTitle(idea);
@@ -8814,6 +8815,29 @@ function renderIdeaCatalogCard(idea){
     const metadata=(icon,value,description)=>`<span class="ic-stat idea-card-meta" tabindex="0" aria-label="${escAttr(description)}" data-meta-tooltip="${escAttr(description)}"><span aria-hidden="true">${icon}</span><span aria-hidden="true">${escHtml(String(value))}</span></span>`;
     const roles=idea.roleRequirements||[];
     const rosterSummary = roles.length ? `<div class="ros-tags">${compactRoleTags(idea)}</div>` : '';
+    if(wide===true){
+      const support=compactRoleTags(idea,true);
+      const status=archived?'Archiwum':lifecycle==='in_progress'?'W toku':ideaPhaseLabel(idea);
+      return `<article class="proposal-line" data-idea-id="${idea.id}">
+        <a href="#idea/${idea.id}" class="proposal-link" aria-label="Otwórz pomysł: ${escAttr(displayTitle)}">
+          <div class="proposal-cover">${photo?`<img src="${escAttr(photo)}" alt="">`:escHtml(displayTitle.slice(0,1).toUpperCase())}</div>
+          <div class="proposal-copy">
+            <h2>${escHtml(displayTitle)}</h2>
+            <p>${escHtml(idea.desc||idea.fields?.cel?.text||'Opis nie został jeszcze dodany.')}</p>
+            ${variant?`<div class="idea-variant-origin">${ideaKindIcon(true)}<span>Wariant pomysłu „${escHtml(variant.source?.title||displayTitle)}”, utworzony ${escHtml(shortDate(variant.date))} przez ${escHtml(auth.name)}.</span></div>`:''}
+            <div class="proposal-info">
+              <strong>${escHtml(status)}</strong>
+              ${metadata(IC.users,participantCount+' '+plural(participantCount,['osoba','osoby','osób']),'Uczestnicy projektu: '+participantCount)}
+              ${metadata(IC.clock,'Aktywność '+polishRelative(activity),preciseActivityLabel(activity))}
+              ${metadata(IC.cal,created?'Od '+polishRelative(created).replace(/\s+temu$/,''):'—',created?'Data utworzenia: '+createdLabel(idea.date):'Brak daty utworzenia')}
+            </div>
+          </div>
+          <div class="proposal-needs"><h3>${support?'Szukają wsparcia':'Zespół'}</h3>${support||'<span>Brak otwartych potrzeb</span>'}</div>
+        </a>
+        <button type="button" class="idea-quick-follow${followedIdeas.has(idea.id)?' on':''}" aria-label="${followedIdeas.has(idea.id)?'Przestań obserwować':'Zaobserwuj'} pomysł" data-tooltip="${followedIdeas.has(idea.id)?'Przestań obserwować':'Zaobserwuj'}" aria-pressed="${followedIdeas.has(idea.id)}" onclick="toggleIdeaQuickFollow(event,${idea.id})" onkeydown="event.stopPropagation()">${profileStarIcon()}</button>
+        ${archived?`<div class="archive-strip"><div class="archive-strip-copy"><b>Projekt w archiwum</b>${escHtml(projectArchiveReason(idea))}</div><button type="button" class="archive-reactivate" onclick="event.preventDefault();event.stopPropagation();requestReactivateArchivedProject(${idea.id})">Reaktywuj projekt</button></div>`:''}
+      </article>`;
+    }
     return `<a class="ic s-${idea.stage}" data-idea-id="${idea.id}" href="#idea/${idea.id}" aria-label="Otwórz pomysł: ${escAttr(displayTitle)}">
       <div class="ic-top">
         <div class="ic-title-wrap"><div class="ic-title">${escHtml(displayTitle)}</div></div>
@@ -28747,6 +28771,43 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
   & .mb-tools .project-card-format-glyph{font-size:var(--format-size)!important;width:20px;height:20px;line-height:20px}
   & .mb-right .mb-attach{font-size:14px!important;min-width:58px}
   & .mb-right .mb-emoji{font-size:23px!important;width:36px}
+}
+
+/* Główny katalog pomysłów */
+#s-ideas .ideas-catalog-main{--edge:clamp(16px,1.65vw,28px);padding:20px var(--edge) 48px;background:var(--surf)}
+#s-ideas .ideas-catalog-main .ideas-scope-tabs{margin:12px 0 0;gap:clamp(12px,2vw,32px)}
+#s-ideas .ideas-catalog-main .ideas-scope-tabs .tab{font-size:15px!important}
+#s-ideas #ideas-list:has(>.proposal-line){display:block;width:auto;max-width:none;margin:0 calc(-1 * var(--edge));padding:0}
+#s-ideas .proposal-line{position:relative;border-bottom:1px solid var(--bdr);background:var(--surf)}
+#s-ideas .proposal-link{display:grid;grid-template-columns:clamp(124px,14cqi,188px) minmax(0,1fr) minmax(204px,29%);gap:clamp(16px,1.8cqi,26px);padding:19px var(--edge);text-decoration:none;color:var(--txt);transition:background .15s}
+#s-ideas .proposal-link:hover{background:var(--p050);text-decoration:none}
+#s-ideas .proposal-cover{aspect-ratio:1.1;align-self:start;display:grid;place-items:center;overflow:hidden;border-radius:14px;background:var(--p100);color:var(--p700);font-size:36px;font-weight:700}
+.proposal-cover img{width:100%;height:100%;min-height:0;object-fit:cover}
+.proposal-copy,.proposal-needs{overflow-wrap:anywhere;min-width:0}
+.proposal-copy h2{margin:5px 0 7px;font:750 clamp(19px,1.85cqi,25px)/1.24 'DM Sans',sans-serif;letter-spacing:-.025em}
+.proposal-copy p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:clamp(15px,1.4cqi,18px);line-height:1.5}
+.proposal-info{display:flex;flex-wrap:wrap;align-items:center;gap:9px 20px;margin-top:19px}
+#s-ideas .proposal-info :is(strong,.ic-stat){display:inline-flex;align-items:center;gap:7px;color:var(--txs);font-size:14px;font-weight:500;white-space:nowrap}
+#s-ideas .proposal-info strong{color:var(--txt);font-weight:700}
+.proposal-info strong:before{content:'';width:11px;height:11px;border-radius:50%;background:var(--p600)}
+.proposal-info svg{width:17px;height:17px;vertical-align:middle}
+.proposal-needs{border-left:1px solid var(--bdr);padding:5px 6px 6px clamp(15px,2.2cqi,32px);font-size:16px}
+.proposal-needs h3{margin:0 34px 15px 0;font:750 18px/1.35 'DM Sans',sans-serif}
+.proposal-need{display:flex;justify-content:space-between;gap:12px;margin-top:10px;line-height:1.35}
+#s-ideas #ideas-list .proposal-line>.idea-quick-follow{position:absolute;inset:18px var(--edge) auto auto;width:34px;height:34px;min-height:0;border:0;background:transparent;color:var(--txs)}
+#s-ideas #ideas-list .proposal-line>.idea-quick-follow:is(:hover,.on){color:var(--p700)}
+#s-ideas .proposal-line>.idea-quick-follow svg{width:24px;height:24px}
+#s-ideas .proposal-line>.idea-quick-follow.on svg{fill:currentColor}
+@container(max-width:740px){
+  #s-ideas .proposal-link{grid-template-columns:100px minmax(0,1fr)}
+  .proposal-copy h2{padding-right:34px}
+  .proposal-needs{grid-column:2;border:0;padding:0}
+  .proposal-needs h3{margin-bottom:5px}
+}
+@container(max-width:460px){
+  #s-ideas .proposal-link{grid-template-columns:1fr}
+  .proposal-needs{grid-column:1}
+  #s-ideas .proposal-cover{width:calc(100% - 42px);aspect-ratio:2}
 }
 </style>
 </body>
