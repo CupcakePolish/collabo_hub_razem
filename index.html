@@ -20309,15 +20309,22 @@ function dictionaryListTile(item){
   }else if(!pending){
     const data=duUsageData(item);
     const visible=dictionaryVisibleResources??=new Set(rcRows().filter(r=>!r.paused).map(r=>r.id));
+    const active=dictionaryActiveNeeds??=rcNeeds();
+    const needs=active.filter(r=>item.category==='resource'
+      ?r.term.id===item.id||resourceNeedRequirements(r.need).some(req=>req.termId===item.id)
+      :rcLocationMatches(r,item.id));
+    const seeking=[...new Map(needs.map(r=>[r.idea.id,r.idea])).values()];
     if(item.category==='resource'){
-      const active=dictionaryActiveNeeds??=new Set(rcNeeds().map(r=>r.idea.id+':'+r.need.id));
       usage=stat('resources',data.catalog.filter(r=>visible.has(r.id)),Array(3).fill('w katalogu'))+
-        stat('needs',data.needs.filter(r=>active.has(r.ideaId+':'+r.id)),['potrzeba','potrzeby','potrzeb'])+stat('ideas',data.projects,projects);
-      summary=stat('usages',data.usages,['udostępnienie','udostępnienia','udostępnień']);
+        stat('ideas',data.projects,projects);
+      work=stat('usages',data.usages,['udostępnienie','udostępnienia','udostępnień'])+
+        stat('needs',needs.map(r=>({ideaId:r.idea.id,id:r.need.id})),['potrzeba','potrzeby','potrzeb']);
     }else{
-      usage=stat('members',data.people,['osoba','osoby','osób'])+stat('teams',data.teams,['zespół','zespoły','zespołów'])+stat('ideas',data.projects,projects);
-      summary=stat('resources',data.resources.filter(r=>visible.has(r.id)),['zasób','zasoby','zasobów']);
+      usage=stat('members',data.people,['osoba','osoby','osób'])+stat('teams',data.teams,['zespół','zespoły','zespołów']);
+      work=stat('ideas',data.projects,projects)+stat('resources',data.resources.filter(r=>visible.has(r.id)),['zasób','zasoby','zasobów']);
     }
+    const heading=item.category==='resource'?'Potrzebują zasobu':item.category==='region'?'Szukają w regionie':'Szukają w mieście';
+    summary=`<span>${heading}</span><strong>${stat('ideas',seeking,projects)}</strong>`;
   }
   const status=pending||item.status==='voting'?'W głosowaniu':item.status==='archived'?'Archiwalne':'';
   return `<article class="dict-tile">
