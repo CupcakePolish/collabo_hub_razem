@@ -26966,14 +26966,51 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 
 <style>
 /* Shared profile links and the name controls that open a member card. */
-body :is(a[href^="#member/"], button.board-comment-author-name, button.board-comment-reply-name,
+body :is(a[href^="#member/"], .board-person-card-name, .board-author-name,
+  .board-comment-author-name, .board-comment-reply-name, .board-image-viewer-author,
   .board-person-hover-target .discover-post-author b, .board-post-person-trigger b,
-  .board-image-viewer-author, .board-person-card-name){
+  .idea-participant-name, .pv-electorate-person-name, .team-board-author-name,
+  .profile-post-author, .project-person-profile-name, .member-name-link,
+  .dictionary-city-person-link, .invite-profile-link b, .inv-summary-person button,
+  .finished-invite-person button, .tw-skill-name, .members-card-name,
+  .board-person-hover-target button[onclick*="openMember("]:not(:has(svg,img))),
+body :is(.board-post-person-trigger, .invite-profile-link, button.discover-post-author){
+  --ch-button-hover:transparent;
+  --ch-button-active:transparent;
+  background:transparent;
+  box-shadow:none;
+  -webkit-tap-highlight-color:transparent;
+}
+body :is(a[href^="#member/"], .board-person-card-name, .board-author-name,
+  .board-comment-author-name, .board-comment-reply-name, .board-image-viewer-author,
+  .board-person-hover-target .discover-post-author b, .board-post-person-trigger b,
+  .idea-participant-name, .pv-electorate-person-name, .team-board-author-name,
+  .profile-post-author, .project-person-profile-name, .member-name-link,
+  .dictionary-city-person-link, .invite-profile-link b, .inv-summary-person button,
+  .finished-invite-person button, .tw-skill-name, .members-card-name,
+  .board-person-hover-target button[onclick*="openMember("]:not(:has(svg,img))):is(:hover,:active,:focus){
+  background:transparent;
+  box-shadow:none;
+}
+body :is(a[href^="#member/"], .board-person-card-name, .board-author-name,
+  .board-comment-author-name, .board-comment-reply-name, .board-image-viewer-author,
+  .board-person-hover-target .discover-post-author b, .board-post-person-trigger b,
+  .idea-participant-name, .pv-electorate-person-name, .team-board-author-name,
+  .profile-post-author, .project-person-profile-name, .member-name-link,
+  .dictionary-city-person-link, .invite-profile-link b, .inv-summary-person button,
+  .finished-invite-person button, .tw-skill-name, .members-card-name,
+  .board-person-hover-target button[onclick*="openMember("]:not(:has(svg,img))){
   color:var(--txt)!important;text-decoration:none!important;
 }
-body :is(a[href^="#member/"], button.board-comment-author-name, button.board-comment-reply-name,
+body :is(a[href^="#member/"], .board-person-card-name, .board-author-name,
+  .board-comment-author-name, .board-comment-reply-name, .board-image-viewer-author,
   .board-person-hover-target .discover-post-author b, .board-post-person-trigger b,
-  .board-image-viewer-author, .board-person-card-name):is(:hover,:focus-visible),
+  .idea-participant-name, .pv-electorate-person-name, .team-board-author-name,
+  .profile-post-author, .project-person-profile-name, .member-name-link,
+  .dictionary-city-person-link, .invite-profile-link b, .inv-summary-person button,
+  .finished-invite-person button, .tw-skill-name, .members-card-name,
+  .board-person-hover-target button[onclick*="openMember("]:not(:has(svg,img))):is(:hover,:active,:focus-visible),
+body .invite-profile-link:is(:hover,:active,:focus-visible) b,
 body .board-person-hover-target :is(button:focus-visible,a:focus-visible) .discover-post-author b,
 body .board-post-person-trigger:focus-visible b,
 body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-name, .board-comment-reply-name,
