@@ -1,0 +1,76 @@
+/* Project navigation is compact only while the discussion workspace is mounted. */
+#s-idea.on:has(.idw)>.idea-section-nav:not(.discussion-expanded) .idea-section-link{justify-content:center;gap:0;padding:9px;min-height:36px}
+#s-idea.on:has(.idw)>.idea-section-nav .discussion-nav-label{display:block;flex:auto;text-align:left}
+#s-idea.on:has(.idw)>.idea-section-nav:not(.discussion-expanded) .discussion-nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#s-idea.on:has(.idw)>.idea-section-nav:not(.discussion-expanded) .idea-section-link.on:before{display:none}
+#s-idea .desk-toggle,.idw :is(.desk-create,.desk-search,.desk-save,.desk-views button,.desk-resolve){
+  display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;background:transparent;border:none;
+  color:var(--txt);border-radius:8px;font:550 15px/1.35 'DM Sans',sans-serif;min-height:32px
+}
+#s-idea .desk-toggle{flex:none;padding:7px;min-width:36px}
+#s-idea .discussion-expanded .desk-toggle svg{transform:rotate(180deg)}
+#s-idea .desk-svg,.desk-at{width:19px;height:19px;flex:none}
+#s-idea .desk-toggle:hover,.idw :is(.desk-create,.desk-search,.desk-save,.desk-views button,.desk-resolve):hover,.desk-views button[aria-pressed=true]{background:var(--p050);color:var(--p700)}
+@media(min-width:901px){
+  #s-idea.on:has(.idw):not(:has(.discussion-expanded)){--idea-workspace-nav-width:68px}
+  #s-idea.on:has(.idw)>.idea-section-nav:not(.discussion-expanded){width:68px!important;padding:10px 9px;gap:4px}
+  #s-idea.on:has(.idw):not(:has(.discussion-expanded)) .idea-discussions-page.idw{left:68px!important}
+  #s-idea.on .idw .idw-layout{grid-template-columns:clamp(225px,19vw,300px) minmax(0,1fr)!important}
+}
+@media(min-width:1200px){
+  #s-idea.on .idw .idw-layout:has(.idc-replies){grid-template-columns:clamp(225px,19vw,300px) minmax(0,1fr) minmax(320px,35%)!important}
+  #s-idea.on .idw .idw-layout>.idc-replies{position:static!important;width:auto!important;box-shadow:none;grid-row:1;grid-column:3!important}
+}
+@media(max-width:1199px){
+  #s-idea.on .idw .idw-layout>.idc-replies{position:absolute!important;inset:0 0 0 auto!important;width:min(410px,100%);z-index:6}
+}
+#s-idea.on .idw .idw-project-breadcrumb,#s-idea.on .idw .idw-count{display:none}
+#s-idea.on .idw .idw-sidebar{padding:14px 12px 0;background:var(--surf)}
+#s-idea.on .idw .idw-sidebar-top{display:flex!important;order:-3;margin:0 5px 10px;padding:0}
+#s-idea.on .idw .idw-sidebar-top strong{display:block!important;font-size:22px;font-weight:750;color:var(--txt)}
+#s-idea.on .idw .team-discussion-search{order:-2;margin-bottom:9px}
+.idw .desk-views{display:grid;gap:2px;order:-1;margin-bottom:10px}
+.idw .desk-views button{justify-content:flex-start;text-align:left;padding:5px 10px;gap:13px}
+.idw .desk-views b{background:var(--p100);color:var(--p700);padding:1px 7px;font-size:12px;border-radius:20px}
+#s-idea.on .idw .idw-category{margin:0 0 10px;padding:0;border:0}
+#s-idea.on .idw .idw-category:not([data-group=przeglad]):not(:has(.idw-thread)){display:none}
+#s-idea.on .idw .idw-category h3{display:flex;align-items:center;margin:0;padding:0;min-height:32px}
+#s-idea.on .idw .idc-category-toggle{color:var(--txt);font-size:13px;letter-spacing:0;padding:4px 5px;flex:1}
+#s-idea.on .idw .desk-create{color:var(--p700);font-size:21px;padding:0;width:30px}
+#s-idea.on .idw .idw-thread-line .idw-thread{padding:5px 10px 5px 17px;gap:12px;border-radius:7px;min-height:32px;color:var(--txt)!important}
+#s-idea.on .idw .idw-thread-line .idw-thread b{font-size:15px;color:inherit!important;font-weight:500!important}
+#s-idea.on .idw .idw-thread-line .idw-thread:is(.on,:hover){background:var(--p050);color:var(--p700)!important}
+#s-idea.on .idw .idw-thread-line .idw-thread:is(.on,.idc-has-unread) b{font-weight:700!important}
+#s-idea.on .idw .idw-heading{justify-content:flex-start;border:0;background:var(--surf);padding:15px 26px;min-height:63px}
+#s-idea.on .idw .idw-heading>div:first-of-type{flex:0 1 auto;min-width:0}
+#s-idea.on .idw .idw-heading h2{font-size:24px;overflow-wrap:anywhere}
+.idw .idc-title-menu h2:before{content:'# ';font-weight:500}
+.idw .idc-channel-star{order:1}
+.idw .desk-search{order:2}
+.idw .idc-messenger-button{order:3;margin-left:auto}
+.idw .desk-query{padding:9px 14px;margin:0 20px 8px;border:1px solid var(--bdr);background:var(--surf2);color:var(--txt);border-radius:20px}
+#s-idea.on .idw .dc-message-row.desk-hide,.idw .desk-filtering .idc-day-separator,#s-idea.on .idw .idc-reply-form[hidden]{display:none!important}
+#s-idea.on .idw .idw-window .dc-message-row{padding:12px 26px!important;border:0;background:transparent}
+#s-idea.on .idw .idw-window .dc-message{font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+#s-idea.on .idw .idw-post-author{margin-bottom:1px;align-items:center}
+.idw .idw-post-author :is(strong,button:not(.desk-save)){font-size:16px;font-weight:700}
+.idw .desk-save{min-height:22px;padding:2px;opacity:0}
+.idw .dc-message-row:is(:hover,:focus-within) .desk-save,.idw .desk-save[aria-pressed=true]{opacity:1;color:var(--p700)}
+.idw .desk-save[aria-pressed=true] svg{fill:currentColor}
+.idw .idc-message-actions{margin-top:5px}
+#s-idea.on .idw .idc-replies{padding:18px 20px;gap:16px}
+#s-idea.on .idw .idc-replies h2{font-size:22px}
+#s-idea.on .idw .idc-parent{background:none;border:0;padding:8px 0}
+#s-idea.on .idw .idc-reply-list{flex:1}
+.idw .desk-result,.idw .desk-done{background:color-mix(in srgb,#42c25d 10%,var(--surf));border-radius:10px;padding:12px 15px;color:var(--txt);overflow-wrap:anywhere;overflow:auto;max-height:28vh}
+.idw .desk-result strong,.idw .desk-done{color:var(--green,#197636)}
+.idw .desk-done{padding:3px 8px;font-size:13px}
+.idw .desk-resolve{border:1px solid var(--bdr);color:var(--p700);min-height:40px;flex:none}
+@media(hover:none){.idw .desk-save{opacity:1}}
+@media(max-width:650px){
+  #s-idea.on .idw .idw-sidebar{padding:8px 4px;overflow:auto}
+  .idw .desk-views button,#s-idea.on .idw .idw-thread-line .idw-thread{padding:4px;gap:5px;font-size:12px;overflow-wrap:anywhere}
+  #s-idea.on .idw .idw-thread-line .idw-thread b{font-size:12px}
+  #s-idea.on .idw .idw-window .dc-message-row{padding:10px!important}
+  #s-idea.on .idw .idw-heading{flex-wrap:wrap;padding:9px}
+}
