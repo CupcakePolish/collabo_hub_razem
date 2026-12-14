@@ -27807,7 +27807,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=7812b2d9998a" integrity="sha256-eBKy2ZmKpZv9RQYkqVWg0V5aPhQSlgcDMcjecDxV6Hw=">
 <script src="assets/workspace/resource-editor.js?v=7dba230341b5" integrity="sha256-fbojA0G1QKDkuo8tURIrSRk4yse4r33+SbIxyVyiyiQ="></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898" integrity="sha256-NfSR3YiY8Spq3IfSpcuR9leofpFdZmohC5WwB74o38k="></script>
-<link rel="stylesheet" href="assets/workspace/idea-discussion.css?v=ecd309cf1619" integrity="sha256-7NMJzxYZ/GNlZcvpiPIeDUbSrkeUFBT9YTAWzArJJZA=">
+<link rel="stylesheet" href="assets/workspace/idea-discussion.css?v=68ba5e07e888" integrity="sha256-aLpeB+iITQxeFWWUXWvP5sFKZEUq1g5HqTGWLHXorAw=">
 <link rel="stylesheet" href="assets/workspace/idea-decisions.css?v=3f0d431bda96" integrity="sha256-Pw1DG9qW9wfrb3vFWcUZNpfEZg6EGGpl/N05VKkxfzU=">
 <link rel="stylesheet" href="assets/workspace/idea-library.css?v=ee4c09d02b49" integrity="sha256-7kwJ0CtJBB0NzfnKO1gKJu2MiVe2gd0dMLoFlBabJak=">
 <link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=173cb5677c77" integrity="sha256-Fzy1Z3x3bvbVPJ18KriRqHKqVFh2z0VGuH5KRgFbVtU=">
@@ -28679,9 +28679,9 @@ body input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-
 /* Sortowanie w głównych katalogach */
 body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-search,#s-voting)
 :is(#idea-sort-button,.members-sort-trigger,.dictionary-sort-button,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary){
-  font-size:15px!important;line-height:1.3
+  font-size:15px!important;line-height:1.3;color:var(--txs)!important
 }
-body :is(#idea-sort-button,.members-sort-trigger,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary) :is(b,strong,span:not([aria-hidden])){font-size:inherit!important}
+body :is(#idea-sort-button,.members-sort-trigger,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary) :is(b,strong,span:not([aria-hidden])){font-size:inherit!important;color:inherit!important}
 body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-search,#s-voting)
 :is(#idea-sort-menu,.members-sort-menu,.dictionary-sort-menu,.rc-sort .idea-sort-menu,.resource-sort-menu,#discover-sort-dropdown,#global-search-sort) button:not(.discover-dropdown-trigger){
   font-size:15px!important;line-height:1.35
@@ -28728,6 +28728,16 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 #s-platform .dict-concept:has(.concept-links a:hover){background:transparent}
 #s-platform .dictionary-category.concept{background:var(--p100);color:var(--p700)}
 @container(max-width:440px){#s-platform .dict-concept .concept-links{grid-column:1/-1}}
+
+/* Wspólny pasek edytorów opisów */
+:is(#s-idea .overview-facts .project-card-rich-editor,.irw-description-editor,.tw-description-editor) .mb-bar {
+  --format-size:18px;
+  & :is(.mb-tools,.mb-right){display:flex;align-items:center;height:34px}
+  & .mb-tools button,& .mb-right :is(.mb-attach,.mb-emoji){display:inline-flex!important;align-items:center;justify-content:center;height:34px!important;min-width:34px;line-height:1!important}
+  & .mb-tools .project-card-format-glyph{font-size:var(--format-size)!important;width:20px;height:20px;line-height:20px}
+  & .mb-right .mb-attach{font-size:14px!important;min-width:58px}
+  & .mb-right .mb-emoji{font-size:23px!important;width:36px}
+}
 </style>
 </body>
 </html>

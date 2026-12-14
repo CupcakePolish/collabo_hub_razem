@@ -28,10 +28,10 @@
   #s-idea.on:has(>.idea-section-nav:not(.discussion-expanded)){--idea-workspace-nav-width:72px}
   #s-idea.on>.idea-section-nav:not(.discussion-expanded){width:var(--idea-workspace-nav-width);padding:10px 10px;gap:4px}
   #s-idea.on>.idea-section-nav.discussion-expanded{padding:10px 12px}
-  #s-idea.on .idw .idw-layout{grid-template-columns:clamp(285px,24vw,420px) minmax(0,1fr)!important}
+  #s-idea.on .idw .idw-layout{grid-template-columns:clamp(246px,19vw,300px) minmax(0,1fr)!important}
 }
 @media(min-width:1200px){
-  #s-idea.on .idw .idw-layout:has(.idc-replies){grid-template-columns:clamp(260px,22vw,360px) minmax(0,1fr) minmax(300px,32%)!important}
+  #s-idea.on .idw .idw-layout:has(.idc-replies){grid-template-columns:clamp(246px,19vw,300px) minmax(0,1fr) minmax(300px,32%)!important}
   #s-idea.on .idw .idw-layout>.idc-replies{position:static!important;width:auto!important;box-shadow:none;grid-row:1;grid-column:3!important}
 }
 @media(max-width:1199px){
