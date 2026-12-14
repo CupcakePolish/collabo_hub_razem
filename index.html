@@ -8952,7 +8952,7 @@ function openIdea(id,preserveScroll=false,opts={}){
     const creationText=created?polishRelative(new Date(created)).replace(/\s+temu$/,''):'—';
     const creationTooltip=created?'Data utworzenia: '+new Intl.DateTimeFormat('pl-PL',{dateStyle:'long'}).format(created):'Brak daty utworzenia';
     const activityTooltip=escAttr(preciseActivityLabel(activity));
-    const author=`<span class="idea-meta-item"><button type="button" class="idea-meta-author" data-author="${escAttr(auth.name)}" aria-label="Autor: ${escAttr(auth.name)}" onmouseenter="showPlatformAuthorCard(this,this.dataset.author)" onmouseleave="hidePlatformAuthorCard()" onfocus="showPlatformAuthorCard(this,this.dataset.author)" onblur="hidePlatformAuthorCard()" onclick="hidePlatformAuthorCard(true);openMember(${Number(auth.id)||99})"><span class="overview-author-label">Autor</span><span>${escHtml(auth.name)}</span></button></span>`;
+    const author=`<span class="idea-meta-item"><span class="overview-author-label">Autor</span><button type="button" class="idea-meta-author" data-author="${escAttr(auth.name)}" aria-label="Autor: ${escAttr(auth.name)}" onmouseenter="showPlatformAuthorCard(this,this.dataset.author)" onmouseleave="hidePlatformAuthorCard()" onfocus="showPlatformAuthorCard(this,this.dataset.author)" onblur="hidePlatformAuthorCard()" onclick="hidePlatformAuthorCard(true);openMember(${Number(auth.id)||99})"><span>${escHtml(auth.name)}</span></button></span>`;
     const activityItem=idea.log?.length
       ?`<button type="button" class="idea-meta-item idea-meta-activity idea-header-tooltip" aria-label="${activityTooltip}" data-meta-tooltip="${activityTooltip}" onclick="openLatestProjectActivity(${id})">${IC.clock}${escHtml(activityText)}</button>`
       :`<span class="idea-meta-item idea-header-tooltip" tabindex="0" aria-label="${activityTooltip}" data-meta-tooltip="${activityTooltip}">${IC.clock}${escHtml(activityText)}</span>`;
@@ -28607,6 +28607,7 @@ body input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-
 
 #s-platform .dict-tile:has(.dict-skill-stats){grid-template-columns:60px minmax(0,1fr)}
 #s-platform .dict-skill-stats{grid-column:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-self:end}
+#s-platform .dict-skill-stats .dict-summary>span:first-of-type{color:color-mix(in srgb,var(--txs) 70%,var(--txt));font-weight:600}
 #s-platform .dict-skill-stats :is(.dict-usage,.dict-summary){
   grid-area:auto;border:0;padding:0;align-content:start;grid-auto-rows:minmax(22px,auto);overflow-wrap:anywhere
 }
@@ -28616,6 +28617,17 @@ body input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-
 @container(max-width:390px){
   #s-platform .dict-skill-stats{grid-template-columns:1fr 1fr}
   #s-platform .dict-skill-stats .dict-summary{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+}
+
+/* Sortowanie w głównych katalogach */
+body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-search,#s-voting)
+:is(#idea-sort-button,.members-sort-trigger,.dictionary-sort-button,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary){
+  font-size:15px!important;line-height:1.3
+}
+body :is(#idea-sort-button,.members-sort-trigger,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary) :is(b,strong,span:not([aria-hidden])){font-size:inherit!important}
+body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-search,#s-voting)
+:is(#idea-sort-menu,.members-sort-menu,.dictionary-sort-menu,.rc-sort .idea-sort-menu,.resource-sort-menu,#discover-sort-dropdown,#global-search-sort) button:not(.discover-dropdown-trigger){
+  font-size:15px!important;line-height:1.35
 }
 </style>
 </body>
