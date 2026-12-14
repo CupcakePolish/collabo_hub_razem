@@ -20255,6 +20255,12 @@ function dictionaryListTile(item){
   const count=(n,forms)=>n+' '+plural(n,forms);
   const projects=['pomysł','pomysły','pomysłów'];
   function stat(page,rows,forms,icon=''){
+    if(!icon){
+      if(page==='teams')icon=resourcePolishIcon('team');
+      else if(page==='needs')icon=resourcePolishIcon('overview');
+      else if(page==='usages')icon=resourcePolishIcon('offers');
+      else icon=competencyGlyph({members:'people',ideas:'folder',resources:'resourceBox'}[page]);
+    }
     const label=count(rows.length,forms);
     if(!rows.length)return `<span>${icon}${escHtml(label)}</span>`;
     const target=String(dictionaryTargets.size);
@@ -20326,7 +20332,7 @@ function setDictionarySort(value){dictionarySort=value;dictionaryPage=1;renderPl
 function openDictionaryEntry(id){const item=dictionaryEntries().find(row=>row.id===id);if(item)renderDictionaryCompetency(item);}
 
 function competencyGlyph(kind){
- const paths={chart:'<path d="M4 20v-6h4v6M10 20V9h4v11M16 20V4h4v16"/>',cup:'<path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4M16 5h4v3a4 4 0 0 1-4 4M12 13v7M8 21h8"/>',people:'<circle cx="9" cy="7" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2"/>',folder:'<path d="M3 7V4h6l3 3h9v13H3V7ZM3 10h18"/>',trend:'<path d="m3 17 6-6 4 4 8-10M15 5h6v6"/>',link:'<path d="m10 14 4-4M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0"/>',check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'};
+ const paths={resourceBox:'<path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>',chart:'<path d="M4 20v-6h4v6M10 20V9h4v11M16 20V4h4v16"/>',cup:'<path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4M16 5h4v3a4 4 0 0 1-4 4M12 13v7M8 21h8"/>',people:'<circle cx="9" cy="7" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2"/>',folder:'<path d="M3 7V4h6l3 3h9v13H3V7ZM3 10h18"/>',trend:'<path d="m3 17 6-6 4 4 8-10M15 5h6v6"/>',link:'<path d="m10 14 4-4M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0"/>',check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'};
  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]||paths.chart}</svg>`;
 }
 
@@ -28442,7 +28448,8 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 #s-platform .dict-tile .dict-stat{display:flex;align-items:center;gap:7px;position:relative;z-index:2;width:fit-content;border-radius:5px}
 #s-platform .dict-stat:is(:hover,:focus-visible){color:var(--p700);background:var(--p100);box-shadow:0 0 0 3px var(--p100);text-decoration:underline;text-underline-offset:3px}
 #s-platform :is(.dict-usage,.dict-summary){font-size:14px;gap:5px}
-#s-platform .dict-usage svg{width:18px;height:18px}
+#s-platform .dict-summary>span:has(svg){display:flex;align-items:center;gap:7px}
+#s-platform :is(.dict-usage,.dict-summary) svg{width:18px;height:18px;flex:none;color:var(--p600)}
 #s-platform .dict-summary>.dict-stat{color:var(--p700);font-weight:700}
 
 #s-platform .dictionary-pagination{flex-wrap:wrap;row-gap:12px}
