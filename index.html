@@ -27020,7 +27020,7 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 #s-idea .idea-team-workspace{box-sizing:border-box;height:100%;min-height:0;width:100%;min-width:0}
 #s-idea .idea-team-cards .team-needs-head small,#s-idea .idea-team-split h2 small{display:inline-grid;place-items:center;min-width:24px;padding:3px 6px;border-radius:20px;background:var(--p100);color:var(--p700);font-size:13px;vertical-align:middle}
 #s-idea .idea-team-split{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);background:var(--surf)}
-.idea-team-pane{min-width:0;min-height:0;overflow:auto;padding:clamp(12px,2vw,26px);scrollbar-width:thin}
+.idea-team-pane{--pane-inset:clamp(12px,2vw,26px);min-width:0;min-height:0;overflow:auto;padding:var(--pane-inset);scrollbar-width:thin}
 .idea-team-pane+.idea-team-pane{border-inline-start:1px solid var(--bdr)}
 .idea-team-pane>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-height:42px;margin-bottom:16px}
 .idea-team-pane h2{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0;margin:0;font:750 var(--idea-workspace-heading-size)/1.2 'DM Sans',sans-serif;color:var(--txt);overflow-wrap:anywhere}
@@ -27085,7 +27085,10 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .idea-team-preview>div{display:flex;align-items:flex-start;gap:12px}
 .idea-team-preview p{margin:3px 0;color:var(--txs);overflow-wrap:anywhere;white-space:pre-wrap}
 .idea-team-preview footer{margin-top:12px;padding-top:9px;border-top:1px solid var(--bdr)}
-.idea-team-invite-choice{grid-template-columns:auto minmax(0,1fr) auto}
+#project-invite-candidates{margin-inline:calc(-1 * var(--pane-inset))}
+#project-invite-candidates .idea-team-empty{margin-inline:var(--pane-inset)}
+#project-invite-candidates .idea-team-invite-choice{box-sizing:border-box;padding-inline:14px 18px;border-inline-start-width:4px;border-radius:0}
+#project-invite-candidates .idea-team-invite-choice:focus-visible{outline-offset:-2px}
 .idea-team-invite-avatar{display:block;width:46px;height:46px;flex:none}
 .idea-team-invite-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .idea-team-skill-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
