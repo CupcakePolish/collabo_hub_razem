@@ -46,7 +46,7 @@
 .idw .desk-views button{justify-content:flex-start;text-align:left;padding:5px 10px;gap:13px}
 .idw .desk-views b{background:var(--p100);color:var(--p700);padding:1px 7px;font-size:12px;border-radius:20px}
 #s-idea.on .idw .idw-category{margin:0 0 10px;padding:0;border:0}
-#s-idea.on .idw .idw-category:not([data-group=przeglad]):not(:has(.idw-thread)){display:none}
+#s-idea.on .idw .idw-category:not(.desk-tree):not([data-group=przeglad]):not(:has(.idw-thread)){display:none}
 #s-idea.on .idw .idw-category h3{display:flex;align-items:center;margin:0;padding:0;min-height:32px}
 #s-idea.on .idw .idc-category-toggle{color:var(--txt);font-size:13px;letter-spacing:0;padding:4px 5px;flex:1}
 #s-idea.on .idw .desk-create{color:var(--p700);font-size:21px;padding:0;width:30px}
@@ -87,3 +87,17 @@
   #s-idea.on .idw .idw-window .dc-message-row{padding:10px!important}
   #s-idea.on .idw .idw-heading{flex-wrap:wrap;padding:9px}
 }
+
+#s-idea.on .idw .desk-tree h3{justify-content:space-between;font-size:13px;font-weight:750;color:var(--txt);padding-inline:6px}
+.idw .desk-tree summary{display:flex;align-items:center;gap:10px;padding:7px 10px;cursor:pointer;border-radius:7px;color:var(--txt);font-size:15px;list-style:none}
+.idw .desk-tree summary::-webkit-details-marker{display:none}
+.idw .desk-tree summary:hover{background:var(--p050)}
+.idw .desk-tree summary span,.idw .desk-tree .idw-thread>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.idw .desk-tree summary svg:last-child{width:15px}
+.idw .desk-tree details[open]>summary svg:last-child{transform:rotate(90deg)}
+.idw .desk-tree details details,.idw .desk-tree details>.idw-thread-line{margin-left:14px}
+.idw .desk-tree details>small{display:block;color:var(--txs);padding:4px 30px}
+.idw .desk-tree .desk-fav{display:grid;place-items:center;flex:none;width:30px;height:30px;color:var(--txs);background:transparent;border:0;border-radius:7px;cursor:pointer}
+.idw .desk-fav[aria-pressed=true] svg{fill:var(--p600);color:var(--p600)}
+.idw .desk-tree .desk-fav:hover{background:var(--p100);color:var(--p700)}
+#s-idea.on .idw .desk-count{margin-left:auto;background:var(--p100);color:var(--p700)!important;padding:1px 7px;border-radius:20px;font-size:12px!important;font-weight:700!important}

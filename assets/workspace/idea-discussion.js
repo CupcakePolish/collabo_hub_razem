@@ -2,7 +2,9 @@ const discussionDesk=(()=>{
   const paths={
     arrow:'m9 5 7 7-7 7',all:'M3 4h18v13H8l-5 4z',unread:'M2 5h20v14H2zM2 5l10 8L22 5',
     saved:'M5 3h14v18l-7-5-7 5z',przeglad:'M10 3 6 21M18 3l-4 18M4 9h17M3 15h17',
-    zadania:'M4 4h16v16H4z',dokumenty:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6',
+    zadania:'M4 4h16v16H4zM8 12l3 3 5-6',budzet:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5',
+    glosowania:'M12 3v17M6 21h12M3 6h18M6 6l-4 9h8zM18 6l-4 9h8z',spotkania:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
+    star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',dokumenty:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6',
     search:'M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14M15 15l6 6'
   };
   const icon=k=>k==='mentions'?'<span class="desk-at">@</span>':`<svg class="desk-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]||paths.all}"/></svg>`;
@@ -46,30 +48,90 @@ const discussionDesk=(()=>{
     if(expanded)input.focus();else button.focus();
   }
   const bookmark=(c,m)=>JSON.stringify([c.key,m.id,m.at,m.by]);
+  const badge=n=>n?`<b class="desk-count">${n}</b>`:'';
   function filter(idea,rows){
     const saved=discussionPreferences().bookmarks||{};
-    const groups={all:rows,unread:[],mentions:[],saved:[]};
-    const mention='@'+MY_NAME.split(' ')[0].toLowerCase();
-    const mentionsMe=post=>String(post?.text||'').toLowerCase().includes(mention);
+    const groups={all:[],unread:[],mentions:[],saved:[]},counts={unread:0,mentions:0};
+    const mention='@'+MY_NAME.split(' ')[0].toLocaleLowerCase('pl');
+    const mentionsMe=m=>String(m.text||m.tekst||'').toLocaleLowerCase('pl').includes(mention);
     for(const row of rows){
       const c=ideaWorkspaceContact(idea,row);
       const messages=row.contact?discoverChatMessages(c):ideaThreadMessages(row);
-      if(discussionThreadUnread(messages))groups.unread.push(row);
-      if(messages.some(m=>mentionsMe(m)||m.discussionReplies?.some(mentionsMe)))groups.mentions.push(row);
+      if(row.section!=='przeglad'&&!messages.length)continue;
+      const posts=messages.flatMap(m=>[m,...(m.discussionReplies||[])]);
+      const unread=posts.filter(m=>discussionMessageUnread(m));
+      row.unread=unread.length;
+      counts.unread+=row.unread;
+      counts.mentions+=unread.filter(mentionsMe).length;
+      groups.all.push(row);
+      if(row.unread)groups.unread.push(row);
+      if(posts.some(mentionsMe))groups.mentions.push(row);
       if(messages.some(m=>saved[bookmark(c,m)]))groups.saved.push(row);
     }
     const current=Object.hasOwn(groups,ideaDiscussionUI.filter)?ideaDiscussionUI.filter:'all';
     const html='<div class="desk-views">'+Object.entries({all:'Wszystkie wątki',unread:'Nieprzeczytane',mentions:'Wzmianki',saved:'Zapisane'}).map(([k,label])=>
-      `<button type="button" aria-pressed="${current===k}" onclick="ideaDiscussionUI.filter='${k}';openIdea(${idea.id},true)">${icon(k)}${label}${k!=='all'&&groups[k].length?`<b>${groups[k].length}</b>`:''}</button>`).join('')+'</div>';
-    return {rows:groups[current]||rows,html};
+      `<button type="button" aria-pressed="${current===k}" onclick="ideaDiscussionUI.filter='${k}';openIdea(${idea.id},true)">${icon(k)}${label}${badge(counts[k])}</button>`).join('')+'</div>';
+    return {rows:groups[current],html};
+  }
+  function updateBadge(element,count){
+    element.querySelector(':scope > .desk-count')?.remove();
+    const arrow=element.querySelector(':scope > svg:last-child');
+    if(arrow)arrow.insertAdjacentHTML('beforebegin',badge(count));
+    else element.insertAdjacentHTML('beforeend',badge(count));
+  }
+  function favorite(button){
+    const prefs=discussionPreferences(),key=button.dataset.key;
+    const ids=new Set(prefs.favoriteChannels||[]);
+    if(ids.has(key))ids.delete(key);else ids.add(key);
+    prefs.favoriteChannels=[...ids];
+    saveDiscussionPreferences(prefs);
+    rememberDiscussionSidebar();
+    openIdea(Number(ideaDiscussionUI.ideaId),true);
+  }
+  function tree(idea,rows){
+    const favorites=new Set(discussionPreferences().favoriteChannels||[]);
+    const key=row=>ideaWorkspaceContact(idea,row).key;
+    const channels=rows.filter(r=>r.section==='przeglad');
+    const sum=list=>list.reduce((n,r)=>n+r.unread,0);
+    const line=(row,title=row.title)=>{
+      const channel=row.section==='przeglad',fav=favorites.has(key(row));
+      return `<div class="idw-thread-line"><button type="button" data-thread-id="${escAttr(row.id)}" class="idw-thread${String(row.id)===ideaDiscussionUI.selectedId?' on':''}${row.unread?' idc-has-unread':''}" onclick="setIdeaDiscussionThread(${idea.id},this.dataset.threadId)">${icon(channel?'przeglad':'all')}<span><b>${escHtml(title)}</b></span>${badge(row.unread)}</button>
+        ${channel?`<button type="button" class="desk-fav" data-key="${escAttr(key(row))}" aria-label="${fav?'Usuń z ulubionych':'Dodaj do ulubionych'}: ${escAttr(title)}" aria-pressed="${fav}" onclick="discussionDesk.favorite(this)">${icon('star')}</button>`:''}</div>`;
+    };
+    const filtering=!!ideaDiscussionUI.search.trim()||ideaDiscussionUI.filter!=='all';
+    const branch=(id,title,symbol,list,content)=>{
+      const open=filtering?list.length>0:!!ideaDiscussionUI.branches?.[id];
+      return `<details data-branch="${escAttr(id)}" ${open?'open':''} ontoggle="if(!ideaDiscussionUI.search.trim()&&ideaDiscussionUI.filter==='all')(ideaDiscussionUI.branches??={})[this.dataset.branch]=this.open"><summary>${icon(symbol)}<span>${escHtml(title)}</span>${badge(sum(list))}${icon('arrow')}</summary>${content||'<small>Brak rozmów</small>'}</details>`;
+    };
+    const linked=[['zadania','Zadania'],['dokumenty','Dokumenty'],['budzet','Zasoby'],['glosowania','Decyzje'],['spotkania','Spotkania'],['zespol','Zespół']];
+    const sections=linked.map(([section,label])=>{
+      const list=rows.filter(r=>r.section===section);
+      if(!list.length&&(filtering||section==='zespol'))return '';
+      let content='';
+      if(['zadania','dokumenty'].includes(section)){
+        const parents=new Map();
+        for(const row of list){
+          if(!parents.has(row.sourceId))parents.set(row.sourceId,[]);
+          parents.get(row.sourceId).push(row);
+        }
+        for(const [id,threads] of parents){
+          const title=threads[0].parentTitle;
+          content+=section==='zadania'&&threads.length===1?line(threads[0],title):branch(section+':'+id,title,section,threads,threads.map(r=>line(r)).join(''));
+        }
+      }else content=list.map(r=>line(r)).join('');
+      return branch(section,label,section,list,content);
+    }).join('');
+    const starred=channels.filter(r=>favorites.has(key(r)));
+    return `<div class="idc-thread-scroll" aria-label="Wątki dyskusji">
+      ${starred.length?`<section class="idw-category desk-tree"><h3>Ulubione</h3>${starred.map(r=>line(r)).join('')}</section>`:''}
+      <section class="idw-category desk-tree" data-group="przeglad"><h3>Kanały${isActiveProjectMember(idea)?`<button type="button" class="desk-create" onclick="openIdeaDiscussionCreate(${idea.id})" aria-label="Dodaj kanał">＋</button>`:''}</h3>
+      ${channels.filter(r=>!favorites.has(key(r))).map(r=>line(r)).join('')}</section>
+      ${sections?`<section class="idw-category desk-tree desk-linked"><h3>Powiązane dyskusje</h3>${sections}</section>`:''}</div>`;
   }
   function mount(host,c,messages){
     const page=host.closest('.idw');
     if(!page)return;
     const heading=page.querySelector('.idw-heading');
-    const plus=page.querySelector('.idw-sidebar-top button');
-    const group=page.querySelector('[data-group="przeglad"] h3');
-    if(plus&&group){plus.className='desk-create';plus.setAttribute('aria-label','Dodaj kanał');group.append(plus);}
     if(heading&&!heading.querySelector('.desk-search')){
       const search=document.createElement('button');
       search.className='desk-search';
@@ -138,5 +200,5 @@ const discussionDesk=(()=>{
     };
     panel.append(resolve);
   }
-  return {toggle,expand,searchTabs,tabKey,filter,icon,mount};
+  return {toggle,expand,searchTabs,tabKey,filter,tree,favorite,updateBadge,icon,mount};
 })();
