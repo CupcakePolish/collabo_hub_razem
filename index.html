@@ -25815,10 +25815,10 @@ function renderIdeaCompetencyCreate(idea){
     <div class="icc-list">${d.items.map((item,i)=>{
       const term=terms.get(item.termId),bind=`ideaCompetencyCreate[${id}].items[${i}]`;
       return `<article class="icc-card"><header>${term?ideaTeamTermPicture(term):''}<a class="idea-team-term-title" ${ideaTermPreview(term)} target="_blank" rel="noopener" href="#dictionary/${encodeURIComponent(item.termId)}">${escHtml(term?.name||'Niedostępna kompetencja')}</a>
-      <div class="idea-team-count"><span>Liczba osób</span>${ideaTeamWorkflowAction('Mniej osób',removeIconForTeam(),`adjustIdeaCompetencyCount(${id},${i},-1)`)}
-      <input id="icc-count-${i}" type="number" min="1" step="1" aria-label="Liczba osób" value="${escAttr(item.count)}" oninput="${bind}.count=this.value">${ideaTeamWorkflowAction('Więcej osób',IC.plus,`adjustIdeaCompetencyCount(${id},${i},1)`)}
+      <div class="idea-team-count"><span>Liczba osób</span><div class="icc-stepper">${ideaTeamWorkflowAction('Mniej osób',removeIconForTeam(),`adjustIdeaCompetencyCount(${id},${i},-1)`)}
+      <input id="icc-count-${i}" type="number" min="1" step="1" aria-label="Liczba osób" value="${escAttr(item.count)}" oninput="${bind}.count=this.value">${ideaTeamWorkflowAction('Więcej osób',IC.plus,`adjustIdeaCompetencyCount(${id},${i},1)`)}</div>
       ${ideaTeamWorkflowAction('Usuń z wyboru',draftHeaderIcon('discard'),`selectIdeaCompetencyCreate(${id},${escAttr(JSON.stringify(item.termId))})`)}</div></header>
-      <label>Do czego potrzebujemy tej kompetencji?<textarea maxlength="4000" rows="2" oninput="${bind}.why=this.value">${escHtml(item.why)}</textarea></label></article>`;
+      <label>Do czego potrzebujemy tej kompetencji?<textarea maxlength="4000" rows="1" placeholder="Wpisz uzasadnienie…" oninput="${bind}.why=this.value">${escHtml(item.why)}</textarea></label></article>`;
     }).join('')||'<p class="idea-team-empty">Wybierz kompetencje z listy.</p>'}</div>
     <footer>${isPrivateIdeaDraft(idea)?'':'<small>Każda propozycja trafi pod osobne głosowanie.</small>'}<button class="ch-btn-secondary" onclick="closeIdeaCompetencyCreate(${id})">Anuluj</button><button class="ch-btn-primary" ${n?'':'disabled'} onclick="submitIdeaCompetencyCreate(${id})">${isPrivateIdeaDraft(idea)?'Dodaj':'Zgłoś'} ${n} ${noun}</button></footer>
     </div></section>`;
@@ -27045,7 +27045,7 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 <script>
 (()=>{let anchor=null;const selector='.global-nav .nl,.global-nav .theme-toggle,.global-nav .bell-pill';function hide(){document.getElementById('global-nav-tooltip')?.remove();anchor=null;}function show(el){hide();const label=el.dataset.navLabel||el.getAttribute('title');if(!label)return;el.dataset.navLabel=label;el.removeAttribute('title');if(!el.hasAttribute('aria-label'))el.setAttribute('aria-label',label);const tip=document.createElement('div');tip.id='global-nav-tooltip';tip.setAttribute('role','tooltip');tip.textContent=label;document.body.append(tip);anchor=el;const rect=el.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+rect.width/2-tip.offsetWidth/2))+'px';tip.style.top=(rect.top-tip.offsetHeight-8>=8?rect.top-tip.offsetHeight-8:rect.bottom+8)+'px';}document.addEventListener('pointerover',e=>{const el=e.target.closest(selector);if(el&&el!==anchor)show(el);});document.addEventListener('pointerout',e=>{if(anchor&&e.target.closest(selector)===anchor&&!anchor.contains(e.relatedTarget))hide();});document.addEventListener('focusin',e=>{const el=e.target.closest(selector);if(el)show(el);});document.addEventListener('focusout',hide);document.addEventListener('pointerdown',hide);window.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);})();
 </script>
-<link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=eadd1ed62f06" integrity="sha256-6t0e1i8GpDIYjIiPGpx4pNNlrsIPstXTNhtgpAxyTqA=">
+<link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=95d605cb2e98" integrity="sha256-ldYFyy6Ykt8luVbDsXKrSrKQZ375zIr1jAcTv/7OJd8=">
 <script src="assets/workspace/idea-meetings.js?v=2c0d7bd6aa95" integrity="sha256-LA171qqVY+9wviMt1gFBsFdESwcd6qCaZ84YIa/x/Mk="></script>
 <link rel="stylesheet" href="assets/workspace/shared-document.css?v=6af4faf0c909" integrity="sha256-avT68MkJHgNTLo/u9f17ZxMMawIChVg/6FevyN+UfZ0=">
 <script src="assets/workspace/shared-document.js?v=af86dcbe5f8b" integrity="sha256-r4bcvl+LFIldXkMIbZ72v5kYW1cBUkKG8eBQoURrX38="></script>
@@ -27187,11 +27187,21 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .icc-selection footer,.icc-card header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .icc-selection footer{margin-top:auto;position:sticky;bottom:0;background:var(--surf);padding:12px 0;justify-content:flex-end}
 .icc-selection footer small{margin-right:auto;color:var(--txs)}
-.icc-card{padding:14px;border:1px solid var(--bdr);border-radius:12px;margin-bottom:12px}
+.icc-list{margin-inline:calc(-1 * var(--pane-inset))}
+.icc-list>.idea-team-empty{margin-inline:var(--pane-inset)}
+.icc-card{padding:18px var(--pane-inset) 22px;border-bottom:1px solid var(--bdr);scroll-margin-bottom:78px}
+.icc-card:first-child{padding-top:6px}
+.icc-card .idea-team-term-picture{background:transparent;width:32px;height:32px}
+.icc-card .idea-team-term-picture .dictionary-row-icon{background:transparent}
+.icc-stepper{display:flex;align-items:center;border:1px solid var(--bdr);border-radius:8px;margin-inline:5px}
+.icc-stepper input[type=number]{border:0;width:48px;background:transparent}
+#s-idea .idea-add-competency .icc-card header .idea-team-workflow-action{width:36px;height:36px;border:0;border-radius:7px;background:transparent}
+#s-idea .idea-add-competency .icc-card header .idea-team-workflow-action:enabled:hover{background:var(--p100)}
+.icc-stepper:focus-within{border-color:var(--p400)}
 .icc-card .idea-team-term-title{flex:1;min-width:110px;font-size:17px;font-weight:700;overflow-wrap:anywhere}
 .icc-card .idea-team-count{margin:0;gap:5px;font-size:13px}
 .icc-card label{display:block;margin-top:12px;font-weight:600;font-size:14px}
-.icc-card label textarea{display:block;margin-top:6px;resize:none;font-weight:400}
+.icc-card label textarea{display:block;margin-top:8px;resize:none;field-sizing:content;min-height:38px;max-height:12em;line-height:1.45;font-weight:400}
 .idea-add-competency .idea-team-choice i{width:20px;height:20px;border:1px solid var(--txs);border-radius:5px}
 .idea-add-competency .idea-team-choice.selected i{background:var(--p600);color:white;border-color:transparent}
 .idea-add-competency .idea-team-choice i svg{width:100%;height:100%}
