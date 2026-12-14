@@ -6616,7 +6616,7 @@ html.theme-dark #s-profile-me .mp-composer-field{color:var(--txm)}
 <datalist id="dict-roles"></datalist>
 <datalist id="dict-skills"></datalist>
 
-<script src="assets/workspace/idea-discussion.js?v=b52a8506efd9" integrity="sha256-tSqFBu/Z2XBlFyBRb072hgRtUlch4ELiM3XSSVgCqqE="></script>
+<script src="assets/workspace/idea-discussion.js?v=fd30b8899970" integrity="sha256-/TC4iZlw9qUbKFS8b6eruW/4RBllMHoCWHSlCm9efHE="></script>
 <script src="assets/workspace/idea-library.js?v=004bfd887887" integrity="sha256-AEv9iHiHSDJRCtXM03L5RVl7W3Q43bMdGJ/is+1vUdU="></script>
 <script>
 const AV=[
@@ -27807,7 +27807,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=7812b2d9998a" integrity="sha256-eBKy2ZmKpZv9RQYkqVWg0V5aPhQSlgcDMcjecDxV6Hw=">
 <script src="assets/workspace/resource-editor.js?v=7dba230341b5" integrity="sha256-fbojA0G1QKDkuo8tURIrSRk4yse4r33+SbIxyVyiyiQ="></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898" integrity="sha256-NfSR3YiY8Spq3IfSpcuR9leofpFdZmohC5WwB74o38k="></script>
-<link rel="stylesheet" href="assets/workspace/idea-discussion.css?v=68ba5e07e888" integrity="sha256-aLpeB+iITQxeFWWUXWvP5sFKZEUq1g5HqTGWLHXorAw=">
+<link rel="stylesheet" href="assets/workspace/idea-discussion.css?v=51f804429e1d" integrity="sha256-UfgEQp4dPOgN9Yg5OUnBuAsgmF0agQ/2ryj9XpcnKeo=">
 <link rel="stylesheet" href="assets/workspace/idea-decisions.css?v=3f0d431bda96" integrity="sha256-Pw1DG9qW9wfrb3vFWcUZNpfEZg6EGGpl/N05VKkxfzU=">
 <link rel="stylesheet" href="assets/workspace/idea-library.css?v=ee4c09d02b49" integrity="sha256-7kwJ0CtJBB0NzfnKO1gKJu2MiVe2gd0dMLoFlBabJak=">
 <link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=173cb5677c77" integrity="sha256-Fzy1Z3x3bvbVPJ18KriRqHKqVFh2z0VGuH5KRgFbVtU=">
@@ -28677,11 +28677,21 @@ body input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-
 }
 
 /* Sortowanie w głównych katalogach */
-body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-search,#s-voting)
-:is(#idea-sort-button,.members-sort-trigger,.dictionary-sort-button,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary){
-  font-size:15px!important;line-height:1.3;color:var(--txs)!important
+@layer catalogLabels {
+  html body input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-search,#votes-search,#discover-post-search)::placeholder,
+  html body :is(#idea-sort-button,.members-sort-trigger,.dictionary-sort-button,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary,.team-ideas-sort-trigger),
+  html body :is(#idea-sort-button,.members-sort-trigger,.dictionary-sort-button,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary,.team-ideas-sort-trigger) :is(b,strong,span) {
+    color:var(--txs)!important;
+    -webkit-text-fill-color:var(--txs)!important;
+  }
+  html body input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-search,#votes-search,#discover-post-search)::placeholder {opacity:1}
+  html body :is(#idea-sort-button,.members-sort-trigger,.dictionary-sort-button,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary,.team-ideas-sort-trigger),
+  html body :is(#idea-sort-button,.members-sort-trigger,.dictionary-sort-button,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary,.team-ideas-sort-trigger) :is(b,strong,span:not([aria-hidden])) {
+    font-size:15px!important;
+    font-weight:500!important;
+    line-height:1.3;
+  }
 }
-body :is(#idea-sort-button,.members-sort-trigger,.rc-sort>summary,.resource-sort-menu>summary,#discover-sort-dropdown>.discover-dropdown-trigger,#global-search-sort>summary) :is(b,strong,span:not([aria-hidden])){font-size:inherit!important;color:inherit!important}
 body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-search,#s-voting)
 :is(#idea-sort-menu,.members-sort-menu,.dictionary-sort-menu,.rc-sort .idea-sort-menu,.resource-sort-menu,#discover-sort-dropdown,#global-search-sort) button:not(.discover-dropdown-trigger){
   font-size:15px!important;line-height:1.35

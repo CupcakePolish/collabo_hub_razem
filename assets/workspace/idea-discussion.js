@@ -132,31 +132,40 @@ const discussionDesk=(()=>{
     const page=host.closest('.idw');
     if(!page)return;
     const heading=page.querySelector('.idw-heading');
-    if(heading&&!heading.querySelector('.desk-search')){
-      const search=document.createElement('button');
-      search.className='desk-search';
-      search.ariaLabel='Szukaj w kanale';
-      search.innerHTML=icon('search');
-      heading.append(search);
-      search.onclick=()=>{
-        const old=page.querySelector('.desk-query');
-        if(old){old.value='';old.oninput();old.remove();return;}
-        const input=document.createElement('input');
-        input.type='search';input.className='desk-query';input.placeholder='Szukaj w kanale…';
-        input.oninput=()=>{
-          const q=input.value.trim().toLowerCase();
-          const current=discoverChatMessages(c);
-          host.querySelectorAll('.dc-message-row').forEach((row,n)=>{
-            const m=current[n];
-            row.classList.toggle('desk-hide',!!q&&![m,...(m?.discussionReplies||[])].some(x=>[x?.by,x?.text].join(' ').toLowerCase().includes(q)));
-          });
-          host.classList.toggle('desk-filtering',!!q);
+    if(heading){
+      let input=heading.querySelector('.desk-query');
+      if(!input){
+        const search=document.createElement('label');
+        search.className='desk-channel-search';
+        search.innerHTML=icon('search');
+        input=document.createElement('input');
+        input.type='search';
+        input.className='desk-query';
+        input.placeholder='Szukaj w kanale…';
+        input.autocomplete='off';
+        input.setAttribute('aria-label','Szukaj w kanale');
+        search.append(input);
+        heading.append(search);
+        input.onkeydown=e=>{
+          if(e.key==='Escape'&&input.value){
+            e.preventDefault();
+            e.stopPropagation();
+            input.value='';
+            input.oninput();
+          }
         };
-        input.onkeydown=e=>{if(e.key==='Escape')search.click();};
-        heading.after(input);input.focus();
+      }
+      input.oninput=()=>{
+        const q=input.value.trim().toLowerCase();
+        const current=discoverChatMessages(c);
+        host.querySelectorAll('.dc-message-row').forEach((row,n)=>{
+          const m=current[n];
+          row.classList.toggle('desk-hide',!!q&&![m,...(m?.discussionReplies||[])].some(x=>[x?.by,x?.text].join(' ').toLowerCase().includes(q)));
+        });
+        host.classList.toggle('desk-filtering',!!q);
       };
+      input.oninput();
     }
-    page.querySelector('.desk-query')?.oninput();
     const saved=discussionPreferences().bookmarks||{};
     host.querySelectorAll('.dc-message-row').forEach((row,n)=>{
       const m=messages[n],header=row.querySelector('.idw-post-author');
