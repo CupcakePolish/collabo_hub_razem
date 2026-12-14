@@ -383,6 +383,11 @@ function rcMatchScore(wanted){
   },0);
 }
 function rcBrowseMatch(row,filters=rcFilters){
+  const linked=dictionaryMatches(row.need?'needs':'resources',filters.query);
+  if(linked){
+    if(!linked.has(String(row.need?row.idea.id+':'+row.need.id:row.id)))return false;
+    filters={...filters,query:''};
+  }
   const f=filters.fields;
   if(f.categories?.length&&!f.categories.includes(row.category))return false;
   if(f.locations?.length&&!f.locations.some(id=>rcLocationMatches(row,id))&&!(f.remote&&row.remote))return false;
