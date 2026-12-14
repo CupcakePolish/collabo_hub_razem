@@ -7004,7 +7004,7 @@ function renderForMeInvites(){
   const rows=myDirectInvitations();if(!rows.length)return '';
   return `<section class="for-me-invites"><div class="for-me-invites-head"><div><span>Zaproszenia</span><b>Dla mnie</b></div><strong>${rows.length}</strong></div><div class="for-me-invite-list">${rows.map(x=>{
     if(x.kind==='phase')return `<article class="for-me-invite-card"><div><span class="for-me-invite-kind">Faza zadania</span><b>${escHtml(x.f.tytul)}</b><p>${escHtml(x.idea.title)} · zadanie: ${escHtml(x.t.tytul||x.t.title||'')}</p></div><div class="for-me-invite-actions"><button type="button" class="view" onclick="openIdea(${x.idea.id})">Zobacz projekt</button><button type="button" class="accept" onclick="acceptTaskPhaseInvite(${x.idea.id},'${x.t.id}','${x.f.id}')">Przyjmij</button><button type="button" onclick="declineTaskPhaseInvite(${x.idea.id},'${x.t.id}','${x.f.id}')">Odrzuć</button></div></article>`;
-    const project=x.kind==='project';return `<article class="for-me-invite-card"><div><span class="for-me-invite-kind">${project?'Projekt':'Rola w projekcie'}</span><b>${escHtml(project?x.idea.title:x.inv.role)}</b><p>${project?'Zaproszenie do współtworzenia':'Projekt: '+escHtml(x.idea.title)} · zaprasza: ${escHtml(x.inv.by||'członek projektu')}${x.inv.why?`<span class="invite-reason-copy invite-saved-message"><b>Dlaczego:</b> ${mdRender(x.inv.why)}</span>`:''}</p></div><div class="for-me-invite-actions"><button type="button" class="view" onclick="openIdea(${x.idea.id})">Zobacz projekt</button><button type="button" class="accept" onclick="acceptMyInvite(${x.idea.id},'${x.inviteId}')">Przyjmij</button><button type="button" onclick="declineMyInvite(${x.idea.id},'${x.inviteId}')">Odrzuć</button></div></article>`;
+    const project=x.kind==='project';return `<article class="for-me-invite-card"><div><span class="for-me-invite-kind">${project?'Projekt':'Rola w projekcie'}</span><b>${escHtml(project?x.idea.title:x.inv.role)}</b><p>${project?'Zaproszenie do współtworzenia':'Projekt: '+escHtml(x.idea.title)} · zaprasza: ${escHtml(x.inv.by||'członek projektu')}${x.inv.why?`<span class="invite-reason-copy invite-saved-message"><b>Dlaczego:</b> ${mdRender(x.inv.why)}</span>`:''}${teamDownloads(x.inv.initialFiles)}</p></div><div class="for-me-invite-actions"><button type="button" class="view" onclick="openIdea(${x.idea.id})">Zobacz projekt</button><button type="button" class="accept" onclick="acceptMyInvite(${x.idea.id},'${x.inviteId}')">Przyjmij</button><button type="button" onclick="declineMyInvite(${x.idea.id},'${x.inviteId}')">Odrzuć</button></div></article>`;
   }).join('')}</div></section>`;
 }
 let receivedInvitationSkills={};
@@ -7272,7 +7272,7 @@ function renderRoleRequirements(idea,ideaId){
     const icon=term&&typeof duEntryIcon==='function'?duEntryIcon(term):dictionarySkillIcon(name);
     const taskStats=ideaRoleTaskStats(idea,term,countsByTerm);
     return `<article class="idea-competency-row need-${needState}" data-directory-name="${escAttr(name)}" data-search="${escAttr([r.task,...filledPeople].join(' '))}" data-vacant="${Number(!!hasRoom)}" data-filled="${Number(!hasRoom)}">
-      <div class="idea-competency-tile-top"><span class="idea-competency-tile-icon">${icon}</span><strong ${ideaTermPreview(term)}>${escHtml(name)}</strong>${kebab}</div><div class="idea-competency-copy">${idea?.roleEditIndex===idx?`<textarea class="competency-description-editor" id="role-edit-task-${ideaId}" rows="4" maxlength="3000" aria-label="Opis kompetencji w projekcie">${escHtml(r.task||'')}</textarea><div class="competency-description-actions"><button type="button" class="inv-secondary" onclick="cancelEditRole(${ideaId})">Anuluj</button><button type="button" class="inv-primary" onclick="submitEditRole(${ideaId},${idx})">${isPrivateIdeaDraft(idea)?'Zapisz opis':'Wyślij pod głosowanie'}</button></div>`:`<p>${escHtml(r.task||'')}</p>`}</div>
+      <div class="idea-competency-tile-top"><span class="idea-competency-tile-icon">${icon}</span><strong ${ideaTermPreview(term)}>${escHtml(name)}</strong>${kebab}</div><div class="idea-competency-copy">${idea?.roleEditIndex===idx?`<textarea class="competency-description-editor" id="role-edit-task-${ideaId}" rows="4" maxlength="3000" aria-label="Opis kompetencji w projekcie">${escHtml(r.task||'')}</textarea><div class="competency-description-actions"><button type="button" class="inv-secondary" onclick="cancelEditRole(${ideaId})">Anuluj</button><button type="button" class="inv-primary" onclick="submitEditRole(${ideaId},${idx})">${isPrivateIdeaDraft(idea)?'Zapisz opis':'Wyślij pod głosowanie'}</button></div>`:`<p>${mdRender(r.task||'')}</p>${teamDownloads(r.attachments)}`}</div>
       <div class="idea-competency-actions">${statusBadge}<div class="idea-competency-people">${filled}</div>${taskStats?`<div class="idea-competency-task-stats" aria-label="Zadania według statusu">${taskStats}</div>`:''}</div>
       <div class="idea-competency-details">${ongoingHtml}${candHtml}${joinPanel}${invitePanel}${revokePanel}</div>
     </article>`;
@@ -7846,7 +7846,7 @@ function objectToInvitation(id,ref){const idea=ideas.find(i=>i.id===id);if(recon
 function submitInvitationObjection(id,ref){const idea=ideas.find(i=>i.id===id);if(reconcileInvitationProtocols(idea))queuePersistence();const inv=idea&&pendingInviteByRef(idea,ref)?.inv,reason=(document.getElementById('inv-objection-reason')?.value||'').trim();if(!inv||!canManageProjectMembers(idea)||!['send_reaction','join_reaction'].includes(inv.status))return;if(!reason)return toast('Dodaj uzasadnienie sprzeciwu.','warn');(inv.objections||(inv.objections=[])).push({person:MY_NAME,text:reason,date:TODAY});if((inv.policy||invitationPolicy(idea)).objection==='vote')createInvitationProtocolVote(idea,inv,inv.status==='send_reaction'?'send':'join',reason);else{inv.status='blocked';inv.statusChangedAt=Date.now();}queuePersistence();closeAppModal();openIdea(id,true);}
 
 const invitationMessageDrafts={};
-function invitationConversationRows(inv){const initial=Object.entries(inv.notes||{[inv.by]:inv.why||''}).filter(([,text])=>String(text||'').trim()).map(([person,text])=>({id:'initial-'+person,person,text,createdAt:inv.noteDates?.[person]||inv.createdAt,date:inv.date,files:[]}));return [...initial,...(inv.messages||[])].filter(row=>!(inv.deletedMessageIds||[]).includes(row.id)).map(row=>({...row,...(inv.messageMeta?.[row.id]||{})}));}
+function invitationConversationRows(inv){const initial=Object.entries(inv.notes||{[inv.by]:inv.why||''}).filter(([person,text])=>String(text||'').trim()||person===inv.by&&inv.initialFiles?.length).map(([person,text])=>({id:'initial-'+person,person,text,createdAt:inv.noteDates?.[person]||inv.createdAt,date:inv.date,files:person===inv.by?inv.initialFiles||[]:[]}));return [...initial,...(inv.messages||[])].filter(row=>!(inv.deletedMessageIds||[]).includes(row.id)).map(row=>({...row,...(inv.messageMeta?.[row.id]||{})}));}
 function invitationCanMessage(idea,inv){return inv.person===MY_NAME||canManageProjectMembers(idea);}
 function invitationToolIcon(kind){const paths={smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0"/><circle cx="8.5" cy="9" r=".7" fill="currentColor"/><circle cx="15.5" cy="9" r=".7" fill="currentColor"/>',reply:'<path d="m10 4-8 7 8 7v-5c6 0 9 2 12 7-1-9-5-12-12-12Z" fill="currentColor" stroke="none"/>',more:'<circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>',photo:'<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="8" cy="8" r="1" fill="currentColor"/><path d="m5 18 5-6 3 3 3-5 3 8Z" fill="currentColor" stroke="none"/>',file:'<path d="M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6M9 16h6"/>'};return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]||paths.smile}</svg>`;}
 function invitationMessageTools(idea,inv,row){return `<div class="inv-message-tools"><button type="button" class="mb-emoji" aria-label="Dodaj reakcję" title="Dodaj reakcję" onclick="event.stopPropagation();openFullMessageReaction(this,emoji=>reactInvitationMessage(${idea.id},'${escAttr(inv.id)}','${escAttr(row.id)}',emoji))">${invitationToolIcon('smile')}</button><button type="button" aria-label="Odpowiedz" title="Odpowiedz" onclick="replyInvitationMessage(${idea.id},'${escAttr(inv.id)}','${escAttr(row.id)}')">${invitationToolIcon('reply')}</button><button type="button" aria-label="Opcje wiadomości" title="${row.person===MY_NAME?'Opcje wiadomości':'Możesz usuwać własne wiadomości'}" ${row.person===MY_NAME?`onclick="openMessageDeleteMenu(this,()=>deleteInvitationMessage(${idea.id},'${escAttr(inv.id)}','${escAttr(row.id)}'))"`:'disabled'}>${invitationToolIcon('more')}</button></div>`;}
@@ -7866,7 +7866,7 @@ function renderInvitationDraftFiles(token){const host=document.getElementById('i
 function addInvitationMessageFiles(token,input){const draft=invitationMessageDrafts[token]||(invitationMessageDrafts[token]={text:'',files:[]});draft.files.push(...input.files);input.value='';renderInvitationDraftFiles(token);}
 function removeInvitationMessageFile(token,index){invitationMessageDrafts[token]?.files.splice(index,1);renderInvitationDraftFiles(token);}
 async function sendInvitationMessage(id,ref){const idea=ideas.find(i=>i.id===id),inv=idea&&pendingInviteByRef(idea,ref)?.inv;if(!inv||!invitationCanMessage(idea,inv))return;const token=safeId(id+'-'+ref),draft=invitationMessageDrafts[token];if(!draft||draft.sending||(!draft.text.trim()&&!draft.files.length))return;draft.sending=true;try{const text=draft.text.trim(),files=await Promise.all(draft.files.map(async file=>({name:file.name,type:file.type||'application/octet-stream',data:await fileAsData(file)})));if(!pendingInviteByRef(idea,ref)||!invitationCanMessage(idea,inv))return;(inv.messages||(inv.messages=[])).push({id:'im-'+Date.now()+'-'+Math.random().toString(36).slice(2),person:MY_NAME,text,createdAt:Date.now(),files,reply:draft.reply||null});delete invitationMessageDrafts[token];queuePersistence();if(document.getElementById('s-watch')?.classList.contains('on'))renderWatch();else openIdea(id,true);requestAnimationFrame(()=>document.querySelectorAll('.inv-conversation.scrollable').forEach(list=>list.scrollTop=list.scrollHeight));}catch{toast('Nie udało się dodać wiadomości lub pliku. Spróbuj ponownie.','warn');}finally{draft.sending=false;}}
-function downloadInvitationMessageFile(id,ref,messageId,index){const idea=ideas.find(i=>i.id===id),inv=idea&&pendingInviteByRef(idea,ref)?.inv;if(!inv||!invitationCanMessage(idea,inv))return;const file=inv.messages?.find(row=>row.id===messageId)?.files?.[index];if(!file)return;const link=document.createElement('a');link.href=file.data;link.download=file.name;document.body.append(link);link.click();link.remove();}
+function downloadInvitationMessageFile(id,ref,messageId,index){const idea=ideas.find(i=>i.id===id),inv=idea&&pendingInviteByRef(idea,ref)?.inv;if(!inv||!invitationCanMessage(idea,inv))return;const file=invitationConversationRows(inv).find(row=>row.id===messageId)?.files?.[index];if(!file)return;const link=document.createElement('a');link.href=file.data;link.download=file.name;document.body.append(link);link.click();link.remove();}
 function invitationTeamControlsHTML(idea,inv){if(!canManageProjectMembers(idea))return '';const p=inv.policy||invitationPolicy(idea),status=inv.status||'waiting',co=(inv.coInviters||[inv.by]).includes(MY_NAME);return `<div class="inv-team-controls">${['send_reaction','waiting','join_reaction'].includes(status)?`${p.support?`<button class="inv-secondary" onclick="invitationTeamAction(${idea.id},'${escAttr(inv.id)}','support')">${(inv.supporters||[]).includes(MY_NAME)?'Cofnij poparcie':'Popieram'}</button>`:''}${false?`<button class="inv-secondary" onclick="invitationTeamAction(${idea.id},'${escAttr(inv.id)}','coInvite')">Dołącz do zaproszenia</button>`:''}${['send_reaction','join_reaction'].includes(status)?`<button class="inv-secondary" onclick="objectToInvitation(${idea.id},'${escAttr(inv.id)}')">Zgłoś sprzeciw</button>`:''}`:''}${inv.voteId?`<button class="inv-secondary" onclick="openVote(${idea.id},'${escAttr(inv.voteId)}')">Zobacz głosowanie</button>`:''}</div>`;}
 const teamInvitationExpanded=new Set();
 function toggleTeamInvitation(panel,key){if(panel.open)teamInvitationExpanded.add(key);else teamInvitationExpanded.delete(key);}
@@ -7924,6 +7924,63 @@ function inviteCompetencyQuestion(member){
   const person=Object.hasOwn(forms,first)?forms[first]:first.endsWith('a')?first.slice(0,-1)+'ę':'tę osobę';
   return `Z jakimi kompetencjami zapraszasz ${person}?`;
 }
+const teamFilesReading=new WeakSet();
+function teamEditorFiles(id,kind,index){
+  if(kind==='invite'){
+    const draft=projectInviteDraft(ideas.find(i=>i.id===id));
+    return (draft.messageFiles||={})[index]||=[];
+  }
+  return ideaCompetencyCreate[id].items[index].attachments||=[];
+}
+function teamFileList(id,kind,index){
+  const files=teamEditorFiles(id,kind,index);
+  return files.map((file,i)=>`<span class="project-card-pending-file"><b>${escHtml(file.name)}</b>${ideaTeamWorkflowAction('Usuń plik '+file.name,draftHeaderIcon('discard'),`removeTeamFile(${id},'${kind}',${index},${i})`)}</span>`).join('')+(teamFilesReading.has(files)?'Wczytywanie…':'');
+}
+function refreshTeamFiles(id,kind,index){
+  const host=document.getElementById(`team-files-${id}-${kind}-${index}`);
+  if(!host)return;
+  host.innerHTML=teamFileList(id,kind,index);
+  host.classList.toggle('on',!!host.innerHTML);
+}
+function removeTeamFile(id,kind,index,i){
+  teamEditorFiles(id,kind,index).splice(i,1);
+  refreshTeamFiles(id,kind,index);
+  if(kind==='invite')queuePersistence();
+}
+async function addTeamFiles(id,kind,index,input){
+  const target=teamEditorFiles(id,kind,index),files=Array.from(input.files);
+  input.value='';
+  if(teamFilesReading.has(target))return toast('Poczekaj na wczytanie plików.','warn');
+  teamFilesReading.add(target);
+  refreshTeamFiles(id,kind,index);
+  try{
+    const loaded=await Promise.all(files.map(async file=>({name:file.name,type:file.type||'application/octet-stream',data:await readBoardCommentFile(file)})));
+    target.push(...loaded);
+    if(kind==='invite')queuePersistence();
+  }catch{toast('Nie udało się wczytać załączników.','warn');}
+  finally{
+    teamFilesReading.delete(target);
+    const current=kind==='invite'?index:ideaCompetencyCreate[id]?.items.findIndex(item=>item.attachments===target);
+    if(current>=0)refreshTeamFiles(id,kind,current);
+  }
+}
+function teamRichEditor(id,kind,index,value){
+  const invitation=kind==='invite',token=`${id}-${kind}-${index}`,key='team-'+token;
+  const label=invitation?'Wiadomość':'Do czego potrzebujemy tej kompetencji?';
+  const files=teamFileList(id,kind,index);
+  const editor=richDescriptionEditor(key,value,{
+    extraClass:'irw-description-editor',label,maxLength:invitation?1000:4000,
+    placeholder:invitation?'Napisz kilka słów…':'Wpisz uzasadnienie…',
+    oninput:invitation?`projectInviteDraft(ideas.find(i=>i.id===${id})).messages[${index}]=this.value;queuePersistence()`:`ideaCompetencyCreate[${id}].items[${index}].why=this.value`,
+    fileId:'team-upload-'+token,onfiles:`addTeamFiles(${id},'${kind}',${index},this)`,
+    pending:`<div class="project-card-selected-files ${files?'on':''}" id="team-files-${token}">${files}</div>`
+  });
+  return `<div class="team-rich-field"><label for="mb-inp-${key}"><b>${label}${invitation?' <small>Opcjonalnie</small>':''}</b></label>${editor}</div>`;
+}
+function teamDownloads(files){
+  if(!Array.isArray(files))return '';
+  return files.filter(file=>/^data:[^,]*;base64,/.test(file?.data)).map(file=>`<a class="team-file-link" download="${escAttr(file.name)}" href="${escAttr(file.data)}">${escHtml(file.name)}</a>`).join(' ');
+}
 function projectInvitePersonCard(member,selected=false,status=''){
   const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId),d=projectInviteDraft(idea),id=idea.id,mid=member.id;
   const avatar=`<span class="idea-team-invite-avatar">${memberAvatarContent(member.name,member.ini)}</span>`;
@@ -7957,7 +8014,7 @@ function projectInvitePersonCard(member,selected=false,status=''){
             ${wanted?'<small>Poszukiwana</small>':''}
           </label>`).join('')}
         </fieldset>
-        <label><b>Wiadomość <small>Opcjonalnie</small></b><textarea rows="3" placeholder="Napisz kilka słów…" maxlength="1000" oninput="projectInviteDraft(ideas.find(i=>i.id===${id})).messages[${mid}]=this.value;queuePersistence()">${escHtml(d.messages[mid]||'')}</textarea></label>
+        ${teamRichEditor(id,'invite',mid,d.messages[mid]||'')}
       </div>
   </article>`;
 }
@@ -8062,7 +8119,7 @@ function filterProjectInvitePage(){
 function selectProjectInvitePerson(ideaId,memberId,selected){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m||selected&&!projectInviteCandidates(idea).includes(m))return;const d=projectInviteDraft(idea);d.selected=d.selected.filter(id=>id!==memberId);if(selected){d.selected.push(memberId);projectInviteView(ideaId).open.add(memberId);d.skills[memberId]=d.skills[memberId]?inviteProfileSelection(m,d):inviteProfileOptions(idea,m).filter(option=>option.wanted).map(option=>option.skill);d.messages[memberId]=d.messages[memberId]||`Cześć ${m.name.split(' ')[0]}! Zapraszam Cię do współpracy przy pomyśle „${idea.title}”.`;}queuePersistence();renderProjectInviteWorkflow();}
 function toggleProjectInviteSkill(ideaId,memberId,index){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea),skill=m.skills[index],list=d.skills[memberId]||[];d.skills[memberId]=list.includes(skill)?list.filter(s=>s!==skill):[...list,skill];queuePersistence();renderProjectInviteWorkflow();}
 function clearProjectInviteSelection(id){projectInviteDraft(ideas.find(i=>i.id===id)).selected=[];queuePersistence();renderProjectInviteWorkflow();}
-function saveProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea||!requireProjectMemberPermission(idea,'zapraszać osób do projektu'))return;const d=projectInviteDraft(idea),allowed=new Set(projectInviteCandidates(idea).map(m=>m.id));let count=0;d.selected.forEach(id=>{const m=members.find(m=>m.id===id);if(!m||!allowed.has(id))return;const inv={id:createPendingInviteId(idea),kind:'project',role:'Projekt',person:m.name,by:MY_NAME,date:TODAY,why:d.messages[id]||'',requestedSkills:inviteProfileSelection(m,d)};(idea.pendingInvites||(idea.pendingInvites=[])).push(inv);count++;startInvitationProtocol(idea,inv);});if(!count)return toast('Wybierz osoby do zaproszenia.','warn');d.selected=[];idea.invitationPage=false;touchPrivateIdeaDraft(idea)||queuePersistence();openIdea(idea.id,true);toast(isPrivateIdeaDraft(idea)?'Zaproszenia przygotowane do wysłania po publikacji.':'Zaproszenia utworzone zgodnie z zasadami zespołu.','ok');}
+function saveProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea||!requireProjectMemberPermission(idea,'zapraszać osób do projektu'))return;const d=projectInviteDraft(idea),allowed=new Set(projectInviteCandidates(idea).map(m=>m.id));if(d.selected.some(mid=>teamFilesReading.has(d.messageFiles?.[mid])))return toast('Poczekaj na wczytanie plików.','warn');let count=0;d.selected.forEach(id=>{const m=members.find(m=>m.id===id);if(!m||!allowed.has(id))return;const inv={id:createPendingInviteId(idea),kind:'project',role:'Projekt',person:m.name,by:MY_NAME,date:TODAY,why:d.messages[id]||'',initialFiles:d.messageFiles?.[id]||[],requestedSkills:inviteProfileSelection(m,d)};if(d.messageFiles)delete d.messageFiles[id];(idea.pendingInvites||(idea.pendingInvites=[])).push(inv);count++;startInvitationProtocol(idea,inv);});if(!count)return toast('Wybierz osoby do zaproszenia.','warn');d.selected=[];idea.invitationPage=false;touchPrivateIdeaDraft(idea)||queuePersistence();openIdea(idea.id,true);toast(isPrivateIdeaDraft(idea)?'Zaproszenia przygotowane do wysłania po publikacji.':'Zaproszenia utworzone zgodnie z zasadami zespołu.','ok');}
 function notifyDemoPerson(person,text,ideaId,targetTab='',source='',meta={}){
   ensureDemoAccounts();const account=Object.values(demoAccounts).find(item=>item.profile?.name===person);if(!account)return;
   const kind=source||notificationSource(text),prefs=notificationPrefsForAccount(ideaId,account);if(!notificationAllowed(prefs,text,kind,meta))return;
@@ -8930,7 +8987,7 @@ function openIdea(id,preserveScroll=false,opts={}){
   const sectionIcons={
     przeglad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10H3zM10 20v-6h4v6"/></svg>',
     zespol:IC.users,
-    budzet:catalogResourceIcon('resource'),
+    budzet:globalSearchFilterIcon('resource'),
     zadania:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg>',
     spotkania:IC.cal,
     dokumenty:IC.log,
@@ -14883,7 +14940,7 @@ function projectJoinButton(idea,ideaId){
 function renderMyProjectInviteNotice(idea,ideaId){
   if(projectWorkLocked(idea)||participantsOf(idea).includes(MY_NAME))return '';
   const inv=ensurePendingInviteIds(idea).find(item=>item.person===MY_NAME&&(item.kind==='project'||item.kind==='role'));if(!inv)return '';
-  return `<div class="project-invite-notice"><div class="project-invite-notice-copy"><b>${inv.kind==='project'?'Masz zaproszenie do tego projektu':`Masz zaproszenie do roli „${escHtml(inv.role||'')}”`}</b><p>Zaprasza: ${escHtml(inv.by||'członek projektu')}${inv.why?`<span class="invite-saved-message">${mdRender(inv.why)}</span>`:''}</p></div><div class="project-invite-notice-actions"><button type="button" onclick="declineMyInvite(${ideaId},'${inv.id}')">Odrzuć</button><button type="button" class="accept" onclick="acceptMyInvite(${ideaId},'${inv.id}')">Przyjmij</button></div></div>`;
+  return `<div class="project-invite-notice"><div class="project-invite-notice-copy"><b>${inv.kind==='project'?'Masz zaproszenie do tego projektu':`Masz zaproszenie do roli „${escHtml(inv.role||'')}”`}</b><p>Zaprasza: ${escHtml(inv.by||'członek projektu')}${inv.why?`<span class="invite-saved-message">${mdRender(inv.why)}</span>`:''}${teamDownloads(inv.initialFiles)}</p></div><div class="project-invite-notice-actions"><button type="button" onclick="declineMyInvite(${ideaId},'${inv.id}')">Odrzuć</button><button type="button" class="accept" onclick="acceptMyInvite(${ideaId},'${inv.id}')">Przyjmij</button></div></div>`;
 }
 function openRejoinInvite(ideaId,inviteId){const idea=ideas.find(i=>i.id===ideaId),inv=idea?.pendingRejoinInvites?.find(x=>x.id===inviteId);if(!inv)return;appModal(`<h3>Ponowne zaproszenie do projektu</h3><p>Zespół zagłosował za ponownym zaproszeniem. To Ty decydujesz, czy wracasz.</p><div class="app-modal-actions"><button class="vbtn" onclick="answerRejoinInvite(${ideaId},'${inviteId}',false)">Odrzuć</button><button class="vbtn voted-yes" onclick="answerRejoinInvite(${ideaId},'${inviteId}',true)">Przyjmij zaproszenie</button></div>`);}
 function answerRejoinInvite(ideaId,inviteId,accept){const idea=ideas.find(i=>i.id===ideaId),inv=idea?.pendingRejoinInvites?.find(x=>x.id===inviteId);if(!inv)return;if(inv.status!=='pending'){closeAppModal();toast('Na to zaproszenie już udzielono odpowiedzi.','warn');openIdea(ideaId,true);return;}if(accept&&!markProjectMember(idea,inv.person,'ponowne przyjęcie po akceptacji zaproszenia')){inv.status='accepted';closeAppModal();toast('Ta osoba jest już aktywnym członkiem projektu.','warn');openIdea(ideaId,true);return;}inv.status=accept?'accepted':'declined';idea.log.push({text:`${inv.person} ${accept?'przyjęła':'odrzuciła'} ponowne zaproszenie`,date:TODAY,time:NOW_TIME(),type:'zespół'});closeAppModal();toast(accept?'Wróciłaś do projektu.':'Zaproszenie odrzucone.',accept?'ok':'warn');openIdea(ideaId,true);}
@@ -22687,7 +22744,7 @@ html.theme-dark input::selection,html.theme-dark textarea::selection{background:
 .project-card-catalog-description{margin-top:22px;padding-top:18px}
 </style>
 <style id="nav-resource-icon-size">
-.global-nav #nl-resources svg[data-icon="resource-box"]{transform:scale(1.14);transform-origin:center}
+#s-idea .idea-section-link svg[data-icon="resource-box"],.global-nav #nl-resources svg[data-icon="resource-box"]{transform:scale(1.14);transform-origin:center}
 </style>
 <style id="idea-card-full-width-metadata">
 :is(#s-ideas,#team-workspace-ideas-catalog) .ideas-list>.ic{row-gap:14px!important}
@@ -26120,13 +26177,13 @@ function renderIdeaCompetencyCreate(idea){
       <div class="idea-team-count"><span>Liczba osób</span><div class="icc-stepper">${ideaTeamWorkflowAction('Mniej osób',removeIconForTeam(),`adjustIdeaCompetencyCount(${id},${i},-1)`)}
       <input id="icc-count-${i}" type="number" min="1" step="1" aria-label="Liczba osób" value="${escAttr(item.count)}" oninput="${bind}.count=this.value">${ideaTeamWorkflowAction('Więcej osób',IC.plus,`adjustIdeaCompetencyCount(${id},${i},1)`)}</div>
       ${ideaTeamWorkflowAction('Usuń z wyboru',draftHeaderIcon('discard'),`selectIdeaCompetencyCreate(${id},${escAttr(JSON.stringify(item.termId))})`)}</div></header>
-      <label>Do czego potrzebujemy tej kompetencji?<textarea maxlength="4000" rows="1" placeholder="Wpisz uzasadnienie…" oninput="${bind}.why=this.value">${escHtml(item.why)}</textarea></label></article>`;
+      ${teamRichEditor(id,'skill',i,item.why)}</article>`;
     }).join('')||'<p class="idea-team-empty">Wybierz kompetencje z listy.</p>'}</div>
     <footer>${isPrivateIdeaDraft(idea)?'':'<small>Każda propozycja trafi pod osobne głosowanie.</small>'}<button class="ch-btn-secondary" onclick="closeIdeaCompetencyCreate(${id})">Anuluj</button><button class="ch-btn-primary" ${n?'':'disabled'} onclick="submitIdeaCompetencyCreate(${id})">${isPrivateIdeaDraft(idea)?'Dodaj':'Zgłoś'} ${n} ${noun}</button></footer>
     </div></section>`;
 }
 function removeIconForTeam(){return IC.minus||'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';}
-function ideaCompetencyCreatePayload(idea,d){const term=dictionaryEntries().find(t=>t.id===d.termId&&t.category==='competency'&&t.status!=='archived'),count=Number(d.count);if(!term||!d.why?.trim())throw Error('Wybierz kompetencję i opisz jej rolę w pomyśle.');if(!Number.isInteger(count)||count<1)throw Error('Podaj poprawną liczbę osób.');if(ideaCompetencyAlreadyAdded(idea,term))throw Error('Ta kompetencja jest już dodana do pomysłu.');if(ideaCompetencyPendingVote(idea,term))throw Error('Ta kompetencja ma już otwartą propozycję.');return {termId:term.id,role:term.name,task:d.why.trim(),min:count,max:count,exclusive:false,skills:[{name:term.name,termId:term.id,lvl:1}],filledBy:[],status:'open'};}
+function ideaCompetencyCreatePayload(idea,d){if(teamFilesReading.has(d.attachments))throw Error('Poczekaj na wczytanie plików.');const term=dictionaryEntries().find(t=>t.id===d.termId&&t.category==='competency'&&t.status!=='archived'),count=Number(d.count);if(!term||!d.why?.trim())throw Error('Wybierz kompetencję i opisz jej rolę w pomyśle.');if(!Number.isInteger(count)||count<1)throw Error('Podaj poprawną liczbę osób.');if(ideaCompetencyAlreadyAdded(idea,term))throw Error('Ta kompetencja jest już dodana do pomysłu.');if(ideaCompetencyPendingVote(idea,term))throw Error('Ta kompetencja ma już otwartą propozycję.');return {termId:term.id,role:term.name,task:d.why.trim(),attachments:d.attachments||[],min:count,max:count,exclusive:false,skills:[{name:term.name,termId:term.id,lvl:1}],filledBy:[],status:'open'};}
 function submitIdeaCompetencyCreate(id){const idea=ideas.find(i=>i.id===id);if(!idea||!isActiveProjectMember(idea))return;const items=ideaCompetencyCreate[id]?.items;
   if(!items?.length)return;
   let roles;
@@ -26359,7 +26416,7 @@ function renderIdeaDecisionPreview(idea,v){
     return `<h3>Proponowana kompetencja</h3>
       <article class="idc-competency-preview">
         <span class="idc-visual" aria-hidden="true">${dictionarySkillIcon(platformCompetencyName(name))}</span>
-        <div class="idc-competency-copy"><strong>${renderIdeaDecisionCompetencyName(role,name)}</strong><p>${escHtml(role.task||'Nie podano opisu.')}</p></div>
+        <div class="idc-competency-copy"><strong>${renderIdeaDecisionCompetencyName(role,name)}</strong><p>${mdRender(role.task||'Nie podano opisu.')}${teamDownloads(role.attachments)}</p></div>
         <span class="need-status missing" aria-label="Obsada: 0 z ${required} potrzebnych osób">0/${required}</span>
       </article>`;
   }
@@ -26374,7 +26431,7 @@ function renderIdeaDecisionsWorkspace(idea){const id=idea.id,state=ideaDecisionS
 </style>
 <script id="invitation-collaboration-glow-script">
 function invitationCollaborationArea(idea,skill){const name=typeof skill==='string'?skill:skill.name,term=dictionaryEntries().find(t=>t.category==='competency'&&t.name===name),role=(idea.roleRequirements||[]).find(r=>r.role===name||(r.skills||[]).some(s=>s.name===name));return `<article class="inv-collaboration-area"><i>${dictionarySkillIcon(name)}</i><div><b>${escHtml(term?.name||name)}</b><p>${escHtml(role?.task||term?.definition||'')}</p></div></article>`;}
-function invitationCollaborationBody(idea,inv){const positions=invitationTeamPositions(inv),own=positions[MY_NAME]?.stance,allowed=invitationPositionCanChange(idea,inv),message=inv.why||inv.notes?.[inv.by]||'',skills=inv.requestedSkills||[];return `<div class="inv-collaboration-content"><section class="inv-collaboration-about"><h3>${resourceOverviewIcon('target')} Zaproszenie do współpracy</h3><p class="inv-collaboration-message">${escHtml(message||'Nie dodano treści zaproszenia.')}</p>${skills.length?`<div class="inv-collaboration-areas"><h3>${resourceWorkspaceIcon('used')} Proponowane obszary współpracy</h3>${skills.map(skill=>invitationCollaborationArea(idea,skill)).join('')}</div>`:''}</section><section class="inv-collaboration-reactions"><h3>${resourcePolishIcon('team')} Twoje stanowisko</h3><p>Wyraź swoje zdanie na temat zaproszenia do zespołu.</p><div class="inv-position-actions">${[['yes','Popieram'],['abstain','Wstrzymuję się'],['no','Zgłaszam sprzeciw']].map(([key,label])=>`<button aria-pressed="${own===key}"${allowed?'':' disabled'} onclick="changeInvitationTeamPosition(${idea.id},'${escAttr(inv.id)}','${key}')">${invitationPositionIcon(key)}${label}</button>`).join('')}</div><div class="inv-collaboration-team"><h3>${resourcePolishIcon('team')} Stanowiska zespołu</h3><div class="inv-collaboration-groups">${[['yes','Popierają'],['abstain','Wstrzymali się'],['no','Zgłosili sprzeciw']].map(([key,label])=>{const names=Object.entries(positions).filter(([,v])=>v.stance===key).map(([name])=>name);return `<div class="inv-collaboration-group ${key}"><button onclick="showInvitationPositionPeople(${idea.id},'${escAttr(inv.id)}','${key}')">${invitationPositionIcon(key)}<span>${label}: <b>${names.length}</b></span></button><div class="inv-collaboration-faces">${names.map(platformVoteAuthorAvatar).join('')}</div></div>`;}).join('')}</div></div><div class="inv-collaboration-note">${resourcePolishIcon('info')}<span>${allowed?'Swoje stanowisko możesz zmienić do momentu przyjęcia osoby do zespołu.':'Stanowiska dla tego zaproszenia są zamknięte.'}</span></div></section></div>`;}
+function invitationCollaborationBody(idea,inv){const positions=invitationTeamPositions(inv),own=positions[MY_NAME]?.stance,allowed=invitationPositionCanChange(idea,inv),message=inv.why||inv.notes?.[inv.by]||'',skills=inv.requestedSkills||[];return `<div class="inv-collaboration-content"><section class="inv-collaboration-about"><h3>${resourceOverviewIcon('target')} Zaproszenie do współpracy</h3><p class="inv-collaboration-message">${mdRender(message||(inv.initialFiles?.length?'':'Nie dodano treści zaproszenia.'))}${teamDownloads(inv.initialFiles)}</p>${skills.length?`<div class="inv-collaboration-areas"><h3>${resourceWorkspaceIcon('used')} Proponowane obszary współpracy</h3>${skills.map(skill=>invitationCollaborationArea(idea,skill)).join('')}</div>`:''}</section><section class="inv-collaboration-reactions"><h3>${resourcePolishIcon('team')} Twoje stanowisko</h3><p>Wyraź swoje zdanie na temat zaproszenia do zespołu.</p><div class="inv-position-actions">${[['yes','Popieram'],['abstain','Wstrzymuję się'],['no','Zgłaszam sprzeciw']].map(([key,label])=>`<button aria-pressed="${own===key}"${allowed?'':' disabled'} onclick="changeInvitationTeamPosition(${idea.id},'${escAttr(inv.id)}','${key}')">${invitationPositionIcon(key)}${label}</button>`).join('')}</div><div class="inv-collaboration-team"><h3>${resourcePolishIcon('team')} Stanowiska zespołu</h3><div class="inv-collaboration-groups">${[['yes','Popierają'],['abstain','Wstrzymali się'],['no','Zgłosili sprzeciw']].map(([key,label])=>{const names=Object.entries(positions).filter(([,v])=>v.stance===key).map(([name])=>name);return `<div class="inv-collaboration-group ${key}"><button onclick="showInvitationPositionPeople(${idea.id},'${escAttr(inv.id)}','${key}')">${invitationPositionIcon(key)}<span>${label}: <b>${names.length}</b></span></button><div class="inv-collaboration-faces">${names.map(platformVoteAuthorAvatar).join('')}</div></div>`;}).join('')}</div></div><div class="inv-collaboration-note">${resourcePolishIcon('info')}<span>${allowed?'Swoje stanowisko możesz zmienić do momentu przyjęcia osoby do zespołu.':'Stanowiska dla tego zaproszenia są zamknięte.'}</span></div></section></div>`;}
 function showInvitationPositionPeople(id,ref,stance){const idea=ideas.find(i=>i.id===id),inv=idea&&(pendingInviteByRef(idea,ref)?.inv||(idea.invitationHistory||[]).find(i=>i.id===ref));if(!inv)return;const rows=Object.entries(invitationTeamPositions(inv)).filter(([,v])=>v.stance===stance);appModal(`<h3>${{yes:'Popierają',no:'Zgłosili sprzeciw',abstain:'Wstrzymali się'}[stance]}</h3>${rows.map(([name,v])=>`<div class="pv-voter-person">${platformVoteAuthorAvatar(name)}<b>${escHtml(name)}</b></div>${v.reason?`<p>${escHtml(v.reason)}</p>`:''}`).join('')||'<p>Brak stanowisk.</p>'}`);}
 const invitationCardBeforeCollaborationGlow=renderTeamInvitationCard;
 renderTeamInvitationCard=function(idea,inv){const shell=document.createElement('div');shell.innerHTML=invitationCardBeforeCollaborationGlow(idea,inv);const card=shell.querySelector('.team-invitation-card'),body=card?.querySelector(':scope>.team-invitation-body');if(!card||!body)return shell.innerHTML;card.classList.add('inv-collaboration-glow');card.querySelector(':scope>summary .inv-summary-supporters')?.remove();body.outerHTML=invitationCollaborationBody(idea,inv);return shell.innerHTML;};
@@ -27488,7 +27545,7 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .idea-team-search-filters .invite-location{flex:1;min-width:0}
 .invite-location .irw-create-picker-list{min-width:min(310px,75vw)}
 .idea-team-search-filters label{flex:1;min-width:0}
-.idea-team-search-filters input,.idea-team-pane textarea,.idea-team-count input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);color:var(--txt);font:inherit}
+.idea-team-search-filters input,.idea-team-pane textarea:where(:not(.irw-description-editor textarea)),.idea-team-count input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);color:var(--txt);font:inherit}
 .board-date-tooltip-portal.term-description::before{content:"";position:absolute;inset: -8px 0 auto;height:8px}
 .board-date-tooltip-portal.term-description.above-anchor::before{top:auto;bottom:-8px}
 .board-date-tooltip-portal.term-description{pointer-events:auto;cursor:text;-webkit-user-select:text;user-select:text}
@@ -27511,7 +27568,12 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .icc-card .idea-team-term-title{flex:1;min-width:110px;font-size:17px;font-weight:700;overflow-wrap:anywhere}
 .icc-card .idea-team-count{margin:0;gap:5px;font-size:13px}
 .icc-card label{display:block;margin-top:12px;font-weight:600;font-size:14px}
-.icc-card label textarea{display:block;margin-top:8px;resize:none;field-sizing:content;min-height:38px;max-height:12em;line-height:1.45;font-weight:400}
+.team-file-link{display:block;color:var(--p700);overflow-wrap:anywhere;text-decoration:underline}
+.team-rich-field{min-width:0}
+.team-rich-field>.irw-description-editor{margin:6px 0 0;width:100%}
+.team-rich-field .project-card-selected-files{overflow-wrap:anywhere}
+.team-rich-field .project-card-pending-file button{display:inline-grid;place-items:center;width:24px;height:24px;padding:0}
+.team-rich-field .project-card-pending-file button svg{width:16px;height:16px}
 .idea-team-choice[aria-disabled=true]{grid-template-columns:auto minmax(0,1fr) auto}
 .idea-team-choice{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;width:100%;min-width:0;padding:10px;border:0;border-inline-start:3px solid transparent;border-bottom:1px solid var(--bdr);background:transparent;color:var(--txt);font:inherit;text-align:start;cursor:pointer}
 .idea-team-choice:is(:hover,.selected){background:var(--p100)}
@@ -27541,7 +27603,7 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .idea-team-definition,.idea-team-empty,.idea-team-info{color:var(--txs)}
 .idea-team-fields{margin-top:16px;padding-top:16px;border-top:1px solid var(--bdr)}
 .idea-team-fields h3{margin:0 0 10px}
-.idea-team-fields textarea,.idea-team-invite-fields textarea{display:block;margin-top:8px;resize:none}
+.idea-team-fields textarea,.idea-team-invite-fields>label textarea{display:block;margin-top:8px;resize:none}
 .idea-team-count{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
 .idea-team-count input{width:54px;text-align:center;padding:5px;appearance:textfield}
 .idea-team-count input::-webkit-inner-spin-button,.idea-team-count input::-webkit-outer-spin-button{appearance:none;margin:0}
