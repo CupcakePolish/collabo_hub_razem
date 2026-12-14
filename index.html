@@ -20155,7 +20155,23 @@ function dictionarySizePicker(){
   </details>`;
 }
 let dictionaryProposalTypes=new Set();
+const dictionaryConcepts=[
+  ['pomysl','Pomysł','Inicjatywa zgłoszona na platformie, wokół której uczestnicy mogą organizować współpracę, podejmować decyzje i wspólnie realizować określony cel.',['zespol','zadanie','zasob','rezultat']],
+  ['kompetencja','Kompetencja','Wiedza lub umiejętność, którą można wykorzystać w pracy nad pomysłem. Na przykład osoba znająca prawo może przeanalizować projekt ustawy.',['wspoltworca','zadanie','portfolio','punkt-pracy']],
+  ['zasob','Zasób','Coś, co można udostępnić zespołowi do realizacji pomysłu. Zasobem może być sprzęt, sala, usługa lub dokumentacja.',['pomysl','zadanie','zespol']],
+  ['zadanie','Zadanie','Konkretna praca do wykonania w ramach pomysłu. Zespół może określić jej zakres, termin i osoby odpowiedzialne.',['pomysl','kompetencja','zasob','rezultat']],
+  ['rezultat','Rezultat','To, co powstało lub zmieniło się dzięki pracy zespołu. Rezultatem może być na przykład gotowy projekt ustawy albo krótszy czas rozpatrywania wniosków.',['pomysl','zadanie','portfolio']],
+  ['punkt-pracy','Punkt pracy','Jednostka, w której platforma wyraża uznany wkład w pracę. Punkty powiązane z kompetencją pomagają zobaczyć, w jakich dziedzinach dana osoba zdobyła doświadczenie.',['kompetencja','portfolio','wspoltworca']],
+  ['kworum','Kworum','Minimalna liczba lub odsetek uprawnionych osób, które muszą wziąć udział w głosowaniu, aby jego wynik był ważny.',['zespol','konsensus','sprzeciw']],
+  ['konsensus','Konsensus','Porozumienie w sprawie rozwiązania, które wszyscy uczestnicy mogą zaakceptować, nawet jeśli część z nich wolałaby inną propozycję.',['sprzeciw','zespol','kworum']],
+  ['sprzeciw','Sprzeciw','Wyrażenie braku zgody na propozycję. To, jak sprzeciw wpływa na decyzję, zależy od zasad przyjętych przez zespół.',['konsensus','zespol','wariant-pomyslu']],
+  ['wariant-pomyslu','Wariant pomysłu','Alternatywna wersja istniejącego pomysłu. Pozwala rozwijać inne rozwiązanie tego samego problemu bez zmieniania oryginału.',['pomysl','zespol','rezultat']],
+  ['zespol','Zespół','Grupa osób, które łączą kompetencje i zasoby, dzielą się zadaniami i wspólnie podejmują decyzje.',['pomysl','wspoltworca','kompetencja','zadanie']],
+  ['wspoltworca','Współtwórca','Osoba, która wnosi wkład w rozwój lub realizację pomysłu, na przykład opracowuje rozwiązanie, wykonuje zadania lub udostępnia zasoby.',['pomysl','zespol','kompetencja','portfolio']],
+  ['portfolio','Portfolio','Zbiór prac i osiągnięć na profilu użytkownika. Pokazuje, w jakich pomysłach uczestniczył, co przygotował i jakie kompetencje wykorzystał.',['rezultat','kompetencja','punkt-pracy','wspoltworca']]
+].map(([slug,name,definition,links])=>({id:'concept-'+slug,category:'concept',name,definition,status:'active',relatedIds:links.map(link=>'concept-'+link)}));
 let dictionaryBaseEntries=[
+  ...dictionaryConcepts,
   {id:'city-wroclaw',name:'Wrocław',category:'city',definition:'Miasto na prawach powiatu w województwie dolnośląskim.',people:17,teams:'2 zespoły lokalne',projects:'',status:'active',added:'12 maj 2026',by:'Katarzyna Zielińska'},
   {id:'city-warszawa',name:'Warszawa',category:'city',definition:'Miasto stołeczne i miejsce działania zespołów lokalnych.',people:31,teams:'4 zespoły lokalne',projects:'',status:'active',added:'18 maj 2026',by:'Anna Wiśniewska'},
   {id:'region-dolnoslaskie',name:'Dolnośląskie',category:'region',definition:'Jedno z 16 województw w południowo-zachodniej Polsce.',people:23,teams:'4 zespoły lokalne',projects:'',status:'active',added:'12 maj 2026',by:'Katarzyna Zielińska'},
@@ -20166,7 +20182,7 @@ let dictionaryBaseEntries=[
   {id:'resource-conference-room',name:'Sala konferencyjna',category:'resource',resourceType:'space',unit:'szt.',definition:'Przestrzeń do konferencji, prezentacji i spotkań stacjonarnych lub hybrydowych.',synonyms:['Sala do spotkań','Sala do prezentacji'],status:'active'},
   {id:'resource-room',name:'Sala spotkań',category:'resource',definition:'Przestrzeń dostępna do spotkań zespołów i konsultacji.',people:12,teams:'4 zespoły',projects:'3 projekty',status:'archived',added:'8 mar 2026',by:'Marek Nowak'}
 ];
-const DICTIONARY_CATEGORY={competency:['Kompetencja','⌂'],city:['Miasto','⌖'],region:['Region','▱'],resource:['Zasób','◇']};
+const DICTIONARY_CATEGORY={competency:['Kompetencja','⌂'],city:['Miasto','⌖'],region:['Region','▱'],resource:['Zasób','◇'],concept:['Pojęcie','▤']};
 function dictionaryDefinition(cap){
   const known={
     'Analiza danych':'Systematyczne przetwarzanie, interpretacja i wizualizacja danych w celu wyciągania wniosków i wspierania podejmowania decyzji. Obejmuje pracę z danymi liczbowymi i jakościowymi oraz stosowanie odpowiednich narzędzi i metod analitycznych.',
@@ -20193,6 +20209,7 @@ function dictionaryEntries(){
 }
 function dictionaryLabel(category){return (DICTIONARY_CATEGORY[category]||['Pojęcie','◇'])[0];}
 function dictionaryIcon(category){
+  if(category==='concept')return '<span class="dictionary-row-icon concept"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg></span>';
   const paths={competency:'<path d="M3 8l9-5 9 5-9 5-9-5Z"/><path d="M7 10.2V15c3 2.2 7 2.2 10 0v-4.8"/>',city:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',region:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15M15 6v15"/>',resource:'<path d="M4 7l8-4 8 4-8 4-8-4Z"/><path d="M4 7v10l8 4 8-4V7M12 11v10"/>'};
   return `<span class="dictionary-row-icon ${category}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[category]||paths.resource}</svg></span>`;
 }
@@ -20219,7 +20236,7 @@ function renderDictionarySidebar(all){
   const scount=status=>all.filter(x=>x.status===status).length;
   side.innerHTML=`<div class="dictionary-sidebar-heading"><h1 class="catalog-side-title">Słownik</h1><button type="button" class="filter-reset-icon" onclick="clearDictionaryFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>
     <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Kategorie <span>⌃</span></button><div class="dictionary-filter-options">
-      ${dictionaryChoice('Kompetencje','competency',dictionaryCategory,'category',count('competency'))}${dictionaryChoice('Miasta','city',dictionaryCategory,'category',count('city'))}${dictionaryChoice('Regiony','region',dictionaryCategory,'category',count('region'))}${dictionaryChoice('Zasoby','resource',dictionaryCategory,'category',count('resource'))}</div></section>
+      ${dictionaryChoice('Kompetencje','competency',dictionaryCategory,'category',count('competency'))}${dictionaryChoice('Miasta','city',dictionaryCategory,'category',count('city'))}${dictionaryChoice('Regiony','region',dictionaryCategory,'category',count('region'))}${dictionaryChoice('Zasoby','resource',dictionaryCategory,'category',count('resource'))}${dictionaryChoice('Pojęcia','concept',dictionaryCategory,'category',count('concept'))}</div></section>
     <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Status <span>⌃</span></button><div class="dictionary-filter-options">
       ${dictionaryChoice('Aktywne','active',dictionaryStatus,'status',scount('active'))}${dictionaryChoice('W głosowaniu','voting',dictionaryStatus,'status',scount('voting'))}${dictionaryChoice('Archiwalne','archived',dictionaryStatus,'status',scount('archived'))}</div></section>
     <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Typ propozycji <span>⌃</span></button><div class="dictionary-filter-options">
@@ -20249,7 +20266,7 @@ function dictionarySkillIcon(name){const approved=approvedCompetencyIcon(name);i
 }
 
 const dictionaryTargets=new Map(),dictionaryFilters=new Map();
-let dictionaryVisibleResources,dictionaryActiveNeeds;
+let dictionaryVisibleResources,dictionaryActiveNeeds,dictionaryConceptIndex;
 function dictionaryMatches(page,q){
   const filter=dictionaryFilters.get(page);
   if(!filter)return null;
@@ -20306,7 +20323,7 @@ function dictionaryListTile(item){
     work=`<span class="${data.total?'':'dict-stat-empty'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3 6.5 7 .9-5.2 5 1.3 7-6.1-3.3-6.1 3.3 1.3-7L2 9.4l7-.9Z"/></svg>${data.total} pkt pracy</span>`+
       stat('portfolio',data.portfolio,Array(3).fill('w portfolio'),competencyGlyph('chart'));
     summary=`<span>Szukają wsparcia</span><strong>${stat('ideas',seeking,projects)}</strong>`;
-  }else if(!pending){
+  }else if(!pending&&item.category!=='concept'){
     const data=duUsageData(item);
     const visible=dictionaryVisibleResources??=new Set(rcRows().filter(r=>!r.paused).map(r=>r.id));
     const active=dictionaryActiveNeeds??=rcNeeds();
@@ -20327,6 +20344,12 @@ function dictionaryListTile(item){
     summary=`<span>${heading}</span><strong>${stat('ideas',seeking,projects)}</strong>`;
   }
   const status=pending||item.status==='voting'?'W głosowaniu':item.status==='archived'?'Archiwalne':'';
+  if(item.category==='concept'){
+    const related=duConceptLinks(item,dictionaryConceptIndex);
+    return `<article class="dict-tile dict-concept"><span class="dict-art">${duEntryIcon(item)}</span>
+      <span class="dict-copy"><span class="dict-heading"><button type="button" class="dict-open" data-key="${escAttr(item.pendingVoteId||item.id)}" onclick="${pending?'duOpenVote':'openDictionaryEntry'}(this.dataset.key)">${escHtml(item.name)}</button><span class="dictionary-category concept">Pojęcie</span>${status?`<small>${status}</small>`:''}</span>
+      <span class="dict-description">${escHtml(item.definition||'')}</span></span>${related}</article>`;
+  }
   return `<article class="dict-tile">
     <span class="dict-art">${duEntryIcon(item)}</span>
     <span class="dict-copy"><span class="dict-heading"><button type="button" class="dict-open" data-key="${escAttr(item.pendingVoteId||item.id)}" onclick="${pending?'duOpenVote':'openDictionaryEntry'}(this.dataset.key)">${escHtml(item.name)}</button><span class="dictionary-category ${escAttr(item.category)}">${escHtml(dictionaryLabel(item.category))}</span></span>
@@ -20349,6 +20372,7 @@ function renderPlatform(){
   const rows=filtered.slice((dictionaryPage-1)*dictionaryPageSize,dictionaryPage*dictionaryPageSize);
   const pageButtons=Array.from({length:Math.min(5,pages)},(_,i)=>Math.max(1,Math.min(dictionaryPage-2,pages-4))+i).map(p=>`<button class="dictionary-page${p===dictionaryPage?' active':''}" onclick="setDictionaryPage(${p})">${p}</button>`).join('');
   dictionaryTargets.clear();
+  dictionaryConceptIndex=new Map(all.filter(r=>!r.pendingVoteId).map(r=>[r.id,r]));
   dictionaryVisibleResources=null;dictionaryActiveNeeds=null;
   body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong>${dictionarySizePicker()}</div>
     <div class="dictionary-table">
@@ -27773,7 +27797,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
 <link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=999f4142383f" integrity="sha256-mZ9BQjg/yQakx8AbrOjp2/ztOIhua9kSiPOunloTXFg=">
-<script src="assets/workspace/dictionary-unified.js?v=81a4717f1551" integrity="sha256-gaRxfxVRPxxe8liAdJJb/BiMkU346uHv9FnrT4af4ss="></script>
+<script src="assets/workspace/dictionary-unified.js?v=396a14d7c356" integrity="sha256-OWoU18NW5mNq9OL3OYrktjl7YZlXwnslfvzqKuREELs="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=e1bcfc8f9e36" integrity="sha256-4bz8j5426gH/h3cQ0ZtWUEnZYjKhnEkNEQ7txvwZPmA=">
@@ -28694,6 +28718,16 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 .ov-confirm summary:hover{color:var(--p700)}
 .ov-confirm summary:focus-visible{outline:2px solid var(--p500);outline-offset:-2px}
 @media(max-width:540px){.ov-confirm footer button{width:100%}.ov-confirm dl{grid-template-columns:1fr}.ov-confirm dt{font-size:12px}.ov-confirm header{gap:7px}}
+
+#s-platform .dict-tile.dict-concept{grid-template-columns:60px minmax(0,1fr);align-content:start;align-items:start}
+#s-platform .dict-concept .dict-description{display:block;overflow:visible}
+#s-platform .dict-concept .concept-links{grid-column:2}
+#s-platform .concept-links{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;font-size:14px;color:var(--txs)}
+#s-platform .concept-links a{position:relative;z-index:2;color:var(--p700);font-weight:600;text-decoration:none}
+#s-platform .concept-links a:is(:hover,:focus-visible){text-decoration:underline}
+#s-platform .dict-concept:has(.concept-links a:hover){background:transparent}
+#s-platform .dictionary-category.concept{background:var(--p100);color:var(--p700)}
+@container(max-width:440px){#s-platform .dict-concept .concept-links{grid-column:1/-1}}
 </style>
 </body>
 </html>

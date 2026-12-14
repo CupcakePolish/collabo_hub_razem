@@ -1,6 +1,6 @@
 /* Canonical dictionary records and typed links. Historical vote snapshots stay immutable. */
 const DU_UNITS = ['szt.','zest.','opak.','godz.','min','dni','m','cm','mm','km','m²','m³','kg','g','l','ml','W','kW','V','A','lm','GB','MB','%'];
-const DU_CATEGORIES={competency:{plural:'Kompetencje',name:'kompetencji',label:'Kompetencja',accusative:'kompetencję'},resource:{plural:'Zasoby',name:'zasobu',label:'Zasób',accusative:'zasób'},city:{plural:'Miasta',name:'miasta',label:'Miasto',accusative:'miasto'},region:{plural:'Regiony',name:'regionu',label:'Region',accusative:'region'}};
+const DU_CATEGORIES={competency:{plural:'Kompetencje',name:'kompetencji',label:'Kompetencja',accusative:'kompetencję'},resource:{plural:'Zasoby',name:'zasobu',label:'Zasób',accusative:'zasób'},city:{plural:'Miasta',name:'miasta',label:'Miasto',accusative:'miasto'},region:{plural:'Regiony',name:'regionu',label:'Region',accusative:'region'},concept:{plural:'Pojęcia',name:'pojęcia',label:'Pojęcie',accusative:'pojęcie'}};
 const DU_RESOURCE_TYPES={item:'Przedmioty',space:'Przestrzenie',service:'Usługi',digital:'Zasoby cyfrowe',documentation:'Dokumentacja',consumable:'Materiały zużywalne'};
 const DU_VALUE_TYPES={text:'Tekst',number:'Liczba',boolean:'Tak / nie',single:'Wybór pojedynczy',multiple:'Wybór wielokrotny'};
 const duClone=value=>JSON.parse(JSON.stringify(value));
@@ -71,7 +71,7 @@ function duCategoryConflicts(id,nextCategory,roots=duRoots(),catalog=duCatalog()
     for(const [field,expected] of pairs)if(node[field]===id&&!(expected===nextCategory||expected==='location'&&['city','region'].includes(nextCategory)))conflicts.push(field);
     for(const [field,expected] of [['skillTermIds','competency'],['competencyIds','competency'],['requestedSkillIds','competency'],['cityIds','city'],['regionIds','region']])if(node[field]?.includes?.(id)&&expected!==nextCategory)conflicts.push(field);
   });
-  for(const row of catalog.rows){if(row.id!==id&&row.regionId===id&&nextCategory!=='region')conflicts.push('regionId');if(row.relatedIds?.includes(id)&&!['resource','competency'].includes(nextCategory))conflicts.push('relatedIds');}
+  for(const row of catalog.rows){if(row.id!==id&&row.regionId===id&&nextCategory!=='region')conflicts.push('regionId');if(row.relatedIds?.includes(id)&&(row.category==='concept'?nextCategory!=='concept':!['resource','competency'].includes(nextCategory)))conflicts.push('relatedIds');}
   return duUnique(conflicts);
 }
 function duUnit(value){
@@ -97,6 +97,7 @@ function duValidateDraft(d,rows=dictionaryEntries()){
     duValidateParameters(d.parameters);
     if((d.relatedIds||[]).some(id=>!rows.some(row=>row.id===id&&['resource','competency'].includes(row.category)&&id!==d.id)))throw Error('Powiązania zasobu muszą prowadzić do zasobów lub kompetencji.');
   }
+  if(d.category==='concept'&&(d.relatedIds||[]).some(id=>!rows.some(r=>r.id===id&&r.category==='concept'&&id!==d.id)))throw Error('Wybierz inne pojęcie ze słownika.');
   if(d.category==='city'&&d.regionId&&!rows.some(row=>row.id===d.regionId&&row.category==='region'))throw Error('Wybierz region ze słownika.');
   return true;
 }
@@ -115,7 +116,7 @@ savePlatformVoteRows=function(rows){
 
 let duEntryId='',duUsageKind='';
 function duDraftSet(key,value){if(!competencyChangeDraft)return;competencyChangeDraft[key]=value;}
-function duEditCategory(category){const d=competencyChangeDraft;if(!d||!DU_CATEGORIES[category])return;if(d.id!=='new-dictionary-entry'&&duCategoryConflicts(d.id,category).length)return toast('Ten wpis ma powiązania wymagające obecnej kategorii. Najpierw zmień powiązania.','warn');d.category=category;d.mergeId='';duRefreshDraft();}
+function duEditCategory(category){const d=competencyChangeDraft;if(!d||!DU_CATEGORIES[category])return;if(d.id!=='new-dictionary-entry'&&duCategoryConflicts(d.id,category).length)return toast('Ten wpis ma powiązania wymagające obecnej kategorii. Najpierw zmień powiązania.','warn');if((category==='concept')!==(d.category==='concept'))d.relatedIds=[];d.category=category;d.mergeId='';duRefreshDraft();}
 selectDictionaryDraftCategory=duEditCategory;
 function duRefreshDraft(){if(competencyChangeDraft?.id==='new-dictionary-entry')renderNewDictionaryEntry();else if(competencyChangeDraft)duRenderEntry(duRecord(competencyChangeDraft.id));}
 refreshDictionaryIconDraft=duRefreshDraft;
@@ -129,6 +130,7 @@ function duRemoveParameter(id){competencyChangeDraft.parameters=competencyChange
 function duSelectOptions(rows,value){return rows.map(([key,label])=>`<option value="${escAttr(key)}"${String(key)===String(value)?' selected':''}>${escHtml(label)}</option>`).join('');}
 function duExtrasEditor(d){
   const rows=dictionaryEntries();return `<section class="du-editor-extra">${duUnitList()}<label>Synonimy <small>Oddziel przecinkiem lub nową linią</small><textarea oninput="duDraftSet('synonyms',this.value)">${escHtml(Array.isArray(d.synonyms)?d.synonyms.join(', '):d.synonyms||'')}</textarea></label>
+    ${d.category==='concept'?duRelatedPicker(d,rows):''}
     ${d.category==='city'?`<label>Region<select onchange="duDraftSet('regionId',this.value)">${duSelectOptions([['','Nie przypisano regionu'],...rows.filter(row=>row.category==='region').map(row=>[row.id,row.name])],d.regionId)}</select></label>`:''}
     ${d.category==='resource'?`<div class="du-editor-grid"><label>Typ zasobu<select onchange="duDraftSet('resourceType',this.value)">${duSelectOptions(Object.entries(DU_RESOURCE_TYPES),d.resourceType||'item')}</select></label><label>Jednostka miary<input list="du-units" value="${escAttr(d.unit||'szt.')}" placeholder="np. szt., godz., m², kg" oninput="duDraftSet('unit',this.value)"></label><label>Sposób użycia<select onchange="duDraftSet('reusable',this.value===''?null:this.value==='true')">${duSelectOptions([['','Nie dotyczy'],['true','Wielokrotnego użytku'],['false','Zużywalny']],d.reusable===null||d.reusable===undefined?'':String(d.reusable))}</select></label></div>
     ${duRelatedPicker(d,rows)}
@@ -206,6 +208,11 @@ function duUsageButton(row,kind){
 function duOpenNeed(id,rid){go('idea',null,'nl-ideas');const idea=ideas.find(idea=>idea.id===id);if(!idea)return;idea.viewTab='budzet';const state=resourceWorkspaceState(id);Object.assign(state,{tab:'needs',detailNeed:rid,detailBudget:'',detailTab:'overview'});openIdea(id,true);}
 function duShowUsage(id,kind){duUsageKind=kind;duRenderEntry(duRecord(id));document.getElementById('du-usage-results')?.scrollIntoView({block:'nearest',behavior:'smooth'});}
 const duCompetencyRenderBefore=renderDictionaryCompetency;
+function duConceptLinks(item,index){
+  const related=(item.relatedIds||[]).map(id=>index.get(id)).filter(r=>r&&r.status!=='archived'&&r.category==='concept');
+  if(!related.length)return '';
+  return `<div class="concept-links"><strong>Powiązane pojęcia</strong>${related.map(row=>`<span aria-hidden="true">·</span><a href="#dictionary/${encodeURIComponent(row.id)}">${escHtml(row.name)}</a>`).join('')}</div>`;
+}
 function duRenderEntry(item){
   if(!item)return;duEntryId=item.id;const host=document.getElementById('platform-body');if(!host)return;
   document.getElementById('s-platform')?.classList.add('competency-open','du-entry-open');
@@ -214,6 +221,11 @@ function duRenderEntry(item){
   if(item.category==='competency'){
     duCompetencyRenderBefore(item);host.querySelector('.competency-breadcrumb').outerHTML=breadcrumb;
     host.querySelector('.competency-columns>div')?.insertAdjacentHTML('beforeend',`<section class="competency-panel"><h2>Synonimy</h2><p>${escHtml((item.synonyms||[]).join(', ')||'Nie dodano synonimów.')}</p></section>${duHistoryHTML(item)}`);
+    return;
+  }
+  if(item.category==='concept'){
+    const links=duConceptLinks(item,new Map(dictionaryEntries().map(row=>[row.id,row])));
+    host.innerHTML=breadcrumb+`<div class="competency-columns"><div>${renderCompetencyEditableHero(item)}${d?'':duHistoryHTML(item)}</div><aside>${links?`<section class="competency-panel">${links}</section>`:''}${item.synonyms?.length?`<section class="competency-panel"><h2>Synonimy</h2><p>${escHtml(item.synonyms.join(', '))}</p></section>`:''}</aside></div>`;
     return;
   }
   const data=duUsageData(item),labels=item.category==='resource'?{catalog:'Pozycje w katalogu',needs:'Aktywne potrzeby',projects:'Powiązane pomysły',usages:'Zrealizowane udostępnienia'}:{people:'Powiązane osoby',teams:'Powiązane zespoły',projects:'Powiązane pomysły',resources:'Powiązane zasoby'};
@@ -401,12 +413,12 @@ function duRelatedPicker(d,rows){
     const label=row?.name||id;
     return `<button type="button" class="du-link-chip" aria-label="Usuń powiązanie: ${escAttr(label)}" data-id="${escAttr(id)}" onclick="duToggleRelation(this.dataset.id,false)">${row?duEntryIcon(row):''}${escHtml(label)} <span aria-hidden="true">×</span></button>`;
   }).join('');
-  return `<section class="du-related-picker"><label>Powiązane zasoby i kompetencje<input type="search" placeholder="Szukaj w słowniku" aria-controls="du-related-matches" onfocus="duRelatedSuggestions(this)" oninput="duRelatedSuggestions(this)"></label><div id="du-related-matches"></div><div class="du-link-chips">${chips}</div></section>`;
+  return `<section class="du-related-picker"><label>${d.category==='concept'?'Powiązane pojęcia':'Powiązane zasoby i kompetencje'}<input type="search" placeholder="Szukaj w słowniku" aria-controls="du-related-matches" onfocus="duRelatedSuggestions(this)" oninput="duRelatedSuggestions(this)"></label><div id="du-related-matches"></div><div class="du-link-chips">${chips}</div></section>`;
 }
 function duRelatedSuggestions(input){
   const d=competencyChangeDraft;
   const query=duNorm(input.value);
-  const rows=dictionaryEntries().filter(row=>row.status==='active'&&row.id!==d.id&&['resource','competency'].includes(row.category)&&!d.relatedIds?.includes(row.id)&&duNorm([row.name,...(row.synonyms||[])].join(' ')).includes(query)).slice(0,8);
+  const rows=dictionaryEntries().filter(row=>row.status==='active'&&row.id!==d.id&&(d.category==='concept'?row.category==='concept':['resource','competency'].includes(row.category))&&!d.relatedIds?.includes(row.id)&&duNorm([row.name,...(row.synonyms||[])].join(' ')).includes(query)).slice(0,8);
   input.closest('.du-related-picker').querySelector('#du-related-matches').innerHTML=rows.map(row=>`<button type="button" data-id="${escAttr(row.id)}" onclick="duToggleRelation(this.dataset.id,true)">${duEntryIcon(row)}${escHtml(row.name)} <small>${DU_CATEGORIES[row.category].label}</small></button>`).join('')||'<p>Brak pasujących wpisów.</p>';
 }
 function duToggleRelation(id,add){
