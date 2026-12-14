@@ -109,5 +109,5 @@ const discussionDesk=(()=>{
     };
     panel.append(resolve);
   }
-  return {toggle,expand,filter,mount};
+  return {toggle,expand,filter,icon,mount};
 })();

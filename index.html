@@ -6614,7 +6614,7 @@ html.theme-dark #s-profile-me .mp-composer-field{color:var(--txm)}
 <datalist id="dict-roles"></datalist>
 <datalist id="dict-skills"></datalist>
 
-<script src="assets/workspace/idea-discussion.js?v=7f44d063061b" integrity="sha256-f0TQYwYbmrVW8+V6o6ed9pufiM6kuOzSS6ytWACc5ME="></script>
+<script src="assets/workspace/idea-discussion.js?v=d1fbc8487c50" integrity="sha256-0fvISHxQnBXBn/3WbbjnlUbo8mILbK1BxAP1ZKrlJrY="></script>
 <script src="assets/workspace/idea-library.js?v=004bfd887887" integrity="sha256-AEv9iHiHSDJRCtXM03L5RVl7W3Q43bMdGJ/is+1vUdU="></script>
 <script>
 const AV=[
@@ -8642,238 +8642,14 @@ function openIdea(id,preserveScroll=false,opts={}){
    if(ha){ha.classList.toggle('draft-header-actions',isPrivateIdeaDraft(idea));ha.innerHTML=isPrivateIdeaDraft(idea)?`${draftIsEditing(idea)?`<button type="button" class="hero-btn draft-save-button" aria-label="Zapisz zmiany" title="Zapisz zmiany" onclick="finishDraftPreview(${id},true)">${draftHeaderIcon('save')}</button><button type="button" class="hero-btn" aria-label="Odrzuć zmiany" title="Odrzuć zmiany" onclick="finishDraftPreview(${id},false)">${draftHeaderIcon('discard')}</button>`:`<button type="button" class="hero-btn draft-edit-gear" aria-label="Edytuj szkic" title="Edytuj szkic" onclick="toggleDraftEditMode(${id})">${profileGearIcon()}</button>`}<button type="button" class="hero-btn draft-publish-btn" aria-label="Opublikuj pomysł" title="Opublikuj pomysł" onclick="publishPrivateIdeaDraft(${id})">${draftHeaderIcon('publish')}</button>`:renderProjectHeaderActions(idea,id,isF);}}
   const titleNode=document.getElementById('idea-ph-title');if(draftIsEditing(idea)){titleNode.innerHTML=`<textarea id="draft-idea-title-${id}" class="draft-idea-title" maxlength="120" rows="1" placeholder="Tytuł pomysłu" oninput="autoGrowDraftTitle(this);savePrivateIdeaTitle(${id},this.value)">${escHtml(idea.title||'')}</textarea>`;requestAnimationFrame(()=>autoGrowDraftTitle(document.getElementById('draft-idea-title-'+id)));}else titleNode.textContent=idea.title||'Pomysł bez tytułu';
 
-  const phaseCards=path.map((step,i)=>{
-    const state=i<si?'past':(i===si?'now':'future');
-    const locked=state==='past';
-    const opts=[];
-    if(!locked){
-      opts.push({label:'Zmień nazwę',run:`startPhaseField(${id},'${step.key}','rename')`});
-      opts.push({label:'Zmień opis',run:`startPhaseField(${id},'${step.key}','desc')`});
-      opts.push({label:'Dodaj fazę po tej',run:`startPhaseField(${id},'${step.key}','add')`});
-      if(isPrivateIdeaDraft(idea)||state==='future') opts.push({label:'Usuń fazę',run:`startPhaseRemove(${id},'${step.key}','${escAttr(step.label)}')`,kind:'danger'});
-      if(state==='now'&&i+1<path.length) opts.push({label:`Przejdź do „${path[i+1].label}"`,run:`startPhaseAdvance(${id})`,kind:'go'});
-      if(state==='now'&&i>0) opts.push({label:`Cofnij do „${path[i-1].label}"`,run:`startPhaseBack(${id})`});
-    }
-    const kebab=locked?'':renderActionMenu(`sttk-${id}-${i}`,state==='now'?'Obecna faza projektu.':'Przyszła faza — można ją zmienić zawczasu.',opts,{title:'Zmień tę fazę',wrapClass:'kwrap st-kebab-wrap',buttonHtml:`<button type="button" class="st-kebab" title="Zmień tę fazę" onclick="event.stopPropagation();toggleKebab('sttk-${id}-${i}')">⋮</button>`});
-    const meta=`<span>Utworzona: ${escHtml(phaseCreatedDate(idea,step))}</span><span>${i<si?'Ukończona':'Ukończenie'}: ${escHtml(phaseCompletedDate(idea,path,i,si))}</span><span>Status: ${i<si?'zakończona':i===si?'aktualna':'planowana'}</span>`;
-    return `<div class="st st-${state}${i<si?' past':''}${i===si?' now':''}" onclick="phaseCardClick(event,${id},'${escAttr(step.key)}')" title="Kliknij, żeby zobaczyć pełny opis i metadane"><span class="st-num">${i<si?'✓':i+1}</span><span class="st-body"><span class="st-label">${step.label}</span><span class="st-help">${step.help}</span><span class="st-meta">${meta}</span></span>${kebab}</div>`;
-  }).join('');
-  const phaseAddTile=isPrivateIdeaDraft(idea)?`<button type="button" class="st draft-phase-add-tile" onclick="startPhaseField(${id},'${escAttr(path.at(-1)?.key||'')}','add')"><span class="draft-phase-add-icon">+</span><span class="draft-phase-add-copy"><b>${path.length?'Dodaj kolejną fazę':'Dodaj pierwszą fazę'}</b><small>Nazwa i krótki opis</small></span></button>`:'';
-  const stTrack=phaseCards+phaseAddTile;
-
-  const coalHTML=(idea.coalition||[]).map(c=>`
-    <div class="coal-item">
-      <div class="coal-top">
-        <div>${personChip(c.name,c.status!=='signed')}<div class="coal-role">${escHtml(c.role)}${c.date?` · <span class="dt">${c.status==='signed'?'podpisano':c.status==='declined'?'odmówiono':c.status==='withdrawn'?'wycofano':'poproszono'} ${escHtml(c.date)}</span>`:''}</div></div>
-        <span class="cs ${c.status==='signed'?'cs-y':(c.status==='declined'||c.status==='withdrawn')?'cs-n':'cs-p'}">${c.status==='signed'?'Podpisano':c.status==='declined'?'Odmówiono':c.status==='withdrawn'?'Wycofano':'Oczekuje'}</span>
-      </div>
-      ${c.status==='signed'?`<div class="coal-foot"><span class="dt">Poparcie można wycofać w każdej chwili — zostaje w rejestrze.</span><button type="button" class="tiny-action" onclick="withdrawSupport(${id},${idea.coalition.indexOf(c)})">(demo) wycofaj poparcie</button></div>`:''}
-    </div>`).join('');
-
-  const snHTML=(idea.skillsNeeded||[]).map((s,si)=>{
-    const match=skillNeedMatchesUser(s);
-    const joinAction=!s.filled?`<div class="sn-actions">${match?`<button type="button" class="tiny-action go" onclick="joinIdea(${id},${si})">dołącz jako ${escAttr(s.skill)}</button>`:`<button type="button" class="tiny-action" onclick="joinIdea(${id},${si})">zgłoś się do tej roli</button>`}</div>`:'';
-    return `<div class="sn-item">
-      <div class="sn-left">
-        <div class="sn-skill">${escHtml(s.skill)}</div>
-        <div class="sn-why">${escHtml(s.why)}</div>
-        ${s.filled?`<div class="sn-person">${personChip(s.person)}${s.date?` <span class="dt">${personForm(s.person,{ona:'dołączyła',on:'dołączył',ono:'dołączyło'})} ${escHtml(s.date)}</span>`:''}</div>`:s.date?`<div class="sn-person"><span class="dt">szukamy od ${escHtml(s.date)}</span></div>`:''}
-        ${joinAction}
-      </div>
-      <span class="sn-status ${s.filled?'sn-filled':'sn-open'}">${s.filled?'Obsadzone':'Szukamy'}</span>
-    </div>`;}).join('');
-
-  // FULL LOG — clickable entries
-  const logHTML=idea.log.map((l,i)=>{
-    const t=l.text||l, d=l.date||'', tm=l.time||'';
-    return `<div class="log-entry${l.openD?' open':''}" id="le-${id}-${i}">
-      <div class="log-head" onclick="toggleLog(${id},${i})">
-        <div class="log-n">${i+1}</div>
-        <div class="log-txt">${escHtml(t)}${l.type?` <span class="ctag">${escHtml(l.type)}</span>`:''}</div>
-        <div class="log-when">${escHtml(d)}${tm?'<br>'+escHtml(tm):''}</div>
-        ${l.detail?'<span class="log-chev">▸</span>':''}
-      </div>
-      ${l.detail?`<div class="log-detail">${sanitizeRichHtml(l.detail)}</div>`:''}
-    </div>`;}).join('');
-
-  // TASKS with comment threads
   (idea.tasks||[]).forEach(migrateTaskModel);
-  const renderTaskItem=(t)=>{
-    t.comments=t.comments||[];
-    const stClass={'otwarte':'ts-otwarte','oczekuje':'ts-oczekuje','w toku':'ts-wtoku','wstrzymane':'ts-wstrzymane','wstrzymane-sprzeciw':'ts-odrzucone','usunięte':'ts-odrzucone','zrobione':'ts-zrobione','odrzucone':'ts-odrzucone'}[t.status]||'ts-otwarte';
-    const hist=(t.history||[]).map(h=>`<div class="th-item"><span>${escHtml(h.text)}</span><span class="dt">${escHtml(h.date)}</span></div>`).join('');
-    let acts='';
-    const done=t.status==='zrobione'||t.status==='odrzucone'||t.status==='usunięte'||t.status==='wstrzymane-sprzeciw';
-    const mopts=[];
-    if(!done){
-      if(t.status==='oczekuje'&&t.assignedTo===MY_NAME){
-        mopts.push(['Przyjmuję zaproszenie',`acceptTask(${id},'${t.id}')`,'go']);
-        mopts.push(['Odmawiam (z jawnym powodem)',`startDeclineTask(${id},'${t.id}')`]);
-      }
-      if(t.status==='otwarte'){
-        const match=mySkillNames().some(ms=>textNeedMatch(t.skill,ms));
-        mopts.push([match?'Biorę to zadanie (pasuje do mnie)':'Biorę to zadanie',`takeTask(${id},'${t.id}')`,'go']);
-        mopts.push(['Zaproponuj kogoś',`startProposeTaskPerson(${id},'${t.id}')`]);
-      }
-      if(t.status==='w toku'&&t.assignedTo===MY_NAME){
-        mopts.push(['Oznacz jako zrobione',`completeTask(${id},'${t.id}')`,'go']);
-        mopts.push(['Wstrzymaj',`pauseTask(${id},'${t.id}')`]);
-        mopts.push(['Oddaj do puli',`startReturnTask(${id},'${t.id}')`]);
-      }
-      if(t.status==='wstrzymane'&&t.assignedTo===MY_NAME){
-        mopts.push(['Wznów pracę',`resumeTask(${id},'${t.id}')`,'go']);
-        mopts.push(['Oddaj do puli',`startReturnTask(${id},'${t.id}')`]);
-      }
-      mopts.push(['Zaproponuj zmianę opisu zadania',`startTaskEdit(${id},'${t.id}')`]);
-      mopts.push(['Sprzeciw wobec zadania (sens/zakres)',`startTaskDispute(${id},'${t.id}','zadanie')`]);
-      if(t.assignedTo) mopts.push(['Sprzeciw wobec przypisania osoby',`startTaskDispute(${id},'${t.id}','przypisanie')`]);
-    }
-    const taskMenu=renderActionMenu(`tkm-${id}-${t.id}`,'Działania, sprzeciwy i propozycje zostają w rejestrze.',mopts.map(o=>({label:o[0],run:o[1],kind:o[2]})),{title:'Opcje zadania'});
-    const declinePanel=t.uiDecline?`<div class="task-decline-panel"><div class="hint">Powód będzie jawny i zostanie w historii zadania. Dzięki temu łatwiej znaleźć właściwą osobę.</div><textarea id="decline-reason-${id}-${t.id}" placeholder="Np. to poza moimi kompetencjami, potrzebny backendowiec z doświadczeniem w bazach danych..."></textarea><div class="actions"><button class="vbtn voted-no" onclick="submitDeclineTask(${id},'${t.id}')">Odrzuć zadanie i zwróć do puli</button><button class="vbtn" onclick="cancelDeclineTask(${id},'${t.id}')">Anuluj</button></div></div>`:'';
-    const thread=t.showThread?`<div class="task-thread">
-        ${t.comments.map(c=>renderComment(c,id,0)).join('')||'<div style="font-size:13px;color:var(--txf);margin-bottom:6px">Brak propozycji. Dodaj swoją — każdy może.</div>'}
-        ${commentBox('task-'+t.id,`addTaskComment(${id},'${t.id}')`,'Twoja propozycja do tego zadania...')}
-      </div>`:'';
-    return `<div class="task-item">
-      <div class="task-head"><div class="task-title">${escHtml(t.title)}</div><div class="task-head-right"><span class="task-status ${stClass}">${escHtml(t.status==='oczekuje'?'zaproszenie — czeka na decyzję':t.status==='wstrzymane-sprzeciw'?'zamknięte po sprzeciwie':t.status==='usunięte'?'usunięte z listy':t.status)}${t.doneDate?' · '+escHtml(t.doneDate):''}</span>${taskMenu}</div></div>
-      <div class="task-meta">${[t.skill?`Umiejętność: <b>${escHtml(formatLeveledValue(t.skill)||t.skill)}</b>`:'',t.role?`Rola: <b>${escHtml(formatLeveledValue(t.role)||t.role)}</b>`:''].filter(Boolean).join(' · ')||'<b>Bez wymagań</b>'}${t.assignedTo?` · ${personChip(t.assignedTo)}`:' · <b>Nieprzypisane</b>'} · Utworzono ${t.date}</div>
-      ${t.desc?`<div class="task-desc">${mdRender(t.desc)}</div>`:''}
-      ${(t.deadline||t.deliverable)?`<div class="task-extra">${t.deadline?`<span class="task-extra-item">${IC.cal} Termin: <b>${escHtml(fmtDate(t.deadline))}</b></span>`:''}${t.deliverable?`<span class="task-extra-item">${IC.check} Produkt: <b>${escHtml(t.deliverable)}</b></span>`:''}</div>`:''}
-      ${t.uiProposePerson?`<div class="task-decline-panel"><div class="hint">Zaproszenie to propozycja, nie przydział — osoba sama zdecyduje, czy przyjmie.</div>${personPicker(`task-propose-person-${id}-${t.id}`)}<div class="role-actions"><button class="vbtn voted-yes" onclick="submitProposeTaskPerson(${id},'${t.id}')">Zaproś tę osobę</button><button class="vbtn" onclick="cancelProposeTaskPerson(${id},'${t.id}')">Anuluj</button></div></div>`:''}
-      ${(idea.votes||[]).some(v=>v.open&&(v.kind==='task-dispute'||v.kind==='task-reopen'||v.kind==='task-remove'||v.kind==='task-edit')&&v.taskId===t.id)?`<div class="task-dispute-flag">Trwa głosowanie dotyczące tego zadania — <button type="button" class="link-mini" onclick="(function(){const dv=ideas.find(i=>i.id===${id}).votes.find(v=>v.open&&(v.kind==='task-dispute'||v.kind==='task-reopen'||v.kind==='task-remove'||v.kind==='task-edit')&&v.taskId==='${t.id}');if(dv)openVote(${id},dv.id);})()">zobacz</button></div>`:''}
-      ${t.status==='wstrzymane-sprzeciw'?`<div class="task-closed-banner"><b>Zadanie zamknięte decyzją zespołu</b> po przyjętym sprzeciwie. Ponowne otwarcie wymaga głosowania.<div class="task-closed-acts">${(idea.votes||[]).some(v=>v.open&&v.kind==='task-reopen'&&v.taskId===t.id)?'<span class="dt">głosowanie nad otwarciem w toku…</span>':`<button type="button" class="tiny-action go" onclick="startTaskReopen(${id},'${t.id}')">Wnioskuj o ponowne otwarcie</button>`}${(idea.votes||[]).some(v=>v.open&&v.kind==='task-remove'&&v.taskId===t.id)?'':`<button type="button" class="tiny-action danger" onclick="startTaskRemove(${id},'${t.id}')">Wnioskuj o usunięcie z listy</button>`}</div></div>`:''}
-      ${t.status==='usunięte'?`<div class="task-closed-banner removed"><b>Zadanie usunięte z aktywnej listy</b> głosowaniem. Treść i autor pozostają w rejestrze.</div>`:''}
-      ${t.fragRef?`<button type="button" class="task-toggle" style="padding-left:0" onclick="openDoc(${id},'${t.fragRef.did}')">dotyczy fragmentu dokumentu — otwórz</button>`:''}
-      ${hist?`<div class="task-history">${hist}</div>`:''}
-      ${renderTaskResult(idea,id,t)}
-      ${t.uiResult?`<div class="task-dispute-panel"><div class="hint">Co powstało? Pokaż efekt — opis, link do dokumentu albo pliku z tego projektu. To zobaczą inni przy ocenie.</div><textarea id="task-result-${id}-${t.id}" placeholder="Np. gotowy szablon raportu — plik w zakładce Pliki, makieta www w dokumencie..."></textarea><select id="task-result-ref-${id}-${t.id}" class="ctag-inp" style="width:100%;margin-bottom:8px"><option value="">— bez podpięcia dokumentu/pliku —</option>${(idea.docs||[]).map(dd=>`<option value="doc:${dd.did}">dokument: ${escHtml(dd.title)}</option>`).join('')}${(idea.files||[]).map((ff,ffi)=>`<option value="file:${ffi}">plik: ${escHtml(ff.name)}</option>`).join('')}</select><div class="role-actions"><button class="vbtn voted-yes" onclick="submitTaskResult(${id},'${t.id}')">Zapisz wynik i zamknij zadanie</button><button class="vbtn" onclick="cancelTaskResult(${id},'${t.id}')">Anuluj</button></div></div>`:''}
-      ${t.uiReturn?`<div class="task-dispute-panel"><div class="hint">Oddanie zadania jest zawsze możliwe. Powód będzie jawny — pomaga znaleźć właściwą osobę.</div><textarea id="task-return-${id}-${t.id}" placeholder="Dlaczego oddajesz zadanie? Np. brak czasu, zmiana priorytetów, potrzebne inne kompetencje..."></textarea><div class="role-actions"><button class="vbtn voted-no" onclick="submitReturnTask(${id},'${t.id}')">Oddaj zadanie do puli</button><button class="vbtn" onclick="cancelReturnTask(${id},'${t.id}')">Anuluj</button></div></div>`:''}
-      ${t.uiDispute?`<div class="task-dispute-panel"><div class="hint">${t.disputeKind==='przypisanie'?'Kwestionujesz, kto wykonuje to zadanie — nie samo zadanie. Jeśli przejdzie, zadanie wraca do puli i można je przypisać komu innemu.':(t.status==='w toku'||t.status==='wstrzymane')?'To zadanie jest już w toku — odwołać je może tylko decyzja zespołu. Jeśli przejdzie, zadanie wróci do puli.':'Sprzeciw wobec sensu lub zakresu zadania. Zostanie jawnie zapisany i przeniesie sprawę do decyzji formalnej.'}</div><textarea id="task-dispute-${id}-${t.id}" placeholder="${t.disputeKind==='przypisanie'?'Dlaczego ta osoba nie powinna wykonywać tego zadania?':'Dlaczego to zadanie jest problematyczne?'}"></textarea><div class="role-actions"><button class="vbtn voted-no" onclick="submitTaskDispute(${id},'${t.id}')">Wyślij sprzeciw</button><button class="vbtn" onclick="cancelTaskDispute(${id},'${t.id}')">Anuluj</button></div></div>`:''}
-      ${t.uiEdit?`<div class="task-dispute-panel"><div class="hint">Proponujesz nową treść opisu zadania. Trafi pod głosowanie zespołu (próg: ${voteThreshold(idea)} ZA). Jeśli przejdzie, opis zostanie zastąpiony tą treścią.</div><textarea id="task-edit-${id}-${t.id}" placeholder="Nowa treść opisu zadania..." style="min-height:90px">${escHtml(t.desc||'')}</textarea><textarea id="task-edit-why-${id}-${t.id}" placeholder="Dlaczego ta zmiana? (uzasadnienie, opcjonalnie)" style="min-height:54px"></textarea><div class="role-actions"><button class="vbtn voted-yes" onclick="submitTaskEdit(${id},'${t.id}')">Wyślij propozycję pod głosowanie</button><button class="vbtn" onclick="cancelTaskEdit(${id},'${t.id}')">Anuluj</button></div></div>`:''}
-      ${declinePanel}
-      <button class="task-toggle" onclick="toggleTaskThread(${id},'${t.id}')">${t.showThread?'▾':'▸'} Propozycje i komentarze (${countThread(t.comments)})</button>
-      ${thread}
-    </div>`;
-  };
-  const tasksHTML=idea.tasks.map(t=>renderTaskCardV2(idea,id,t)).join('');
-  const closedHTML='';
-
-  // VOTES with quorum + link to subpage
-  const parts=activeParticipants(idea);
-  const thr=voteThreshold(idea);
-  const openVotesList=idea.votes.filter(v=>v.open);
-  const closedVotesList=idea.votes.filter(v=>!v.open);
-  const votesHTML=openVotesList.map(v=>renderVoteCard(id,v,false)).join('');
-  const closedVotesHTML=closedVotesList.map(v=>renderVoteCard(id,v,false)).join('');
-
-  const myMatchSkill=(idea.skillsNeeded||[]).find(skillNeedMatchesUser);
-  const joinBtn='';
-
-  // FILES
-  const filesHTML=idea.files.map((f,fi)=>{
-    f.reactions=f.reactions||{};
-    (f.comments||[]).forEach(fc=>{if(!fc.cid){fc.cid='c'+Math.random().toString(36).slice(2,8);fc.reactions=fc.reactions||{};fc.replies=fc.replies||[];}});
-    const fcs=(f.comments||[]).map(fc=>renderComment(fc,id,0)).join('');
-    const safePreview=safeUserUrl(f.img,'image');
-    return `
-    <div class="file-item library-entry ${f.open?'open':'is-collapsed'}" data-library-text="${escAttr(((f.title||f.name)+' '+(f.desc||'')+' '+(f.by||'')).toLowerCase())}" onclick="toggleFileDetails(${id},${fi})">
-      <div class="file-main">
-        <div class="file-thumb">${safePreview?`<img src="${escAttr(safePreview)}" alt="">`:IC.log}</div>
-        <div>
-          <div class="file-name">${escHtml(f.title||f.name)} <span class="${f.wip?'wip-badge':'final-badge'}">${f.wip?'SZKIC':'KOŃCOWY'}</span></div>
-          ${f.desc?`<div class="file-desc">${escHtml(f.desc)}</div>`:''}
-          <div class="file-by">Dodał/a: ${escHtml(f.by)}${f.date?' · '+escHtml(f.date):''}${(f.comments||[]).length?` · ${(f.comments||[]).length} ${plural((f.comments||[]).length,['komentarz','komentarze','komentarzy'])}`:''}</div>
-        </div>
-      </div>
-      <div class="file-side"><span class="res-caret">${f.open?'▾':'▸'}</span></div>
-      ${f.open?`<div class="file-comments" onclick="event.stopPropagation()">
-        <div class="file-reactions">${['👍','❤️','🎉','👀'].map(em=>{const rr=f.reactions[em]||{n:0,me:false};return `<button type="button" class="file-react${reactionHasUser(rr)?' on':''}" onclick="reactFileEmoji(${id},${fi},'${em}')">${em}${rr.n?' '+rr.n:''}</button>`;}).join('')}${f.data?`<button class="dl-btn" onclick="downloadFile(${id},${fi})" title="Pobierz plik">↓ pobierz</button>`:'<span class="dt" style="margin-left:8px">plik demo — brak danych do pobrania</span>'}</div>
-        ${fcs}
-        ${commentBox('file-'+id+'-'+fi,`addFileComment(${id},${fi})`,'Komentarz do tej pracy...')}
-      </div>`:''}
-    </div>`;
-  }).join('');
-
-  const reOptions=['ogólne',...((idea.roleRequirements||[]).map(r=>'rola: '+r.role)),...((idea.tasks||[]).map(t=>'zadanie: '+t.title.slice(0,28))),...(idea.votes.length?['głosowanie']:[])]
-    .filter((v,i,a)=>a.indexOf(v)===i)
-    .map(o=>`<option value="${o}">${o}</option>`).join('');
-
-  const taskLibrary=taskFileLibraryEntries(idea);
-  const taskThreadsHTML=(idea.tasks||[]).flatMap(t=>(t.watki||[]).map(w=>`<div class="discussion-task-thread discussion-search-item" data-discussion-search="${escAttr(((w.tytul||'')+' '+(t.tytul||t.title||'')+' '+((w.posty||[]).map(p=>p.tekst||'').join(' '))).toLowerCase())}" onclick="openTaskThreadFromDiscussion(${id},'${t.id}','${w.id}')">${renderThreadCardContent(w,'Zadanie: '+(t.tytul||t.title))}</div>`)).join('');
-  const docThreadsHTML=(idea.docs||[]).flatMap(d=>ensureDocThreads(d).map(w=>`<div class="discussion-task-thread discussion-search-item" data-discussion-search="${escAttr(((w.tytul||'')+' '+(d.title||'')+' '+((w.posty||[]).map(p=>p.tekst||'').join(' '))).toLowerCase())}" onclick="openDocThreadFromDiscussion(${id},'${d.did}','${w.id}')">${renderThreadCardContent(w,'Dokument: '+d.title)}</div>`)).join('');
-  const generalDiscHTML=(idea.discussion||[]).map(d=>renderGeneralThread(d,id)).join('');
-  const generalExtras=`<select id="disc-re-${id}" class="ctag-inp"><option value="ogólne">wątek ogólny</option><option value="dołączenie">chcę dołączyć</option><option value="blokada">coś blokuje dołączenie</option><option value="zmiana projektu">prośba o zmianę projektu</option><option value="pytanie z zewnątrz">pytanie z zewnątrz</option></select><input id="disc-tags-${id}" class="ctag-inp" placeholder="tagi, opcjonalnie" style="margin-top:6px">`;
-
-  // TAB CONTENTS
   idea.fields=idea.fields||{};
   idea.approvals=idea.approvals||{};
-  const elemCard=(field)=>{
-    const txt=field==='opis'?idea.desc:(idea.fields[field]?.text||'');
-    const ap=idea.approvals[field];
-    const pending=idea.votes.some(v=>v.open&&v.kind==='element'&&v.field===field);
-    const apdId=`apd-${id}-${field}`;
-    const editing=idea.elemEditField===field;
-    if(isPrivateIdeaDraft(idea)&&!draftIsEditing(idea))return `<div class="elem-card"><div class="elem-head"><span class="elem-label">${FIELD_LABELS[field]}</span></div><div class="elem-text">${txt?mdRender(txt):'<span class="hint">Nie uzupełniono jeszcze.</span>'}</div></div>`;
-    if(isPrivateIdeaDraft(idea))return `<div class="elem-card draft-elem-card"><div class="elem-head"><span class="elem-label">${FIELD_LABELS[field]}</span><span class="draft-autosave-label">zmiany robocze</span></div><div class="wizard-rich-editor"><textarea maxlength="${field==='opis'?30000:2000}" placeholder="${field==='opis'?'Opisz pomysł, jego kontekst i proponowane rozwiązanie…':'Uzupełnij tę część pomysłu…'}" onfocus="activeComposerKey='draft-field-${id}-${field}'" oninput="savePrivateIdeaField(${id},'${field}',this.value)">${escHtml(txt)}</textarea><div class="mb-bar"><div class="mb-tools"><button type="button" title="Pogrubienie" onclick="mdWrap('draft-field-${id}-${field}','**','**')"><b>B</b></button><button type="button" title="Kursywa" onclick="mdWrap('draft-field-${id}-${field}','*','*')"><i>/</i></button></div><div class="mb-right"><button type="button" class="mb-emoji" title="Wybierz emotkę lub GIF" onclick="toggleEmojiPanel('draft-field-${id}-${field}')">☺</button></div></div><div class="emoji-panel emoji-pop" id="epanel-draft-field-${id}-${field}" data-reaction-tab="emoji"></div></div></div>`;
-    const elemActions=[
-      {label:'Zaproponuj zmianę',run:`openElemVote(${id},'${field}')`,kind:txt?'':'go'},
-      {label:'Zgłoś zastrzeżenie',run:`startElemDispute(${id},'${field}')`,kind:'danger'}
-    ];
-    return `<div class="elem-card">
-      <div class="elem-head">
-        <span class="elem-label">${FIELD_LABELS[field]}</span>
-        ${pending?'<span class="pending-badge">w głosowaniu</span>':''}
-        ${renderActionMenu(`km-${id}-${field}`,'Element tożsamości pomysłu — poziom 1: pełne głosowanie zespołu.',elemActions,{title:'Opcje elementu'})}
-      </div>
-      ${txt?`<div class="elem-text">${mdRender(txt)}</div>`:`<div class="elem-empty">Do uzupełnienia — użyj menu ⋮, żeby zaproponować treść.</div>`}
-      ${editing?`<div class="prop-object-panel"><div class="hint">Propozycja zmiany „${FIELD_LABELS[field]}" trafi pod głosowanie uczestników (próg: połowa z ${participantsOf(idea).length}). To element tożsamości pomysłu — wymaga pełnej decyzji.</div><textarea id="elem-edit-text-${id}-${field}" placeholder="Proponowana treść..." style="min-height:90px">${escHtml(txt)}</textarea><textarea id="elem-edit-why-${id}-${field}" placeholder="Dlaczego ta zmiana? (uzasadnienie, opcjonalnie)" style="min-height:54px"></textarea><div class="role-actions"><button class="vbtn voted-yes" onclick="submitElemVote(${id},'${field}')">Wyślij propozycję</button><button class="vbtn" onclick="cancelElemEdit(${id})">Anuluj</button></div></div>`:''}
-      ${idea.elemDisputeField===field?`<div class="prop-object-panel"><div class="hint">Sprzeciw wobec aktualnej treści „${FIELD_LABELS[field]}" trafi pod głosowanie. Jeśli przejdzie, element traci zatwierdzenie i wraca do dyskusji.</div><textarea id="elem-disp-why-${id}-${field}" placeholder="Dlaczego ta treść jest problematyczna?"></textarea><div class="role-actions"><button class="vbtn voted-no" onclick="submitElemDispute(${id},'${field}')">Wyślij sprzeciw</button><button class="vbtn" onclick="cancelElemEdit(${id})">Anuluj</button></div></div>`:''}
-      ${ap?`<div class="appr-detail" id="${apdId}"><b>${ap.yes} ${plural(ap.yes,['głos','głosy','głosów'])} „za"</b> · uprawnieni: ${ap.voters} ${plural(ap.voters,['osoba','osoby','osób'])} · zatwierdzono ${ap.date}<br>Skład zespołu się zmienił albo minęło sporo czasu? Sprawdź, czy konsensus nadal trwa.<br><button onclick="reconfirmElem(${id},'${field}')">Głosuj ponownie (obecny zespół: ${participantsOf(idea).length} ${plural(participantsOf(idea).length,['osoba','osoby','osób'])})</button></div>`:''}
-    </div>`;
-  };
-  const elemsHTML=['opis','cel','skutki'].map(elemCard).join('');
-
-  const tabPrzeglad=renderProjectOverviewBottom(idea,id);
-
-  const taskOverview=projectOverviewStats(idea);
-  const tabZadania=renderIdeaTaskWorkspace(idea,id);
-
-  const tabPliki=`
-      ${filesHTML||'<div style="font-size:13px;color:var(--txf);margin-bottom:6px">Brak plików — tu zespół pokazuje efekty pracy. Także półprodukty.</div>'}
-      <div class="file-add">
-        <div class="file-add-h">${IC.plus} Dodaj nowy plik</div>
-        <input type="file" id="file-inp-${id}" />
-        <input type="text" id="file-desc-${id}" placeholder="Krótki opis — co to pokazuje?" />
-        <select id="file-wip-${id}" style="width:100%;padding:7px 10px;border:1px solid var(--bdr);border-radius:var(--rsm);font-size:13px;font-family:'DM Sans',sans-serif;color:var(--txt);background:var(--surf);margin-bottom:8px;cursor:pointer">
-          <option value="wip">Wersja robocza (półprodukt)</option>
-          <option value="final">Wersja końcowa</option>
-        </select>
-        <button class="prop-btn" style="margin-top:0" onclick="addFile(${id})">+ Dodaj plik</button>
-      </div>`;
-
-  const compactDecisions=(rows)=>{const groups={},order=['Przegląd','Zespół','Zasoby','Zadania','Biblioteka','Ustawienia'];rows.forEach(item=>{const source=decisionSourceForVote(item);(groups[source]||(groups[source]=[])).push(item);});return `<div class="decision-source-groups">${order.filter(source=>groups[source]?.length).map(source=>{const items=groups[source];return `<section class="decision-source-group"><div class="decision-source-head"><span class="decision-source-name">${source}</span><span class="decision-source-count">${items.length} ${plural(items.length,['sprawa','sprawy','spraw'])}</span></div><div class="decision-source-list">${items.map(item=>{const key='v:'+item.id,open=isDecisionOpen(idea,key),myYes=item.myVote==='yes',myNo=item.myVote==='no',stateClass=myYes?'yes':myNo?'no':'need',stateText=myYes?'✓ Twój głos: ZA':myNo?'✕ Twój głos: PRZECIW':'Wymaga głosu',title=decisionShortVoteTitle(idea,item),person=item.proposedBy,body=open?renderVoteCard(id,item,true,true):'';return `<article class="decision-accordion${open?' open':''}${myYes?' my-yes':''}${myNo?' my-no':''}"><button type="button" class="decision-accordion-head" onclick="toggleDecisionCard(${id},'${key}')"><span class="decision-accordion-main"><span><span class="decision-kind-label formal">Głosowanie</span><span class="decision-mode-chip">${escHtml(voteModeName(idea,item))}</span></span><span class="decision-accordion-title">${escHtml(title)}</span><span class="decision-accordion-meta">${person?'Zgłosił/a: '+escHtml(person):''}${item.date?(person?' · ':'')+escHtml(item.date):''}${item.deadline?' · termin: '+escHtml(item.deadline):''}</span></span><span class="decision-accordion-side"><span class="decision-accordion-state ${stateClass}">${stateText}</span><span class="decision-accordion-caret">${open?'▾':'▸'}</span></span></button>${open?`<div class="decision-accordion-body">${body}</div>`:''}</article>`;}).join('')}</div></section>`;}).join('')}</div>`;};
-  const allActiveDecisions=compactDecisions(openVotesList);
-  const tabGlosowania=`
-      <details class="decision-help"><summary>Jak działają decyzje?</summary><div class="decision-help-body">
-        <div class="level-legend">
-          <span class="level-chip"><b><span class="lvl-num">1</span>Głosowanie projektu</b> Zmienia sens projektu, treść, role, skład zespołu, zasoby albo ustawienia. Warunki bierze z aktywnego trybu pracy.<span class="lvl-example">Przykład: „przejść do trybu spotkanie fast”.</span></span>
-          <span class="level-chip"><b><span class="lvl-num">2</span>Tryb pracy</b> Określa próg, kworum, minimum głosujących, czas głosowania i zasady nieaktywności dla nowych decyzji.<span class="lvl-example">Przykład: regularny, kampania, szybkie spotkanie.</span></span>
-          <span class="level-chip"><b><span class="lvl-num">3</span>Wkład swobodny</b> Komentarz, link, plik, reakcja albo szkic. Nie jest głosem, ale może stać się powodem w głosowaniu.<span class="lvl-example">Przykład: argument, link, szkic grafiki.</span></span>
-        </div>
-        <div class="vote-guide"><b>Jak głosować:</b> jeśli istniejący argument mówi dokładnie to, co myślisz, kliknij „Dołączam do tego powodu”. Jeśli masz inny argument, wybierz głos ZA/PRZECIW i wpisz własny powód.</div>
-      </div></details>
-      <div class="sc-title" style="margin-bottom:10px;font-size:17px">Wszystkie aktywne decyzje</div>
-      ${openVotesList.length?allActiveDecisions:'<div class="empty-inline">Brak aktywnych decyzji.</div>'}
-      ${closedVotesHTML?`<details class="closed-tasks" style="margin-top:18px"${idea.showClosedVotes?' open':''}><summary>Przyjęte i zakończone głosowania (${closedVotesList.length})</summary><div class="hint" style="margin:8px 0 10px">Rozstrzygnięte decyzje są zwinięte tutaj — u góry widać tylko sprawy, które wciąż czekają na głos.</div>${closedVotesHTML}</details>`:''}`;
-
-  const tabDyskusja=idea.viewTab==='dyskusja'?renderIdeaDiscussionsTab(idea,id):'';
-  const tabUstawienia=renderProjectSettingsTab(idea,id);
-  const tabRejestr=renderProjectRegisterTab(idea,id);
-  const tabSpotkania=idea.viewTab==='spotkania'?renderProjectMeetingsTab(idea,id):'';
-  const tabOcena=renderIdeaEvaluationTab(idea,id);
-
+  const parts=activeParticipants(idea);
+  function renderTeamTab(){
+    if(idea.invitationPage&&canManageProjectMembers(idea))return renderProjectInvitePage(idea);
   if(idea.viewTab==='zespol'&&typeof twRestoreTeamTaskView==='function')twRestoreTeamTaskView(idea);
-  const tabZespol=idea.viewTab==='zespol'&&ideaCompetencyCreate[id]?.open?renderIdeaCompetencyCreate(idea):`
+  return idea.viewTab==='zespol'&&ideaCompetencyCreate[id]?.open?renderIdeaCompetencyCreate(idea):`
     <div class="idea-team-workspace idea-team-cards">
       ${renderIdeaContributionIntro(idea,id)}
       <section class="team-needs-card idea-competencies-card">
@@ -8886,20 +8662,20 @@ function openIdea(id,preserveScroll=false,opts={}){
       ${renderInvitationTeamProtocol(idea)}
     </div>`;
 
-  const tabBudzet=`${renderResources(idea,id)}`;
+  }
 
   const TABS=[
-    {k:'przeglad',label:'Przegląd',cnt:idea.log.length},
-    {k:'zespol',label:'Zespół',cnt:(idea.roleRequirements||[]).length},
-    {k:'budzet',label:'Zasoby',cnt:(budgetTotals(idea).items||[]).length+(idea.materialResources||[]).length},
-    {k:'zadania',label:'Zadania',cnt:idea.tasks.length},
-    {k:'spotkania',label:'Spotkania',cnt:idea.meetings.length},
-    {k:'dokumenty',label:'Biblioteka',cnt:(idea.docs||[]).length+idea.files.length+taskLibrary.length},
-    {k:'glosowania',label:'Decyzje',cnt:(idea.votes||[]).filter(v=>v.open).length},
-    {k:'dyskusja',label:'Dyskusja',cnt:ensureIdeaDiscussionThreads(idea).length+(idea.tasks||[]).reduce((n,t)=>n+(t.watki||[]).length,0)+(idea.docs||[]).reduce((n,d)=>n+(ensureDocThreads(d)||[]).length,0)},
-    {k:'ocena',label:'Ocena',cnt:ensureProjectWorkPointEvaluation(idea).scores.length},
-    {k:'ustawienia',label:'Ustawienia',cnt:projectModes(idea).length},
-    {k:'rejestr',label:'Rejestr',cnt:(idea.log||[]).length},
+    {k:'przeglad',label:'Przegląd'},
+    {k:'zespol',label:'Zespół'},
+    {k:'budzet',label:'Zasoby'},
+    {k:'zadania',label:'Zadania'},
+    {k:'spotkania',label:'Spotkania'},
+    {k:'dokumenty',label:'Biblioteka'},
+    {k:'glosowania',label:'Decyzje'},
+    {k:'dyskusja',label:'Dyskusja'},
+    {k:'ocena',label:'Ocena'},
+    {k:'ustawienia',label:'Ustawienia'},
+    {k:'rejestr',label:'Rejestr'},
   ];
   const sectionIcons={
     przeglad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10H3zM10 20v-6h4v6"/></svg>',
@@ -8918,13 +8694,14 @@ function openIdea(id,preserveScroll=false,opts={}){
   const projectNav=document.getElementById('idea-section-nav');
   if(!discussionNav||projectNav.dataset.discussion!==String(id))projectNav.classList.remove('discussion-expanded');
   projectNav.dataset.discussion=discussionNav?String(id):'';
-  projectNav.innerHTML=(discussionNav?discussionDesk.toggle(projectNav):'')+TABS.map(section=>{
+  projectNav.innerHTML=TABS.map(section=>{
     const active=idea.viewTab===section.k;
     return `<button type="button" class="idea-section-link${active?' on':''}" ${active?'aria-current="page"':''} onclick="switchIdeaTab(${id},'${section.k}')"><span aria-hidden="true">${sectionIcons[section.k]}</span>${discussionNav?`<span class="discussion-nav-label">${section.label}</span>`:section.label}</button>`;
   }).join('');
   idea.docs=idea.docs||[];
-  let tabDokumenty='';
   let ideaBreadcrumb='';
+  function renderLibraryTab(){
+  let tabDokumenty='';
   if(idea.openDoc){
     const d=idea.docs.find(x=>x.did===idea.openDoc);
     if(d&&typeof sdRender==='function'){
@@ -8978,24 +8755,48 @@ function openIdea(id,preserveScroll=false,opts={}){
   if(!tabDokumenty){
     const docCreateMode=idea.docCreateMode||'editor';
     const docCreatePanel=idea.docCreate?`<div class="doc-create-panel"><div class="file-add-h">Dodaj dokument</div><div class="doc-add-choice"><label><input type="radio" name="doc-add-mode-${id}" ${docCreateMode==='editor'?'checked':''} onchange="setDocCreateMode(${id},'editor')">Nowy współtworzony<span>Otwiera edytor CollaboHub i zapisuje dokument w projekcie.</span></label><label><input type="radio" name="doc-add-mode-${id}" ${docCreateMode==='upload'?'checked':''} onchange="setDocCreateMode(${id},'upload')">Załącz z dysku<span>Dodaje gotowy plik do wspólnej biblioteki.</span></label></div><div class="doc-add-pane ${docCreateMode==='editor'?'on':''}"><input id="doc-title-${id}" placeholder="Tytuł dokumentu"><textarea id="doc-desc-${id}" placeholder="Krótki opis dokumentu i po co powstaje"></textarea><div class="doc-kind-box"><div class="doc-kind-box-title">Ten dokument jest:</div><label class="doc-kind-choice"><input type="radio" name="doc-kind-${id}" value="project" checked onchange="toggleDocTaskLink(${id})"> Dokumentem projektu</label><label class="doc-kind-choice"><input type="radio" name="doc-kind-${id}" value="task" onchange="toggleDocTaskLink(${id})"> Dokumentem powiązanym z zadaniem</label><div class="doc-task-link" id="doc-task-link-${id}"><select id="doc-task-id-${id}">${(idea.tasks||[]).filter(t=>t.status!=='usunięte').map(t=>`<option value="${escAttr(t.id)}">${escHtml(t.tytul||t.title)}</option>`).join('')}</select></div></div><div class="role-actions"><button class="vbtn voted-yes" onclick="createDocInline(${id})">Otwórz w edytorze</button><button class="vbtn" onclick="cancelDocCreate(${id})">Anuluj</button></div></div><div class="doc-add-pane ${docCreateMode==='upload'?'on':''}"><input type="text" id="file-title-${id}" placeholder="Tytuł pliku"><input type="text" id="file-desc-${id}" placeholder="Krótki opis — co zawiera i po co go dodajesz?"><select id="file-wip-${id}" style="width:100%;padding:7px 10px;border:1px solid var(--bdr);border-radius:var(--rsm);font-size:13px;font-family:'DM Sans',sans-serif;color:var(--txt);background:var(--surf);margin-bottom:8px"><option value="wip">Wersja robocza</option><option value="final">Wersja końcowa</option></select><input type="file" id="file-inp-${id}" multiple><div class="role-actions"><button class="vbtn voted-yes" onclick="addFile(${id})">Dodaj plik</button><button class="vbtn" onclick="cancelDocCreate(${id})">Anuluj</button></div></div></div>`:'';
-    if(idea.viewTab==='dokumenty')tabDokumenty=ideaLibrary.render(idea,docCreatePanel,taskLibrary);
+    tabDokumenty=ideaLibrary.render(idea,docCreatePanel,taskFileLibraryEntries(idea));
+  }
+  return tabDokumenty;
+  }
+
+  // Render only the selected workspace. Keep navigation available if it fails.
+  const renderers={
+    przeglad:()=>renderProjectOverviewTop(idea,id)+renderProjectOverviewBottom(idea,id),
+    zespol:renderTeamTab,
+    budzet:()=>renderResources(idea,id),
+    zadania:()=>renderIdeaTaskWorkspace(idea,id),
+    spotkania:()=>renderProjectMeetingsTab(idea,id),
+    dokumenty:renderLibraryTab,
+    glosowania:()=>{
+        if(isPrivateIdeaDraft(idea))return '<div class="draft-locked-section"><span>Decyzje nieaktywne</span><h3>Głosowania ruszą po publikacji</h3><p>W prywatnym szkicu możesz przygotować tryby, kworum i ustawienia, ale nie tworzysz jeszcze decyzji bez zespołu.</p></div>';
+      return renderIdeaDecisionsWorkspace(idea);
+    },
+    dyskusja:()=>{
+      projectNav.insertAdjacentHTML('afterbegin',discussionDesk.toggle(projectNav));
+      return renderIdeaDiscussionsTab(idea,id);
+    },
+    ocena:()=>renderIdeaEvaluationTab(idea,id),
+    ustawienia:()=>renderProjectSettingsTab(idea,id),
+    rejestr:()=>renderProjectRegisterTab(idea,id)
+  };
+  let tabContent;
+  try{
+    tabContent=renderers[idea.viewTab]();
+  }catch(error){
+    console.error('Błąd zakładki pomysłu',idea.id,idea.viewTab,error);
+    ideaBreadcrumb='';
+    tabContent=`<section class="sc" role="alert"><h2>${escHtml(TABS.find(t=>t.k===idea.viewTab)?.label||'Pomysł')}</h2><p>Nie udało się otworzyć tej zakładki.</p><button class="prop-btn" onclick="openIdea(${id},true)">Spróbuj ponownie</button></section>`;
   }
   const showIdeaBreadcrumb=true;
   if(showIdeaBreadcrumb&&!ideaBreadcrumb)ideaBreadcrumb=renderIdeaBreadcrumb(idea,null,false);
   document.getElementById('idea-ph').classList.toggle('idea-overview-header',idea.viewTab==='przeglad');
   const headerBreadcrumb=document.getElementById('idea-header-breadcrumb');if(headerBreadcrumb)headerBreadcrumb.innerHTML=ideaBreadcrumb;
-  if(idea.viewTab==='teamy')idea.viewTab='zespol';
-  let tabContent={przeglad:tabPrzeglad,zespol:tabZespol,budzet:tabBudzet,zadania:tabZadania,spotkania:tabSpotkania,dokumenty:tabDokumenty,glosowania:tabGlosowania,dyskusja:tabDyskusja,ocena:tabOcena,ustawienia:tabUstawienia,rejestr:tabRejestr}[idea.viewTab];
-  if(idea.viewTab==='glosowania')tabContent=renderIdeaDecisionsWorkspace(idea);
-  if(isPrivateIdeaDraft(idea)&&idea.viewTab==='glosowania')tabContent='<div class="draft-locked-section"><span>Decyzje nieaktywne</span><h3>Głosowania ruszą po publikacji</h3><p>W prywatnym szkicu możesz przygotować tryby, kworum i ustawienia, ale nie tworzysz jeszcze decyzji bez zespołu.</p></div>';
-
-  if(idea.viewTab==='zespol'&&idea.invitationPage&&canManageProjectMembers(idea))tabContent=renderProjectInvitePage(idea);
   const isFollowed=followedIdeas.has(id);
   const previousDecisionList=document.querySelector('#idea-body .idc-list-shell > .idc-list');
   const previousDecisionScroll=previousDecisionList?.scrollTop||0;
   document.getElementById('idea-body').innerHTML=`
     <div class="idea-main">
-      ${idea.viewTab==='przeglad'?renderProjectOverviewTop(idea,id):''}
       ${tabContent}
     </div>
     <div class="idea-side" style="display:none">
@@ -18866,7 +18667,7 @@ const SCREEN_ROUTES=Object.freeze({
 });
 const IDEA_TAB_ROUTES=Object.freeze({
   przeglad:'przeglad',zespol:'zespol',budzet:'zasoby',zadania:'zadania',
-  spotkania:'spotkania',dokumenty:'dokumenty',glosowania:'decyzje',dyskusja:'dyskusja',ustawienia:'ustawienia'
+  spotkania:'spotkania',dokumenty:'dokumenty',glosowania:'decyzje',dyskusja:'dyskusja',ocena:'ocena',rejestr:'rejestr-pomyslu',ustawienia:'ustawienia'
 });
 const ROUTE_IDEA_TABS=Object.freeze(Object.fromEntries(Object.entries(IDEA_TAB_ROUTES).map(([tab,route])=>[route,tab])));
 
