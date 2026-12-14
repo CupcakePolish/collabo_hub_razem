@@ -28786,6 +28786,13 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 }
 
 /* Główny katalog pomysłów */
+#s-ideas.screen.on,
+#s-ideas.screen.on .ideas-catalog-layout{
+  background:var(--surf);
+  min-height:calc(100dvh - var(--global-nav-height, 64px));
+}
+#s-ideas .ideas-catalog-main{align-self:stretch}
+
 #s-ideas .ideas-catalog-main .ideas-catalog-heading,
 #s-ideas .ideas-catalog-main>.search-hint{display:none}
 #s-ideas .ideas-catalog-main .ideas-search-row{margin:0}
