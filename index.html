@@ -7550,7 +7550,7 @@ function renderIdeaParticipantsCard(idea,ideaId){
   const rows=active.map(row=>{
     const member=members.find(person=>person.name===row.name),context=projectParticipantContext(idea,row.name),votes=projectVoteParticipation(idea,row),quorum=projectMemberQuorumInfo(idea,row);
     const chat=member&&row.name!==MY_NAME?`<button type="button" class="idea-participant-chat" ${ideaTeamHint('Napisz do '+row.name)} onclick="event.stopPropagation();toggleDiscoverChat('person:${member.id}')">${chatPersonActionIcon('message')}</button>`:'';
-    const menuButton=isActiveProjectMember(idea)?`<button type="button" class="idea-participant-more" ${ideaTeamHint('Więcej opcji: '+row.name)} onclick="toggleProjectParticipantMenu(event,${ideaId},'${escAttr(row.name)}')">${ideaTeamMoreIcon()}</button>`:'';
+    const menuButton=isActiveProjectMember(idea)?`<button type="button" class="idea-participant-more" aria-label="Więcej opcji: ${escAttr(row.name)}" onclick="toggleProjectParticipantMenu(event,${ideaId},'${escAttr(row.name)}')">${ideaTeamMoreIcon()}</button>`:'';
     const menu=idea._participantMenu===row.name?`<div class="idea-participant-menu" onclick="event.stopPropagation()">${row.name===MY_NAME?`<button type="button" onclick="openHeaderLeaveProject(${ideaId})">Opuść pomysł</button>`:`<button type="button" onclick="openProjectRemovalProposal(${ideaId},'${escAttr(row.name)}')">Zaproponuj usunięcie z pomysłu</button>`}</div>`:'';
     const joined=ideaDateTime(projectMemberJoinedText(idea,row));
     const activity=projectParticipantLastActivity(idea,row.name);
