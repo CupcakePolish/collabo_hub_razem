@@ -7818,7 +7818,7 @@ function projectInvitePersonCard(member,selected=false){
   if(!selected){
     const checked=d.selected.includes(mid);
     return `<button type="button" class="idea-team-choice idea-team-invite-choice ${checked?'selected':''}" aria-pressed="${checked}" onclick="selectProjectInvitePerson(${id},${mid},${!checked})">
-      ${avatar}<span><b>${escHtml(member.name)}</b>${member.city?`<small>${escHtml(member.city)}</small>`:''}<span class="idea-team-skill-pills">${(member.skills||[]).slice(0,4).map(skill=>`<span>${escHtml(skill)}</span>`).join('')}</span></span><i class="idea-team-check" aria-hidden="true">${checked?IC.check:''}</i>
+      ${avatar}<span><b>${escHtml(member.name)}</b>${member.city?`<small>${escHtml(member.city)}</small>`:''}<span class="idea-team-skill-pills">${(member.skills||[]).slice(0,4).map(skill=>`<span>${escHtml(skill)}</span>`).join('')}</span></span>
     </button>`;
   }
   const picked=inviteProfileSelection(member,d),name=picked.join(' · ');
@@ -7827,10 +7827,9 @@ function projectInvitePersonCard(member,selected=false){
   return `<article class="idea-team-selected-person">
     <div class="invite-person-row">
       <span class="invite-profile-target board-person-hover-target">
-        <button type="button" class="invite-profile-link" aria-label="Otwórz profil: ${escAttr(member.name)}" onclick="openMember(${mid})">${avatar}<b>${escHtml(member.name)}</b></button>
+        <button type="button" class="invite-profile-link" aria-label="Otwórz profil: ${escAttr(member.name)}" onclick="openMember(${mid})">${avatar}<span class="invite-person-copy"><b>${escHtml(member.name)}</b><small class="invite-person-skills" ${name?'':'hidden'}>${escHtml(name)}</small></span></button>
         ${personProfileByName(member.name)?.id===mid?boardPersonHoverCardHTML(member.name):''}
       </span>
-      <small class="invite-person-skills" ${name?'':'hidden'}>${escHtml(name)}</small>
       <button type="button" class="invite-person-icon invite-expand" aria-expanded="${expanded}" aria-controls="${panelId}" ${ideaTeamHint(expanded?'Zwiń szczegóły':'Rozwiń szczegóły')} onclick="toggleInvitePersonFields(this,${id},${mid})">${draftHeaderIcon('chevron')}</button>
       <button type="button" class="invite-person-icon invite-remove" ${ideaTeamHint('Usuń '+member.name+' z wyboru')} onclick="selectProjectInvitePerson(${id},${mid},false)">${draftHeaderIcon('discard')}</button>
     </div>
@@ -25780,7 +25779,7 @@ function ideaCompetencyCreateOptions(id){
   return ideaCompetencyCreateMatches(id).map(term=>{
     const added=ideaCompetencyAlreadyAdded(idea,term),pending=ideaCompetencyPendingVote(idea,term),selected=d.items.some(item=>item.termId===term.id)&&!added&&!pending;
     const status=added?'Już w zespole':pending?'Trwa głosowanie':'';
-    return `<button type="button" class="idea-team-choice ${selected?'selected':''}" aria-pressed="${selected}" aria-disabled="${!!status}" ${status?'':`onclick="selectIdeaCompetencyCreate(${id},${escAttr(JSON.stringify(term.id))})"`}>${ideaTeamTermPicture(term)}<span><b>${escHtml(term.name)}</b><small>${escHtml(term.definition||'')}</small></span>${status?`<small>${status}</small>`:`<i aria-hidden="true">${selected?IC.check:''}</i>`}</button>`;
+    return `<button type="button" class="idea-team-choice ${selected?'selected':''}" aria-pressed="${selected}" aria-disabled="${!!status}" ${status?'':`onclick="selectIdeaCompetencyCreate(${id},${escAttr(JSON.stringify(term.id))})"`}>${ideaTeamTermPicture(term)}<span><b>${escHtml(term.name)}</b><small>${escHtml(term.definition||'')}</small></span>${status?`<small>${status}</small>`:''}</button>`;
   }).join('')||'<p class="idea-team-empty">Brak pasujących kompetencji.</p>';
 }
 function filterIdeaCompetencyCreate(id,value){
@@ -27204,10 +27203,8 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .icc-card .idea-team-count{margin:0;gap:5px;font-size:13px}
 .icc-card label{display:block;margin-top:12px;font-weight:600;font-size:14px}
 .icc-card label textarea{display:block;margin-top:8px;resize:none;field-sizing:content;min-height:38px;max-height:12em;line-height:1.45;font-weight:400}
-.idea-add-competency .idea-team-choice i{width:20px;height:20px;border:1px solid var(--txs);border-radius:5px}
-.idea-add-competency .idea-team-choice.selected i{background:var(--p600);color:white;border-color:transparent}
-.idea-add-competency .idea-team-choice i svg{width:100%;height:100%}
-.idea-team-choice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-width:0;padding:10px;border:0;border-inline-start:3px solid transparent;border-bottom:1px solid var(--bdr);background:transparent;color:var(--txt);font:inherit;text-align:start;cursor:pointer}
+.idea-team-choice[aria-disabled=true]{grid-template-columns:auto minmax(0,1fr) auto}
+.idea-team-choice{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;width:100%;min-width:0;padding:10px;border:0;border-inline-start:3px solid transparent;border-bottom:1px solid var(--bdr);background:transparent;color:var(--txt);font:inherit;text-align:start;cursor:pointer}
 .idea-team-choice:is(:hover,.selected){background:var(--p100)}
 .idea-team-choice.selected{border-inline-start-color:var(--p600)}
 #s-idea :is(.icc-options-list>.idea-team-choice,.im-list>section>.im-row:not(.im-jump)){
@@ -27251,9 +27248,6 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .idea-team-invite-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .idea-team-skill-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
 .idea-team-skill-pills>span{padding:2px 6px;border-radius:20px;background:var(--p100);color:var(--p700);font-size:11px}
-.idea-team-check{display:grid;place-items:center;width:19px;height:19px;border:1px solid var(--txs);border-radius:5px}
-.idea-team-check svg{width:15px;height:15px}
-.selected .idea-team-check{background:var(--p600);color:white;border-color:var(--p600)}
 .idea-team-selected-person{position:relative;border-bottom:1px solid var(--bdr);padding:9px 0}
 #s-idea .idea-team-selected-person,#s-idea .invite-person-row{background:transparent;box-shadow:none}
 .invite-person-row{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px;column-gap:10px;align-items:center;min-height:46px}
@@ -27266,8 +27260,8 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 #s-idea .invite-person-row :is(.invite-profile-link,.invite-person-icon):focus-visible{outline:2px solid var(--ch-action-focus);outline-offset:2px}
 .invite-profile-link{display:flex;align-items:center;gap:10px;max-width:100%;text-align:start;border-radius:6px;overflow-wrap:anywhere}
 .invite-profile-link:is(:hover,:focus-visible) b{color:var(--p700);text-decoration:underline;text-underline-offset:3px}
-.invite-person-skills{grid-column:1;grid-row:2;margin-inline-start:56px}
-.invite-person-row .invite-person-icon{grid-row:1 / span 2;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;color:var(--txs)}
+.invite-person-copy{display:grid;min-width:0;gap:2px;line-height:1.25;text-align:start}
+.invite-person-row .invite-person-icon{grid-row:1;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;color:var(--txs)}
 .invite-expand{grid-column:2}
 .invite-remove{grid-column:3}
 #s-idea .invite-person-icon svg{display:block;width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none}
