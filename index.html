@@ -7898,7 +7898,7 @@ function projectInviteBack(){closeProjectInviteWorkflow();}
 function projectInviteSkillPills(member,selected,handler){return (member.skills||[]).map((skill,index)=>`<button type="button" class="inv-skill ${selected.includes(skill)?'on':''}" aria-pressed="${selected.includes(skill)}" onclick="${handler(index)}">${escHtml(skill)} <small>${profileSkillPoints(member,skill,index)} pkt</small></button>`).join('');}
 const ideaTeamInviteViews=new Map();
 function projectInviteView(id){
-  if(!ideaTeamInviteViews.has(id))ideaTeamInviteViews.set(id,{query:'',city:'',points:'',filters:false,open:new Set()});
+  if(!ideaTeamInviteViews.has(id))ideaTeamInviteViews.set(id,{query:'',city:'',points:'',filters:false});
   return ideaTeamInviteViews.get(id);
 }
 function inviteProfileSelection(member,draft){
@@ -7994,25 +7994,30 @@ function projectInvitePersonCard(member,selected=false,status=''){
   }
   const picked=inviteProfileSelection(member,d),name=picked.join(' · ');
   const options=inviteProfileOptions(idea,member);
-  const expanded=projectInviteView(id).open.has(mid),panelId=`invite-fields-${id}-${mid}`;
+  const panelId=`invite-fields-${id}-${mid}`;
   return `<article class="idea-team-selected-person">
     <div class="invite-person-row">
       <span class="invite-profile-target board-person-hover-target">
         <button type="button" class="invite-profile-link" aria-label="Otwórz profil: ${escAttr(member.name)}" onclick="openMember(${mid})">${avatar}<span class="invite-person-copy"><b>${escHtml(member.name)}</b><small class="invite-person-skills" ${name?'':'hidden'}>${escHtml(name)}</small></span></button>
         ${personProfileByName(member.name)?.id===mid?boardPersonHoverCardHTML(member.name):''}
       </span>
-      <button type="button" class="invite-person-icon invite-expand" aria-expanded="${expanded}" aria-controls="${panelId}" ${ideaTeamHint(expanded?'Zwiń szczegóły':'Rozwiń szczegóły')} onclick="toggleInvitePersonFields(this,${id},${mid})">${draftHeaderIcon('chevron')}</button>
       <button type="button" class="invite-person-icon invite-remove" ${ideaTeamHint('Usuń '+member.name+' z wyboru')} onclick="selectProjectInvitePerson(${id},${mid},false)">${draftHeaderIcon('discard')}</button>
     </div>
-    <div class="idea-team-invite-fields" id="${panelId}" ${expanded?'':'hidden'}>
+    <div class="idea-team-invite-fields" id="${panelId}">
         <fieldset class="invite-profile-skills">
           <legend>${escHtml(inviteCompetencyQuestion(member))} <small>Opcjonalnie</small></legend>
-          <p>${options.length?'Możesz zaznaczyć kilka kompetencji z profilu.':'Brak kompetencji w profilu.'}</p>
-          ${options.map(({skill,term,wanted})=>`<label>
-            <input type="checkbox" ${picked.includes(skill)?'checked':''} onchange="setProjectInviteRole(this,${id},${mid},${escAttr(JSON.stringify(skill))})">
-            ${ideaTeamTermPicture(term||{name:skill,category:'competency'})}<span>${escHtml(skill)}</span>
-            ${wanted?'<small>Poszukiwana</small>':''}
-          </label>`).join('')}
+          <div class="invite-skill-caption"><p>${options.length?'Możesz wybrać kilka kompetencji z profilu.':'Brak kompetencji w profilu.'}</p>
+            ${options.length?`<output aria-live="polite">Wybrano ${picked.length}</output>`:''}</div>
+          <div class="invite-skill-grid">${options.map(({skill,term},index)=>{
+            const points=profileSkillPoints(member,skill,index).toLocaleString('pl-PL');
+            return `<button type="button" class="invite-skill-tile" aria-pressed="${picked.includes(skill)}"
+              ${term?.definition?`aria-description="${escAttr(term.definition)}" data-term-name="${escAttr(skill)}" data-date-tooltip="${escAttr(term.definition)}" onfocus="if(this.matches(':focus-visible'))showBoardDateTooltip(this)" onblur="leaveTermPreview(this)"`:''}
+              onclick="setProjectInviteRole(this,${id},${mid},${escAttr(JSON.stringify(skill))})">
+              ${ideaTeamTermPicture(term||{name:skill,category:'competency'})}
+              <span class="invite-skill-name" ${term?.definition?`data-term-name="${escAttr(skill)}" data-date-tooltip="${escAttr(term.definition)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="leaveTermPreview(this)"`:''}>${escHtml(parseLeveledValue(skill).name)}</span>
+              <span class="invite-skill-points">${points} pkt</span>
+            </button>`;
+          }).join('')}</div>
         </fieldset>
         ${teamRichEditor(id,'invite',mid,d.messages[mid]||'')}
       </div>
@@ -8078,23 +8083,15 @@ function renderProjectInvitePage(idea){
       ${selected.length?`<p class="idea-team-info">${IC.info} Każda osoba otrzyma osobne zaproszenie.</p>`:''}
     </div></section>`;
 }
-function toggleInvitePersonFields(button,id,mid){
-  const panel=document.getElementById(button.getAttribute('aria-controls'));
-  const expanded=panel.hidden,open=projectInviteView(id).open;
-  if(expanded)open.add(mid);else open.delete(mid);
-  panel.hidden=!expanded;
-  button.setAttribute('aria-expanded',String(expanded));
-  button.dataset.dateTooltip=expanded?'Zwiń szczegóły':'Rozwiń szczegóły';
-  button.setAttribute('aria-label',button.dataset.dateTooltip);
-  hideBoardDateTooltip();
-}
 function setProjectInviteRole(input,id,mid,skill){
   const idea=ideas.find(item=>item.id===id),member=members.find(item=>item.id===mid);
   if(!idea||!member?.skills?.includes(skill))return;
   const draft=projectInviteDraft(idea);
   if(!draft.selected.includes(mid))return;
   const picked=new Set(inviteProfileSelection(member,draft));
-  if(input.checked)picked.add(skill);else picked.delete(skill);
+  if(picked.has(skill))picked.delete(skill);else picked.add(skill);
+  input.setAttribute('aria-pressed',String(picked.has(skill)));
+  input.closest('.invite-profile-skills').querySelector('output').textContent='Wybrano '+picked.size;
   draft.skills[mid]=[...picked];
   const summary=input.closest('.idea-team-selected-person').querySelector('.invite-person-skills');
   summary.textContent=draft.skills[mid].join(' · ');
@@ -8116,7 +8113,7 @@ function filterProjectInvitePage(){
   if(trigger){trigger.querySelector('small')?.remove();if(count)trigger.insertAdjacentHTML('beforeend',`<small>${count}</small>`);}
   host.innerHTML=projectInviteChoices(idea);
 }
-function selectProjectInvitePerson(ideaId,memberId,selected){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m||selected&&!projectInviteCandidates(idea).includes(m))return;const d=projectInviteDraft(idea);d.selected=d.selected.filter(id=>id!==memberId);if(selected){d.selected.push(memberId);projectInviteView(ideaId).open.add(memberId);d.skills[memberId]=d.skills[memberId]?inviteProfileSelection(m,d):inviteProfileOptions(idea,m).filter(option=>option.wanted).map(option=>option.skill);d.messages[memberId]=d.messages[memberId]||`Cześć ${m.name.split(' ')[0]}! Zapraszam Cię do współpracy przy pomyśle „${idea.title}”.`;}queuePersistence();renderProjectInviteWorkflow();}
+function selectProjectInvitePerson(ideaId,memberId,selected){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m||selected&&!projectInviteCandidates(idea).includes(m))return;const d=projectInviteDraft(idea);d.selected=d.selected.filter(id=>id!==memberId);if(selected){d.selected.push(memberId);d.skills[memberId]=d.skills[memberId]?inviteProfileSelection(m,d):inviteProfileOptions(idea,m).filter(option=>option.wanted).map(option=>option.skill);d.messages[memberId]=d.messages[memberId]||`Cześć ${m.name.split(' ')[0]}! Zapraszam Cię do współpracy przy pomyśle „${idea.title}”.`;}queuePersistence();renderProjectInviteWorkflow();}
 function toggleProjectInviteSkill(ideaId,memberId,index){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea),skill=m.skills[index],list=d.skills[memberId]||[];d.skills[memberId]=list.includes(skill)?list.filter(s=>s!==skill):[...list,skill];queuePersistence();renderProjectInviteWorkflow();}
 function clearProjectInviteSelection(id){projectInviteDraft(ideas.find(i=>i.id===id)).selected=[];queuePersistence();renderProjectInviteWorkflow();}
 function saveProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea||!requireProjectMemberPermission(idea,'zapraszać osób do projektu'))return;const d=projectInviteDraft(idea),allowed=new Set(projectInviteCandidates(idea).map(m=>m.id));if(d.selected.some(mid=>teamFilesReading.has(d.messageFiles?.[mid])))return toast('Poczekaj na wczytanie plików.','warn');let count=0;d.selected.forEach(id=>{const m=members.find(m=>m.id===id);if(!m||!allowed.has(id))return;const inv={id:createPendingInviteId(idea),kind:'project',role:'Projekt',person:m.name,by:MY_NAME,date:TODAY,why:d.messages[id]||'',initialFiles:d.messageFiles?.[id]||[],requestedSkills:inviteProfileSelection(m,d)};if(d.messageFiles)delete d.messageFiles[id];(idea.pendingInvites||(idea.pendingInvites=[])).push(inv);count++;startInvitationProtocol(idea,inv);});if(!count)return toast('Wybierz osoby do zaproszenia.','warn');d.selected=[];idea.invitationPage=false;touchPrivateIdeaDraft(idea)||queuePersistence();openIdea(idea.id,true);toast(isPrivateIdeaDraft(idea)?'Zaproszenia przygotowane do wysłania po publikacji.':'Zaproszenia utworzone zgodnie z zasadami zespołu.','ok');}
@@ -27624,7 +27621,7 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .idea-team-skill-pills>span{padding:2px 6px;border-radius:20px;background:var(--p100);color:var(--p700);font-size:11px}
 .idea-team-selected-person{position:relative;border-bottom:1px solid var(--bdr);padding:9px 0}
 #s-idea .idea-team-selected-person,#s-idea .invite-person-row{background:transparent;box-shadow:none}
-.invite-person-row{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px;column-gap:10px;align-items:center;min-height:46px}
+.invite-person-row{display:grid;grid-template-columns:minmax(0,1fr) 36px;column-gap:10px;align-items:center;min-height:46px}
 .invite-profile-target{position:relative;grid-column:1;grid-row:1;width:fit-content;max-width:100%;min-width:0}
 #s-idea .invite-person-row :is(.invite-profile-link,.invite-person-icon){
   --ch-button-hover:transparent;--ch-button-active:transparent;
@@ -27636,25 +27633,32 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .invite-profile-link:is(:hover,:focus-visible) b{color:var(--p700);text-decoration:underline;text-underline-offset:3px}
 .invite-person-copy{display:grid;min-width:0;gap:2px;line-height:1.25;text-align:start}
 .invite-person-row .invite-person-icon{grid-row:1;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;color:var(--txs)}
-.invite-expand{grid-column:2}
-.invite-remove{grid-column:3}
+.invite-remove{grid-column:2}
 #s-idea .invite-person-icon svg{display:block;width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none}
-.invite-expand[aria-expanded=true] svg{transform:rotate(180deg)}
 #s-idea .invite-person-row .invite-person-icon:hover{background:var(--ch-action-tint)}
 #s-idea .invite-person-row .invite-remove:hover{color:var(--ch-action-danger)}
-.idea-team-selected-person .idea-team-invite-fields[hidden]{display:none}
 .idea-team-invite-fields{display:grid;gap:8px;margin:12px 0 6px}
 .idea-team-invite-fields b small,.invite-profile-skills legend small{margin-inline-start:6px;color:var(--txs);font-weight:400}
 .idea-team-invite-fields{border-top:1px solid var(--bdr);padding-top:16px}
 .invite-profile-skills{min-width:0;margin:0 0 12px;padding:0;border:0}
 .invite-profile-skills legend{padding:0;font-size:16px;font-weight:700}
-.invite-profile-skills p{margin:5px 0 10px;color:var(--txs);font-size:13px}
-.invite-profile-skills label{display:grid;grid-template-columns:auto 28px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:6px 8px;border-bottom:1px solid var(--bdr);cursor:pointer;overflow-wrap:anywhere}
-.invite-profile-skills label:is(:hover,:focus-within){background:var(--p050)}
-.invite-profile-skills input{width:17px;height:17px;margin:0;accent-color:var(--p600);cursor:pointer}
-.invite-profile-skills .idea-team-term-picture{width:28px;height:28px}
-.invite-profile-skills label small{display:flex;align-items:center;gap:7px}
-.invite-profile-skills label small:before{content:"";width:8px;height:8px;border-radius:50%;background:#36b854}
+.invite-skill-caption{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:6px 0 14px}
+.invite-skill-caption p{margin:0;color:var(--txs);font-size:13px}
+.invite-skill-caption output{color:var(--p700);font-size:14px;font-weight:700;white-space:nowrap}
+.invite-profile-skills{container-type:inline-size}
+.invite-skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.invite-skill-grid .invite-skill-tile{box-sizing:border-box;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 12px 6px 8px;min-height:52px;border:1px solid var(--bdr);border-radius:10px;background:var(--surf);color:var(--txt);text-align:start;font:550 15px/1.3 'DM Sans',sans-serif;cursor:pointer}
+.invite-skill-grid .invite-skill-tile:hover{border-color:var(--p400);background:var(--p050)}
+.invite-skill-grid .invite-skill-tile[aria-pressed=true]{border-color:var(--p500);background:var(--p100);color:var(--p800);font-weight:700}
+.invite-skill-grid .invite-skill-tile[aria-pressed=true]:hover{border-color:var(--p700)}
+.invite-skill-tile .idea-team-term-picture{width:44px;height:38px;border-radius:8px;background:transparent;color:inherit}
+.invite-skill-tile .dictionary-row-icon{background:transparent;color:inherit}
+.invite-skill-tile .idea-team-term-picture svg{width:25px;height:25px}
+.invite-skill-name{justify-self:start;overflow-wrap:anywhere}
+.invite-skill-points{white-space:nowrap;font-size:13px;font-weight:650;color:var(--txs);font-variant-numeric:tabular-nums}
+.invite-skill-tile[aria-pressed=true] .invite-skill-points{color:var(--p700)}
+@container(max-width:500px){.invite-skill-grid{grid-template-columns:minmax(0,1fr)}}
+
 
 @media(max-width:760px){#s-idea .idea-team-split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(130px,40%) minmax(0,1fr)}.idea-team-pane+.idea-team-pane{border-inline-start:0;border-top:1px solid var(--bdr)}}
 </style>
