@@ -8957,7 +8957,7 @@ function openIdea(id,preserveScroll=false,opts={}){
       ?`<button type="button" class="idea-meta-item idea-meta-activity idea-header-tooltip" aria-label="${activityTooltip}" data-meta-tooltip="${activityTooltip}" onclick="openLatestProjectActivity(${id})">${IC.clock}${escHtml(activityText)}</button>`
       :`<span class="idea-meta-item idea-header-tooltip" tabindex="0" aria-label="${activityTooltip}" data-meta-tooltip="${activityTooltip}">${IC.clock}${escHtml(activityText)}</span>`;
     ideaMeta.innerHTML=`${platformChangeProjectHeader(idea)}${author}
-      <button type="button" class="idea-meta-item" aria-label="Zespół: ${people} ${plural(people,['osoba','osoby','osób'])}" onclick="openIdeaTeamMembers(${id})">${IC.users}${people} ${plural(people,['osoba','osoby','osób'])}</button>
+      <button type="button" class="idea-meta-item idea-header-tooltip overview-team-count" data-meta-tooltip="Zobacz zespół" aria-label="Zobacz zespół: ${people} ${plural(people,['osoba','osoby','osób'])}" onclick="openIdeaTeamMembers(${id})">${IC.users}${people} ${plural(people,['osoba','osoby','osób'])}</button>
       ${activityItem}
       <span class="idea-meta-item idea-header-tooltip" tabindex="0" aria-label="${escAttr(creationTooltip)}" data-meta-tooltip="${escAttr(creationTooltip)}">${IC.cal}${escHtml(creationText)}</span>`;
   }
@@ -10350,7 +10350,7 @@ function overviewEditTools(idea){
   if(idea.viewTab!=='przeglad'||!isActiveProjectMember(idea)||projectIsArchived(idea))return '';
   const id=idea.id;
   if(overviewDraft(idea))return `<span class="overview-controls">${ideaTeamWorkflowAction('Anuluj edycję',draftHeaderIcon('discard'),`cancelProjectCardInlineEdit(${id})`)}${ideaTeamWorkflowAction('Przekaż zmiany pod głosowanie',draftHeaderIcon('publish'),`submitProjectCardRevision(${id})`,true)}</span>`;
-  return projectWorkLocked(idea)?'':`<button type="button" class="project-head-action icon-only" ${ideaTeamHint('Edytuj pomysł')} onclick="openProjectCardEditor(${id})">${profileGearIcon()}</button>`;
+  return projectWorkLocked(idea)?'':`<button type="button" class="project-head-action icon-only overview-gear" ${ideaTeamHint('Edytuj pomysł')} onclick="openProjectCardEditor(${id})">${profileGearIcon()}</button>`;
 }
 function openProjectCardEditor(ideaId){
   const idea=ideas.find(row=>row.id===ideaId);
@@ -10411,6 +10411,36 @@ function overviewProposalHTML(idea,v){
     ${c.metrics.map(m=>{const r=m.payload||m.before;return section(({add:'Dodanie',edit:'Zmiana',remove:'Usunięcie'})[m.action]+' miernika',[r.title,r.metric,r.baseline,r.target,r.timing].filter(Boolean).join(' · '));}).join('')}
   </div>`;
 }
+function showOverviewVotePreview(idea,current,next,changes,fields,labels){
+  const rows=[];
+  const text=value=>escHtml(String(value||'—'));
+  const image=src=>src?`<img src="${escAttr(safeUserUrl(src,'image'))}" alt="Zdjęcie pomysłu">`:'Brak zdjęcia';
+  const content=(card,key)=>[text(card[key]),...(card.attachments?.[key]||[]).map(f=>`<small>${text(f.name)}</small>`)].join('');
+  if(changes.title)rows.push(['Tytuł',text(idea.title),text(changes.title)]);
+  if(changes.photo)rows.push(['Zdjęcie',image(idea.projectPhoto||(idea.id===1?ideaCatalogPhoto(idea):'')),image(changes.photo)]);
+  for(const key of fields)rows.push([labels[key],content(current,key),content(next,key)]);
+  for(const p of changes.products){
+    const adding=p.productAction==='add';
+    rows.push(['Produkt projektu',adding?'Brak na liście':text(p.title),adding?text(p.title):'Usunięty z listy produktów']);
+  }
+  const metric=r=>r?['title','metric','baseline','target','timing'].map((k,i)=>['Efekt','Miernik','Stan bazowy','Cel','Kiedy mierzymy'][i]+' — '+text(r[k])).join('<br>'):'Brak na liście';
+  for(const m of changes.metrics)rows.push(['Miernik sukcesu',metric(m.before),metric(m.payload)]);
+  const lead=rows.length===1?'Zespół zagłosuje nad proponowaną zmianą. Zmiana wejdzie w życie po przyjęciu propozycji.':
+    `Zespół zagłosuje nad ${rows.length===2?'obiema':'wszystkimi'} zmianami łącznie. Zmiany wejdą w życie po przyjęciu propozycji.`;
+  appModal(`<section class="ov-confirm" role="dialog" aria-modal="true" aria-labelledby="ov-question">
+    <header><span aria-hidden="true">${IC.gavel}</span><h3 id="ov-question">Rozpocząć głosowanie?</h3>
+    <button type="button" aria-label="Zamknij" onclick="closeAppModal()">${draftHeaderIcon('discard')}</button></header>
+    <p>${lead}</p>
+    <h4>Proponowane zmiany <span>${rows.length}</span></h4>
+    <div class="ov-comparisons">${rows.map(([title,before,after],i)=>`<details ${i===0?'open':''}>
+      <summary>${text(title)}<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></summary>
+      <dl><dt>Obecnie</dt><dd>${before}</dd><dt>Po zmianie</dt><dd>${after}</dd></dl>
+    </details>`).join('')}</div>
+    <footer><button type="button" onclick="closeAppModal()">Wróć do edycji</button>
+    <button type="button" onclick="this.disabled=true;closeAppModal();submitProjectCardRevision(${idea.id},true)">Rozpocznij głosowanie</button></footer>
+  </section>`,'ov-vote-modal');
+  document.querySelector('#app-modal .ov-confirm summary')?.focus({preventScroll:true});
+}
 async function submitProjectCardRevision(ideaId,confirmed=false){const idea=ideas.find(row=>row.id===ideaId);const draft=overviewDraft(idea);
 if(!draft||!requireProjectWorkOpen(idea))return;
 hideBoardDateTooltip();
@@ -10428,14 +10458,9 @@ for(const metric of draft.metrics){
 }
 const overviewChanges={title:title===idea.title?'':title,photo:draft.photo||'',metrics,products};
 const extra=[overviewChanges.title?'Tytuł':'',overviewChanges.photo?'Zdjęcie':'',products.length?'Produkty projektu':'',metrics.length?'Efekty i mierniki':''].filter(Boolean);
-const current=currentProjectCardVersion(idea),keys=['problem','importance','solution','description'],labels={problem:'Problem',importance:'Dlaczego to ważne',solution:'Proponowane rozwiązanie',description:'Opis projektu'},values={},uploads={},removed=idea.projectCardRemovedAttachments||{};keys.forEach(key=>values[key]=(document.getElementById('mb-inp-project-card-'+key)?.value||'').trim());if(keys.some(key=>!values[key]&&String(current[key]||'').trim()))return toast('Uzupełnij wszystkie części pomysłu.','warn');await Promise.all(keys.map(async key=>{uploads[key]=await projectCardInputAttachments(key,ideaId);}));const textChanges=keys.filter(key=>values[key]!==String(current[key]||'').trim()),attachmentChanges=keys.filter(key=>uploads[key].length||(removed[key]||[]).length),changedFields=[...new Set([...textChanges,...attachmentChanges])];if(draft!==overviewDraft(idea))return;if(!changedFields.length&&!extra.length)return toast('Nie wprowadzono zmian.','warn');if((idea.votes||[]).some(v=>v.open&&v.kind==='project-card-version'))return toast('Jedna zmiana pomysłu jest już w głosowaniu.','warn');if(!confirmed){
-  hideBoardDateTooltip();
-  return appModal(`<div class="lifecycle-vote-modal"><h3>Rozpocząć głosowanie?</h3>
-    <p>Wszystkie zmiany trafią razem pod głosowanie zespołu. Wejdą w życie po przyjęciu propozycji.</p><p>${escHtml([...extra,...changedFields.map(k=>labels[k])].join(' · '))}</p>
-    <div class="app-modal-actions"><button type="button" class="vbtn" onclick="closeAppModal()">Wróć do edycji</button>
-    <button type="button" class="expected-results-add lifecycle-start-vote" onclick="closeAppModal();submitProjectCardRevision(${ideaId},true)">Rozpocznij głosowanie</button></div></div>`);
-}
-const newCard={...current,attachments:{}};keys.forEach(key=>{newCard[key]=values[key];newCard.attachments[key]=[...(current.attachments?.[key]||[]).filter((file,index)=>!(removed[key]||[]).includes(index)),...uploads[key]];});delete newCard.version;delete newCard.status;delete newCard.approvedBy;delete newCard.date;delete newCard.author;const version=Number(current.version||1)+1,vId='v'+Date.now(),changedLabels=extra.concat(changedFields.map(key=>labels[key]+(attachmentChanges.includes(key)&&!textChanges.includes(key)?' — załączniki':'')));idea.votes=idea.votes||[];if(!requireProjectWorkOpen(idea))return;idea.votes.push({id:vId,kind:'project-card-version',versionNumber:version,newProjectCard:newCard,overviewChanges,changedFields,prop:`Zatwierdzić zmiany pomysłu: ${changedLabels.join(', ')}`,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),reasons:[{rid:'r'+Date.now(),stance:'za',author:MY_NAME,text:`Zmieniono: ${changedLabels.join(', ')}. Pozostałe części pozostają bez zmian.`,date:TODAY,supporters:[],debunks:[]}]});idea.log=idea.log||[];idea.log.push({text:`Zmiany pomysłu trafiły pod głosowanie: ${changedLabels.join(', ')}`,date:TODAY,time:NOW_TIME(),type:'głosowanie',voteId:vId});maybeNotify(idea,`Nowe głosowanie: zmiany pomysłu — ${changedLabels.join(', ')}`,'glosowania','decisions',{voteId:vId});overviewEdits.delete(idea);idea.projectCardPendingFiles={};idea.projectCardRemovedAttachments={};queuePersistence();openVote(ideaId,vId);}
+const current=currentProjectCardVersion(idea),keys=['problem','importance','solution','description'],labels={problem:'Problem',importance:'Dlaczego to ważne',solution:'Proponowane rozwiązanie',description:'Opis projektu'},values={},uploads={},removed=idea.projectCardRemovedAttachments||{};keys.forEach(key=>values[key]=(document.getElementById('mb-inp-project-card-'+key)?.value||'').trim());if(keys.some(key=>!values[key]&&String(current[key]||'').trim()))return toast('Uzupełnij wszystkie części pomysłu.','warn');await Promise.all(keys.map(async key=>{uploads[key]=await projectCardInputAttachments(key,ideaId);}));const textChanges=keys.filter(key=>values[key]!==String(current[key]||'').trim()),attachmentChanges=keys.filter(key=>uploads[key].length||(removed[key]||[]).length),changedFields=[...new Set([...textChanges,...attachmentChanges])];if(draft!==overviewDraft(idea))return;if(!changedFields.length&&!extra.length)return toast('Nie wprowadzono zmian.','warn');if((idea.votes||[]).some(v=>v.open&&v.kind==='project-card-version'))return toast('Jedna zmiana pomysłu jest już w głosowaniu.','warn');const newCard={...current,attachments:{}};keys.forEach(key=>{newCard[key]=values[key];newCard.attachments[key]=[...(current.attachments?.[key]||[]).filter((file,index)=>!(removed[key]||[]).includes(index)),...uploads[key]];});delete newCard.version;delete newCard.status;delete newCard.approvedBy;delete newCard.date;delete newCard.author;
+if(!confirmed)return showOverviewVotePreview(idea,current,newCard,overviewChanges,changedFields,labels);
+const version=Number(current.version||1)+1,vId='v'+Date.now(),changedLabels=extra.concat(changedFields.map(key=>labels[key]+(attachmentChanges.includes(key)&&!textChanges.includes(key)?' — załączniki':'')));idea.votes=idea.votes||[];if(!requireProjectWorkOpen(idea))return;idea.votes.push({id:vId,kind:'project-card-version',versionNumber:version,newProjectCard:newCard,overviewChanges,changedFields,prop:`Zatwierdzić zmiany pomysłu: ${changedLabels.join(', ')}`,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),reasons:[{rid:'r'+Date.now(),stance:'za',author:MY_NAME,text:`Zmieniono: ${changedLabels.join(', ')}. Pozostałe części pozostają bez zmian.`,date:TODAY,supporters:[],debunks:[]}]});idea.log=idea.log||[];idea.log.push({text:`Zmiany pomysłu trafiły pod głosowanie: ${changedLabels.join(', ')}`,date:TODAY,time:NOW_TIME(),type:'głosowanie',voteId:vId});maybeNotify(idea,`Nowe głosowanie: zmiany pomysłu — ${changedLabels.join(', ')}`,'glosowania','decisions',{voteId:vId});overviewEdits.delete(idea);idea.projectCardPendingFiles={};idea.projectCardRemovedAttachments={};queuePersistence();openVote(ideaId,vId);}
 function openProjectOutcomes(ideaId){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;ensureProjectOverviewModel(idea);appModal(`<h3>Rezultaty projektu</h3><p>Rezultat jest trwałym efektem pracy. Może łączyć zadania, dokumenty, odpowiedzialną osobę, termin i decyzję akceptującą.</p><div class="outcome-modal-list">${idea.outcomes.map(row=>`<button type="button" class="outcome-modal-row" onclick="openProjectOutcomeDetail(${ideaId},'${escAttr(row.id)}')"><span><b>${escHtml(row.title)}</b><small>${escHtml(row.owner||'Bez osoby odpowiedzialnej')} · ${escHtml(row.deadline||'bez terminu')}</small></span><span class="outcome-status ${escAttr(row.status)}">${outcomeStatusLabel(row.status)}</span></button>`).join('')}</div><div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Zamknij</button></div>`);}
 function openProjectOutcomeDetail(ideaId,outcomeId){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;ensureProjectOverviewModel(idea);const row=idea.outcomes.find(item=>String(item.id)===String(outcomeId));if(!row)return;const tasks=(row.taskIds||[]).map(taskId=>(idea.tasks||[]).find(task=>String(task.id)===String(taskId))).filter(Boolean),docs=(row.docIds||[]).map(docId=>(idea.docs||[]).find(doc=>String(doc.did)===String(docId))).filter(Boolean);appModal(`<h3>${escHtml(row.title)}</h3><span class="outcome-status ${row.status==='ready'||row.status==='accepted'?'ready':'preparing'}">${outcomeStatusLabel(row.status)}</span><div class="outcome-detail-grid"><div class="outcome-detail-cell"><span>Termin</span><b>${escHtml(row.deadline||'Do ustalenia')}</b></div><div class="outcome-detail-cell"><span>Powiązane zadania</span><b>${tasks.length}</b></div><div class="outcome-detail-cell"><span>Dokumenty</span><b>${docs.length}</b></div></div><div class="outcome-detail-cell"><span>Kryterium ukończenia</span><b>${escHtml(row.criteria||'Do ustalenia')}</b></div>${tasks.length?`<div class="outcome-modal-list">${tasks.map(task=>`<button type="button" class="outcome-modal-row" onclick="closeAppModal();openTaskDetail(${ideaId},'${escAttr(task.id)}')"><span><b>${escHtml(task.tytul||task.title)}</b><small>Zadanie powiązane z produktem</small></span><span>›</span></button>`).join('')}</div>`:''}${docs.length?`<div class="outcome-modal-list">${docs.map(doc=>`<button type="button" class="outcome-modal-row" onclick="closeAppModal();openDoc(${ideaId},'${escAttr(doc.did)}')"><span><b>${escHtml(doc.title)}</b><small>Dokument realizujący produkt</small></span><span>›</span></button>`).join('')}</div>`:''}<div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Zamknij</button></div>`,'work-result-detail-modal');}
 function evaluationStatusOptions(selected){return [['achieved','Osiągnięty'],['partial','Częściowo osiągnięty'],['failed','Nieosiągnięty'],['not_yet','Jeszcze nie można ocenić']].map(([value,label])=>`<option value="${value}" ${selected===value?'selected':''}>${label}</option>`).join('');}
@@ -28547,6 +28572,7 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 
 #s-idea .overview-title-input{display:block;width:100%;box-sizing:border-box;font:inherit;letter-spacing:inherit;color:inherit;background:var(--surf);border:1px solid var(--p200);border-radius:10px;padding:6px 10px;resize:none;overflow:hidden}
 #s-idea .overview-title-input:focus-visible{outline:2px solid var(--p400)}
+#s-idea .overview-gear svg{width:22px;height:22px}
 #s-idea .overview-controls{display:flex;gap:6px}
 #s-idea .overview-controls button,#s-idea .overview-remove{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--bdr);border-radius:9px;color:var(--p700);background:var(--surf);cursor:pointer;padding:0}
 #s-idea .overview-controls button.primary{color:white;background:var(--p700)}
@@ -28629,6 +28655,38 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 :is(#idea-sort-menu,.members-sort-menu,.dictionary-sort-menu,.rc-sort .idea-sort-menu,.resource-sort-menu,#discover-sort-dropdown,#global-search-sort) button:not(.discover-dropdown-trigger){
   font-size:15px!important;line-height:1.35
 }
+#s-idea .idea-header-tooltip.overview-team-count:is(:hover,:focus-visible)::after{top:calc(100% + 7px);bottom:auto}
+
+#app-modal.ov-vote-modal{box-sizing:border-box;width:min(640px,100%);max-width:640px;background:var(--surf);color:var(--txt);padding:clamp(16px,3vw,26px);border:0;border-radius:20px;box-shadow:0 20px 60px #17132940;max-height:calc(100dvh - 48px);overflow:auto}
+.ov-confirm{display:flex;flex-direction:column;max-height:calc(100dvh - 104px);font:500 15px/1.45 'DM Sans',sans-serif}
+.ov-confirm header,.ov-confirm footer,.ov-confirm summary{display:flex;align-items:center;gap:12px}
+.ov-confirm header>span,.ov-confirm header button{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:var(--p100);color:var(--p700)}
+#app-modal .ov-confirm header span svg{width:26px;height:26px}
+#app-modal .ov-confirm h3{margin:0;color:var(--txt);font-size:clamp(19px,3vw,24px);line-height:1.2}
+.ov-confirm header button{margin-left:auto;background:none;border:0;color:var(--txt);width:34px;height:34px;cursor:pointer}
+.ov-confirm header button svg{width:20px;height:20px}
+#app-modal .ov-confirm p{margin:12px 0 18px;font:inherit;color:var(--txs)}
+.ov-confirm h4{margin:0 0 12px;font-size:17px}
+.ov-confirm h4 span{margin-left:5px;color:var(--txs)}
+.ov-comparisons{overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--bdr);min-height:44px;scrollbar-width:thin}
+.ov-confirm details{border-bottom:1px solid var(--bdr)}
+.ov-confirm summary{justify-content:space-between;font-size:16px;font-weight:750;cursor:pointer;padding:9px 2px;list-style:none}
+.ov-confirm summary::-webkit-details-marker{display:none}
+.ov-confirm summary svg{width:20px;height:20px;color:var(--txs)}
+.ov-confirm details[open] summary svg{transform:rotate(180deg)}
+.ov-confirm dl{display:grid;grid-template-columns:94px minmax(0,1fr);gap:7px 10px;margin:2px 2px 15px;font-size:14px;color:var(--txs)}
+.ov-confirm dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ov-confirm dd:last-child{font-weight:700;color:var(--txt)}
+.ov-confirm dd img{width:110px;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.ov-confirm dd small{display:block;color:var(--p700)}
+.ov-confirm footer{justify-content:flex-end;flex-wrap:wrap;margin-top:22px;gap:10px}
+.ov-confirm footer button{font:600 15px 'DM Sans',sans-serif;min-height:42px;padding:8px 18px;border:1px solid var(--bdr);background:var(--surf);color:var(--txm);border-radius:10px;cursor:pointer}
+.ov-confirm header button:hover,.ov-confirm footer button:hover{background:var(--p100)}
+.ov-confirm footer button:last-child{background:var(--p700);border-color:var(--p700);color:white}
+.ov-confirm footer button:last-child:hover{background:var(--p800)}
+.ov-confirm summary:hover{color:var(--p700)}
+.ov-confirm summary:focus-visible{outline:2px solid var(--p500);outline-offset:-2px}
+@media(max-width:540px){.ov-confirm footer button{width:100%}.ov-confirm dl{grid-template-columns:1fr}.ov-confirm dt{font-size:12px}.ov-confirm header{gap:7px}}
 </style>
 </body>
 </html>
