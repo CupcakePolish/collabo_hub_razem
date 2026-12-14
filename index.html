@@ -25723,6 +25723,20 @@ renderResourceWorkspaceDetail=function(idea,need){let html=resourceDetailBeforeO
 .irw-create-close:hover{background:var(--p100);border-color:var(--p200)}
 .irw-create-close:focus-visible{outline:2px solid var(--p600);outline-offset:2px}
 #s-idea .irw-reference .irw-create-panel .irw-detail-body{padding:0;display:grid;gap:16px}
+.irw-create-panel .project-card-rich-editor{box-sizing:border-box;width:100%;margin:5px 0 0}
+.irw-create-panel .project-card-rich-editor textarea{box-sizing:border-box;min-height:61px;max-height:14em;field-sizing:content;overflow-y:auto}
+.irw-create-panel .irw-create-fields>div .irw-create-picker{margin-top:5px}
+.irw-create-panel .irw-create-fields input:not([type=file]){height:40px}
+.irw-create-panel .irw-create-fields .irw-create-picker input{margin-top:0}
+.irw-create-panel .irw-create-clear svg{display:block;width:17px;height:17px}
+.irw-selection-card{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-top:9px;border:1px solid var(--bdr);border-radius:11px;background:var(--surf)}
+.irw-selection-card>div{min-width:0;overflow-wrap:anywhere}
+.irw-selection-card strong{display:block;font-size:15px;line-height:1.35;color:var(--txt)}
+.irw-selection-card small{display:block;margin-top:3px;color:var(--txs);font-size:13px;font-weight:400;line-height:1.4}
+.irw-task-symbol{display:grid;place-items:center;background:var(--p050);border-radius:9px;--tw-open-status-color:var(--p600)}
+#s-idea .irw-reference .irw-selection-card :is(.irw-dictionary-icon,.irw-task-symbol){width:42px;height:42px;flex:0 0 42px;overflow:hidden}
+#s-idea .irw-reference .irw-selection-card .irw-dictionary-icon svg{width:26px;height:26px}
+.irw-selection-card .competency-formatted-icon{width:100%;height:100%}
 .irw-create-panel label{display:block;color:var(--txt);font-size:13px;font-weight:650}
 .irw-create-panel input:not([type=file]){box-sizing:border-box;width:100%;margin-top:5px;padding:8px 10px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);color:var(--txt);font:inherit}
 
@@ -25799,22 +25813,34 @@ function resourceDescriptionEditor(id,key,label,placeholder){
 function resourceDescriptionDownloads(need,key){
   return (need.descriptionFiles||[]).filter(f=>f.key===key&&/^data:[^,]*;base64,/.test(f.data)).map(f=>`<a download="${escAttr(f.name)}" href="${escAttr(f.data)}">${escHtml(f.name)}</a>`).join(' ');
 }
+function resourceSelectionCard(idea,draft,kind){
+  const task=kind==='task';
+  const record=task
+    ?draft.taskId&&(idea.tasks||[]).find(t=>String(t.id)===String(draft.taskId))
+    :draft.termId&&dictionaryEntries().find(t=>t.id===draft.termId&&t.category==='resource'&&t.status==='active');
+  if(!record)return '';
+  const name=task?(record.tytul||record.title||'Zadanie'):record.name;
+  const status=task?taskWorkspaceStatus(record):null;
+  const picture=task?`<span class="irw-task-symbol">${twStatusIndicator(status.key)}</span>`:resourceReferencePicture(record,name);
+  const description=task?status.label:(record.definition||DU_RESOURCE_TYPES[record.resourceType]||'Zasób');
+  return `<article class="irw-selection-card" id="irw-selected-${kind}">${picture}<div><strong>${escHtml(name)}</strong><small>${escHtml(description)}</small></div></article>`;
+}
 function renderResourceCreatePanel(idea){
   const id=idea.id,d=resourceCreateDraft(id);
   const field=(key,label,type='text',extra='')=>`<label>${label}<input type="${type}" value="${escAttr(d[key]??'')}" ${extra} oninput="updateResourceCreateDraft(${id},'${key}',this.value)"></label>`;
   return `<aside class="irw-detail irw-create-panel" aria-label="Dodaj potrzebę">
     <header class="irw-detail-head"><h3>Dodaj potrzebę</h3><button type="button" class="irw-create-close" ${ideaTeamHint('Zamknij formularz')} onclick="closeResourceCreatePanel(${id})">${draftHeaderIcon('discard')}</button></header>
     <div class="irw-detail-body">
-      <div><label for="irw-create-picker-term">Tytuł ze słownika</label>${resourceCreatePickerHTML(id,'term','Szukaj zasobu ze słownika…')}</div>
+      <div><label for="irw-create-picker-term">Tytuł ze słownika</label>${resourceCreatePickerHTML(id,'term','Szukaj zasobu ze słownika…')}${resourceSelectionCard(idea,d,'term')}</div>
       ${resourceDescriptionEditor(id,'why','Do czego jest potrzebne?','Opisz cel wykorzystania zasobu…')}
       ${resourceDescriptionEditor(id,'requirements','Wymogi','Np. HDMI, sprawny, możliwy odbiór osobisty')}
       <div class="irw-create-fields">
         ${field('date','Termin · opcjonalnie','date')}
         ${field('hours','Długość w godzinach','number','min="0.25" step="0.25" placeholder="Do ustalenia"')}
         ${field('quantity','Ilość','number','min="1" step="1"')}
-        <div><label for="irw-create-picker-location">Lokalizacja</label>${resourceCreatePickerHTML(id,'location','Szukaj miasta lub regionu…')}</div>
+        <div><label for="irw-create-picker-location">Lokalizacja</label>${resourceCreatePickerHTML(id,'location','Szukaj…')}</div>
       </div>
-      <div><label for="irw-create-picker-task">Powiązane zadanie</label>${resourceCreatePickerHTML(id,'task','Szukaj swojego zadania…')}</div>
+      <div><label for="irw-create-picker-task">Powiązane zadanie</label>${resourceCreatePickerHTML(id,'task','Szukaj swojego zadania…')}${resourceSelectionCard(idea,d,'task')}</div>
     </div>
     <footer><button type="button" class="ch-btn-primary" onclick="submitResourceCreatePanel(${id})">Utwórz potrzebę</button></footer>
   </aside>`;
@@ -25853,9 +25879,9 @@ function resourceCreatePickerRows(id,kind,query=''){
     Number(!duNorm(a.name).startsWith(q))-Number(!duNorm(b.name).startsWith(q))||a.name.localeCompare(b.name,'pl'));
   return kind==='term'?sorted:sorted.slice(0,12);
 }
-function resourceCreatePickerHTML(id,kind,label){const d=resourceCreateDraft(id),key={term:'termId',location:'location',task:'taskId'}[kind],selected=kind==='location'?d.location:resourceCreatePickerRows(id,kind).find(t=>t.id===String(d[key]))?.name|| (kind==='term'?dictionaryEntries().find(t=>t.id===d.termId)?.name:(ideas.find(i=>i.id===id)?.tasks||[]).find(t=>String(t.id)===String(d.taskId))?.tytul)||'',pickerId='irw-create-picker-'+kind;return `<div class="irw-create-picker" data-picker-kind="${kind}"><div class="irw-create-picker-input">${IC.search}<input id="${pickerId}" role="combobox" aria-label="${label}" aria-autocomplete="list" aria-expanded="false" aria-controls="${pickerId}-list" autocomplete="off" value="${escAttr(selected)}" placeholder="${label}" onfocus="showResourceCreatePicker(${id},'${kind}',this.value)" oninput="typeResourceCreatePicker(${id},'${kind}',this.value)" onkeydown="resourceCreatePickerKey(event,this)"><button type="button" class="irw-create-clear" ${ideaTeamHint('Wyczyść wybór')} onclick="clearResourceCreatePicker(${id},'${kind}')">${draftHeaderIcon('discard')}</button></div><div id="${pickerId}-list" class="irw-create-picker-list" role="listbox" hidden></div></div>`;}
+function resourceCreatePickerHTML(id,kind,label){const d=resourceCreateDraft(id),key={term:'termId',location:'location',task:'taskId'}[kind],selected=kind==='location'?d.location:resourceCreatePickerRows(id,kind).find(t=>t.id===String(d[key]))?.name|| (kind==='term'?dictionaryEntries().find(t=>t.id===d.termId)?.name:(ideas.find(i=>i.id===id)?.tasks||[]).find(t=>String(t.id)===String(d.taskId))?.tytul)||'',pickerId='irw-create-picker-'+kind;return `<div class="irw-create-picker" data-picker-kind="${kind}"><div class="irw-create-picker-input">${IC.search}<input id="${pickerId}" role="combobox" aria-label="${kind==='location'?'Lokalizacja':label}" aria-autocomplete="list" aria-expanded="false" aria-controls="${pickerId}-list" autocomplete="off" value="${escAttr(selected)}" placeholder="${label}" onfocus="showResourceCreatePicker(${id},'${kind}',this.value)" oninput="typeResourceCreatePicker(${id},'${kind}',this.value)" onkeydown="resourceCreatePickerKey(event,this)"><button type="button" class="irw-create-clear" ${ideaTeamHint('Wyczyść wybór')} onclick="clearResourceCreatePicker(${id},'${kind}')">${draftHeaderIcon('discard')}</button></div><div id="${pickerId}-list" class="irw-create-picker-list" role="listbox" hidden></div></div>`;}
 function showResourceCreatePicker(id,kind,query){document.querySelectorAll('.irw-create-picker-list').forEach(n=>{n.hidden=true;});document.querySelectorAll('.irw-create-picker input').forEach(n=>n.setAttribute('aria-expanded','false'));const input=document.getElementById('irw-create-picker-'+kind),list=document.getElementById('irw-create-picker-'+kind+'-list');if(!input||!list)return;input.setAttribute('aria-expanded','true');list.hidden=false;const rows=resourceCreatePickerRows(id,kind,query);list.innerHTML=rows.map(t=>`<button type="button" role="option" aria-selected="false" onclick="pickResourceCreatePicker(${id},'${kind}','${escAttr(t.id)}')">${kind==='term'?resourceReferencePicture(t,t.name):''}<span>${escHtml(t.name)}</span><small>${t.label}</small></button>`).join('')||'<div class="irw-create-picker-empty">Brak pasujących wyników.</div>';}
-function typeResourceCreatePicker(id,kind,value){const d=resourceCreateDraft(id);d[{term:'termId',location:'location',task:'taskId'}[kind]]='';if(kind==='location')d.locationTermId='';showResourceCreatePicker(id,kind,value);}
+function typeResourceCreatePicker(id,kind,value){document.getElementById('irw-selected-'+kind)?.remove();const d=resourceCreateDraft(id);d[{term:'termId',location:'location',task:'taskId'}[kind]]='';if(kind==='location')d.locationTermId='';showResourceCreatePicker(id,kind,value);}
 function pickResourceCreatePicker(id,kind,rowId){const row=resourceCreatePickerRows(id,kind).find(t=>t.id===rowId)|| (kind!=='task'?dictionaryEntries().find(t=>t.id===rowId):(ideas.find(i=>i.id===id)?.tasks||[]).filter(t=>taskWorkspacePeople(t).includes(MY_NAME)).map(t=>({id:String(t.id),name:t.tytul||t.title})).find(t=>t.id===rowId)),d=resourceCreateDraft(id);if(!row)return;if(kind==='location'){if(!['city','region'].includes(row.category))return;d.location=row.name;d.locationTermId=row.id;}else if(kind==='term'){if(row.category!=='resource'||row.status!=='active')return;d.termId=row.id;}else {const task=ideas.find(i=>i.id===id)?.tasks?.find(t=>String(t.id)===rowId);if(!task||!taskWorkspacePeople(task).includes(MY_NAME))return;d.taskId=task.id;}openIdea(id,true);}
 function clearResourceCreatePicker(id,kind){const d=resourceCreateDraft(id);d[{term:'termId',location:'location',task:'taskId'}[kind]]='';if(kind==='location')d.locationTermId='';openIdea(id,true);document.getElementById('irw-create-picker-'+kind)?.focus();}
 function resourceCreatePickerKey(event,input){const list=input.closest('.irw-create-picker').querySelector('.irw-create-picker-list');if(event.key==='Escape'){if(input.id==='project-invite-city'){event.preventDefault();input.value=projectInviteView(activeProjectInviteIdeaId).city;}list.hidden=true;input.setAttribute('aria-expanded','false');}if(event.key==='ArrowDown'){event.preventDefault();list.querySelector('button')?.focus();}if(event.key==='Enter'&&!list.hidden){event.preventDefault();list.querySelector('button')?.click();}}
@@ -27113,7 +27139,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
 <link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=999f4142383f" integrity="sha256-mZ9BQjg/yQakx8AbrOjp2/ztOIhua9kSiPOunloTXFg=">
-<script src="assets/workspace/dictionary-unified.js?v=eadebb1e9d39" integrity="sha256-6t67Hp05d5a8YVxAgXIvVzknaa57WLv92v8Ppv4m+g4="></script>
+<script src="assets/workspace/dictionary-unified.js?v=81a4717f1551" integrity="sha256-gaRxfxVRPxxe8liAdJJb/BiMkU346uHv9FnrT4af4ss="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=e1bcfc8f9e36" integrity="sha256-4bz8j5426gH/h3cQ0ZtWUEnZYjKhnEkNEQ7txvwZPmA=">
@@ -27540,9 +27566,9 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 }
 </style>
 <style id="idea-register-layout">
-.jr{display:flex;height:100%;min-width:0;background:var(--surf);color:var(--txt);font:500 14px/1.45 'DM Sans',sans-serif;container:register / inline-size}
+.jr{display:grid;grid-template-columns:minmax(var(--idea-workspace-list-min),var(--idea-workspace-list-width)) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%;min-width:0;background:var(--surf);color:var(--txt);font:500 14px/1.45 'DM Sans',sans-serif;container:register / inline-size}
 .jr *{box-sizing:border-box}
-.jr-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.jr-main{container:register-list / inline-size;flex:1;min-width:0;display:flex;flex-direction:column}
 .jr-main>h2{font-size:var(--idea-workspace-heading-size,28px);line-height:1.2;letter-spacing:-.03em;margin:22px 22px 24px}
 .jr button,.jr input{font:inherit;color:inherit}
 .jr button{cursor:pointer;border:0;background:transparent;text-align:start;padding:0}
@@ -27585,7 +27611,7 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 .jr-icon svg{width:24px;height:24px}
 .jr-icon.jr-zadania{color:#299947;background:#40be421a}
 .jr-icon.jr-spotkania{color:#3980f6;background:#3980f614}
-.jr-detail{flex:0 0 38%;min-width:0;border-inline-start:1px solid var(--bdr);padding:20px clamp(16px,1.5vw,26px) 32px;overflow-wrap:anywhere}
+.jr-detail{min-width:0;border-inline-start:1px solid var(--bdr);padding:20px clamp(16px,1.5vw,26px) 32px;overflow-wrap:anywhere}
 .jr-detail header h2{flex:1;margin:0;font-size:20px;letter-spacing:-.025em}
 .jr-detail header button{display:grid;place-items:center;width:36px;height:36px;color:var(--txs);border-radius:9px}
 .jr-category{margin:22px 0 12px}
@@ -27607,9 +27633,10 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 .jr .jr-actions button:hover{background:var(--p050)}
 .jr .jr-vote .jr-actions button{background:var(--ch-action-primary);color:white;padding:10px 14px}
 .jr .jr-vote .jr-actions button:hover{background:var(--ch-action-primary-hover)}
-@container register (max-width:1030px){.jr-tools>label{flex-basis:100%}.jr-filters{width:100%}.jr-filter{flex:1}.jr-filter summary{justify-content:space-between}}
-@container register (max-width:760px){.jr-detail{flex-basis:45%}.jr-filter summary{padding:0 6px;gap:3px}.jr-filter summary svg:first-child{display:none}.jr .jr-row{gap:8px;padding:10px 5px}}
-@media(max-width:760px){.jr{flex-direction:column}.jr-detail{border-left:0;border-top:1px solid var(--bdr);flex-basis:48%}.jr-main{min-height:0}.jr-main>h2{margin-block:10px}}
+@container register-list (max-width:660px){.jr-tools>label{flex-basis:100%}.jr-filters{width:100%}.jr-filter{flex:1}.jr-filter summary{justify-content:space-between}}
+@container register-list (max-width:420px){.jr-filter summary{padding:0 6px;gap:3px}.jr-filter summary svg:first-child{display:none}.jr .jr-row{gap:8px;padding:10px 5px}}
+.jr:has(>.jr-detail[hidden]){grid-template-columns:minmax(0,1fr)}
+@media(max-width:760px){.jr{display:flex;flex-direction:column}.jr-detail{border-left:0;border-top:1px solid var(--bdr);flex-basis:48%}.jr-main{min-height:0}.jr-main>h2{margin-block:10px}}
 </style>
 <style id="project-evaluation-layout">
 #s-idea:has(.work-evaluation-tab.pe) #idea-body{padding:10px clamp(14px,2vw,32px) 32px;width:100%;max-width:none;box-sizing:border-box}
