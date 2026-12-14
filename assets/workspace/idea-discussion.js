@@ -8,13 +8,42 @@ const discussionDesk=(()=>{
   const icon=k=>k==='mentions'?'<span class="desk-at">@</span>':`<svg class="desk-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]||paths.all}"/></svg>`;
   function toggle(nav){
     const expanded=nav.classList.contains('discussion-expanded');
-    return `<button type="button" class="desk-toggle" aria-expanded="${expanded}" aria-label="${expanded?'Zwiń':'Rozwiń'} menu pomysłu" onclick="discussionDesk.expand(this)">${icon('arrow')}</button>`;
+    return `<div class="idea-nav-tools">
+      <button type="button" class="desk-toggle" aria-expanded="${expanded}" aria-label="${expanded?'Zwiń':'Rozwiń'} menu pomysłu" onclick="discussionDesk.expand(this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M16 4v16"/></svg>
+      </button>
+      <input type="search" aria-label="Szukaj w zakładkach" placeholder="Szukaj w zakładkach…" autocomplete="off" oninput="discussionDesk.searchTabs(this)" onkeydown="discussionDesk.tabKey(event,this)">
+    </div><small class="idea-nav-empty" role="status" hidden>Brak pasujących zakładek.</small>`;
+  }
+  function searchTabs(input){
+    const nav=input.closest('nav');
+    const normalize=value=>value.toLocaleLowerCase('pl').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ł','l').trim();
+    const query=normalize(input.value);
+    let count=0;
+    for(const button of nav.querySelectorAll('.idea-section-link')){
+      button.hidden=!normalize(button.textContent).includes(query);
+      if(!button.hidden)count++;
+    }
+    nav.querySelector('.idea-nav-empty').hidden=!!count;
+  }
+  function tabKey(event,input){
+    const nav=input.closest('nav'),first=nav.querySelector('.idea-section-link:not([hidden])');
+    if(event.key==='Escape'){
+      event.preventDefault();
+      if(input.value){input.value='';searchTabs(input);}
+      else expand(nav.querySelector('.desk-toggle'));
+    }else if(first&&['Enter','ArrowDown'].includes(event.key)){
+      event.preventDefault();
+      if(event.key==='Enter')first.click();else first.focus();
+    }
   }
   function expand(button){
-    const nav=button.parentElement;
-    nav.classList.toggle('discussion-expanded');
-    button.outerHTML=toggle(nav);
-    nav.firstElementChild.focus();
+    const nav=button.closest('nav'),expanded=nav.classList.toggle('discussion-expanded');
+    const input=button.nextElementSibling;
+    input.value='';searchTabs(input);
+    button.setAttribute('aria-expanded',String(expanded));
+    button.setAttribute('aria-label',(expanded?'Zwiń':'Rozwiń')+' menu pomysłu');
+    if(expanded)input.focus();else button.focus();
   }
   const bookmark=(c,m)=>JSON.stringify([c.key,m.id,m.at,m.by]);
   function filter(idea,rows){
@@ -109,5 +138,5 @@ const discussionDesk=(()=>{
     };
     panel.append(resolve);
   }
-  return {toggle,expand,filter,icon,mount};
+  return {toggle,expand,searchTabs,tabKey,filter,icon,mount};
 })();

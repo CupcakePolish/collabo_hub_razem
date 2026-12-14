@@ -1,24 +1,37 @@
-/* Project navigation is compact only while the discussion workspace is mounted. */
-#s-idea.on:has(.idw)>.idea-section-nav:not(.discussion-expanded) .idea-section-link{justify-content:center;gap:0;padding:9px;min-height:36px}
-#s-idea.on:has(.idw)>.idea-section-nav .discussion-nav-label{display:block;flex:auto;text-align:left}
-#s-idea.on:has(.idw)>.idea-section-nav:not(.discussion-expanded) .discussion-nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#s-idea.on:has(.idw)>.idea-section-nav:not(.discussion-expanded) .idea-section-link.on:before{display:none}
+/* Shared navigation for all idea tabs. */
+#s-idea.on>.idea-section-nav .discussion-nav-label{display:block;flex:auto;text-align:left}
+#s-idea.on>.idea-section-nav:not(.discussion-expanded) .idea-section-link{justify-content:center;gap:0;padding:9px;min-height:39px}
+#s-idea.on>.idea-section-nav:not(.discussion-expanded) .discussion-nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#s-idea.on>.idea-section-nav .idea-section-link[hidden],#s-idea.on>.idea-section-nav:not(.discussion-expanded) .idea-nav-tools input{display:none}
+#s-idea .idea-nav-tools{display:flex;align-items:center;gap:6px;flex:none;justify-content:center;margin-bottom:6px}
+#s-idea .idea-nav-tools input{box-sizing:border-box;min-width:0;width:100%;height:38px;border-radius:9px;border:1px solid var(--bdr);background:var(--surf2);color:var(--txt);padding:0 9px;font:500 13px 'DM Sans',sans-serif}
+#s-idea .idea-nav-tools input:focus-visible{outline:2px solid var(--p400)}
+#s-idea .idea-nav-empty{padding:10px;color:var(--txs)}
+#s-idea .idea-nav-tools .desk-toggle{width:40px;height:40px;color:var(--txs);background:var(--p050);border-radius:10px}
+#s-idea .idea-nav-tools .desk-toggle:hover{background:var(--p100);color:var(--p700)}
+#s-idea .desk-toggle svg{width:22px;height:22px}
+#s-idea .idea-section-nav{scrollbar-width:none}
+#s-idea .idea-section-nav::-webkit-scrollbar{display:none}
+@media(max-width:900px){
+  #s-idea .idea-nav-tools{margin:0}
+  #s-idea .discussion-expanded .idea-nav-tools{width:232px}
+}
 #s-idea .desk-toggle,.idw :is(.desk-create,.desk-search,.desk-save,.desk-views button,.desk-resolve){
   display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;background:transparent;border:none;
   color:var(--txt);border-radius:8px;font:550 15px/1.35 'DM Sans',sans-serif;min-height:32px
 }
 #s-idea .desk-toggle{flex:none;padding:7px;min-width:36px}
-#s-idea .discussion-expanded .desk-toggle svg{transform:rotate(180deg)}
+
 #s-idea .desk-svg,.desk-at{width:19px;height:19px;flex:none}
 #s-idea .desk-toggle:hover,.idw :is(.desk-create,.desk-search,.desk-save,.desk-views button,.desk-resolve):hover,.desk-views button[aria-pressed=true]{background:var(--p050);color:var(--p700)}
 @media(min-width:901px){
-  #s-idea.on:has(.idw):not(:has(.discussion-expanded)){--idea-workspace-nav-width:68px}
-  #s-idea.on:has(.idw)>.idea-section-nav:not(.discussion-expanded){width:68px!important;padding:10px 9px;gap:4px}
-  #s-idea.on:has(.idw):not(:has(.discussion-expanded)) .idea-discussions-page.idw{left:68px!important}
-  #s-idea.on .idw .idw-layout{grid-template-columns:clamp(225px,19vw,300px) minmax(0,1fr)!important}
+  #s-idea.on:has(>.idea-section-nav:not(.discussion-expanded)){--idea-workspace-nav-width:72px}
+  #s-idea.on>.idea-section-nav:not(.discussion-expanded){width:var(--idea-workspace-nav-width);padding:10px 10px;gap:4px}
+  #s-idea.on>.idea-section-nav.discussion-expanded{padding:10px 12px}
+  #s-idea.on .idw .idw-layout{grid-template-columns:clamp(285px,24vw,420px) minmax(0,1fr)!important}
 }
 @media(min-width:1200px){
-  #s-idea.on .idw .idw-layout:has(.idc-replies){grid-template-columns:clamp(225px,19vw,300px) minmax(0,1fr) minmax(320px,35%)!important}
+  #s-idea.on .idw .idw-layout:has(.idc-replies){grid-template-columns:clamp(260px,22vw,360px) minmax(0,1fr) minmax(300px,32%)!important}
   #s-idea.on .idw .idw-layout>.idc-replies{position:static!important;width:auto!important;box-shadow:none;grid-row:1;grid-column:3!important}
 }
 @media(max-width:1199px){
