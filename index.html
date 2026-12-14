@@ -8989,7 +8989,7 @@ function switchIdeaTab(id,tab,{scrollToTop=false}={}){
   const idea=ideas.find(i=>i.id===id);
   if(!idea) return;
   const y=scrollToTop?0:window.scrollY;
-  if(tab!=='rejestr')participantRegisterView.delete(id);
+  if(tab!=='rejestr'){participantRegisterView.delete(id);registerViews.delete(id);}
   idea.viewTab=tab;idea.invitationPage=false;
   if(tab!=='dokumenty')idea.openDoc=null;
   openIdea(id,true,{replaceRoute:true});
@@ -10301,27 +10301,181 @@ function renderIdeaEvaluationTab(idea,ideaId){
   const state=ensureProjectWorkPointEvaluation(idea),stage=projectWorkEvaluationStage(idea,state),body=stage===1?renderWorkPointPreparation(idea,ideaId,state):stage===2?renderWorkPointScoring(idea,ideaId,state):renderWorkPointAllocation(idea,ideaId,state);return `<div class="work-evaluation-tab pe"><div class="pe-heading"><h2>Ocena projektu</h2>${escHtml(idea.title)}</div>${projectWorkEvaluationSteps(stage)}${body}</div>`;
 }
 const participantRegisterView=new Map();
-function renderProjectRegisterTab(idea,id){
-  const view=participantRegisterView.get(id);
-  const rows=view?participantRegisterRows(idea,view.name).filter(row=>view.mode!=='glosowania'||row.kind==='vote'):
-    (idea.log||[]).map((entry,index)=>({entry,index})).reverse();
-  const mode=view?.mode==='glosowania'?'Tylko głosowania':view?.mode==='latest'?'Ostatnia aktywność':'Cała aktywność';
-  return `<section class="project-register-tab"><header class="project-register-tab-head"><div><h2>Rejestr informacji</h2><p>Chronologiczna historia decyzji, zadań, dokumentów i zmian projektu.</p></div>${view?`<button type="button" class="ch-btn-secondary" aria-label="Wyczyść filtr osoby" onclick="resetParticipantRegister(${id})">${mode} ${draftHeaderIcon('discard')}</button>`:''}<input class="project-register-search" type="search" aria-label="Szukaj w rejestrze" value="${escAttr(view?.name||'')}" placeholder="Szukaj w rejestrze…" oninput="filterProjectRegister(${id},this.value)"></header><div id="project-register-list-${id}">${rows.length?rows.map(({entry,index})=>{const text=activityText(entry?.text||String(entry||'Wpis')),detail=entry?.detail?sanitizeRichHtml(entry.detail):'',search=registerMatchText(text+' '+(entry?.type||'')+' '+(entry?.date||'')+' '+stripTags(detail));return `<article class="project-register-entry${view?.mode==='latest'&&index===rows[0].index?' open':''}" id="preg-${id}-${index}" data-register-search="${escAttr(search)}"><button type="button" class="project-register-entry-head" onclick="toggleProjectRegisterEntry(${id},${index})"><span class="project-register-entry-num">${index+1}</span><span class="project-register-entry-main"><b>${escHtml(text)}</b><small>${escHtml(entry?.type||'wpis')}</small></span><span class="project-register-entry-meta">${escHtml(entry?.date||'')}<br>${escHtml(entry?.time||'')}</span></button><div class="project-register-entry-detail">${detail||'Brak dodatkowych szczegółów.'}<div class="register-actions">${registerEntryActionHTML(idea,entry||{})}</div></div></article>`;}).join(''):`<div class="project-register-empty">${view?'Brak aktywności dla tego filtra.':'Rejestr jest jeszcze pusty.'}</div>`}</div></section>`;}
-function toggleProjectRegisterEntry(ideaId,index){document.getElementById(`preg-${ideaId}-${index}`)?.classList.toggle('open');}
-function resetParticipantRegister(id,value=''){
-  participantRegisterView.delete(id);
-  const host=document.getElementById('project-register-list-'+id).closest('.project-register-tab');
-  const template=document.createElement('template');
-  template.innerHTML=renderProjectRegisterTab(ideas.find(i=>i.id===id),id);
-  const input=host.querySelector('.project-register-search');
-  host.querySelector('.project-register-tab-head>button')?.remove();
-  host.lastElementChild.replaceWith(template.content.querySelector('#project-register-list-'+id));
-  if(input.value!==value)input.value=value;
-  input.focus({preventScroll:true});
+const registerViews=new Map();
+const registerAreas={
+  przeglad:['Przegląd','home'],zespol:['Zespół','users'],budzet:['Zasoby','box'],
+  zadania:['Zadania','check'],spotkania:['Spotkania','cal'],dokumenty:['Biblioteka','document'],
+  glosowania:['Decyzje','gavel'],dyskusja:['Dyskusja','chat'],ocena:['Ocena','star'],ustawienia:['Ustawienia','grid']
+};
+function registerAreaFor(entry){
+  const type=registerMatchText(entry.type);
+  if(/zadani|faza/.test(type))return 'zadania';
+  if(/spotkan|protok/.test(type))return 'spotkania';
+  if(/dokument|plik|bibliotek/.test(type))return 'dokumenty';
+  if(/budzet|zasob|koszt|finans/.test(type))return 'budzet';
+  if(/zespo|kompetenc|uczestnik|zapros/.test(type))return 'zespol';
+  if(/decyz|glos/.test(type)||entry.voteId!=null)return 'glosowania';
+  if(/komentar|dyskus/.test(type))return 'dyskusja';
+  if(/ocen|punkt/.test(type))return 'ocena';
+  if(/ustaw/.test(type))return 'ustawienia';
+  return entry.taskId?'zadania':entry.did?'dokumenty':'przeglad';
 }
-function filterProjectRegister(ideaId,value){
-  if(participantRegisterView.has(ideaId))resetParticipantRegister(ideaId,value);
-  const query=registerMatchText(value);document.querySelectorAll(`#project-register-list-${ideaId} .project-register-entry`).forEach(row=>row.hidden=!!query&&!String(row.dataset.registerSearch||'').includes(query));}
+function registerDayKey(date){
+  return date?[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-'):'';
+}
+function registerDayTitle(date){
+  if(!date)return 'Bez daty';
+  const now=new Date(),day=registerDayKey(date),today=registerDayKey(now);
+  now.setDate(now.getDate()-1);
+  return (day===today?'Dzisiaj, ':day===registerDayKey(now)?'Wczoraj, ':'')+date.toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'});
+}
+function registerBuildRows(state){
+  const {idea,person}=state;
+  const source=person?participantRegisterRows(idea,person):(idea.log||[]).map((entry,index)=>({entry,index}));
+  state.rows=source.map(({entry,index,kind})=>{
+    const e=typeof entry==='string'?{text:entry}:entry||{};
+    const text=activityText(e.text||'Wpis'),raw=e.date||e.createdAt;
+    let date=typeof raw==='number'||/^\d{4}-\d\d-\d\dT/.test(raw)?new Date(raw):ideaDateTime(raw,e.time);
+    if(!Number.isFinite(date?.getTime()))date=null;
+    const time=date&&(e.time||typeof raw==='number'||/\d+:\d+/.test(raw))?date.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'';
+    const area=registerAreaFor(e);
+    const actor=[e.who,e.osoba,e.by,e.autor,e.author,e.actor].find(x=>typeof x==='string'&&x)||state.people.find(n=>text.startsWith(n+' '))||person;
+    const search=registerMatchText([text,actor,e.person,e.type,registerAreas[area][0],raw,time,e.detail?stripTags(String(e.detail)):'',e.before,e.after].join(' '));
+    return {e,index,text,date,day:registerDayKey(date),time,area,actor,search,voting:kind==='vote'||area==='glosowania'||e.voteId!=null};
+  }).sort((a,b)=>(b.date?.getTime()||0)-(a.date?.getTime()||0)||b.index-a.index);
+}
+function registerVisible(state){
+  const query=state.person===state.query?'':registerMatchText(state.query);
+  return state.rows.filter(r=>(!query||r.search.includes(query))&&(!state.area||(state.area==='glosowania'?r.voting:r.area===state.area))&&
+    (!state.from||r.day>=state.from)&&(!state.to||r.day&&r.day<=state.to));
+}
+function registerSymbol(row){
+  const icon=registerAreas[row.area][1];
+  return `<span class="jr-icon jr-${row.area}" aria-hidden="true">${IC[icon]||twIcon(icon)}</span>`;
+}
+function registerList(state){
+  const rows=registerVisible(state);
+  if(!rows.length)return '<p class="jr-empty">Brak wpisów do wyświetlenia.</p>';
+  let prev=null;
+  return rows.map(row=>{
+    const title=prev===row.day?'':`<h3>${registerDayTitle(row.date)}</h3>`;
+    prev=row.day;
+    return `${title}<button type="button" class="jr-row" id="preg-${state.idea.id}-${row.index}" aria-pressed="${state.selected===row.index}" onclick="chooseRegisterEntry(${state.idea.id},${row.index})">
+      ${registerSymbol(row)}<span><b>${escHtml(row.text)}</b><small>${escHtml([row.actor,registerAreas[row.area][0]].filter(Boolean).join(' · '))}</small></span><time>${row.time}</time></button>`;
+  }).join('');
+}
+function registerFilters(state){
+  const id=state.idea.id;
+  const choices=(key,values)=>[['','Wszystkie'],...values].map(([value,label])=>`<button type="button" aria-pressed="${state[key]===value}" data-value="${escAttr(value)}" onclick="changeRegisterFilter(${id},'${key}',this.dataset.value)">${escHtml(label)}</button>`).join('');
+  const menu=(key,label,icon,content,active)=>`<details class="jr-filter" data-key="${key}" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}" onfocusout="if(!this.contains(event.relatedTarget))this.open=false" ontoggle="if(this.open)this.parentElement?.querySelectorAll('details[open]').forEach(other=>{if(other!==this)other.open=false})" >
+    <summary class="${active?'applied':''}" aria-label="${escAttr(label)}">${icon}<span>${escHtml(label)}</span>${twIcon('chevron')}</summary><div>${content}</div></details>`;
+  const dates=['from','to'].map(key=>`<label>${key==='from'?'Od':'Do'}<input type="date" value="${state[key]}" onchange="changeRegisterFilter(${id},'${key}',this.value)"></label>`).join('')+`<button type="button" onclick="changeRegisterFilter(${id},'date','')">Wyczyść daty</button>`;
+  return menu('area',registerAreas[state.area]?.[0]||'Obszar',IC.grid,choices('area',Object.entries(registerAreas).map(([k,v])=>[k,v[0]])),state.area)+
+    menu('person',state.person||'Osoba',twIcon('person'),choices('person',state.people.map(n=>[n,n])),state.person)+
+    menu('date',state.from||state.to?[state.from,state.to].filter(Boolean).join(' – '):'Data',IC.cal,dates,state.from||state.to);
+}
+function registerEntryDetail(state){
+  const row=state.rows.find(r=>r.index===state.selected);
+  if(!row)return '';
+  const {e,text,date,time,area,actor}=row,id=state.idea.id;
+  const vote=e.voteId==null?null:state.idea.votes?.find(v=>String(v.id)===String(e.voteId));
+  const before=e.before??e.oldText,after=e.after??e.newText;
+  const compare=typeof before==='string'&&typeof after==='string'&&before!==after;
+  const diff=compare&&before.length+after.length<6000&&splitDiffWords(before).length*splitDiffWords(after).length<250000?inlineWordDiff(before,after).replace(/<del>[\s\S]*?<\/del>/g,''):escHtml(compare?after:'');
+  const status=vote?.open?'W toku':vote?.accepted===true?'Przyjęto':vote?.accepted===false?'Odrzucono':'Zakończono';
+  const heading=date?date.toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'}):'';
+  const taskId=e.taskId??vote?.taskId,docId=e.did??vote?.did;
+  const task=taskId!=null&&state.idea.tasks?.find(t=>String(t.id)===String(taskId));
+  const doc=docId!=null&&state.idea.docs?.find(d=>String(d.did)===String(docId));
+  const tab=vote&&area==='glosowania'?'przeglad':area;
+  const destination=task?'Otwórz zadanie':doc?'Otwórz dokument':tab==='przeglad'?'Przejdź do przeglądu':`Przejdź do sekcji „${registerAreas[tab][0]}”`;
+  const link=`<button type="button" data-kind="${task?'task':doc?'doc':'tab'}" data-idea="${id}" data-target="${escAttr(String(task?task.id:doc?doc.did:tab))}" onclick="openRegisterTarget(this)">${task?IC.check:doc?IC.log:IC[registerAreas[tab][1]]||twIcon(registerAreas[tab][1])} ${destination}</button>`;
+  const action=vote?`<button type="button" data-idea="${id}" data-kind="vote" data-target="${escAttr(String(vote.id))}" onclick="openRegisterTarget(this)">Zobacz głosowanie</button>`:'';
+  return `<header><h2>Szczegóły wpisu</h2>
+    <button type="button" ${ideaTeamHint('Kopiuj wpis')} onclick="copyRegisterEntry(this)">${projectHeaderCopyIcon()}</button>
+    <button type="button" ${ideaTeamHint('Zamknij szczegóły')} onclick="chooseRegisterEntry(${id},null)">${draftHeaderIcon('discard')}</button></header>
+    <div class="jr-content">
+    <div class="jr-category">${registerSymbol(row)}<b>${registerAreas[area][0]}</b></div>
+    <h3>${escHtml(text)}</h3><p class="jr-meta">${escHtml([[heading,time].filter(Boolean).join(', '),actor].filter(Boolean).join(' · '))}</p>
+    ${compare?`<section class="jr-before"><b>Przed zmianą</b><div>${escHtml(before)||'—'}</div></section><section class="jr-after"><b>Po zmianie</b><div>${diff||'—'}</div></section>`:''}
+    ${e.detail&&!(compare&&e.registerSnapshot)?`<div class="jr-extra">${sanitizeRichHtml(String(e.detail))}</div>`:''}
+    ${vote?`<section class="jr-vote"><h4>${vote.open?'Głosowanie':'Wynik głosowania'}</h4>
+      <div><strong class="${!vote.open&&vote.accepted?'passed':''}">${status}</strong><small>${Number(vote.yes)||0} za · ${Number(vote.abstain)||0} wątpliwości · ${Number(vote.no)||0} przeciw</small></div>
+      <div class="jr-actions">${action}</div></section>`:''}</div>
+    <footer class="jr-actions">${link}</footer>`;
+}
+async function copyRegisterEntry(button){
+  const content=button.closest('.jr-detail').querySelector('.jr-content');
+  try{await navigator.clipboard.writeText(content.innerText);toast('Skopiowano wpis.','ok');}
+  catch{const range=document.createRange();range.selectNodeContents(content);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);toast('Zaznaczono wpis. Użyj skrótu kopiowania.');}
+}
+function chooseRegisterEntry(id,index){
+  const state=registerViews.get(id),root=document.getElementById('jr-'+id);
+  if(!root||!state)return;
+  hideBoardDateTooltip();
+  const previous=state.selected;
+  if(previous!==null&&index===null)state.closed=true;
+  if(index!==null)state.closed=false;
+  state.selected=index;
+  root.querySelectorAll('.jr-row[aria-pressed=true]').forEach(button=>button.setAttribute('aria-pressed','false'));
+  const button=document.getElementById(`preg-${id}-${index??previous}`);
+  if(index!==null)button?.setAttribute('aria-pressed','true');
+  const detail=root.querySelector('.jr-detail');
+  detail.hidden=index===null;
+  detail.innerHTML=registerEntryDetail(state);
+  detail.scrollTop=0;
+  if(index===null)button?.focus({preventScroll:true});
+}
+function changeRegisterFilter(id,key,value){
+  const state=registerViews.get(id),root=document.getElementById('jr-'+id);
+  if(key==='date')state.from=state.to='';
+  else state[key]=value;
+  if(key==='person'){
+    state.query=value;
+    root.querySelector('input[type=search]').value=value;
+    registerBuildRows(state);
+  }else if(key==='query'&&state.person&&value!==state.person){
+    state.person='';
+    registerBuildRows(state);
+  }
+  if(state.to&&state.from>state.to)state[key==='to'?'from':'to']=value;
+  const dates=key==='to'||key==='from';
+  const filters=root.querySelector('.jr-filters');
+  if(dates){
+    const menu=filters.querySelector('[data-key=date]');
+    menu.querySelectorAll('input').forEach((input,i)=>input.value=i?state.to:state.from);
+    const label=[state.from,state.to].filter(Boolean).join(' – ');
+    menu.querySelector('summary span').textContent=label||'Data';
+    menu.querySelector('summary').classList.toggle('applied',!!label);
+    menu.querySelector('summary').setAttribute('aria-label',label||'Data');
+  }else{
+    filters.innerHTML=registerFilters(state);
+    if(key!=='query')filters.querySelector(`[data-key="${key}"] summary`)?.focus();
+  }
+  const list=root.querySelector('.jr-list');
+  const wasOpen=!state.closed;
+  const rows=registerVisible(state);
+  const next=wasOpen?(rows[0]?.index??null):null;
+  state.selected=null;
+  list.innerHTML=registerList(state);list.scrollTop=0;
+  chooseRegisterEntry(id,next);
+}
+function renderProjectRegisterTab(idea,id){
+  const view=participantRegisterView.get(id),person=view?.name||'';
+  const people=new Set(ensureProjectMembers(idea).map(row=>row.name));
+  for(const entry of idea.log||[])for(const field of ['who','by','autor','author','actor','osoba','person']){
+    if(typeof entry?.[field]==='string')people.add(entry[field]);
+  }
+  const state={idea,people:[...people].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pl')),person,query:person,area:view?.mode==='glosowania'?'glosowania':'',from:'',to:'',selected:null};
+  registerBuildRows(state);
+  state.selected=registerVisible(state)[0]?.index??null;
+  registerViews.set(id,state);
+  return `<section class="jr" id="jr-${id}" aria-label="Rejestr" onkeydown="if(event.key==='Escape'&&!event.target.closest('details')&&registerViews.get(${id}).selected!==null)chooseRegisterEntry(${id},null)">
+    <div class="jr-main"><h2>Rejestr</h2><div class="jr-tools"><label>${IC.search}<input type="search" aria-label="Szukaj w rejestrze" placeholder="Szukaj w rejestrze…" value="${escAttr(person)}" oninput="changeRegisterFilter(${id},'query',this.value)"></label>
+    <div class="jr-filters">${registerFilters(state)}</div></div>
+    <div class="jr-list" id="project-register-list-${id}">${registerList(state)}</div></div>
+    <aside class="jr-detail" ${state.selected===null?'hidden':''}>${registerEntryDetail(state)}</aside></section>`;
+}
 function renderProjectOverviewTop(idea,id){return projectOverviewLifecycle(idea,id);}
 function renderIdeaProjectPhoto(idea){const host=document.getElementById('idea-project-photo');if(!host)return;const src=idea.projectPhoto||(idea.id===1?'https://upload.wikimedia.org/wikipedia/commons/7/74/Sejm_rp_sala_plenarna_20070103.jpg':'');host.innerHTML=(src?`<img src="${escAttr(src)}" alt="Zdjęcie projektu: ${escAttr(idea.title)}">`:`<span class="idea-photo-empty">${escHtml((idea.title||'Pomysł').slice(0,1))}</span>`)+(isActiveProjectMember(idea)||isPrivateIdeaDraft(idea)?`<label class="idea-photo-change" title="Zmień zdjęcie projektu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="3"/></svg><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Zmień zdjęcie projektu" onchange="changeIdeaProjectPhoto(${idea.id},this)"></label>`:'');}
 function changeIdeaProjectPhoto(id,input){const idea=ideas.find(i=>i.id===id),file=input.files?.[0];if(!idea||!file)return;if(!isActiveProjectMember(idea)&&!isPrivateIdeaDraft(idea))return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>4*1024*1024){toast('Wybierz JPG, PNG lub WebP do 4 MB.','warn');return;}const reader=new FileReader();reader.onload=()=>{idea.projectPhoto=String(reader.result);queuePersistence();renderIdeaProjectPhoto(idea);};reader.onerror=()=>toast('Nie udało się odczytać zdjęcia.','warn');reader.readAsDataURL(file);}
@@ -15040,13 +15194,14 @@ function checkQuorum(idea,v){
       }
       recordOverviewSectionVersion(idea,'products',v.proposedBy||MY_NAME);
     } else if(v.kind==='element'&&v.field){
+      const previousElementText=currentVoteText(idea,v);
       if(!v.confirm){
         if(v.field==='opis') idea.desc=v.newText;
         else {idea.fields=idea.fields||{};idea.fields[v.field]={text:v.newText};}
       }
       idea.approvals=idea.approvals||{};
       idea.approvals[v.field]={yes:v.yes,voters,date:TODAY};
-      idea.log.push({text:`Element „${FIELD_LABELS[v.field]}" zatwierdzony głosowaniem (${v.yes}/${voters})`,date:TODAY,time:NOW_TIME(),type:'głosowanie',detail:`<b>Zatwierdzona treść:</b><div class="ver-box">„${escHtml(v.newText)}"</div><b>Wynik:</b> ${v.yes} za, ${v.no} przeciw — próg ${thr} z ${voters} uczestników.`});
+      idea.log.push({text:`Element „${FIELD_LABELS[v.field]}" zatwierdzony głosowaniem (${v.yes}/${voters})`,date:TODAY,time:NOW_TIME(),type:'głosowanie',voteId:v.id,before:previousElementText,after:v.newText,registerSnapshot:!v.confirm&&previousElementText!==v.newText,detail:`<b>Zatwierdzona treść:</b><div class="ver-box">„${escHtml(v.newText)}"</div><b>Wynik:</b> ${v.yes} za, ${v.no} przeciw — próg ${thr} z ${voters} uczestników.`});
     } else if(v.kind==='work-point-allocation'){
       const workPoints=ensureProjectWorkPointEvaluation(idea);workPoints.pool=Math.max(0,Math.round(Number(v.pointPool||workPoints.pool||0)));workPoints.allocation=(v.pointAllocation||[]).map(row=>({...row,points:Math.max(0,Math.round(Number(row.points||0)))}));workPoints.justification=v.pointJustification||workPoints.justification||'';workPoints.allocationStatus='approved';workPoints.approvedAt=TODAY;workPoints.approvedBy=v.proposedBy||MY_NAME;
       workPoints.allocation.forEach(row=>{const person=members.find(member=>member.name===row.name);if(person){person.workPoints=Number(person.workPoints||0)+Number(row.points||0);person.workPointHistory=person.workPointHistory||[];person.workPointHistory.push({ideaId:idea.id,ideaTitle:idea.title,points:Number(row.points||0),date:TODAY});}});
@@ -15216,7 +15371,7 @@ function checkQuorum(idea,v){
       if(t){t.status='usunięte';t.removedDate=TODAY;t.history=t.history||[];t.history.push({text:'Zadanie usunięte głosowaniem — treść i autor zostają w rejestrze',date:TODAY});idea.log.push({text:`Zadanie usunięte głosowaniem: ${t.title}`,date:TODAY,time:NOW_TIME(),type:'zadanie',detail:`<b>Autor zadania:</b> ${t.createdBy||t.assignedTo||'—'}. <b>Treść:</b> „${escHtml(t.title)}". Usunięte z aktywnej listy, ale zachowane w rejestrze. Wynik: ${v.yes} za, ${v.no} przeciw.`});}
     } else if(v.kind==='task-edit'&&v.taskId){
       const t=(idea.tasks||[]).find(x=>x.id===v.taskId);
-      if(t){const old=t.desc||'';t.desc=v.newText;t.history=t.history||[];t.history.push({text:'Opis zadania zmieniony głosowaniem',date:TODAY});idea.log.push({text:`Opis zadania zmieniony głosowaniem: ${t.title}`,date:TODAY,time:NOW_TIME(),type:'zadanie',detail:`<b>Nowa treść:</b><div class="ver-box">„${escHtml(v.newText)}"</div>${old?'<b>Poprzednia treść:</b> „'+escHtml(old)+'". ':''}<b>Wynik:</b> ${v.yes} za, ${v.no} przeciw.`});}
+      if(t){const old=t.desc||'';t.desc=v.newText;t.history=t.history||[];t.history.push({text:'Opis zadania zmieniony głosowaniem',date:TODAY});idea.log.push({text:`Opis zadania zmieniony głosowaniem: ${t.title}`,date:TODAY,time:NOW_TIME(),type:'zadanie',taskId:v.taskId,voteId:v.id,before:old,after:v.newText,registerSnapshot:old!==v.newText,detail:`<b>Nowa treść:</b><div class="ver-box">„${escHtml(v.newText)}"</div>${old?'<b>Poprzednia treść:</b> „'+escHtml(old)+'". ':''}<b>Wynik:</b> ${v.yes} za, ${v.no} przeciw.`});}
     }
  else if(v.kind==='role-revoke'&&typeof v.roleIndex==='number'){
       const rr=(idea.roleRequirements||[])[v.roleIndex];
@@ -17673,8 +17828,9 @@ function startLogRevoke(ideaId,logIndex){
 function openRegister(ideaId,opts={}){registerIdeaId=ideaId;const idea=ideas.find(i=>i.id===ideaId);if(!idea)return;if(!opts.fromRoute)setAppHash(registerHash(ideaId),false);document.getElementById('register-title').textContent='Rejestr: '+idea.title;document.getElementById('register-back').onclick=()=>returnToIdea(ideaId,'przeglad');go('register',null,null,{fromRoute:true});}
 function openLatestProjectActivity(ideaId){
   const idea=ideas.find(i=>i.id===ideaId),index=(idea?.log||[]).length-1;if(!idea||index<0)return;
+  participantRegisterView.delete(ideaId);
   switchIdeaTab(ideaId,'rejestr');
-  setTimeout(()=>{const entry=document.getElementById(`preg-${ideaId}-${index}`);if(!entry)return;entry.classList.add('open','register-focus');entry.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>entry.classList.remove('register-focus'),2200);},60);
+  setTimeout(()=>{const entry=document.getElementById(`preg-${ideaId}-${index}`);if(!entry)return;chooseRegisterEntry(ideaId,index);entry.classList.add('register-focus');entry.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>entry.classList.remove('register-focus'),2200);},60);
 }
 function registerMatchText(value){
   return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/<[^>]*>/g,' ').replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
@@ -25830,7 +25986,7 @@ function submitIdeaCompetencyCreate(id){const idea=ideas.find(i=>i.id===id);if(!
   try{roles=items.map(item=>ideaCompetencyCreatePayload(idea,item));}catch(e){return toast(e.message,'warn');}
   const stamp=Date.now();
   roles.forEach((roleData,index)=>{
-  if(isPrivateIdeaDraft(idea)){(idea.roleRequirements||(idea.roleRequirements=[])).push(roleData);(idea.skillsNeeded||(idea.skillsNeeded=[])).push({skill:roleData.role,termId:roleData.termId,why:roleData.task,minLvl:1,filled:false,date:TODAY});touchPrivateIdeaDraft(idea);}else{const createdAt=stamp+index;(idea.votes||(idea.votes=[])).push({id:'v'+createdAt,createdAt,kind:'role',roleData,prop:'Dodać kompetencję: '+roleData.role,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),reasons:[{rid:'r'+createdAt,stance:'za',author:MY_NAME,text:roleData.task,date:TODAY,supporters:[],debunks:[]}]});notifyVote(idea);}(idea.log||(idea.log=[])).push({text:'Zgłoszono kompetencję: '+roleData.role,date:TODAY,time:NOW_TIME(),type:'zespół'});});delete ideaCompetencyCreate[id];queuePersistence();openIdea(id,true);toast(isPrivateIdeaDraft(idea)?'Dodano kompetencje: '+roles.length:'Zgłoszono do głosowania: '+roles.length,'ok');}
+  if(isPrivateIdeaDraft(idea)){(idea.roleRequirements||(idea.roleRequirements=[])).push(roleData);(idea.skillsNeeded||(idea.skillsNeeded=[])).push({skill:roleData.role,termId:roleData.termId,why:roleData.task,minLvl:1,filled:false,date:TODAY});touchPrivateIdeaDraft(idea);}else{const createdAt=stamp+index;(idea.votes||(idea.votes=[])).push({id:'v'+createdAt,createdAt,kind:'role',roleData,prop:'Dodać kompetencję: '+roleData.role,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),reasons:[{rid:'r'+createdAt,stance:'za',author:MY_NAME,text:roleData.task,date:TODAY,supporters:[],debunks:[]}]});notifyVote(idea);}(idea.log||(idea.log=[])).push({text:'Zgłoszono kompetencję: '+roleData.role,date:TODAY,time:NOW_TIME(),type:'zespół',actor:MY_NAME,detail:escHtml(roleData.task),voteId:isPrivateIdeaDraft(idea)?null:'v'+(stamp+index)});});delete ideaCompetencyCreate[id];queuePersistence();openIdea(id,true);toast(isPrivateIdeaDraft(idea)?'Dodano kompetencje: '+roles.length:'Zgłoszono do głosowania: '+roles.length,'ok');}
 </script>
 
 <style id="competency-create-compact-selection">
@@ -26605,16 +26761,16 @@ document.addEventListener('click',event=>{
 }
 @media(max-width:900px){#s-idea{--idea-workspace-list-min:280px}}
 @media(max-width:760px){#s-idea{--idea-workspace-detail-title-size:24px}}
-body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace)){overflow:hidden;--resource-rail-width:72px}
-body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace)):has(.dc-rail.expanded){--resource-rail-width:268px}
-#s-idea.on:has(:is(.irw-reference,.idea-team-workspace)){
+body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace,.jr)){overflow:hidden;--resource-rail-width:72px}
+body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace,.jr)):has(.dc-rail.expanded){--resource-rail-width:268px}
+#s-idea.on:has(:is(.irw-reference,.idea-team-workspace,.jr)){
   box-sizing:border-box;height:100dvh;min-height:0!important;overflow:hidden;
   padding-top:var(--global-nav-height)!important;padding-bottom:0!important;padding-right:var(--resource-rail-width)!important;
   grid-template-columns:var(--idea-workspace-nav-width) minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;background:var(--surf)
 }
-#s-idea:has(:is(.irw-reference,.idea-team-workspace))>#idea-ph{display:none!important}
-#s-idea:has(:is(.irw-reference,.idea-team-workspace))>#idea-body{grid-row:1;grid-column:2;box-sizing:border-box;width:100%;height:100%;max-width:none!important;min-height:0;margin:0!important;padding:0!important;overflow:hidden}
-#s-idea:has(:is(.irw-reference,.idea-team-workspace)) #idea-body>.idea-main{width:100%;height:100%;max-width:none;min-height:0;margin:0;padding:0;overflow:hidden}
+#s-idea:has(:is(.irw-reference,.idea-team-workspace,.jr))>#idea-ph{display:none!important}
+#s-idea:has(:is(.irw-reference,.idea-team-workspace,.jr))>#idea-body{grid-row:1;grid-column:2;box-sizing:border-box;width:100%;height:100%;max-width:none!important;min-height:0;margin:0!important;padding:0!important;overflow:hidden}
+#s-idea:has(:is(.irw-reference,.idea-team-workspace,.jr)) #idea-body>.idea-main{width:100%;height:100%;max-width:none;min-height:0;margin:0;padding:0;overflow:hidden}
 #s-idea .irw.irw-reference{width:100%;height:100%;min-height:0;gap:0;align-items:stretch;grid-template-rows:minmax(0,1fr);margin:0;border:0;border-radius:0;box-sizing:border-box;background:var(--surf);overflow:hidden}
 #s-idea .irw.irw-reference:has(>.irw-detail,>.irw-catalog){grid-template-columns:minmax(var(--idea-workspace-list-min),var(--idea-workspace-list-width)) minmax(0,1fr)}
 #s-idea .irw-reference>.irw-main,#s-idea .irw-reference>.irw-detail,#s-idea .irw-reference>.irw-catalog{
@@ -26766,7 +26922,7 @@ body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace)):has(.dc-rail.expan
 #s-idea .irw-reference.grid-view .irw-reference-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;padding:10px}
 #s-idea .irw-reference.grid-view .irw-need{border:1px solid var(--bdr);border-radius:10px}
 @media(max-width:1100px){#s-idea .irw-reference .irw-head{flex-wrap:wrap}#s-idea .irw-reference .irw-head-actions{margin-left:auto}#s-idea .irw-reference>.irw-detail{padding:20px 16px}.irw-reference-columns{grid-template-columns:1fr}.irw-reference-columns>section+section{border-left:0;border-top:1px solid var(--bdr);padding:12px 0 0}#s-idea .irw-reference .irw-detail-tabs button{font-size:12px;gap:3px}#s-idea .irw-reference .irw-detail-tabs svg{width:16px;height:16px}}
-@media(max-width:900px){#s-idea.on:has(:is(.irw-reference,.idea-team-workspace)){display:flex;flex-direction:column;align-items:stretch}#s-idea:has(:is(.irw-reference,.idea-team-workspace))>#idea-body{flex:1;height:auto;min-height:0}#s-idea:has(:is(.irw-reference,.idea-team-workspace))>.idea-section-nav{flex:none}}
+@media(max-width:900px){#s-idea.on:has(:is(.irw-reference,.idea-team-workspace,.jr)){display:flex;flex-direction:column;align-items:stretch}#s-idea:has(:is(.irw-reference,.idea-team-workspace,.jr))>#idea-body{flex:1;height:auto;min-height:0}#s-idea:has(:is(.irw-reference,.idea-team-workspace,.jr))>.idea-section-nav{flex:none}}
 @media(max-width:760px){#s-idea .irw.irw-reference:has(>.irw-detail,>.irw-catalog){grid-template-columns:1fr;grid-template-rows:minmax(130px,40%) minmax(0,1fr)}#s-idea .irw-reference>.irw-main{border-right:0;border-bottom:1px solid var(--bdr)}.irw-reference-facts>div{padding:0 3px;gap:5px}.irw-reference-facts b{font-size:13px}}
 </style>
 <script id="idea-resource-reference-script">
@@ -27387,6 +27543,75 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
   position:fixed!important;inset:var(--board-person-card-top) auto auto var(--board-person-card-left)!important;
   margin:0;color:var(--txt);overflow:visible
 }
+</style>
+<style id="idea-register-layout">
+.jr{display:flex;height:100%;min-width:0;background:var(--surf);color:var(--txt);font:500 14px/1.45 'DM Sans',sans-serif;container:register / inline-size}
+.jr *{box-sizing:border-box}
+.jr-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.jr-main>h2{font-size:var(--idea-workspace-heading-size,28px);line-height:1.2;letter-spacing:-.03em;margin:22px 22px 24px}
+.jr button,.jr input{font:inherit;color:inherit}
+.jr button{cursor:pointer;border:0;background:transparent;text-align:start;padding:0}
+.jr svg{width:20px;height:20px;flex:none;margin:0}
+.jr-tools,.jr-filters,.jr-tools>label,.jr-filter summary,.jr-detail header,.jr-category,.jr-actions button{display:flex;align-items:center;gap:10px}
+.jr-tools{margin:0 16px 16px 22px;flex-wrap:wrap;position:relative;z-index:3}
+.jr-tools>label,.jr-filter summary{border:1px solid var(--bdr);border-radius:10px;height:40px;padding:0 12px}
+.jr-tools>label{flex:1 1 160px;min-width:0;color:var(--txs)}
+.jr-tools>label:focus-within{border-color:var(--p500)}
+.jr-tools input[type=search]{min-width:0;width:100%;background:transparent;color:var(--txt);padding:0;border:0;outline:none}
+.jr-filters{max-width:100%;min-width:0;position:relative}
+.jr-filter{min-width:0}
+.jr-filter summary{gap:7px;list-style:none;cursor:pointer;font-weight:650}
+.jr-filter summary::-webkit-details-marker{display:none}
+.jr-filter summary span{max-width:145px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jr-filter summary svg:last-child{width:15px}
+.jr-filter[open] summary svg:last-child{transform:rotate(180deg)}
+.jr-filter summary.applied,.jr-filter[open] summary,.jr-filter button[aria-pressed=true]{color:var(--p700);background:var(--p100);border-color:var(--p300)}
+.jr-filter>div{position:absolute;top:calc(100% + 6px);right:0;z-index:5;display:grid;min-width:210px;max-width:100%;max-height:48dvh;overflow:auto;padding:6px;border:1px solid var(--bdr);border-radius:12px;background:var(--surf);box-shadow:0 8px 26px #20123b20}
+.jr-filter:first-child>div{right:auto;left:0}
+.jr-filter button,.jr-filter label{padding:9px 12px;border-radius:7px;overflow-wrap:anywhere}
+.jr-filter label{display:grid;gap:5px}
+.jr-filter input{border:1px solid var(--bdr);background:var(--surf);padding:6px;border-radius:6px}
+.jr-list,.jr-detail{min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.jr-list{flex:1;padding:0 16px 32px 22px}
+.jr-list h3{margin:14px 0 7px;font-size:18px;letter-spacing:-.02em}
+.jr-list h3:not(:first-child){border-top:1px solid var(--bdr);padding-top:12px}
+.jr .jr-row{position:relative;width:100%;display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px;border-radius:9px}
+.jr-row+.jr-row:before{content:'';position:absolute;top:0;left:68px;right:10px;border-top:1px solid color-mix(in srgb,var(--bdr) 65%,transparent)}
+.jr .jr-row:hover,.jr-filter button:hover,.jr-filter summary:hover,.jr-detail header button:hover{background:var(--p050)}
+.jr .jr-row[aria-pressed=true]{background:var(--p100)}
+.jr-row[aria-pressed=true]:after{content:'';position:absolute;inset:0 auto 0 -7px;width:4px;border-radius:5px;background:var(--p600)}
+.jr-row b{display:block;font-size:16px;line-height:1.32;overflow-wrap:anywhere}
+.jr-row small,.jr-vote small{display:block;margin-top:3px;font-size:13px;color:var(--txs);overflow-wrap:anywhere}
+.jr-row time,.jr-meta,.jr-empty{color:var(--txs)}
+.jr-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;color:var(--p700);background:var(--p050)}
+.jr-icon svg{width:24px;height:24px}
+.jr-icon.jr-zadania{color:#299947;background:#40be421a}
+.jr-icon.jr-spotkania{color:#3980f6;background:#3980f614}
+.jr-detail{flex:0 0 40%;min-width:0;border-inline-start:1px solid var(--bdr);padding:20px clamp(16px,1.5vw,26px) 32px;overflow-wrap:anywhere}
+.jr-detail header h2{flex:1;margin:0;font-size:20px;letter-spacing:-.025em}
+.jr-detail header button{display:grid;place-items:center;width:36px;height:36px;color:var(--txs);border-radius:9px}
+.jr-category{margin:22px 0 12px}
+.jr-category b{padding:4px 10px;border-radius:7px;background:var(--p100);color:var(--p700)}
+.jr-detail h3{font-size:clamp(20px,1.6vw,26px);line-height:1.25;letter-spacing:-.025em;margin:0}
+.jr-meta{margin:7px 0 20px}
+.jr-extra,.jr-before,.jr-after{font-size:15px;line-height:1.55}
+.jr-extra img{max-width:100%}
+.jr-before,.jr-after{background:var(--surf2);border-radius:10px;margin-bottom:14px;padding:13px 15px;white-space:pre-wrap}
+.jr-after{background:#11aa7010}
+.jr-after ins{background:#15be7b30;color:inherit;text-decoration:none;border-radius:4px}
+.jr-vote,.jr-detail footer{border-top:1px solid var(--bdr);padding-top:18px;margin-top:26px}
+.jr-vote{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.jr-vote h4{width:100%;margin:0;font-size:17px}
+.jr-vote strong{font-size:18px}
+.jr-vote .passed{color:#159761}
+.jr-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.jr .jr-actions button{padding:8px 10px;border-radius:9px;font-weight:650;color:var(--p700)}
+.jr .jr-actions button:hover{background:var(--p050)}
+.jr .jr-vote .jr-actions button{background:var(--ch-action-primary);color:white;padding:10px 14px}
+.jr .jr-vote .jr-actions button:hover{background:var(--ch-action-primary-hover)}
+@container register (max-width:1030px){.jr-tools>label{flex-basis:100%}.jr-filters{width:100%}.jr-filter{flex:1}.jr-filter summary{justify-content:space-between}}
+@container register (max-width:760px){.jr-detail{flex-basis:45%}.jr-filter summary{padding:0 6px;gap:3px}.jr-filter summary svg:first-child{display:none}.jr .jr-row{gap:8px;padding:10px 5px}}
+@media(max-width:760px){.jr{flex-direction:column}.jr-detail{border-left:0;border-top:1px solid var(--bdr);flex-basis:48%}.jr-main{min-height:0}.jr-main>h2{margin-block:10px}}
 </style>
 <style id="project-evaluation-layout">
 #s-idea:has(.work-evaluation-tab.pe) #idea-body{padding:10px clamp(14px,2vw,32px) 32px;width:100%;max-width:none;box-sizing:border-box}
