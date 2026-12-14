@@ -7594,7 +7594,7 @@ function teamListTools(id,kind,count){
   return `<h3>${title} <output aria-live="polite">${count}</output></h3>
     <div class="team-directory-tools" data-directory="${kind}">
       <label>${IC.search}<input type="search" value="${escAttr(state.query)}" aria-label="${placeholder}" placeholder="${placeholder}" oninput="updateTeamDirectory(${id},'${kind}','query',this.value)"></label>
-      <details ontoggle="positionTeamSort(this)" onfocusout="if(!this.contains(event.relatedTarget))this.open=false" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}">
+      <details ontoggle="positionTeamSort(this)" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}">
         <summary data-active="${state.sort!=='original'}">${twIcon('list')}<span>Sortuj</span>${twIcon('chevron')}</summary>
         <div>${options.map(([key,label])=>`<button type="button" data-sort="${key}" aria-pressed="${state.sort===key}" onclick="updateTeamDirectory(${id},'${kind}','sort','${key}')">${label}</button>`).join('')}</div>
       </details>
@@ -8931,15 +8931,14 @@ function openIdea(id,preserveScroll=false,opts={}){
     const creationText=created?polishRelative(new Date(created)).replace(/\s+temu$/,''):'—';
     const creationTooltip=created?'Data utworzenia: '+new Intl.DateTimeFormat('pl-PL',{dateStyle:'long'}).format(created):'Brak daty utworzenia';
     const activityTooltip=escAttr(preciseActivityLabel(activity));
-    const author=`<span class="idea-meta-item"><button type="button" class="idea-meta-author" data-author="${escAttr(auth.name)}" aria-label="Autor: ${escAttr(auth.name)}" onmouseenter="showPlatformAuthorCard(this,this.dataset.author)" onmouseleave="hidePlatformAuthorCard()" onfocus="showPlatformAuthorCard(this,this.dataset.author)" onblur="hidePlatformAuthorCard()" onclick="hidePlatformAuthorCard(true);openMember(${Number(auth.id)||99})">${IC.role}<span>${escHtml(auth.name)}</span></button></span>`;
+    const author=`<span class="idea-meta-item"><button type="button" class="idea-meta-author" data-author="${escAttr(auth.name)}" aria-label="Autor: ${escAttr(auth.name)}" onmouseenter="showPlatformAuthorCard(this,this.dataset.author)" onmouseleave="hidePlatformAuthorCard()" onfocus="showPlatformAuthorCard(this,this.dataset.author)" onblur="hidePlatformAuthorCard()" onclick="hidePlatformAuthorCard(true);openMember(${Number(auth.id)||99})"><span class="overview-author-label">Autor</span><span>${escHtml(auth.name)}</span></button></span>`;
     const activityItem=idea.log?.length
       ?`<button type="button" class="idea-meta-item idea-meta-activity idea-header-tooltip" aria-label="${activityTooltip}" data-meta-tooltip="${activityTooltip}" onclick="openLatestProjectActivity(${id})">${IC.clock}${escHtml(activityText)}</button>`
       :`<span class="idea-meta-item idea-header-tooltip" tabindex="0" aria-label="${activityTooltip}" data-meta-tooltip="${activityTooltip}">${IC.clock}${escHtml(activityText)}</span>`;
-    ideaMeta.innerHTML=`${platformChangeProjectHeader(idea)}
+    ideaMeta.innerHTML=`${platformChangeProjectHeader(idea)}${author}
       <button type="button" class="idea-meta-item" aria-label="Zespół: ${people} ${plural(people,['osoba','osoby','osób'])}" onclick="openIdeaTeamMembers(${id})">${IC.users}${people} ${plural(people,['osoba','osoby','osób'])}</button>
       ${activityItem}
-      <span class="idea-meta-item idea-header-tooltip" tabindex="0" aria-label="${escAttr(creationTooltip)}" data-meta-tooltip="${escAttr(creationTooltip)}">${IC.cal}${escHtml(creationText)}</span>
-      ${author}`;
+      <span class="idea-meta-item idea-header-tooltip" tabindex="0" aria-label="${escAttr(creationTooltip)}" data-meta-tooltip="${escAttr(creationTooltip)}">${IC.cal}${escHtml(creationText)}</span>`;
   }
   {const isF=followedIdeas.has(id);
    const ha=document.getElementById('idea-hero-actions');
@@ -9710,7 +9709,7 @@ function projectHeaderFollowPopover(idea,isFollowed){
 }
 function projectHeaderMembershipButton(idea,ideaId){
   const member=participantsOf(idea).includes(MY_NAME);
-  if(member)return `<button type="button" class="project-head-action joined" data-tooltip="W projekcie" aria-label="W projekcie — opcje członkostwa" onclick="toggleProjectMembershipMenu(event,${ideaId})" aria-haspopup="menu" aria-expanded="${idea._headerActionMenu==='membership'}"><svg class="member-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><svg class="member-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>`;
+  if(member)return `<button type="button" class="project-head-action joined" aria-label="W zespole — opcje członkostwa" onclick="toggleProjectMembershipMenu(event,${ideaId})" aria-haspopup="menu" aria-expanded="${idea._headerActionMenu==='membership'}"><svg class="member-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>W zespole<svg class="member-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>`;
   return '';
 }
 function projectHeaderMembershipPopover(idea){
@@ -9725,11 +9724,23 @@ function shareIdeaOnMyBoard(ideaId){
 }
 function projectInvitationButton(ideaId){const count=receivedProjectInvitationRows().filter(row=>Number(row.idea.id)===Number(ideaId)).length;if(!count)return '';return `<button type="button" class="project-head-action icon-only project-context-action project-invitations-action" data-tooltip="Zobacz zaproszenia" aria-label="Zobacz zaproszenia (${count})" onclick="openProjectInvitations(${ideaId})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><span class="project-header-counter" aria-label="${count} zaproszeń">${count}</span></button>`;}
 function openProjectInvitations(ideaId){watchViews.invitations={query:'',sort:'newest',filters:{projectId:Number(ideaId)}};watchTab='invitations';go('watch');requestAnimationFrame(()=>{const card=document.querySelector('#watch-body .inv-received');if(!card)return;const nav=document.querySelector('.global-nav'),offset=Math.max(0,nav?.getBoundingClientRect().bottom||0)+12;window.scrollTo({top:Math.max(0,window.scrollY+card.getBoundingClientRect().top-offset),behavior:'instant'});});}
+document.addEventListener('click',event=>{
+  const menu=document.querySelector('#idea-hero-actions .overview-more[open]');
+  if(menu&&!menu.contains(event.target))menu.open=false;
+},true);
 function renderProjectHeaderActions(idea,ideaId,isFollowed=followedIdeas.has(ideaId)){
   const custom=isFollowed&&projectUsesCustomNotifications(ideaId);
-  const share=canShareIdeaOnMyBoard(idea)?`<button type="button" class="project-head-action share-board" data-tooltip="Na tablicę" aria-label="Udostępnij na tablicy" onclick="shareIdeaOnMyBoard(${ideaId})">${projectHeaderShareIcon()}</button>`:'';
+  const share=canShareIdeaOnMyBoard(idea)?`<button type="button" class="share-board" aria-label="Udostępnij na tablicy" onclick="shareIdeaOnMyBoard(${ideaId})">${projectHeaderShareIcon()}Udostępnij na tablicy</button>`:'';
   const pinCount=projectUnseenPinCount(idea),notificationCount=projectNotifications(idea).filter(row=>row.unread).length;
-  return `<div class="project-header-actions"><button type="button" class="project-head-action icon-only watch-project${isFollowed?' eye-active':''}" data-tooltip="${isFollowed?'Przestań obserwować':'Obserwuj projekt'}" aria-label="${isFollowed?'Przestań obserwować':'Obserwuj projekt'}" aria-pressed="${isFollowed}" onclick="toggleProjectFollowMenu(event,${ideaId})">${projectHeaderEyeIcon(isFollowed)}${custom?'<span class="custom-notification-dot"></span>':''}</button>${share}<button type="button" class="project-head-action icon-only project-context-action project-pins-action" data-tooltip="Przypięte" aria-label="Otwórz przypięte informacje${pinCount?` — ${pinCount} nowych`:''}" onclick="openProjectPinsCenter(${ideaId})">${projectHeaderPinIcon()}${projectHeaderCounter(pinCount)}</button><button type="button" class="project-head-action icon-only project-context-action project-notifications-action" data-tooltip="Powiadomienia" aria-label="Otwórz powiadomienia${notificationCount?` — ${notificationCount} nieprzeczytanych`:''}" onclick="openProjectNotificationCenter(${ideaId},'list')">${projectHeaderNotificationIcon()}${projectHeaderCounter(notificationCount)}</button>${projectHeaderMembershipButton(idea,ideaId)}<button type="button" class="project-head-action icon-only project-context-action project-variant-action" data-tooltip="Utwórz wariant" aria-label="Utwórz wariant" onclick="saveAsTemplate(${ideaId})">${projectHeaderCopyIcon()}</button>${projectInvitationButton(ideaId)}${projectHeaderFollowPopover(idea,isFollowed)}${projectHeaderMembershipPopover(idea)}</div>`;
+  return `<div class="project-header-actions"><button type="button" class="project-head-action icon-only watch-project${isFollowed?' eye-active':''}" data-tooltip="${isFollowed?'Przestań obserwować':'Obserwuj projekt'}" aria-label="${isFollowed?'Przestań obserwować':'Obserwuj projekt'}" aria-pressed="${isFollowed}" onclick="toggleProjectFollowMenu(event,${ideaId})">${projectHeaderEyeIcon(isFollowed)}${custom?'<span class="custom-notification-dot"></span>':''}</button><button type="button" class="project-head-action icon-only project-context-action project-notifications-action" data-tooltip="Powiadomienia" aria-label="Otwórz powiadomienia${notificationCount?` — ${notificationCount} nieprzeczytanych`:''}" onclick="openProjectNotificationCenter(${ideaId},'list')">${projectHeaderNotificationIcon()}${projectHeaderCounter(notificationCount)}</button><button type="button" class="project-head-action icon-only project-context-action project-variant-action" data-tooltip="Utwórz wariant" aria-label="Utwórz wariant" onclick="saveAsTemplate(${ideaId})">${projectHeaderCopyIcon()}</button>${projectInvitationButton(ideaId)}
+    <details class="overview-more" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}">
+      <summary aria-label="Więcej opcji pomysłu"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>${projectHeaderCounter(pinCount)}</summary>
+      <div onclick="this.parentElement.open=false">
+        <button type="button" class="project-pins-action" onclick="openProjectPinsCenter(${ideaId})">${projectHeaderPinIcon()}Przypięte${pinCount?' ('+pinCount+')':''}</button>
+        ${share}
+      </div>
+    </details>
+    ${projectHeaderMembershipButton(idea,ideaId)}${projectHeaderFollowPopover(idea,isFollowed)}${projectHeaderMembershipPopover(idea)}</div>`;
 }
 function closeProjectHeaderPopover(ideaId){
   const idea=ideas.find(i=>i.id===ideaId);if(!idea)return;
@@ -10540,7 +10551,7 @@ function registerList(state){
 function registerFilters(state){
   const id=state.idea.id;
   const choices=(key,values)=>[['','Wszystkie'],...values].map(([value,label])=>`<button type="button" aria-pressed="${state[key]===value}" data-value="${escAttr(value)}" onclick="changeRegisterFilter(${id},'${key}',this.dataset.value)">${escHtml(label)}</button>`).join('');
-  const menu=(key,label,icon,content,active)=>`<details class="jr-filter" data-key="${key}" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}" onfocusout="if(!this.contains(event.relatedTarget))this.open=false" ontoggle="if(this.open)this.parentElement?.querySelectorAll('details[open]').forEach(other=>{if(other!==this)other.open=false})" >
+  const menu=(key,label,icon,content,active)=>`<details class="jr-filter" data-key="${key}" onkeydown="if(event.key==='Escape'){this.open=false;this.querySelector('summary').focus()}" ontoggle="if(this.open)this.parentElement?.querySelectorAll('details[open]').forEach(other=>{if(other!==this)other.open=false})" >
     <summary class="${active?'applied':''}" aria-label="${escAttr(label)}">${icon}<span>${escHtml(label)}</span>${twIcon('chevron')}</summary><div>${content}</div></details>`;
   const dates=['from','to'].map(key=>`<label>${key==='from'?'Od':'Do'}<input type="date" value="${state[key]}" onchange="changeRegisterFilter(${id},'${key}',this.value)"></label>`).join('')+`<button type="button" onclick="changeRegisterFilter(${id},'date','')">Wyczyść daty</button>`;
   return menu('area',registerAreas[state.area]?.[0]||'Obszar',IC.grid,choices('area',Object.entries(registerAreas).map(([k,v])=>[k,v[0]])),state.area)+
@@ -28013,6 +28024,38 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
   #s-idea .overview-facts::before{display:none}
   #s-idea .idea-overview-header .idea-title-meta{margin-left:0;justify-content:flex-start}
   #s-idea .idea-lifecycle-track{min-width:720px}
+}
+
+#s-idea .idea-overview-header .ph-idea-text:not(:has(.draft-header-actions)){
+  align-self:stretch;display:flex;flex-direction:column;justify-content:space-between
+}
+#s-idea .idea-overview-header .idea-header-tools-row:not(:has(.draft-header-actions)){margin-top:14px;gap:12px}
+#s-idea .idea-overview-header #idea-title-meta{order:-1;margin:0;justify-content:flex-start;gap:10px;color:var(--txm);flex-wrap:wrap}
+#s-idea .idea-overview-header #idea-title-meta .idea-meta-item+.idea-meta-item{padding-left:10px}
+#s-idea #idea-title-meta .idea-meta-author{background:transparent;border:0;padding:0;color:inherit;cursor:pointer}
+#s-idea .overview-author-label{color:var(--txs);font-weight:400}
+#s-idea .idea-overview-header .project-header-actions{gap:4px;flex-wrap:wrap}
+#s-idea .idea-overview-header .project-head-action.icon-only,
+#s-idea .overview-more summary{
+  display:grid;place-items:center;position:relative;width:38px;height:38px;padding:0;border:0;background:transparent;
+  color:var(--txt);border-radius:9px;box-shadow:none;cursor:pointer;list-style:none
+}
+#s-idea .overview-more summary::-webkit-details-marker{display:none}
+#s-idea .overview-more svg{width:22px;height:22px}
+#s-idea .idea-overview-header .project-head-action.eye-active{color:var(--p700)}
+#s-idea .idea-overview-header .project-head-action.icon-only:hover,
+#s-idea .overview-more[open] summary,#s-idea .overview-more summary:hover,
+#s-idea .overview-more button:hover{background:var(--p100);color:var(--p700)}
+#s-idea .overview-more{position:relative}
+#s-idea .overview-more .project-header-counter{position:absolute;top:-3px;right:-3px;background:var(--p700);color:white;border-radius:20px;padding:1px 5px;font-size:11px}
+#s-idea .overview-more>div{position:absolute;right:0;top:calc(100% + 6px);z-index:90;width:max-content;padding:6px;border:1px solid var(--bdr);border-radius:12px;background:var(--surf);box-shadow:0 10px 28px #2417441a}
+#s-idea .overview-more button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;color:var(--txt);cursor:pointer}
+#s-idea .idea-overview-header .project-head-action.joined{width:auto;height:38px;white-space:nowrap;margin-left:12px;background:var(--surf);border-color:var(--bdr);border-radius:9px;color:var(--txt)}
+#s-idea .idea-overview-header .joined .member-check{color:#238659;width:18px}
+#s-idea .idea-overview-header .joined:hover{background:var(--surf2)}
+@media(max-width:700px){
+  #s-idea .idea-overview-header .ph-idea-text:not(:has(.draft-header-actions)){flex-basis:100%}
+  #s-idea .overview-more>div{right:-50px}
 }
 </style>
 </body>
