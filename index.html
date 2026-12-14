@@ -10391,7 +10391,7 @@ function registerEntryDetail(state){
   const action=vote?`<button type="button" data-idea="${id}" data-kind="vote" data-target="${escAttr(String(vote.id))}" onclick="openRegisterTarget(this)">Zobacz głosowanie</button>`:'';
   return `<header><h2>Szczegóły wpisu</h2>
     <button type="button" ${ideaTeamHint('Kopiuj wpis')} onclick="copyRegisterEntry(this)">${projectHeaderCopyIcon()}</button>
-    <button type="button" ${ideaTeamHint('Zamknij szczegóły')} onclick="chooseRegisterEntry(${id},null)">${draftHeaderIcon('discard')}</button></header>
+    </header>
     <div class="jr-content">
     <div class="jr-category">${registerSymbol(row)}<b>${registerAreas[area][0]}</b></div>
     <h3>${escHtml(text)}</h3><p class="jr-meta">${escHtml([[heading,time].filter(Boolean).join(', '),actor].filter(Boolean).join(' · '))}</p>
@@ -10411,18 +10411,16 @@ function chooseRegisterEntry(id,index){
   const state=registerViews.get(id),root=document.getElementById('jr-'+id);
   if(!root||!state)return;
   hideBoardDateTooltip();
-  const previous=state.selected;
-  if(previous!==null&&index===null)state.closed=true;
-  if(index!==null)state.closed=false;
+  if(index===null)index=registerVisible(state)[0]?.index??null;
   state.selected=index;
   root.querySelectorAll('.jr-row[aria-pressed=true]').forEach(button=>button.setAttribute('aria-pressed','false'));
-  const button=document.getElementById(`preg-${id}-${index??previous}`);
+  const button=document.getElementById(`preg-${id}-${index}`);
   if(index!==null)button?.setAttribute('aria-pressed','true');
   const detail=root.querySelector('.jr-detail');
   detail.hidden=index===null;
   detail.innerHTML=registerEntryDetail(state);
   detail.scrollTop=0;
-  if(index===null)button?.focus({preventScroll:true});
+
 }
 function changeRegisterFilter(id,key,value){
   const state=registerViews.get(id),root=document.getElementById('jr-'+id);
@@ -10451,9 +10449,8 @@ function changeRegisterFilter(id,key,value){
     if(key!=='query')filters.querySelector(`[data-key="${key}"] summary`)?.focus();
   }
   const list=root.querySelector('.jr-list');
-  const wasOpen=!state.closed;
   const rows=registerVisible(state);
-  const next=wasOpen?(rows[0]?.index??null):null;
+  const next=rows[0]?.index??null;
   state.selected=null;
   list.innerHTML=registerList(state);list.scrollTop=0;
   chooseRegisterEntry(id,next);
@@ -10468,7 +10465,7 @@ function renderProjectRegisterTab(idea,id){
   registerBuildRows(state);
   state.selected=registerVisible(state)[0]?.index??null;
   registerViews.set(id,state);
-  return `<section class="jr" id="jr-${id}" aria-label="Rejestr" onkeydown="if(event.key==='Escape'&&!event.target.closest('details')&&registerViews.get(${id}).selected!==null)chooseRegisterEntry(${id},null)">
+  return `<section class="jr" id="jr-${id}" aria-label="Rejestr">
     <div class="jr-main"><h2>Rejestr</h2><div class="jr-tools"><label>${IC.search}<input type="search" aria-label="Szukaj w rejestrze" placeholder="Szukaj w rejestrze…" value="${escAttr(person)}" oninput="changeRegisterFilter(${id},'query',this.value)"></label>
     <div class="jr-filters">${registerFilters(state)}</div></div>
     <div class="jr-list" id="project-register-list-${id}">${registerList(state)}</div></div>
@@ -27569,15 +27566,18 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 .jr-filter button,.jr-filter label{padding:9px 12px;border-radius:7px;overflow-wrap:anywhere}
 .jr-filter label{display:grid;gap:5px}
 .jr-filter input{border:1px solid var(--bdr);background:var(--surf);padding:6px;border-radius:6px}
-.jr-list,.jr-detail{min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
-.jr-list{flex:1;padding:0 16px 32px 22px}
-.jr-list h3{margin:14px 0 7px;font-size:18px;letter-spacing:-.02em}
+.jr-list,.jr-detail{min-height:0;overflow:auto;scrollbar-width:none;scrollbar-gutter:auto;overscroll-behavior:contain}
+.jr-list::-webkit-scrollbar,.jr-detail::-webkit-scrollbar{display:none}
+.jr-list .jr-empty{margin-inline:22px}
+.jr .jr-row:focus-visible{outline-offset:-2px}
+.jr-list{flex:1;padding:0 0 32px}
+.jr-list h3{margin:12px 0 6px;padding-inline:22px;font-size:18px;letter-spacing:-.02em}
 .jr-list h3:not(:first-child){border-top:1px solid var(--bdr);padding-top:12px}
-.jr .jr-row{position:relative;width:100%;display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px;border-radius:9px}
-.jr-row+.jr-row:before{content:'';position:absolute;top:0;left:68px;right:10px;border-top:1px solid color-mix(in srgb,var(--bdr) 65%,transparent)}
+.jr .jr-row{position:relative;width:100%;display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 22px;border-radius:0}
+.jr-row+.jr-row:before{content:'';position:absolute;top:0;left:0;right:0;border-top:1px solid color-mix(in srgb,var(--bdr) 65%,transparent)}
 .jr .jr-row:hover,.jr-filter button:hover,.jr-filter summary:hover,.jr-detail header button:hover{background:var(--p050)}
 .jr .jr-row[aria-pressed=true]{background:var(--p100)}
-.jr-row[aria-pressed=true]:after{content:'';position:absolute;inset:0 auto 0 -7px;width:4px;border-radius:5px;background:var(--p600)}
+.jr-row[aria-pressed=true]:after{content:'';position:absolute;inset:0 auto 0 0;width:4px;background:var(--p600)}
 .jr-row b{display:block;font-size:16px;line-height:1.32;overflow-wrap:anywhere}
 .jr-row small,.jr-vote small{display:block;margin-top:3px;font-size:13px;color:var(--txs);overflow-wrap:anywhere}
 .jr-row time,.jr-meta,.jr-empty{color:var(--txs)}
