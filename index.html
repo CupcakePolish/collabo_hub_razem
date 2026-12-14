@@ -7727,6 +7727,29 @@ function projectInviteView(id){
   if(!ideaTeamInviteViews.has(id))ideaTeamInviteViews.set(id,{query:'',city:'',points:'',filters:false,open:new Set()});
   return ideaTeamInviteViews.get(id);
 }
+function inviteProfileSelection(member,draft){
+  const profile=new Set(member.skills||[]);
+  return [...new Set(draft.skills[member.id]||[])].filter(skill=>profile.has(skill));
+}
+function inviteProfileOptions(idea,member){
+  const rows=dictionaryEntries();
+  const matches=(value,term,skill)=>term?duFind(value,'competency',rows)?.id===term.id:duNorm(value)===duNorm(skill);
+  return [...new Set(member.skills||[])].map(skill=>{
+    const term=duFind(skill,'competency',rows);
+    const roles=(idea.roleRequirements||[]).filter(role=>
+      (term&&ideaCompetencyMatchesTerm(term,role))||matches(role.role,term,skill)||
+      (role.skills||[]).some(s=>matches(s.name||s,term,skill)));
+    const wanted=roles.length?roles.some(role=>roleHasVacancy(role)):
+      (idea.skillsNeeded||[]).some(row=>!row.filled&&matches(row.skill,term,skill));
+    return {skill,term,wanted};
+  });
+}
+function inviteCompetencyQuestion(member){
+  const first=member.name.trim().split(/\s+/)[0];
+  const forms={Marek:'Marka',Piotr:'Piotra',Paweł:'Pawła',Tomasz:'Tomasza',Jan:'Jana',Michał:'Michała',Jakub:'Jakuba',Adam:'Adama',Krzysztof:'Krzysztofa'};
+  const person=Object.hasOwn(forms,first)?forms[first]:first.endsWith('a')?first.slice(0,-1)+'ę':'tę osobę';
+  return `Z jakimi kompetencjami zapraszasz ${person}?`;
+}
 function projectInvitePersonCard(member,selected=false){
   const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId),d=projectInviteDraft(idea),id=idea.id,mid=member.id;
   const avatar=`<span class="idea-team-invite-avatar">${memberAvatarContent(member.name,member.ini)}</span>`;
@@ -7736,25 +7759,25 @@ function projectInvitePersonCard(member,selected=false){
       ${avatar}<span><b>${escHtml(member.name)}</b>${member.city?`<small>${escHtml(member.city)}</small>`:''}<span class="idea-team-skill-pills">${(member.skills||[]).slice(0,4).map(skill=>`<span>${escHtml(skill)}</span>`).join('')}</span></span><i class="idea-team-check" aria-hidden="true">${checked?IC.check:''}</i>
     </button>`;
   }
-  const picked=d.skills[mid]||[],name=picked.join(' · '),roles=new Map();
-  for(const role of idea.roleRequirements||[]){
-    const primary=needPrimaryCapability(role),term=ideaRoleDictionaryEntry(role,primary);
-    roles.set(term?.name||primary.name,term);
-  }
-  for(const skill of picked)if(!roles.has(skill))roles.set(skill,null);
-  const option=(label,value,term)=>`<button type="button" aria-pressed="${value?picked.includes(value):!picked.length}" onclick="setProjectInviteRole(this,${id},${mid},${escAttr(JSON.stringify(value))})">${term?ideaTeamTermPicture(term):''}<span>${escHtml(label)}</span></button>`;
+  const picked=inviteProfileSelection(member,d),name=picked.join(' · ');
+  const options=inviteProfileOptions(idea,member);
   return `<article class="idea-team-selected-person">
     <details ${projectInviteView(id).open.has(mid)?'open':''} ontoggle="rememberProjectInvitePerson(this,${id},${mid})">
       <summary>${avatar}<span><b>${escHtml(member.name)}</b>${name?`<small>${escHtml(name)}</small>`:''}</span>${twIcon('chevron')}</summary>
       <div class="idea-team-invite-fields">
-        <b>Kompetencja w pomyśle <small>Opcjonalnie</small></b>
-        <details class="idea-team-role-picker"><summary aria-label="Wybierz kompetencję">${roles.get(name)?ideaTeamTermPicture(roles.get(name)):''}<span>${escHtml(name||'Wybierz kompetencję')}</span>${twIcon('chevron')}</summary>
-          <div>${option('Bez przypisanej kompetencji','',null)}${[...roles].map(([label,term])=>option(label,label,term)).join('')}</div>
-        </details>
-        <label><b>Wiadomość</b><textarea rows="3" maxlength="1000" oninput="projectInviteDraft(ideas.find(i=>i.id===${id})).messages[${mid}]=this.value;queuePersistence()">${escHtml(d.messages[mid]||'')}</textarea></label>
+        <fieldset class="invite-profile-skills">
+          <legend>${escHtml(inviteCompetencyQuestion(member))} <small>Opcjonalnie</small></legend>
+          <p>${options.length?'Możesz zaznaczyć kilka kompetencji z profilu.':'Brak kompetencji w profilu.'}</p>
+          ${options.map(({skill,term,wanted})=>`<label>
+            <input type="checkbox" ${picked.includes(skill)?'checked':''} onchange="setProjectInviteRole(this,${id},${mid},${escAttr(JSON.stringify(skill))})">
+            ${ideaTeamTermPicture(term||{name:skill,category:'competency'})}<span>${escHtml(skill)}</span>
+            ${wanted?'<small>Poszukiwana</small>':''}
+          </label>`).join('')}
+        </fieldset>
+        <label><b>Wiadomość <small>Opcjonalnie</small></b><textarea rows="3" placeholder="Napisz kilka słów…" maxlength="1000" oninput="projectInviteDraft(ideas.find(i=>i.id===${id})).messages[${mid}]=this.value;queuePersistence()">${escHtml(d.messages[mid]||'')}</textarea></label>
       </div>
     </details>
-    ${ideaTeamWorkflowAction('Usuń '+member.name+' z wyboru',removeIconForTeam(),`selectProjectInvitePerson(${id},${mid},false)`)}
+    ${ideaTeamWorkflowAction('Usuń '+member.name+' z wyboru',draftHeaderIcon('discard'),`selectProjectInvitePerson(${id},${mid},false)`)}
   </article>`;
 }
 function inviteLocationPicker(view){
@@ -7818,13 +7841,22 @@ function rememberProjectInvitePerson(details,id,mid){
   const open=projectInviteView(id).open;
   if(details.open)open.add(mid);else open.delete(mid);
 }
-function setProjectInviteRole(button,id,mid,skill){
-  const idea=ideas.find(item=>item.id===id);
-  if(!idea||!projectInviteDraft(idea).selected.includes(mid))return;
-  projectInviteDraft(idea).skills[mid]=skill?[skill]:[];
-  button.closest('details').open=false;
-  projectInviteView(id).open.add(mid);
-  queuePersistence();renderProjectInviteWorkflow();
+function setProjectInviteRole(input,id,mid,skill){
+  const idea=ideas.find(item=>item.id===id),member=members.find(item=>item.id===mid);
+  if(!idea||!member?.skills?.includes(skill))return;
+  const draft=projectInviteDraft(idea);
+  if(!draft.selected.includes(mid))return;
+  const picked=new Set(inviteProfileSelection(member,draft));
+  if(input.checked)picked.add(skill);else picked.delete(skill);
+  draft.skills[mid]=[...picked];
+  const summary=input.closest('details').querySelector('summary>span:nth-child(2)');
+  summary.querySelector('small')?.remove();
+  if(picked.size){
+    const text=document.createElement('small');
+    text.textContent=draft.skills[mid].join(' · ');
+    summary.append(text);
+  }
+  queuePersistence();
 }
 function toggleProjectInviteFilters(id,button){
   const view=projectInviteView(id);
@@ -7841,10 +7873,10 @@ function filterProjectInvitePage(){
   if(trigger){trigger.querySelector('small')?.remove();if(count)trigger.insertAdjacentHTML('beforeend',`<small>${count}</small>`);}
   host.innerHTML=projectInviteMatchingPeople(idea).map(member=>projectInvitePersonCard(member)).join('')||'<p class="idea-team-empty">Brak pasujących osób.</p>';
 }
-function selectProjectInvitePerson(ideaId,memberId,selected){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea);d.selected=d.selected.filter(id=>id!==memberId);if(selected){d.selected.push(memberId);projectInviteView(ideaId).open.add(memberId);d.skills[memberId]=d.skills[memberId]||(m.skills||[]).filter(skill=>(idea.skillsNeeded||[]).some(row=>textNeedMatch(row.skill,skill)));d.messages[memberId]=d.messages[memberId]||`Cześć ${m.name.split(' ')[0]}! Zapraszam Cię do współpracy przy pomyśle „${idea.title}”.`;}queuePersistence();renderProjectInviteWorkflow();}
+function selectProjectInvitePerson(ideaId,memberId,selected){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea);d.selected=d.selected.filter(id=>id!==memberId);if(selected){d.selected.push(memberId);projectInviteView(ideaId).open.add(memberId);d.skills[memberId]=d.skills[memberId]?inviteProfileSelection(m,d):inviteProfileOptions(idea,m).filter(option=>option.wanted).map(option=>option.skill);d.messages[memberId]=d.messages[memberId]||`Cześć ${m.name.split(' ')[0]}! Zapraszam Cię do współpracy przy pomyśle „${idea.title}”.`;}queuePersistence();renderProjectInviteWorkflow();}
 function toggleProjectInviteSkill(ideaId,memberId,index){const idea=ideas.find(i=>i.id===ideaId),m=members.find(m=>m.id===memberId);if(!idea||!m)return;const d=projectInviteDraft(idea),skill=m.skills[index],list=d.skills[memberId]||[];d.skills[memberId]=list.includes(skill)?list.filter(s=>s!==skill):[...list,skill];queuePersistence();renderProjectInviteWorkflow();}
 function clearProjectInviteSelection(id){projectInviteDraft(ideas.find(i=>i.id===id)).selected=[];queuePersistence();renderProjectInviteWorkflow();}
-function saveProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea||!requireProjectMemberPermission(idea,'zapraszać osób do projektu'))return;const d=projectInviteDraft(idea),allowed=new Set(projectInviteCandidates(idea).map(m=>m.id));let count=0;d.selected.forEach(id=>{const m=members.find(m=>m.id===id);if(!m||!allowed.has(id))return;const inv={id:createPendingInviteId(idea),kind:'project',role:'Projekt',person:m.name,by:MY_NAME,date:TODAY,why:d.messages[id]||'',requestedSkills:[...(d.skills[id]||[])]};(idea.pendingInvites||(idea.pendingInvites=[])).push(inv);count++;startInvitationProtocol(idea,inv);});if(!count)return toast('Wybierz osoby do zaproszenia.','warn');d.selected=[];idea.invitationPage=false;touchPrivateIdeaDraft(idea)||queuePersistence();openIdea(idea.id,true);toast(isPrivateIdeaDraft(idea)?'Zaproszenia przygotowane do wysłania po publikacji.':'Zaproszenia utworzone zgodnie z zasadami zespołu.','ok');}
+function saveProjectInviteWorkflow(){const idea=ideas.find(i=>i.id===activeProjectInviteIdeaId);if(!idea||!requireProjectMemberPermission(idea,'zapraszać osób do projektu'))return;const d=projectInviteDraft(idea),allowed=new Set(projectInviteCandidates(idea).map(m=>m.id));let count=0;d.selected.forEach(id=>{const m=members.find(m=>m.id===id);if(!m||!allowed.has(id))return;const inv={id:createPendingInviteId(idea),kind:'project',role:'Projekt',person:m.name,by:MY_NAME,date:TODAY,why:d.messages[id]||'',requestedSkills:inviteProfileSelection(m,d)};(idea.pendingInvites||(idea.pendingInvites=[])).push(inv);count++;startInvitationProtocol(idea,inv);});if(!count)return toast('Wybierz osoby do zaproszenia.','warn');d.selected=[];idea.invitationPage=false;touchPrivateIdeaDraft(idea)||queuePersistence();openIdea(idea.id,true);toast(isPrivateIdeaDraft(idea)?'Zaproszenia przygotowane do wysłania po publikacji.':'Zaproszenia utworzone zgodnie z zasadami zespołu.','ok');}
 function notifyDemoPerson(person,text,ideaId,targetTab='',source='',meta={}){
   ensureDemoAccounts();const account=Object.values(demoAccounts).find(item=>item.profile?.name===person);if(!account)return;
   const kind=source||notificationSource(text),prefs=notificationPrefsForAccount(ideaId,account);if(!notificationAllowed(prefs,text,kind,meta))return;
@@ -18952,16 +18984,52 @@ let boardDateTooltipTimer=null,boardTooltipAnchor=null;
 const boardTooltipObserver=new MutationObserver(()=>{
   if(!boardTooltipAnchor?.isConnected)hideBoardDateTooltip();
 });
+let termCloseTimer,termDragging=false;
+function leaveTermPreview(anchor){
+  if(anchor!==boardTooltipAnchor)return;
+  clearTimeout(termCloseTimer);
+  termCloseTimer=setTimeout(()=>{
+    const tip=document.querySelector('#board-date-tooltip-portal.term-description');
+    if(anchor!==boardTooltipAnchor||termDragging||tip?.matches(':hover')||anchor.matches(':hover,:focus-visible'))return;
+    const selection=window.getSelection();
+    if(tip&&selection&&!selection.isCollapsed&&tip.contains(selection.anchorNode))return;
+    hideBoardDateTooltip();
+  },300);
+}
 function checkBoardTooltip(event){
+  if(boardTooltipAnchor?.hasAttribute('data-term-name'))return;
   const anchor=boardTooltipAnchor;
   if(anchor&&(!anchor.isConnected||!anchor.contains(event.target)))hideBoardDateTooltip();
 }
 document.addEventListener('pointerover',checkBoardTooltip,true);
-document.addEventListener('pointerdown',hideBoardDateTooltip,true);
+document.addEventListener('pointerdown',event=>{
+  if(event.target.closest?.('#board-date-tooltip-portal.term-description')){
+    termDragging=true;
+    clearTimeout(termCloseTimer);
+    return;
+  }
+  hideBoardDateTooltip();
+},true);
+function endTermSelection(){
+  if(!termDragging)return;
+  termDragging=false;
+  if(boardTooltipAnchor)leaveTermPreview(boardTooltipAnchor);
+}
+document.addEventListener('pointerup',endTermSelection,true);
+document.addEventListener('pointercancel',endTermSelection,true);
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&boardTooltipAnchor?.hasAttribute('data-term-name'))hideBoardDateTooltip();
+},true);
 window.addEventListener('blur',hideBoardDateTooltip);
 window.addEventListener('scroll',hideBoardDateTooltip,true);
-function hideBoardDateTooltip(){boardTooltipObserver.disconnect();boardTooltipAnchor=null;clearTimeout(boardDateTooltipTimer);boardDateTooltipTimer=null;document.getElementById('board-date-tooltip-portal')?.remove();}
-function showBoardDateTooltip(anchor){hideBoardDateTooltip();const title=anchor?.dataset?.dateTooltip;if(!title||!anchor.matches(':hover,:focus-visible'))return;
+function hideBoardDateTooltip(){clearTimeout(termCloseTimer);termDragging=false;boardTooltipObserver.disconnect();boardTooltipAnchor=null;clearTimeout(boardDateTooltipTimer);boardDateTooltipTimer=null;document.getElementById('board-date-tooltip-portal')?.remove();}
+function showBoardDateTooltip(anchor){
+  if(termDragging)return;
+  if(anchor===boardTooltipAnchor&&anchor?.hasAttribute('data-term-name')){
+    clearTimeout(termCloseTimer);
+    return;
+  }
+  hideBoardDateTooltip();const title=anchor?.dataset?.dateTooltip;if(!title||!anchor.matches(':hover,:focus-visible'))return;
 boardTooltipAnchor=anchor;
 boardDateTooltipTimer=setTimeout(()=>{
 if(!anchor.isConnected||!anchor.matches(':hover,:focus-visible'))return hideBoardDateTooltip();
@@ -18969,11 +19037,10 @@ boardTooltipObserver.observe(document.body,{childList:true,subtree:true});
 const tip=document.createElement('div');tip.id='board-date-tooltip-portal';tip.className='board-date-tooltip-portal';tip.textContent=title;
 if(anchor.hasAttribute('data-term-name')){
   tip.classList.add('term-description');
-  const heading=document.createElement('strong');
-  heading.textContent=anchor.dataset.termName;
-  tip.prepend(heading);
+  tip.addEventListener('mouseenter',()=>clearTimeout(termCloseTimer));
+  tip.addEventListener('mouseleave',()=>leaveTermPreview(anchor));
 }
-tip.setAttribute('role','tooltip');document.body.append(tip);const a=anchor.getBoundingClientRect(),r=tip.getBoundingClientRect(),pad=12,gap=7,left=Math.max(pad,Math.min(window.innerWidth-r.width-pad,a.left+(a.width-r.width)/2)),below=a.bottom+gap,above=a.top-r.height-gap,top=below+r.height<=window.innerHeight-pad?below:Math.max(pad,above);tip.style.left=`${left}px`;tip.style.top=`${top}px`;tip.classList.add('on');},300);}
+tip.setAttribute('role','tooltip');document.body.append(tip);const a=anchor.getBoundingClientRect(),r=tip.getBoundingClientRect(),pad=12,gap=7,left=Math.max(pad,Math.min(window.innerWidth-r.width-pad,a.left+(a.width-r.width)/2)),below=a.bottom+gap,above=a.top-r.height-gap,top=below+r.height<=window.innerHeight-pad?below:Math.max(pad,above);tip.style.left=`${left}px`;tip.style.top=`${top}px`;tip.classList.toggle('above-anchor',top<a.top);tip.classList.add('on');},300);}
 function boardRelativeTimeHTML(label,title,className='board-relative-time'){return `<time class="${className}"${title?` aria-label="${escAttr(title)}" data-date-tooltip="${escAttr(title)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()" tabindex="0"`:''}>${escHtml(label||'Teraz')}</time>`;}
 function boardPostDateLabel(post,index=0,referenceNow=Date.now()){const stamp=discoverPostTime(post,index,referenceNow);return Number.isFinite(stamp)?boardRelativeDateLabel(new Date(stamp),'',referenceNow):String(post?.date||'Teraz');}
 function boardPostDateTitle(post,index=0,referenceNow=Date.now()){const stamp=discoverPostTime(post,index,referenceNow);return Number.isFinite(stamp)?boardExactDateLabel(new Date(stamp)):'';}
@@ -25617,7 +25684,7 @@ function ideaCompetencyCreateOptions(id){
   return ideaCompetencyCreateMatches(id).map(term=>{
     const added=ideaCompetencyAlreadyAdded(idea,term),pending=ideaCompetencyPendingVote(idea,term),selected=d.items.some(item=>item.termId===term.id)&&!added&&!pending;
     const status=added?'Już w zespole':pending?'Trwa głosowanie':'';
-    return `<button type="button" class="idea-team-choice ${selected?'selected':''}" aria-pressed="${selected}" aria-disabled="${!!status}" ${ideaTermPreview(term)} ${status?'':`onclick="selectIdeaCompetencyCreate(${id},${escAttr(JSON.stringify(term.id))})"`}>${ideaTeamTermPicture(term)}<span><b>${escHtml(term.name)}</b><small>${escHtml(term.definition||'')}</small></span>${status?`<small>${status}</small>`:`<i aria-hidden="true">${selected?IC.check:''}</i>`}</button>`;
+    return `<button type="button" class="idea-team-choice ${selected?'selected':''}" aria-pressed="${selected}" aria-disabled="${!!status}" ${status?'':`onclick="selectIdeaCompetencyCreate(${id},${escAttr(JSON.stringify(term.id))})"`}>${ideaTeamTermPicture(term)}<span><b>${escHtml(term.name)}</b><small>${escHtml(term.definition||'')}</small></span>${status?`<small>${status}</small>`:`<i aria-hidden="true">${selected?IC.check:''}</i>`}</button>`;
   }).join('')||'<p class="idea-team-empty">Brak pasujących kompetencji.</p>';
 }
 function filterIdeaCompetencyCreate(id,value){
@@ -25632,7 +25699,7 @@ function toggleIdeaCompetencyAvailable(id,button){
 }
 function ideaTermPreview(term){
   if(!term?.definition)return '';
-  return `tabindex="0" aria-description="${escAttr(term.definition)}" data-term-name="${escAttr(term.name)}" data-date-tooltip="${escAttr(term.definition)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()" onkeydown="if(event.key==='Escape')hideBoardDateTooltip()"`;
+  return `tabindex="0" aria-description="${escAttr(term.definition)}" data-term-name="${escAttr(term.name)}" data-date-tooltip="${escAttr(term.definition)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="leaveTermPreview(this)" onfocus="showBoardDateTooltip(this)" onblur="leaveTermPreview(this)" onkeydown="if(event.key==='Escape')hideBoardDateTooltip()"`;
 }
 function adjustIdeaCompetencyCount(id,index,delta){
   const item=ideaCompetencyCreate[id].items[index];
@@ -25883,7 +25950,6 @@ function renderIdeaDecisionCompetencyName(role,name){
   return `<span class="idc-competency-hover">
     <a class="idc-competency-link" href="${href}">${escHtml(term.name)}</a>
     <span class="idc-competency-popover">
-      <span class="idc-competency-popover-head"><span class="idc-visual" aria-hidden="true">${dictionarySkillIcon(term.name)}</span><a class="idc-competency-link" href="${href}">${escHtml(term.name)}</a></span>
       <span class="idc-competency-definition">${escHtml(term.definition||'Brak opisu w słowniku.')}</span>
     </span>
   </span>`;
@@ -25933,8 +25999,7 @@ renderTeamInvitationCard=function(idea,inv){const shell=document.createElement('
 .idc-competency-link:is(:hover,:focus-visible){color:var(--p800);text-decoration:none}
 .idc-competency-popover{display:none;position:absolute;z-index:20;top:100%;left:0;box-sizing:border-box;width:min(320px,calc(100vw - 120px));padding:14px;border:1px solid var(--bdr);border-radius:14px;background:var(--surf);box-shadow:0 12px 30px #30204026}
 .idc-competency-hover:is(:hover,:focus-within) .idc-competency-popover{display:grid;gap:9px}
-.idc-competency-popover-head{display:flex;align-items:center;gap:10px}
-.idc-competency-definition{max-height:40dvh;overflow:auto;color:var(--txm);font-size:13px;font-weight:400;line-height:1.5;white-space:pre-wrap}
+.idc-competency-definition{cursor:text;-webkit-user-select:text;user-select:text;max-height:40dvh;overflow:auto;color:var(--txm);font-size:13px;font-weight:400;line-height:1.5;white-space:pre-wrap}
 .idc-competency-preview .need-status{align-self:center}
 .idc-list-card[data-ballot="yes"]{--idc-live-border:#a6cfb3;--idc-history-border:#58836a}
 .idc-list-card[data-ballot="no"]{--idc-live-border:#e3adb7;--idc-history-border:#a95f6d}
@@ -26977,8 +27042,10 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .invite-location .irw-create-picker-list{min-width:min(310px,75vw)}
 .idea-team-search-filters label{flex:1;min-width:0}
 .idea-team-search-filters input,.idea-team-pane textarea,.idea-team-count input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);color:var(--txt);font:inherit}
+.board-date-tooltip-portal.term-description::before{content:"";position:absolute;inset: -8px 0 auto;height:8px}
+.board-date-tooltip-portal.term-description.above-anchor::before{top:auto;bottom:-8px}
+.board-date-tooltip-portal.term-description{pointer-events:auto;cursor:text;-webkit-user-select:text;user-select:text}
 .board-date-tooltip-portal.term-description{white-space:normal;overflow-wrap:anywhere;max-width:min(340px,80vw);border-radius:12px;padding:14px;font-size:14px;line-height:1.45;font-weight:400}
-.term-description>strong{display:block;font-size:16px;margin-bottom:5px}
 .icc-selection{display:flex;flex-direction:column}
 .icc-selection footer,.icc-card header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .icc-selection footer{margin-top:auto;position:sticky;bottom:0;background:var(--surf);padding:12px 0;justify-content:flex-end}
@@ -27010,7 +27077,7 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .idea-team-definition,.idea-team-empty,.idea-team-info{color:var(--txs)}
 .idea-team-fields{margin-top:16px;padding-top:16px;border-top:1px solid var(--bdr)}
 .idea-team-fields h3{margin:0 0 10px}
-.idea-team-fields textarea,.idea-team-invite-fields textarea{display:block;margin-top:8px;resize:vertical}
+.idea-team-fields textarea,.idea-team-invite-fields textarea{display:block;margin-top:8px;resize:none}
 .idea-team-count{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
 .idea-team-count input{width:54px;text-align:center;padding:5px;appearance:textfield}
 .idea-team-count input::-webkit-inner-spin-button,.idea-team-count input::-webkit-outer-spin-button{appearance:none;margin:0}
@@ -27035,13 +27102,18 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 .idea-team-selected-person summary>svg:last-child,.idea-team-role-picker summary>svg:last-child{width:17px;height:17px;margin-inline-start:auto;flex:none}
 .idea-team-selected-person details[open]>summary>svg:last-child{transform:rotate(180deg)}
 .idea-team-invite-fields{display:grid;gap:8px;margin:12px 0 6px}
-.idea-team-invite-fields b small{margin-inline-start:6px;color:var(--txs);font-weight:400}
-.idea-team-role-picker{border:1px solid var(--bdr);border-radius:8px;padding:7px 10px}
-.idea-team-role-picker .idea-team-term-picture{width:26px;height:26px}
-.idea-team-role-picker .idea-team-term-picture svg{width:17px;height:17px}
-.idea-team-role-picker>div{display:grid;gap:3px;margin-top:8px}
-.idea-team-role-picker button{display:flex;align-items:center;gap:7px;padding:6px;border:0;border-radius:6px;background:var(--surf);color:var(--txt);text-align:start;font:inherit;cursor:pointer}
-.idea-team-role-picker button:is(:hover,[aria-pressed=true]){background:var(--p100)}
+.idea-team-invite-fields b small,.invite-profile-skills legend small{margin-inline-start:6px;color:var(--txs);font-weight:400}
+.idea-team-invite-fields{border-top:1px solid var(--bdr);padding-top:16px}
+.invite-profile-skills{min-width:0;margin:0 0 12px;padding:0;border:0}
+.invite-profile-skills legend{padding:0;font-size:16px;font-weight:700}
+.invite-profile-skills p{margin:5px 0 10px;color:var(--txs);font-size:13px}
+.invite-profile-skills label{display:grid;grid-template-columns:auto 28px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:6px 8px;border-bottom:1px solid var(--bdr);cursor:pointer;overflow-wrap:anywhere}
+.invite-profile-skills label:is(:hover,:focus-within){background:var(--p050)}
+.invite-profile-skills input{width:17px;height:17px;margin:0;accent-color:var(--p600);cursor:pointer}
+.invite-profile-skills .idea-team-term-picture{width:28px;height:28px}
+.invite-profile-skills label small{display:flex;align-items:center;gap:7px}
+.invite-profile-skills label small:before{content:"";width:8px;height:8px;border-radius:50%;background:#36b854}
+
 @media(max-width:760px){#s-idea .idea-team-split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(130px,40%) minmax(0,1fr)}.idea-team-pane+.idea-team-pane{border-inline-start:0;border-top:1px solid var(--bdr)}}
 </style>
 <style>
