@@ -7879,7 +7879,7 @@ function renderTeamInvitationCard(idea,inv){const key=idea.id+':'+inv.id,m=membe
 function invitationIsFinished(inv){return ['joined','accepted','declined','rejected','blocked','cancelled','expired'].includes(inv.status)||!!inv.resolved;}
 function projectInvitationHistory(idea){const rows=new Map();for(const inv of [...(idea.pendingInvites||[]),...(idea.invitationHistory||[])]){if(inv.kind!=='project'||!invitationIsFinished(inv))continue;rows.set(inv.id||[inv.person,inv.createdAt||inv.date,inv.by].join('|'),inv);}return [...rows.values()].sort((a,b)=>Number(b.joinedAt||b.declinedAt||b.statusChangedAt||b.createdAt||0)-Number(a.joinedAt||a.declinedAt||a.statusChangedAt||a.createdAt||0));}
 function renderFinishedInvitations(rows){if(!rows.length)return '';const labels={joined:'Dołączono do zespołu',accepted:'Zaproszenie przyjęte',declined:'Osoba odrzuciła zaproszenie',rejected:'Odrzucone przez zespół',blocked:'Zablokowane po sprzeciwie',cancelled:'Zaproszenie wycofane',expired:'Zaproszenie wygasło'};return `<section class="invitation-history"><h2>Zakończone zaproszenia (${rows.length})</h2><p>Historia zaproszeń — te zaproszenia nie wymagają już działania.</p><div>${rows.map(({idea,inv})=>{const stamp=inv.joinedAt||inv.declinedAt||inv.statusChangedAt||inv.createdAt,date=stamp?new Date(stamp).toLocaleDateString('pl-PL'):inv.date||'';return `<article class="invitation-history-row" role="button" tabindex="0" onclick="openFinishedInvitation(${idea.id},'${escAttr(inv.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFinishedInvitation(${idea.id},'${escAttr(inv.id)}')}"><div><b>${escHtml(inv.person)}</b><span>${escHtml(idea.title)}</span>${inv.declineReason?`<small>${escHtml(inv.declineReason)}</small>`:''}</div><div><span class="invitation-history-status ${inv.status==='joined'?'joined':''}">${escHtml(labels[inv.status]||(inv.resolved?'Dołączono do zespołu':'Zakończone'))}</span><time>${escHtml(date)}</time></div></article>`;}).join('')}</div></section>`;}
-function renderInvitationTeamProtocol(idea){const allowed=canManageProjectMembers(idea),rows=(idea.pendingInvites||[]).filter(inv=>inv.kind==='project'&&!invitationIsFinished(inv)&&(allowed||inv.person===MY_NAME)),history=projectInvitationHistory(idea).filter(inv=>allowed||inv.person===MY_NAME).map(inv=>({idea,inv}));return (rows.length?`<section class="invitation-team-feed"><h2>Zaproszenia do zespołu (${rows.length})</h2>${rows.map(inv=>renderTeamInvitationCard(idea,inv)).join('')}</section>`:'')+renderFinishedInvitations(history);}
+function renderInvitationTeamProtocol(idea){const allowed=canManageProjectMembers(idea),rows=(idea.pendingInvites||[]).filter(inv=>inv.kind==='project'&&!invitationIsFinished(inv)&&(allowed||inv.person===MY_NAME)),history=projectInvitationHistory(idea).filter(inv=>allowed||inv.person===MY_NAME).map(inv=>({idea,inv}));return (rows.length?`<section class="invitation-team-feed"><h2>Zaproszenia do zespołu <span>${rows.length}</span></h2><div class="invite-pairs">${rows.map(inv=>renderTeamInvitationCard(idea,inv)).join('')}</div>${rows.some(inv=>invitationPositionCanChange(idea,inv))?`<div class="pair-note">${resourcePolishIcon('info')} Swoje stanowisko możesz zmienić do momentu przyjęcia osoby do zespołu.</div>`:''}</section>`:'')+renderFinishedInvitations(history);}
 const renderActiveReceivedInvitations=renderReceivedProjectInvitations;
 renderReceivedProjectInvitations=function(rows=receivedProjectInvitationRows(),teamView=false){return renderActiveReceivedInvitations(rows.filter(({inv})=>!invitationIsFinished(inv)),teamView)+renderFinishedInvitations(rows.filter(({inv})=>invitationIsFinished(inv)));};
 
@@ -26991,8 +26991,53 @@ function renderIdeaDecisionsWorkspace(idea){const id=idea.id,state=ideaDecisionS
 function invitationCollaborationArea(idea,skill){const name=typeof skill==='string'?skill:skill.name,term=dictionaryEntries().find(t=>t.category==='competency'&&t.name===name),role=(idea.roleRequirements||[]).find(r=>r.role===name||(r.skills||[]).some(s=>s.name===name));return `<article class="inv-collaboration-area"><i>${dictionarySkillIcon(name)}</i><div><b>${escHtml(term?.name||name)}</b><p>${escHtml(role?.task||term?.definition||'')}</p></div></article>`;}
 function invitationCollaborationBody(idea,inv){const positions=invitationTeamPositions(inv),own=positions[MY_NAME]?.stance,allowed=invitationPositionCanChange(idea,inv),message=inv.why||inv.notes?.[inv.by]||'',skills=inv.requestedSkills||[];return `<div class="inv-collaboration-content"><section class="inv-collaboration-about"><h3>${resourceOverviewIcon('target')} Zaproszenie do współpracy</h3><p class="inv-collaboration-message">${mdRender(message||(inv.initialFiles?.length?'':'Nie dodano treści zaproszenia.'))}${teamDownloads(inv.initialFiles)}</p>${skills.length?`<div class="inv-collaboration-areas"><h3>${resourceWorkspaceIcon('used')} Proponowane obszary współpracy</h3>${skills.map(skill=>invitationCollaborationArea(idea,skill)).join('')}</div>`:''}</section><section class="inv-collaboration-reactions"><h3>${resourcePolishIcon('team')} Twoje stanowisko</h3><p>Wyraź swoje zdanie na temat zaproszenia do zespołu.</p><div class="inv-position-actions">${[['yes','Popieram'],['abstain','Wstrzymuję się'],['no','Zgłaszam sprzeciw']].map(([key,label])=>`<button aria-pressed="${own===key}"${allowed?'':' disabled'} onclick="changeInvitationTeamPosition(${idea.id},'${escAttr(inv.id)}','${key}')">${invitationPositionIcon(key)}${label}</button>`).join('')}</div><div class="inv-collaboration-team"><h3>${resourcePolishIcon('team')} Stanowiska zespołu</h3><div class="inv-collaboration-groups">${[['yes','Popierają'],['abstain','Wstrzymali się'],['no','Zgłosili sprzeciw']].map(([key,label])=>{const names=Object.entries(positions).filter(([,v])=>v.stance===key).map(([name])=>name);return `<div class="inv-collaboration-group ${key}"><button onclick="showInvitationPositionPeople(${idea.id},'${escAttr(inv.id)}','${key}')">${invitationPositionIcon(key)}<span>${label}: <b>${names.length}</b></span></button><div class="inv-collaboration-faces">${names.map(platformVoteAuthorAvatar).join('')}</div></div>`;}).join('')}</div></div><div class="inv-collaboration-note">${resourcePolishIcon('info')}<span>${allowed?'Swoje stanowisko możesz zmienić do momentu przyjęcia osoby do zespołu.':'Stanowiska dla tego zaproszenia są zamknięte.'}</span></div></section></div>`;}
 function showInvitationPositionPeople(id,ref,stance){const idea=ideas.find(i=>i.id===id),inv=idea&&(pendingInviteByRef(idea,ref)?.inv||(idea.invitationHistory||[]).find(i=>i.id===ref));if(!inv)return;const rows=Object.entries(invitationTeamPositions(inv)).filter(([,v])=>v.stance===stance);appModal(`<h3>${{yes:'Popierają',no:'Zgłosili sprzeciw',abstain:'Wstrzymali się'}[stance]}</h3>${rows.map(([name,v])=>`<div class="pv-voter-person">${platformVoteAuthorAvatar(name)}<b>${escHtml(name)}</b></div>${v.reason?`<p>${escHtml(v.reason)}</p>`:''}`).join('')||'<p>Brak stanowisk.</p>'}`);}
-const invitationCardBeforeCollaborationGlow=renderTeamInvitationCard;
-renderTeamInvitationCard=function(idea,inv){const shell=document.createElement('div');shell.innerHTML=invitationCardBeforeCollaborationGlow(idea,inv);const card=shell.querySelector('.team-invitation-card'),body=card?.querySelector(':scope>.team-invitation-body');if(!card||!body)return shell.innerHTML;card.classList.add('inv-collaboration-glow');card.querySelector(':scope>summary .inv-summary-supporters')?.remove();body.outerHTML=invitationCollaborationBody(idea,inv);return shell.innerHTML;};
+function selectInviteGroup(button){
+  const area=button.closest('.pair-results');
+  area.querySelectorAll('[role=tab]').forEach(tab=>{
+    tab.setAttribute('aria-selected',String(tab===button));
+    tab.tabIndex=tab===button?0:-1;
+  });
+  area.querySelectorAll('[role=tabpanel]').forEach(panel=>panel.hidden=panel.id!==button.getAttribute('aria-controls'));
+}
+function inviteTabKey(event){
+  const tabs=[...event.currentTarget.children];
+  const index=tabs.indexOf(event.target);
+  const next={ArrowLeft:(index+2)%3,ArrowRight:(index+1)%3,Home:0,End:2}[event.key];
+  if(next===undefined)return;
+  event.preventDefault();
+  tabs[next].focus();
+  selectInviteGroup(tabs[next]);
+}
+renderTeamInvitationCard=function(idea,inv){
+  const entries=invitationTeamPositions(inv),allowed=invitationPositionCanChange(idea,inv);
+  const id='iv-'+idea.id+'-'+encodeURIComponent(inv.id);
+  const groups=[['yes','Popieram','Poparcie'],['abstain','Wstrzymuję się','Wstrzymanie'],['no','Zgłaszam sprzeciw','Sprzeciw']].map(([key,label,title])=>({
+    key,label,title,people:Object.entries(entries).filter(([,vote])=>vote.stance===key)
+  }));
+  const first=groups.find(g=>g.people.length)||groups[0];
+  const stamp=inv.sentAt||inv.createdAt,date=stamp?new Date(stamp):boardDateFromValue(inv.date||'');
+  const authors=[...new Set([inv.by,...(inv.coInviters||[])].filter(Boolean))];
+  const skills=(inv.requestedSkills||[]).map(s=>typeof s==='string'?s:s?.name).filter(Boolean);
+  const status=inv.status==='waiting'?'Oczekuje na odpowiedź':invitationStatusLabel(inv);
+  return `<article class="invite-pair">
+    <header>${invitationAvatarHTML(inv.person)}
+      <div class="pair-person"><button type="button" data-person="${escAttr(inv.person)}" onclick="openInvitationPerson(this.dataset.person)">${escHtml(inv.person)}</button>
+      <small>${authors.length>1?'Zapraszają':'Zaprasza'} ${escHtml(authors.join(', ')||'Zespół')}${date?' · '+boardRelativeTimeHTML(boardRelativeDateLabel(date),boardExactDateLabel(date),'board-relative-time'):''}</small></div>
+      <span class="pair-status">${IC.clock}${escHtml(status)}</span>
+      <span class="pair-chat">${invitationChatButton(idea,inv)}</span>
+    </header>
+    <div class="pair-skills">${skills.map(name=>{
+      const role=(idea.roleRequirements||[]).find(r=>r.role===name||r.skills?.some(s=>s.name===name));
+      return `<span class="proposal-skill" tabindex="0" data-fallback="${escAttr(role?.task||'')}">${escHtml(name)}</span>`;
+    }).join('')}</div>
+    <button class="pair-toggle" type="button" aria-expanded="false" aria-controls="${id}" onclick="const box=this.parentElement.querySelector('.pair-results');box.hidden=!box.hidden;this.setAttribute('aria-expanded',String(!box.hidden))">Twoje stanowisko <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button>
+    <div class="pair-votes">${groups.map(g=>`<button type="button" class="${g.key}" aria-pressed="${entries[MY_NAME]?.stance===g.key}" ${allowed?'':'disabled'} data-ref="${escAttr(inv.id)}" onclick="changeInvitationTeamPosition(${idea.id},this.dataset.ref,'${g.key}')">${invitationPositionIcon(g.key)}<span>${g.label} <b>${g.people.length}</b></span></button>`).join('')}</div>
+    <section class="pair-results" id="${id}" hidden>
+      <div role="tablist" aria-label="Stanowiska zespołu" onkeydown="inviteTabKey(event)">${groups.map(g=>`<button type="button" role="tab" id="${id}-tab-${g.key}" aria-selected="${g===first}" tabindex="${g===first?0:-1}" aria-controls="${id}-${g.key}" onclick="selectInviteGroup(this)">${g.title} (${g.people.length})</button>`).join('')}</div>
+      ${groups.map(g=>`<div role="tabpanel" aria-labelledby="${id}-tab-${g.key}" id="${id}-${g.key}" ${g===first?'':'hidden'}>${g.people.map(([name,v])=>`<div class="pair-voter">${invitationAvatarHTML(name)}<div><b>${escHtml(name)}</b>${v.reason?`<p>${escHtml(v.reason)}</p>`:''}</div></div>`).join('')||'<p>Brak głosów.</p>'}</div>`).join('')}
+    </section>
+  </article>`;
+};
 </script>
 
 <style>
@@ -28892,6 +28937,44 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 .proposal-skill-preview .dictionary-row-icon{display:grid;place-items:center;flex:0 0 52px;height:52px;background:var(--p050);color:var(--p600);border-radius:12px}
 .proposal-skill-preview svg{width:30px;height:30px}
 .proposal-skill-preview img{width:52px;height:52px;object-fit:cover;border-radius:12px}
+
+.invitation-team-feed{container-type:inline-size;border-top:1px solid var(--bdr)}
+.invitation-team-feed>h2{display:flex;align-items:center;gap:12px;padding:20px 0;margin:0}
+.invitation-team-feed>h2 span{background:var(--p050);padding:3px 11px;font-size:15px;border-radius:10px}
+.invite-pairs{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--bdr)}
+.invite-pair{border-top:1px solid var(--bdr);padding:24px 18px;min-width:0;display:grid;grid-template-rows:auto 1fr auto auto auto;align-items:start;overflow-wrap:anywhere}
+.invite-pair:nth-child(even){border-left:1px solid var(--bdr)}
+.invite-pair>header,.pair-voter,.pair-note,.pair-skills{display:flex;align-items:center;gap:12px}
+.invite-pair>header .inv-face,.invite-pair>header .inv-face-photo{width:60px;height:60px;flex-shrink:0}
+.invite-pair>header .inv-face-photo img{width:100%;height:100%;object-fit:cover}
+.pair-person{flex:1;min-width:0}
+.pair-person button,.invite-pair .pair-toggle,.pair-results button{border:0;background:transparent;color:var(--txt);padding:0;cursor:pointer;font:700 21px/1.3 'DM Sans',sans-serif;text-align:left}
+.pair-person button:hover{background:transparent;color:var(--p700);text-decoration:underline}
+.pair-person small{display:block;color:var(--txs);margin-top:4px;font-size:13px}
+.pair-status{display:flex;align-items:center;gap:6px;color:#ad5b00;font-size:13px;text-align:center;max-width:128px}
+.pair-chat{padding-left:10px;border-left:1px solid var(--bdr)}
+.pair-chat .inv-open-chat{background:transparent;border:0;color:var(--p700)}
+.invite-pair :is(.pair-chat,.pair-status,.pair-votes) svg,.pair-note svg{width:21px;height:21px;flex:none}
+.pair-skills{flex-wrap:wrap;gap:8px;margin:18px 0}
+.pair-skills .proposal-skill{border-radius:24px;padding:6px 14px;background:var(--surf2);font-size:14px;cursor:help}
+.invite-pair .pair-toggle{display:flex;align-items:center;gap:10px;justify-self:start;font-size:18px;margin-bottom:12px}
+.pair-toggle svg{width:19px;color:var(--txs)}
+.pair-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.pair-votes,.pair-results [role=tablist]{display:grid;grid-template-columns:1fr 1.15fr 1.25fr;gap:7px}
+.pair-votes button{--tone:var(--txs);display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px;border-radius:24px;background:transparent;border:1px solid color-mix(in srgb,var(--tone) 55%,transparent);font:600 14px/1.25 'DM Sans',sans-serif;color:var(--txt);cursor:pointer}
+.pair-votes .yes{--tone:#19854a}.pair-votes .no{--tone:#cc3737}
+.pair-votes button svg,.pair-votes button b{color:var(--tone)}
+.pair-votes button:is(:enabled:hover,[aria-pressed=true]){background:color-mix(in srgb,var(--tone) 11%,var(--surf));border-color:var(--tone)}
+.pair-votes button:disabled{cursor:default}
+.pair-results{margin-top:16px}
+.pair-results [role=tablist]{border-bottom:1px solid var(--bdr)}
+.pair-results button{font-size:14px;text-align:center;padding:10px 0;color:var(--txs);border-bottom:2px solid transparent}
+.pair-results button[aria-selected=true]{border-color:var(--p600);color:var(--p700)}
+.pair-voter{padding:10px 0}.pair-voter p{margin:4px 0;color:var(--txs)}
+.pair-note{padding:18px 0;color:var(--txs);font-size:14px}
+@container(max-width:1130px){.invite-pair{padding:18px 12px}.pair-votes button{font-size:13px}.pair-person button{font-size:18px}.invite-pair>header{gap:7px}}
+@container(max-width:960px){.invite-pairs{grid-template-columns:minmax(0,1fr)}.invite-pair:nth-child(even){border-left:0}}
+@container(max-width:480px){.invite-pair>header{flex-wrap:wrap}.pair-person{min-width:55%}.pair-votes button{flex-direction:column}}
 </style>
 </body>
 </html>
