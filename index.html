@@ -8720,6 +8720,53 @@ function ideaKindIcon(variant=false){
     ?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="5" r="2"/><circle cx="17" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M7 7v2.5c0 2 1.5 3.5 3.5 3.5H12m5-6v2.5c0 2-1.5 3.5-3.5 3.5H12v4"/></svg>`
     :`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M8.2 14.5A6 6 0 1 1 15.8 14.5c-.8.7-1.3 1.4-1.5 2.5h-4.6c-.2-1.1-.7-1.8-1.5-2.5Z"/></svg>`;
 }
+function showProposalSkill(anchor){
+  const name=anchor.textContent;
+  const skill=platformCapabilities().find(item=>item.name===name);
+  const description=skill?.definition||skill?.description||skill?.desc||anchor.dataset.fallback;
+  const panel=document.createElement('div');
+  panel.className='proposal-skill-preview';
+  panel.id='proposal-skill-preview';
+  panel.role='tooltip';
+  panel.innerHTML=dictionarySkillIcon(name);
+  const copy=document.createElement('span');
+  copy.textContent=description||'Brak opisu kompetencji.';
+  panel.append(copy);
+  document.body.append(panel);
+  anchor.setAttribute('aria-describedby',panel.id);
+  const rect=anchor.getBoundingClientRect();
+  const left=Math.max(10,Math.min(rect.left,innerWidth-panel.offsetWidth-10));
+  const below=rect.bottom+8;
+  panel.style.left=left+'px';
+  panel.style.top=Math.max(8,below+panel.offsetHeight<=innerHeight-8?below:rect.top-panel.offsetHeight-8)+'px';
+  return panel;
+}
+(()=>{
+  let anchor,panel,timer;
+  function close(){
+    clearTimeout(timer);
+    anchor?.removeAttribute('aria-describedby');
+    panel?.remove();
+    anchor=panel=null;
+  }
+  function leave(){clearTimeout(timer);timer=setTimeout(close,240);}
+  function open(event){
+    const target=event.target.closest('.proposal-skill');
+    if(!target)return;
+    clearTimeout(timer);
+    if(target===anchor)return;
+    close();
+    anchor=target;
+    panel=showProposalSkill(anchor);
+    panel.onpointerenter=()=>clearTimeout(timer);
+    panel.onpointerleave=leave;
+  }
+  for(const type of ['pointerover','focusin'])document.addEventListener(type,open);
+  for(const type of ['pointerout','focusout'])document.addEventListener(type,e=>{if(anchor&&e.target===anchor)leave();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+  document.addEventListener('scroll',e=>{if(panel&&e.target!==panel)close();},true);
+  window.addEventListener('resize',close);
+})();
 function compactRoleTags(idea,wide=false){
   const groups=new Map();
   const skills=mySkillNames();
@@ -8743,7 +8790,7 @@ function compactRoleTags(idea,wide=false){
     }
   }
   return Array.from(groups.values()).filter(g=>g.filled<g.min).map(g=>{
-    if(wide)return `<span class="proposal-need"${g.matches?' title="Masz tę kompetencję"':''}><span>${escHtml(g.name)}</span><span>${g.filled}/${g.min}</span></span>`;
+    if(wide)return `<span class="proposal-need"><span class="proposal-skill" tabindex="0" data-fallback="${escAttr((idea.roleRequirements||[]).find(r=>needPrimaryCapability(r)?.name===g.name)?.task||idea.skillsNeeded?.find(r=>r.skill===g.name)?.why||'')}"${g.matches?' aria-label="'+escAttr(g.name+', masz tę kompetencję')+'"':''}>${escHtml(g.name)}</span><span>${g.filled}/${g.min}</span></span>`;
     const state=g.candidate?'rt-candidate':'rt-miss';
     return `<span class="rtag ${state}${g.matches?' rt-matches-user':''}"${g.matches?' title="Masz tę kompetencję"':''}>${escHtml(g.name)} ${g.filled}/${g.min}</span>`;
   }).join('');
@@ -28838,6 +28885,13 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
   #s-ideas .proposal-needs{grid-column:1}
   #s-ideas .proposal-cover{width:calc(100% - 42px);aspect-ratio:2}
 }
+
+.proposal-skill:is(:hover,:focus-visible){color:var(--p700);text-decoration:underline;text-underline-offset:3px}
+#s-ideas .proposal-link:has(.proposal-skill:hover){background:transparent}
+.proposal-skill-preview{position:fixed;z-index:10000;display:flex;align-items:flex-start;gap:14px;box-sizing:border-box;width:min(380px,calc(100vw - 20px));max-height:45vh;overflow:auto;padding:16px;border:1px solid var(--bdr);border-radius:14px;background:var(--surf);box-shadow:0 10px 32px #21153426;color:var(--txt);font-size:15px;line-height:1.5;overflow-wrap:anywhere;user-select:text}
+.proposal-skill-preview .dictionary-row-icon{display:grid;place-items:center;flex:0 0 52px;height:52px;background:var(--p050);color:var(--p600);border-radius:12px}
+.proposal-skill-preview svg{width:30px;height:30px}
+.proposal-skill-preview img{width:52px;height:52px;object-fit:cover;border-radius:12px}
 </style>
 </body>
 </html>
