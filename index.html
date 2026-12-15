@@ -8726,6 +8726,7 @@ function showProposalSkill(anchor){
   const description=skill?.definition||skill?.description||skill?.desc||anchor.dataset.fallback;
   const panel=document.createElement('div');
   panel.className='proposal-skill-preview';
+  if(anchor.closest('.proposal-needs'))panel.style.pointerEvents='none';
   panel.id='proposal-skill-preview';
   panel.role='tooltip';
   panel.innerHTML=dictionarySkillIcon(name);
@@ -8749,7 +8750,11 @@ function showProposalSkill(anchor){
     panel?.remove();
     anchor=panel=null;
   }
-  function leave(){clearTimeout(timer);timer=setTimeout(close,240);}
+  function leave(){
+    if(anchor?.closest('.proposal-needs'))return close();
+    clearTimeout(timer);
+    timer=setTimeout(close,240);
+  }
   function open(event){
     const target=event.target.closest('.proposal-skill');
     if(!target)return;
@@ -28895,7 +28900,7 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 #s-ideas #ideas-list:has(>.proposal-line){display:block;width:auto;max-width:none;margin:0 calc(-1 * var(--edge));padding:0}
 #s-ideas .proposal-line{position:relative;border-bottom:1px solid var(--bdr);background:var(--surf)}
 #s-ideas .proposal-link{display:grid;grid-template-columns:clamp(124px,14cqi,188px) minmax(0,1fr) minmax(204px,29%);gap:clamp(16px,1.8cqi,26px);padding:19px var(--edge);text-decoration:none;color:var(--txt);transition:background .15s}
-#s-ideas .proposal-link:hover{background:var(--p050);text-decoration:none}
+#s-ideas .proposal-link:hover:not(:has(.proposal-skill:hover)){background:var(--p050);text-decoration:none}
 #s-ideas .proposal-cover{aspect-ratio:1.1;align-self:start;display:grid;place-items:center;overflow:hidden;border-radius:14px;background:var(--p100);color:var(--p700);font-size:36px;font-weight:700}
 .proposal-cover img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:cover}
 .proposal-copy,.proposal-needs{overflow-wrap:anywhere;min-width:0}
@@ -28908,7 +28913,7 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 .proposal-info svg{width:17px;height:17px;vertical-align:middle}
 .proposal-needs{border-left:1px solid var(--bdr);padding:5px 6px 6px clamp(15px,2.2cqi,32px);font-size:16px}
 .proposal-needs h3{margin:0 34px 15px 0;font:750 18px/1.35 'DM Sans',sans-serif}
-.proposal-need{display:flex;justify-content:space-between;gap:12px;margin-top:10px;line-height:1.35}
+.proposal-need{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:10px;line-height:1.35}
 #s-ideas #ideas-list .proposal-line>.idea-quick-follow{position:absolute;inset:18px var(--edge) auto auto;width:34px;height:34px;min-height:0;border:0;background:transparent;color:var(--txs)}
 #s-ideas #ideas-list .proposal-line>.idea-quick-follow:is(:hover,.on){color:var(--p700)}
 #s-ideas .proposal-line>.idea-quick-follow svg{width:24px;height:24px}
@@ -28932,7 +28937,8 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 }
 
 .proposal-skill:is(:hover,:focus-visible){color:var(--p700);text-decoration:underline;text-underline-offset:3px}
-#s-ideas .proposal-link:has(.proposal-skill:hover){background:transparent}
+#s-ideas .proposal-line:has(.proposal-skill:hover),
+#s-ideas .proposal-line .proposal-link:has(.proposal-skill:hover){background:var(--surf)!important;box-shadow:none!important;text-decoration:none;transition:none}
 .proposal-skill-preview{position:fixed;z-index:10000;display:flex;align-items:flex-start;gap:14px;box-sizing:border-box;width:min(380px,calc(100vw - 20px));max-height:45vh;overflow:auto;padding:16px;border:1px solid var(--bdr);border-radius:14px;background:var(--surf);box-shadow:0 10px 32px #21153426;color:var(--txt);font-size:15px;line-height:1.5;overflow-wrap:anywhere;user-select:text}
 .proposal-skill-preview .dictionary-row-icon{display:grid;place-items:center;flex:0 0 52px;height:52px;background:var(--p050);color:var(--p600);border-radius:12px}
 .proposal-skill-preview svg{width:30px;height:30px}
