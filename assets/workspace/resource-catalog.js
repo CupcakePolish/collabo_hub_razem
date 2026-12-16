@@ -102,6 +102,25 @@ function rcCard(row,preview=false){
   const title=escHtml(row.displayName);
   const primary=preview?title:need?`<a class="rc-card-link" href="${rcNeedHash(row.idea.id,row.need.id)}">${title}</a>`:library?`<button class="rc-card-link" onclick="rcAction('${escAttr(row.id)}')">${title}</button>`:`<a class="rc-card-link" href="${resourceHash(row.id)}" onclick="rcRememberScroll()">${title}</a>`;
   const person=rcProvider(row);
+  if(!preview&&!need){
+    const location=[row.location,row.remote?'Zdalnie':''].filter(Boolean).join(' · ');
+    const availability=rcAvailabilityLabel(row);
+    const tone=row.paused?'paused':availability==='Dostępny'||availability==='Dostępny w wybranym terminie'?'available':'limited';
+    return `<article class="rc-card rc-offer">
+      <div class="rc-offer-head">
+        <div class="rc-thumb">${rcImage(row,row.term)}</div>
+        <div class="rc-card-copy"><h2>${primary}</h2>
+          ${location?`<p>${catalogResourceIcon('pin')} ${escHtml(location)}</p>`:''}
+          <p>${escHtml(rcTypes[row.resourceType||rcType(row,row.term)]||'')}</p>
+        </div>
+      </div>
+      <div class="rc-chips">${rcChips(row,row.term)}</div>
+      <footer class="rc-provider">
+        ${availability?`<span class="rc-availability ${tone}">${escHtml(availability)}</span>`:''}
+        <button type="button" data-resource="${escAttr(row.id)}" onclick="rcProviderMenu(this,this.dataset.resource)">${person.kind==='person'?memberAvatarContent(person.name):catalogResourceIcon('box')}<b>${escHtml(person.name)}</b></button>
+      </footer>
+    </article>`;
+  }
   return `<article class="rc-card"><div class="rc-thumb">${rcImage(row,row.term)}</div><div class="rc-card-copy"><div class="rc-card-heading"><h2>${primary}</h2>${need?`<small>${rcOfferCount(row.offers)}</small>`:''}</div>
     ${need?`<p>${IC.cal} ${rcNeedDate(row.need)}${row.location?' · '+escHtml(row.location):''}</p><p>${row.remaining} ${escHtml(row.need.unit||row.term?.unit||'szt.')}${row.need.requirements?' · '+escHtml(row.need.requirements):''}</p>${rcPublished(row.need)}`:
     `<p>${escHtml([row.location,row.remote?'Zdalnie':'',rcTypes[row.resourceType||rcType(row,row.term)]].filter(Boolean).join(' · '))}</p><div class="rc-chips">${rcChips(row,row.term)}</div><p class="rc-availability">${escHtml(rcAvailabilityLabel(row))}</p>`}
