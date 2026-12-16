@@ -10320,10 +10320,16 @@ function projectCardFinishField(key){document.getElementById('mb-inp-project-car
 async function projectCardInputAttachments(key,ideaId){const idea=ideas.find(row=>row.id===ideaId),files=idea?.projectCardPendingFiles?.[key]||[];return Promise.all(files.map(async file=>({id:'pcf'+Date.now()+Math.random().toString(36).slice(2),name:file.name,type:file.type||'application/octet-stream',data:await fileAsData(file),author:MY_NAME,date:TODAY})));}
 function downloadProjectCardAttachment(ideaId,version,key,index){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;ensureProjectOverviewModel(idea);const card=idea.projectCardVersions.find(row=>Number(row.version)===Number(version)),file=card?.attachments?.[key]?.[index];if(!file?.data)return toast('Ten załącznik nie ma zapisanej zawartości.','warn');const link=document.createElement('a');link.href=file.data;link.download=file.name||'zalacznik';document.body.appendChild(link);link.click();link.remove();}
 function projectCardOverview(idea,id){
-  const current=currentProjectCardVersion(idea),editing=!!overviewDraft(idea),card=current,pending=(idea.votes||[]).some(v=>v.open&&(v.kind==='project-card-version'||(v.kind==='element'&&['opis','cel','rozwiazanie','zakres'].includes(v.field))));
+  const current=currentProjectCardVersion(idea),editing=!!overviewDraft(idea),card=current,pending=(idea.votes||[]).find(v=>v.open&&(v.kind==='project-card-version'||(v.kind==='element'&&['opis','cel','rozwiazanie','zakres'].includes(v.field))));
+  const updated=boardDateFromValue(card.date,card.time);
+  const exact=updated?boardExactDateLabel(updated):'';
+  const dateHTML=updated?boardRelativeTimeHTML(boardRelativeDateLabel(updated),card.time||String(card.date).includes(':')?exact:exact.replace(/ o [0-9:]+$/,'')):escHtml(card.date||'bez daty');
+  const person=card.author&&boardPersonHoverCardHTML(card.author);
+  const authorHTML=person?boardAuthorNameHTML(card.author,'openInvitationPerson(this.textContent)',person,'project-update-author'):escHtml(card.author||'');
+  const voteHTML=pending?`<button type="button" class="project-card-approval voting" data-date-tooltip="Zobacz głosowanie" aria-label="W głosowaniu – zobacz głosowanie" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()" onclick="hideBoardDateTooltip();openVote(${id},${escAttr(JSON.stringify(pending.id))})">W głosowaniu</button>`:'';
   const icon=(kind)=>kind==='problem'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>':kind==='star'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M8.4 14.5A7 7 0 1 1 15.6 14.5c-1 .7-1.3 1.5-1.3 2.5H9.7c0-1-.3-1.8-1.3-2.5Z"/></svg>';
   const field=(key,value,extra='')=>editing?projectCardRichEditor(key,overviewDraft(idea)?.fields[key]??value,card,id):`<div class="project-identity-content ${extra}">${mdRender(value||'Do uzupełnienia.')}</div>${projectCardAttachmentMarkup(id,card,key)}`;
-  return `<article class="overview-long-card project-card-overview"><header class="overview-long-head"><div class="project-card-title-block"><h2>Karta projektu</h2><div class="project-card-meta-row">${pending?'<span class="project-card-approval voting">W głosowaniu</span>':''}<span class="project-card-update-meta">Ostatnia aktualizacja ${escHtml(card.date||'bez daty')}${card.author?' · '+escHtml(card.author):''}</span></div></div></header><div class="overview-facts">
+  return `<article class="overview-long-card project-card-overview"><header class="overview-long-head"><div class="project-card-title-block"><h2>Karta projektu</h2><div class="project-card-meta-row">${voteHTML}<span class="project-card-update-meta">Ostatnia aktualizacja ${dateHTML}${card.author?' · '+authorHTML:''}</span></div></div></header><div class="overview-facts">
     ${[['problem','Problem',icon('problem')],['solution','Proponowane rozwiązanie',icon('solution')],['importance','Dlaczego to ważne?',icon('star')],['description','Opis projektu','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/></svg>']].map(([key,title,symbol])=>`<section><h3>${symbol}${title}</h3>${field(key,card[key])}</section>`).join('')}
   </div></article>`;
 }
@@ -27637,10 +27643,6 @@ body:has(#s-idea.on :is(.irw-reference,.idea-team-workspace,.jr)):has(.dc-rail.e
 #s-idea .irw-reference .irw-filter-options{width:100%;display:flex;gap:7px}
 #s-idea .irw-reference .irw-filter-options select{flex:1;min-width:0;max-width:100%}
 #s-idea .irw-reference .irw-filter-options[hidden]{display:none}
-.irw-view-controls{display:flex;border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
-#s-idea .irw-reference .irw-view-controls button{border:0;border-radius:0;padding:7px;min-width:30px}
-#s-idea .irw-reference .irw-view-controls button+button{border-left:1px solid var(--bdr)}
-#s-idea .irw-reference .irw-view-controls button[aria-pressed=true]{background:var(--p100);color:var(--p700)}
 #s-idea .irw-reference .irw-need{display:grid!important;grid-template-columns:80px minmax(0,1fr)!important;gap:12px;min-height:0;align-items:center;padding:11px 18px;border-bottom:1px solid var(--bdr);margin:0;box-sizing:border-box}
 #s-idea .irw-reference .irw-need.on{background:var(--p050);box-shadow:inset 4px 0 var(--p600)}
 .irw-row-copy{display:grid;align-content:center;gap:6px;min-width:0}
@@ -27879,7 +27881,7 @@ renderResources=function(idea,id){
   if(!['needs','ready','used'].includes(state.tab))return html;
   const template=document.createElement('template');template.innerHTML=html;
   const root=template.content.querySelector('.irw');if(!root)return html;
-  root.classList.add('irw-reference');root.classList.toggle('grid-view',state.referenceView==='grid');
+  root.classList.add('irw-reference');
   const main=root.querySelector('.irw-main');root.querySelector('.irw-summary')?.remove();
   main.querySelector(':scope > .irw-footer')?.remove();
   const header=root.querySelector('.irw-head');let actions=header?.querySelector('.irw-head-actions');
@@ -27897,9 +27899,7 @@ renderResources=function(idea,id){
     control.setAttribute('onmouseenter','showBoardDateTooltip(this)');control.setAttribute('onfocus','showBoardDateTooltip(this)');
     control.setAttribute('onmouseleave','hideBoardDateTooltip()');control.setAttribute('onblur','hideBoardDateTooltip()');
     control.setAttribute('onclick',`resourceWorkspaceSet(${id},'referenceFilters',${!state.referenceFilters})`);control.innerHTML=resourceReferenceControlIcon('filter');
-    const view=document.createElement('div');view.className='irw-view-controls';view.setAttribute('role','group');view.setAttribute('aria-label','Widok zasobów');
-    view.innerHTML=[['grid','Widok kart'],['list','Widok listy']].map(([key,label])=>`<button class="irw-btn" aria-label="${label}" aria-pressed="${(state.referenceView||'list')===key}" onclick="resourceWorkspaceSet(${id},'referenceView','${key}')">${resourceReferenceControlIcon(key)}</button>`).join('');
-    filters.append(control,view,options);
+    filters.append(control,options);
   }
   const rows=[...main.querySelectorAll(':scope > .irw-need')],all=resourceWorkspaceLifecycleRows(idea);
   if(rows.length){
@@ -28989,6 +28989,15 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
   scrollbar-width:none!important;scrollbar-gutter:auto;padding-inline-end:0;
 }
 #s-idea.on .idc-list-shell>.idc-scroll-list::-webkit-scrollbar{display:none!important;width:0!important}
+
+.project-card-meta-row button.project-card-approval.voting{border:0;cursor:pointer}
+.project-card-meta-row button.project-card-approval.voting:hover{background:var(--p100);text-decoration:underline;text-underline-offset:3px}
+.project-card-update-meta .project-update-author{display:inline-flex;vertical-align:baseline}
+.project-card-update-meta .project-update-author>.board-author-name,
+.project-card-update-meta .project-update-author>.board-author-name>b,
+.project-card-update-meta time.board-relative-time{font:inherit;color:inherit;background:transparent;border:0;padding:0}
+.project-card-update-meta .project-update-author>.board-author-name:hover,
+.project-card-update-meta time.board-relative-time:hover{color:var(--p700);text-decoration:underline;text-underline-offset:3px}
 </style>
 </body>
 </html>
