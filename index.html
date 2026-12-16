@@ -16894,12 +16894,35 @@ function renderMembers(){
   else if(memberSort==='comments')list.sort((a,b)=>(MEMBER_COMMENT_COUNTS[b.id]||0)-(MEMBER_COMMENT_COUNTS[a.id]||0));
   const count=document.getElementById('members-result-count');if(count)count.textContent=`Znaleziono ${list.length} ${list.length===1?'członka':'członków'}`;
   host.classList.toggle('is-list',memberView==='list');
-  host.innerHTML=list.map(m=>renderMemberCatalogCard(m)).join('')||'<div class="empty-inline">Brak członków pasujących do wyszukiwania i wybranych kompetencji.</div>';
+  host.innerHTML=list.map(memberDirectoryTile).join('')||'<div class="empty-inline">Brak członków pasujących do wyszukiwania i wybranych kompetencji.</div>';
   const inp=document.getElementById('members-search');if(inp&&inp.value!==memberSearchQ)inp.value=memberSearchQ;
   syncMemberSort();
   document.getElementById('members-view-grid')?.classList.toggle('on',memberView==='grid');
   document.getElementById('members-view-list')?.classList.toggle('on',memberView==='list');
   renderMemberSkillFilters();
+}
+
+function memberDirectoryTile(m){
+  const av=AV[m.av]||AV[0],name=escHtml(m.name),id=Number(m.id);
+  const mine=m.name===MY_NAME,following=followedMemberProfiles.has(id);
+  const skills=(m.skills||[]).slice(0,3).map(skill=>escHtml(parseLeveledValue(skill).name));
+  const followLabel=following?'Przestań obserwować':'Obserwuj';
+  return `<article class="directory-person">
+    <header>
+      <span class="directory-photo" style="background:${av.bg};color:${av.tx}">${memberAvatarContent(m.name,m.ini)}</span>
+      <div class="directory-identity">
+        <button type="button" class="directory-profile" aria-label="Otwórz profil ${escAttr(m.name)}" onclick="openMember(${id})">${name}</button>
+        <span>${catalogResourceIcon('pin')}${escHtml(m.city||'Miasto nieuzupełnione')}</span>
+      </div>
+      ${mine?'':`<div class="directory-actions">
+        <button type="button" data-person-follow-id="${id}" data-name="${escAttr(m.name)}" aria-label="${followLabel} ${escAttr(m.name)}" aria-pressed="${following}" title="${followLabel}" onclick="toggleIdeaParticipantFollow(this,this.dataset.name,event)">${profileStarIcon()}</button>
+        ${chatPersonBlocked(m.name)?'':`<button type="button" aria-label="Napisz do ${escAttr(m.name)}" title="Napisz wiadomość" onclick="toggleDiscoverChat('person:${id}')">${chatPersonActionIcon('message')}</button>`}
+      </div>`}
+    </header>
+    <p>${escHtml(memberCatalogBio(m))}</p>
+    <div class="directory-skills"><h3>Kompetencje</h3><div>${skills.map(skill=>`<span>${skill}</span>`).join('')||'<small>Nie dodano kompetencji.</small>'}</div></div>
+    <footer><span>${profileStarIcon()}${Number(m.points)||0} pkt pracy</span><span>${IC.clock}${escHtml(MEMBER_ACTIVITY_LABELS[m.id]||'Aktywna niedawno')}</span></footer>
+  </article>`;
 }
 
 function renderMemberCatalogCard(m,teamRole=''){
@@ -29096,6 +29119,56 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
   }
   button[aria-label="Wyczyść filtry"]:is(:hover,:focus-visible){background:var(--p100)!important;border-color:var(--p400)!important}
   button[aria-label="Wyczyść filtry"]>svg,#search-clear-filters>svg{width:23px!important;height:23px!important;vertical-align:middle}
+}
+
+/* Katalog członków */
+#s-members.screen.on,#s-members .members-catalog-layout,#s-members .members-catalog-main{background:var(--surf)}
+#s-members .members-catalog-main{--directory-edge:clamp(16px,1.7vw,28px);padding:22px var(--directory-edge) 50px;align-self:stretch}
+#s-members .members-catalog-heading{display:none}
+#s-members #members-result-count{font-size:14px;color:var(--txs);margin:0 0 16px}
+#s-members #members-list.members-catalog-grid{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch;
+ width:auto;max-width:none;margin:0 calc(-1 * var(--directory-edge));padding:0;
+ gap:0!important;border-top:1px solid var(--bdr)
+}
+#s-members #members-list.members-catalog-grid.is-list{grid-template-columns:minmax(0,1fr)!important}
+#members-list .empty-inline{grid-column:1/-1;padding:24px}
+.directory-person{position:relative;display:grid;grid-template-rows:auto 1fr auto auto;gap:18px;min-width:0;padding:clamp(16px,1.65cqi,26px);border-bottom:1px solid var(--bdr);transition:background .15s}
+#members-list:not(.is-list) .directory-person:not(:nth-child(3n+1)){border-left:1px solid var(--bdr)}
+.directory-person:has(.directory-profile:is(:hover,:focus-visible)){background:var(--p050)}
+.directory-person header,.directory-identity>span,.directory-person footer,.directory-person footer span{display:flex;align-items:center;gap:8px}
+.directory-person header{gap:14px}
+.directory-photo{display:grid;place-items:center;width:clamp(68px,6.6cqi,96px);aspect-ratio:1;border-radius:50%;overflow:hidden;flex:none;outline:1px solid var(--bdr);outline-offset:3px;font-size:23px}
+.directory-photo img{width:100%;height:100%;object-fit:cover}
+.directory-identity{flex:1;min-width:0}
+#members-list .directory-profile{position:static;display:block;text-align:left;overflow-wrap:anywhere;border:0;padding:0;background:transparent;box-shadow:none;color:var(--txt);font:750 clamp(18px,1.55cqi,22px)/1.25 'DM Sans',sans-serif;cursor:pointer}
+.directory-profile::after{content:'';position:absolute;inset:0;cursor:pointer}
+.directory-identity>span{margin-top:7px;font-size:14px;color:var(--txs);overflow-wrap:anywhere}
+.directory-person svg{width:19px;height:19px;flex:none}
+.directory-actions{display:grid;gap:8px;position:relative;z-index:1;align-self:center}
+#members-list .directory-actions button{display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:11px;border:1px solid var(--bdr);background:var(--surf);color:var(--p700);cursor:pointer}
+#members-list .directory-actions button:is(:hover,:focus-visible){background:var(--p100);border-color:var(--p300)}
+.directory-actions button[aria-pressed=true] svg{fill:currentColor}
+.directory-person p{margin:0;line-height:1.55;font-size:15px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;align-self:start}
+.directory-skills h3{margin:0 0 8px;color:var(--txs);font:600 14px/1.4 'DM Sans',sans-serif}
+.directory-skills>div{display:flex;gap:6px;flex-wrap:wrap}
+.directory-skills span{padding:5px 10px;border-radius:20px;background:var(--p100);color:var(--p700);font-size:13px;font-weight:550;overflow-wrap:anywhere}
+.directory-person footer{border-top:1px solid var(--bdr);padding-top:15px;justify-content:space-between;font-size:13px;color:var(--txs)}
+.directory-person footer span+span{border-left:1px solid var(--bdr);padding-left:12px}
+@container(min-width:920px){
+ #members-list.is-list .directory-person{grid-template-columns:1.2fr 1.25fr 1fr .75fr;grid-template-rows:auto;align-items:center}
+ #members-list.is-list .directory-person p{align-self:center}
+ #members-list.is-list footer{align-items:flex-start;flex-direction:column;border:0;padding:0}
+ #members-list.is-list footer span+span{border:0;padding:0}
+}
+@container(max-width:930px){
+ #s-members #members-list.members-catalog-grid:not(.is-list){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #s-members #members-list:not(.is-list) .directory-person:nth-child(odd){border-left:0}
+ #s-members #members-list:not(.is-list) .directory-person:nth-child(even){border-left:1px solid var(--bdr)}
+}
+@container(max-width:610px){
+ #s-members #members-list.members-catalog-grid:not(.is-list){grid-template-columns:minmax(0,1fr)!important}
+ #s-members #members-list:not(.is-list) .directory-person:nth-child(even){border-left:0}
 }
 </style>
 </body>
