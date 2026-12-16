@@ -5707,7 +5707,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
           <div class="idea-filter-menu idea-sort-menu" id="idea-sort-menu">
             <div class="idea-menu-heading">Aktywność</div><button onclick="setIdeaListChoice('sort','activity-desc')">Ostatnia aktywność: najnowsze</button><button onclick="setIdeaListChoice('sort','activity-asc')">Ostatnia aktywność: najstarsze</button>
             <div class="idea-menu-heading">Utworzenie</div><button onclick="setIdeaListChoice('sort','created-desc')">Najnowsze</button><button onclick="setIdeaListChoice('sort','created-asc')">Najstarsze</button>
-            <div class="idea-menu-heading">Zaangażowanie</div><button onclick="setIdeaListChoice('sort','entries-desc')">Najwięcej wpisów aktywności</button><button onclick="setIdeaListChoice('sort','people-desc')">Najwięcej uczestników</button><button onclick="setIdeaListChoice('sort','comments-desc')">Najwięcej komentarzy</button>
+            <div class="idea-menu-heading">Zaangażowanie</div><button onclick="setIdeaListChoice('sort','entries-desc')">Najwięcej wpisów w rejestrze</button><button onclick="setIdeaListChoice('sort','people-desc')">Najwięcej uczestników</button><button onclick="setIdeaListChoice('sort','comments-desc')">Najwięcej komentarzy</button><button onclick="setIdeaListChoice('sort','discussions-desc')">Najwięcej dyskusji</button>
           </div>
         </div>
       </div>
@@ -5832,7 +5832,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
             <button class="members-sort-option" data-sort="created-new" onclick="selectMemberSort('created-new')"><span class="members-sort-check"></span><span>Najnowsze</span></button>
             <button class="members-sort-option" data-sort="created-old" onclick="selectMemberSort('created-old')"><span class="members-sort-check"></span><span>Najstarsze</span></button>
             <div class="members-sort-divider"></div><div class="members-sort-group-label">ZAANGAŻOWANIE</div>
-            <button class="members-sort-option" data-sort="activity-count" onclick="selectMemberSort('activity-count')"><span class="members-sort-check"></span><span>Najwięcej wpisów aktywności</span></button>
+            <button class="members-sort-option" data-sort="activity-count" onclick="selectMemberSort('activity-count')"><span class="members-sort-check"></span><span>Najwięcej wpisów w rejestrze</span></button>
             <button class="members-sort-option" data-sort="participants" onclick="selectMemberSort('participants')"><span class="members-sort-check"></span><span>Najwięcej uczestników</span></button>
             <button class="members-sort-option" data-sort="comments" onclick="selectMemberSort('comments')"><span class="members-sort-check"></span><span>Najwięcej komentarzy</span></button>
           </div>
@@ -6904,7 +6904,7 @@ const IDEA_FILTER_LABELS={
   status:{all:'Wszystkie',in_progress:'W toku',completed:'Projekt zakończony',evaluation:'W ocenie',evaluation_completed:'Ocena zakończona'},
   type:{all:'Pomysły i warianty',ideas:'Tylko pomysły',variants:'Tylko warianty'},
   archive:{active:'Aktywne',archived:'Archiwalne',all:'Wszystkie'},
-  sort:{'activity-desc':'Ostatnia aktywność ↓','activity-asc':'Ostatnia aktywność ↑','created-desc':'Utworzenie: najnowsze','created-asc':'Utworzenie: najstarsze','entries-desc':'Najwięcej wpisów aktywności','people-desc':'Najwięcej uczestników','comments-desc':'Najwięcej komentarzy'}
+  sort:{'activity-desc':'Ostatnia aktywność ↓','activity-asc':'Ostatnia aktywność ↑','created-desc':'Utworzenie: najnowsze','created-asc':'Utworzenie: najstarsze','entries-desc':'Najwięcej wpisów w rejestrze','people-desc':'Najwięcej uczestników','comments-desc':'Najwięcej komentarzy','discussions-desc':'Najwięcej dyskusji'}
 };
 function closeIdeaFilterMenus(except=''){
   ['status','type','archive','sort'].forEach(name=>{if(name===except)return;document.getElementById(`idea-${name}-menu`)?.classList.remove('open');document.getElementById(`idea-${name}-button`)?.classList.remove('open');});
@@ -8659,6 +8659,20 @@ function ideaDateTime(value,time=''){
 function walkIdeaComments(rows,visit){
   (rows||[]).forEach(row=>{visit(row);walkIdeaComments(row.replies||row.odpowiedzi||[],visit);});
 }
+function ideaActivityEntryCount(idea){return idea.log?.length||0;}
+function ideaDiscussionSorter(){
+  const counts=new Map();
+  function count(idea){
+    if(!counts.has(idea)){
+      const started=ideaDiscussionRows(idea).filter(row=>row.contact
+        ? discoverChatMessages(ideaWorkspaceContact(idea,row)).length>0
+        : row.posts?.length>0);
+      counts.set(idea,started.length);
+    }
+    return counts.get(idea);
+  }
+  return (a,b)=>count(b)-count(a);
+}
 function ideaCommentCount(idea){let count=0;walkIdeaComments(allCommentRoots(idea),()=>count++);return count;}
 function latestSubstantiveActivity(idea){
   const moments=[],add=(date,time='')=>{const parsed=ideaDateTime(date,time);if(parsed&&parsed.getTime()<=Date.now()+86400000)moments.push(parsed);};
@@ -8858,7 +8872,7 @@ function renderIdeas(){
     'activity-asc':(a,b)=>latestSubstantiveActivity(a)-latestSubstantiveActivity(b),
     'created-desc':(a,b)=>(ideaDateTime(b.date)?.getTime()||0)-(ideaDateTime(a.date)?.getTime()||0),
     'created-asc':(a,b)=>(ideaDateTime(a.date)?.getTime()||0)-(ideaDateTime(b.date)?.getTime()||0),
-    'entries-desc':(a,b)=>ideaActivityEntryCount(b)-ideaActivityEntryCount(a),
+    'entries-desc':(a,b)=>ideaActivityEntryCount(b)-ideaActivityEntryCount(a),'discussions-desc':ideaDiscussionSorter(),
     'people-desc':(a,b)=>participantsOf(b).length-participantsOf(a).length,
     'comments-desc':(a,b)=>ideaCommentCount(b)-ideaCommentCount(a)
   };
@@ -16800,7 +16814,7 @@ const MEMBER_ACTIVITY_AGE={1:2,2:1,3:3,4:4,5:1,6:5,7:0};
 const MEMBER_CREATED_ORDER={1:201901,2:202104,3:202203,4:202211,5:202306,6:202401,7:202505};
 const MEMBER_ACTIVITY_COUNTS={1:54,2:38,3:45,4:29,5:61,6:17,7:13};
 const MEMBER_COMMENT_COUNTS={1:24,2:19,3:28,4:11,5:31,6:8,7:6};
-const MEMBER_SORT_LABELS={'activity-new':'Ostatnia aktywność: najnowsze','activity-old':'Ostatnia aktywność: najstarsze','created-new':'Najnowsze','created-old':'Najstarsze','activity-count':'Najwięcej wpisów aktywności','participants':'Najwięcej uczestników','comments':'Najwięcej komentarzy'};
+const MEMBER_SORT_LABELS={'activity-new':'Ostatnia aktywność: najnowsze','activity-old':'Ostatnia aktywność: najstarsze','created-new':'Najnowsze','created-old':'Najstarsze','activity-count':'Najwięcej wpisów w rejestrze','participants':'Najwięcej uczestników','comments':'Najwięcej komentarzy'};
 function memberSkillsWithCounts(){
   const counts={};
   members.forEach(m=>(m.skills||[]).forEach(s=>counts[s]=(counts[s]||0)+1));
@@ -24809,7 +24823,7 @@ renderTeamMeetings=function(t){if(selectedTeamMeetingPage?.id===String(t.id))ret
 #s-team-profile>#team-profile-body{margin-top:0!important;padding-top:0!important}
 </style>
 <link rel="stylesheet" href="assets/workspace/team-workspace.css?v=eb5287429f62" integrity="sha256-61KHQp9iHXZobsrxQpQdXffKAnFZlp8SZV8IHHK9Wo0=">
-<script src="assets/workspace/team-catalogs.js?v=eccae86684b9" integrity="sha256-7MroZoS57sTXES9n20FOO5Agc6qtmwwuOA3rJ3T9Kyw="></script>
+<script src="assets/workspace/team-catalogs.js?v=93a16afc03fe" integrity="sha256-k6Fq/AP+dnNfcjelaYGd98VUE+C2Tdo1C+1TQ16n01Y="></script>
 <script src="assets/workspace/team-workspace.js?v=a1649ba4e6a9" integrity="sha256-oWSbpOapbt2kKPA7zaq6/VBaOv7YiTavBNWQmZtUNa8="></script>
 
 <script>
@@ -28932,6 +28946,7 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 .proposal-needs{border-left:1px solid var(--bdr);padding:5px 6px 6px clamp(15px,2.2cqi,32px);font-size:16px}
 .proposal-needs h3{margin:0 34px 15px 0;font:750 18px/1.35 'DM Sans',sans-serif}
 .proposal-need{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:10px;line-height:1.35}
+#s-ideas #ideas-list .proposal-line>.idea-quick-follow::after{left:auto;right:0;transform:none;width:max-content}
 #s-ideas #ideas-list .proposal-line>.idea-quick-follow{position:absolute;inset:18px var(--edge) auto auto;width:34px;height:34px;min-height:0;border:0;background:transparent;color:var(--txs)}
 #s-ideas #ideas-list .proposal-line>.idea-quick-follow:is(:hover,.on){color:var(--p700)}
 #s-ideas .proposal-line>.idea-quick-follow svg{width:24px;height:24px}
@@ -29020,6 +29035,42 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 #s-idea .project-card-update-meta .project-update-author:focus-within>.board-person-hover-card:popover-open{
   display:block!important;visibility:visible!important;opacity:1!important;
   pointer-events:auto!important;transform:none!important;white-space:normal;
+}
+
+/* Wspólna typografia filtrów katalogów */
+@layer catalogFilters {
+  :is(.ideas-filter-sidebar,.members-filter-sidebar,.dictionary-sidebar,
+      .resource-filter-sidebar,.watch-filter-sidebar,.discover-sidebar,
+      .pv-filter-sidebar,.search-results-sidebar,.team-catalog-sidebar){
+    --filter-text-size:15px;
+    --filter-count-size:14px;
+  }
+  :is(.ideas-filter-sidebar,.members-filter-sidebar,.dictionary-sidebar,
+      .resource-filter-sidebar,.watch-filter-sidebar,.discover-sidebar,
+      .pv-filter-sidebar,.search-results-sidebar,.team-catalog-sidebar)
+  :is(.ideas-section-toggle,.members-filter-section-title,.dictionary-section-title,
+      .resource-sidebar-group-toggle,.shared-filter-toggle,.discover-filter-toggle,
+      .discover-filter-title b,.pv-filter-section>summary,.team-catalog-filter-section>summary,
+      .search-results-filter-title,.search-result-filter,.idea-side-option,.idea-skill-option,
+      .members-skill-option,.dictionary-choice,.resource-sidebar-option,.discover-filter-option,
+      .pv-filter-option,.team-radio-options label,.watch-filter-sidebar label,
+      .members-filter-section-body label,input[type=search],input[type=text],select){
+    font-size:var(--filter-text-size)!important;
+  }
+  :is(.ideas-section-toggle,.members-filter-section-title,.shared-filter-toggle,
+      .discover-filter-toggle,.resource-sidebar-group-toggle,.idea-side-option,
+      .members-skill-option,.idea-skill-option,.dictionary-choice,.resource-sidebar-option,
+      .pv-filter-option,.discover-filter-option,.search-result-filter)>:is(b,strong,span):not([class]){
+    font-size:inherit!important;
+  }
+  :is(.ideas-filter-sidebar,.members-filter-sidebar,.dictionary-sidebar,
+      .resource-filter-sidebar,.watch-filter-sidebar,.discover-sidebar,
+      .pv-filter-sidebar,.search-results-sidebar,.team-catalog-sidebar)
+  :is(.idea-filter-count,.dictionary-count,.dict-count,.idea-skill-option>i,
+      .members-skill-option>i,.resource-sidebar-option>small,.watch-filter-sidebar label small,
+      .pv-filter-option small,.discover-filter-option small,.search-result-filter small){
+    font-size:var(--filter-count-size)!important;
+  }
 }
 </style>
 </body>
