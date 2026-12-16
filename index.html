@@ -5616,7 +5616,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
     <aside class="search-results-sidebar" aria-label="Filtry wyników wyszukiwania">
       <div class="search-results-sidebar-head"><h2>Filtry</h2><svg class="search-filter-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9Z"/></svg><button class="search-filter-close" type="button" aria-label="Zamknij filtry" onclick="toggleGlobalSearchSidebar(false)">×</button></div>
       <label class="search-within-results"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="search-within-results-input" type="search" autocomplete="off" placeholder="Szukaj w wynikach…" aria-label="Szukaj w bieżących wynikach" oninput="setGlobalSearchWithinQuery(this.value)"></label>
-      <details class="search-facet-group" data-search-group="type" open><summary>Typ treści</summary><div class="search-results-filter-list" id="global-search-page-filters"></div></details><div id="search-resource-facets"></div><button type="button" class="search-clear-filters" id="search-clear-filters" onclick="resetGlobalSearchFilters()" hidden>↻ Wyczyść filtry</button>
+      <details class="search-facet-group" data-search-group="type" open><summary>Typ treści</summary><div class="search-results-filter-list" id="global-search-page-filters"></div></details><div id="search-resource-facets"></div><button type="button" class="search-clear-filters" id="search-clear-filters" onclick="resetGlobalSearchFilters()" hidden><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg> Wyczyść filtry</button>
     </aside>
     <main class="search-results-main">
       <header class="search-results-main-head">
@@ -5653,7 +5653,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
     <button type="button" class="ideas-mobile-filter-button" id="ideas-mobile-filter-button" onclick="toggleIdeaMobileFilters()">☷ Filtry <span id="ideas-mobile-filter-count"></span></button>
     <button type="button" class="ideas-sidebar-backdrop" aria-label="Zamknij filtry" onclick="toggleIdeaMobileFilters(false)"></button>
     <aside class="ideas-filter-sidebar" id="ideas-filter-sidebar" aria-label="Filtry pomysłów">
-      <div class="ideas-sidebar-head"><h1 class="catalog-side-title">Pomysły</h1><button type="button" class="filter-reset-icon" onclick="clearIdeaListFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button><button type="button" onclick="toggleIdeaMobileFilters(false)" aria-label="Zamknij">×</button></div>
+      <div class="ideas-sidebar-head"><h1 class="catalog-side-title">Pomysły</h1><button type="button" class="filter-reset-icon" onclick="clearIdeaListFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button><button type="button" onclick="toggleIdeaMobileFilters(false)" aria-label="Zamknij">×</button></div>
       <section class="ideas-sidebar-section">
         <h3><button type="button" class="ideas-section-toggle" onclick="toggleIdeaSidebarSection(this)" aria-expanded="true"><span>Status</span><svg class="ideas-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
         <button type="button" class="idea-side-option check" data-filter-key="status" data-filter-value="in_progress" onclick="setIdeaListChoice('status','in_progress')"><span>✓</span>W toku</button>
@@ -5663,8 +5663,8 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
       </section>
       <section class="ideas-sidebar-section">
         <h3><button type="button" class="ideas-section-toggle" onclick="toggleIdeaSidebarSection(this)" aria-expanded="true"><span>Typ</span><svg class="ideas-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
-        <button type="button" class="idea-side-option check" id="idea-type-ideas" onclick="toggleIdeaTypeChoice('ideas')"><span>✓</span>Pomysły</button>
-        <button type="button" class="idea-side-option check" id="idea-type-variants" onclick="toggleIdeaTypeChoice('variants')"><span>✓</span>Warianty</button>
+        <button type="button" class="idea-side-option check" id="idea-type-ideas" data-filter-key="type" data-filter-value="ideas" onclick="toggleIdeaTypeChoice('ideas')"><span>✓</span>Pomysły</button>
+        <button type="button" class="idea-side-option check" id="idea-type-variants" data-filter-key="type" data-filter-value="variants" onclick="toggleIdeaTypeChoice('variants')"><span>✓</span>Warianty</button>
       </section>
       <section class="ideas-sidebar-section">
         <h3><button type="button" class="ideas-section-toggle" onclick="toggleIdeaSidebarSection(this)" aria-expanded="true"><span>Archiwum</span><svg class="ideas-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
@@ -5790,7 +5790,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
   </button>
   <div class="members-catalog-layout">
     <aside class="members-filter-sidebar" id="members-filter-sidebar">
-      <div class="members-filter-head"><h1 class="catalog-side-title">Członkowie</h1><button type="button" class="filter-reset-icon" onclick="clearMemberFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button><button aria-label="Zamknij filtry" onclick="toggleMemberFilters(false)">×</button></div>
+      <div class="members-filter-head"><h1 class="catalog-side-title">Członkowie</h1><button type="button" class="filter-reset-icon" onclick="clearMemberFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button><button aria-label="Zamknij filtry" onclick="toggleMemberFilters(false)">×</button></div>
       <section class="members-filter-section">
         <button class="members-filter-section-title" onclick="toggleMemberSkillSection(this)" aria-expanded="true">
           <span>Kompetencje</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
@@ -5855,7 +5855,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
   </button>
   <div class="teams-catalog-layout">
     <aside class="members-filter-sidebar teams-filter-sidebar" id="teams-filter-sidebar">
-      <div class="members-filter-head"><h1 class="catalog-side-title">Zespoły</h1><button type="button" class="filter-reset-icon" onclick="clearTeamFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button><button aria-label="Zamknij filtry" onclick="toggleTeamFilterSidebar(false)">×</button></div>
+      <div class="members-filter-head"><h1 class="catalog-side-title">Zespoły</h1><button type="button" class="filter-reset-icon" onclick="clearTeamFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button><button aria-label="Zamknij filtry" onclick="toggleTeamFilterSidebar(false)">×</button></div>
       <section class="members-filter-section">
         <button class="members-filter-section-title" id="team-filter-title-skills" onclick="toggleTeamFilterSection('skills')" aria-expanded="true">Szukają kompetencji <svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
         <div class="members-filter-section-body">
@@ -6408,7 +6408,7 @@ html.theme-dark #s-profile-me .mp-composer-field{color:var(--txm)}
 
 <!-- WATCH / NOTIFICATIONS -->
 <div id="s-watch" class="screen">
-  <div class="watch-layout"><aside class="watch-filter-sidebar" aria-label="Filtry centrum uwagi"><header>FILTRY <button type="button" class="filter-reset-icon" onclick="resetWatchFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></header><div id="watch-filters"></div></aside><main class="watch-main">
+  <div class="watch-layout"><aside class="watch-filter-sidebar" aria-label="Filtry centrum uwagi"><header>FILTRY <button type="button" class="filter-reset-icon" onclick="resetWatchFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></header><div id="watch-filters"></div></aside><main class="watch-main">
     <header class="watch-heading"><div class="eyebrow">Twoje centrum uwagi</div><h1>Obserwowane i powiadomienia</h1><p>Zaproszenia do współpracy, powiadomienia i aktualizacje miejsc, które obserwujesz.</p><span class="watch-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg></span></header>
     <div class="watch-toolbar"><input id="watch-search" type="search" placeholder="Szukaj w powiadomieniach…" aria-label="Szukaj w centrum uwagi" oninput="setWatchQuery(this.value)"><select id="watch-sort" aria-label="Sortowanie" onchange="setWatchSort(this.value)"><option value="newest">Najnowsze</option><option value="oldest">Najstarsze</option><option value="title">Nazwa pomysłu A–Z</option></select></div>
     <nav class="tabs watch-tabs" aria-label="Centrum uwagi"><button class="tab on" id="wtab-notif" onclick="switchWatchTab('notif')">Powiadomienia <span class="cnt" id="wtab-notif-cnt"></span></button><button class="tab" id="wtab-invitations" onclick="switchWatchTab('invitations')">Zaproszenia <span class="cnt" id="wtab-invitations-cnt"></span></button><button class="tab" id="wtab-followed" onclick="switchWatchTab('followed')">Obserwowane <span class="cnt" id="wtab-followed-cnt"></span></button></nav>
@@ -6914,12 +6914,26 @@ function toggleIdeaFilterMenu(name,event){
   const menu=document.getElementById(`idea-${name}-menu`),button=document.getElementById(`idea-${name}-button`);if(!menu||!button)return;
   const willOpen=!menu.classList.contains('open');closeIdeaFilterMenus();menu.classList.toggle('open',willOpen);button.classList.toggle('open',willOpen);
 }
+function ideaFilterValues(value){
+  return Array.isArray(value)?value:!value||value==='all'?[]:[value];
+}
+function toggleIdeaFacet(current,value){
+  const values=ideaFilterValues(current);
+  const next=values.includes(value)?values.filter(v=>v!==value):[...values,value];
+  return next.length>1?next:next[0]||'all';
+}
+function matchesIdeaFacets(idea,filters){
+  const matches=(key,value)=>filters[key]==='all'||ideaFilterValues(filters[key]).includes(value);
+  return matches('archive',projectIsArchived(idea)?'archived':'active')
+    &&matches('type',ideaIsVariant(idea)?'variants':'ideas')
+    &&matches('status',projectLifecycleStatus(idea));
+}
 function setIdeaListChoice(key,value){
   if(!Object.prototype.hasOwnProperty.call(IDEA_FILTER_LABELS,key)||!Object.prototype.hasOwnProperty.call(IDEA_FILTER_LABELS[key],value))return;
-  ideaListFilters[key]=ideaListFilters[key]===value?'all':value;closeIdeaFilterMenus();syncIdeaQueryControls();renderIdeas();
+  ideaListFilters[key]=key==='sort'?value:toggleIdeaFacet(ideaListFilters[key],value);closeIdeaFilterMenus();syncIdeaQueryControls();renderIdeas();
 }
 function toggleIdeaTypeChoice(kind){
-  ideaListFilters.type=ideaListFilters.type===kind?'all':kind;
+  ideaListFilters.type=toggleIdeaFacet(ideaListFilters.type,kind);
   syncIdeaQueryControls();renderIdeas();
 }
 function toggleIdeaMobileFilters(force){
@@ -6944,12 +6958,14 @@ function renderIdeaSidebarCounts(){const rows=ideas.filter(i=>i?.isDraft!==true)
 function syncIdeaQueryControls(){
   const sortLabel=document.getElementById('idea-sort-label');if(sortLabel)sortLabel.textContent=IDEA_FILTER_LABELS.sort[ideaListFilters.sort]||'';
   document.querySelectorAll('#idea-sort-menu button').forEach(row=>row.classList.toggle('selected',String(row.getAttribute('onclick')||'').includes(`'${ideaListFilters.sort}'`)));
-  document.querySelectorAll('.idea-side-option[data-filter-key]').forEach(button=>button.classList.toggle('on',ideaListFilters[button.dataset.filterKey]===button.dataset.filterValue));
-  document.getElementById('idea-type-ideas')?.classList.toggle('on',ideaListFilters.type==='ideas');
-  document.getElementById('idea-type-variants')?.classList.toggle('on',ideaListFilters.type==='variants');
+  document.querySelectorAll('#s-ideas .idea-side-option[data-filter-key]').forEach(button=>{
+    const checked=ideaFilterValues(ideaListFilters[button.dataset.filterKey]).includes(button.dataset.filterValue);
+    button.classList.toggle('on',checked);
+    button.setAttribute('aria-pressed',String(checked));
+  });
   document.getElementById('idea-filter-open-needs')?.classList.toggle('on',ideaListFilters.openNeeds);
   document.getElementById('idea-filter-followed')?.classList.toggle('on',ideaListFilters.followed);
-  const activeCount=Number(ideaListFilters.status!=='all')+Number(ideaListFilters.type!=='all')+Number(ideaListFilters.archive!=='all')+Number(ideaListFilters.openNeeds)+Number(ideaListFilters.followed)+selectedIdeaNeededSkills.size+selectedIdeaPresentSkills.size;
+  const activeCount=['status','type','archive'].reduce((n,k)=>n+ideaFilterValues(ideaListFilters[k]).length,0)+Number(ideaListFilters.openNeeds)+Number(ideaListFilters.followed)+selectedIdeaNeededSkills.size+selectedIdeaPresentSkills.size;
   document.getElementById('ideas-clear-sidebar')?.classList.add('show');
   const mobileCount=document.getElementById('ideas-mobile-filter-count');if(mobileCount)mobileCount.textContent=activeCount?`(${activeCount})`:'';
   document.getElementById('ideas-catalog-layout')?.classList.toggle('draft-mode',currentTab==='drafts');
@@ -7335,7 +7351,7 @@ function platformVoteCategory(v){return v.before?.[0]?.category||v.after?.catego
 function platformVoteStatusLabel(status){return {active:'Aktywne',upcoming:'Nadchodzące',closed:'Zakończone'}[status]||status;}
 function platformVoteChangeKinds(v){const before=v.before?.[0],after=v.after,kinds=[];if(v.kind==='dictionary-new')kinds.push('new');if(v.kind==='competency-merge')kinds.push('merge');if(!before||!after||before.name!==after.name||before.definition!==after.definition)kinds.push('description');if(after&&(before?.icon!==after.icon||JSON.stringify(before?.iconFormat)!==JSON.stringify(after.iconFormat)))kinds.push('image');if(before&&after&&before.category!==after.category)kinds.push('category');return kinds;}
 function clearPlatformVoteFilters(){Object.assign(platformVoteView,{status:'',phase:'',query:'',category:'',changeKind:'',selected:null});renderPlatformVotes();}
-function renderPlatformVoteFilters(all){const state=platformVoteView,section=(title,key,options,count)=>`<details ${state.expandedFilters?.[key]?'open':''} class="pv-filter-section" ontoggle="(platformVoteView.expandedFilters||(platformVoteView.expandedFilters={}))['${key}']=this.open"><summary>${title}<span>⌃</span></summary>${options.map(([value,label])=>`<button type="button" class="pv-filter-option ${state[key]===value?'on':''}" aria-pressed="${state[key]===value}" onclick="setPlatformVoteView('${key}','${value===state[key]?'':value}')"><span class="pv-filter-check">✓</span>${label}<small>${count(value)}</small></button>`).join('')}</details>`;return `<div class="pv-filter-head"><h1 class="catalog-side-title">Głosowania</h1><button type="button" onclick="clearPlatformVoteFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg></button></div>${section('Status','status',[['active','Aktywne'],['upcoming','Nadchodzące'],['closed','Zakończone']],value=>all.filter(v=>v.status===value).length)}${section('Kategoria','category',Object.entries(DICTIONARY_CATEGORY).map(([key,[label]])=>[key,label]),value=>all.filter(v=>platformVoteCategory(v)===value).length)}${section('Rodzaj zmiany','changeKind',[['new','Nowe pojęcie'],['description','Zmiana nazwy lub opisu'],['image','Zmiana grafiki'],['merge','Połączenie pojęć'],['category','Zmiana kategorii']],value=>all.filter(v=>platformVoteChangeKinds(v).includes(value)).length)}`;}
+function renderPlatformVoteFilters(all){const state=platformVoteView,section=(title,key,options,count)=>`<details ${state.expandedFilters?.[key]?'open':''} class="pv-filter-section" ontoggle="(platformVoteView.expandedFilters||(platformVoteView.expandedFilters={}))['${key}']=this.open"><summary>${title}<span>⌃</span></summary>${options.map(([value,label])=>`<button type="button" class="pv-filter-option ${state[key]===value?'on':''}" aria-pressed="${state[key]===value}" onclick="setPlatformVoteView('${key}','${value===state[key]?'':value}')"><span class="pv-filter-check">✓</span>${label}<small>${count(value)}</small></button>`).join('')}</details>`;return `<div class="pv-filter-head"><h1 class="catalog-side-title">Głosowania</h1><button type="button" onclick="clearPlatformVoteFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg></button></div>${section('Status','status',[['active','Aktywne'],['upcoming','Nadchodzące'],['closed','Zakończone']],value=>all.filter(v=>v.status===value).length)}${section('Kategoria','category',Object.entries(DICTIONARY_CATEGORY).map(([key,[label]])=>[key,label]),value=>all.filter(v=>platformVoteCategory(v)===value).length)}${section('Rodzaj zmiany','changeKind',[['new','Nowe pojęcie'],['description','Zmiana nazwy lub opisu'],['image','Zmiana grafiki'],['merge','Połączenie pojęć'],['category','Zmiana kategorii']],value=>all.filter(v=>platformVoteChangeKinds(v).includes(value)).length)}`;}
 function updatePlatformVoteSearch(field){const value=field.value,start=field.selectionStart,end=field.selectionEnd;platformVoteView.query=value;renderPlatformVotes();const input=document.querySelector('.pv-filter-search input');input?.focus();try{input?.setSelectionRange(start,end);}catch{}}
 function renderPlatformVoteArt(){return `<div class="pv-hero-art" aria-hidden="true"><svg viewBox="0 0 260 150"><defs><linearGradient id="pv-gavel-gradient" x2="0" y2="1"><stop stop-color="#f5edff"/><stop offset="1" stop-color="#b68aef"/></linearGradient></defs><ellipse cx="137" cy="132" rx="70" ry="9" fill="#eadefa"/><g transform="rotate(-32 130 70)"><rect x="122" y="51" width="17" height="76" rx="8" fill="#a875e4"/><rect x="86" y="24" width="91" height="37" rx="11" fill="url(#pv-gavel-gradient)" stroke="#c39fea" stroke-width="2"/><path d="M98 27v31m67-31v31" stroke="#b583e6" stroke-width="4"/></g><path d="M105 122h70l8 13H97Z" fill="#c5a4ef"/><path d="m43 35 12 8m-7 14 14 1m140-32-8 11m18 3-13 6" stroke="#c7a5ed" stroke-width="3" stroke-linecap="round"/><g fill="#f1e8fc" stroke="#ddc8f5"><rect x="8" y="75" width="48" height="37" rx="7" transform="rotate(-12 32 93)"/><rect x="204" y="77" width="44" height="36" rx="7" transform="rotate(12 226 95)"/></g><path d="m20 91 7 7 13-17m173 14 7 6 10-13" fill="none" stroke="#ab79df" stroke-width="3" stroke-linecap="round"/></svg></div>`;}
 function renderPlatformVotes(){
@@ -8844,10 +8860,7 @@ function renderIdeas(){
     renderIdeaDrafts(list);return;
   }
   let filtered=ideas.filter(i=>i?.isDraft!==true);
-  if(ideaListFilters.archive==='active')filtered=filtered.filter(i=>!projectIsArchived(i));
-  else if(ideaListFilters.archive==='archived')filtered=filtered.filter(i=>projectIsArchived(i));
-  if(ideaListFilters.type==='ideas')filtered=filtered.filter(i=>!ideaIsVariant(i));
-  else if(ideaListFilters.type==='variants')filtered=filtered.filter(i=>ideaIsVariant(i));
+  filtered=filtered.filter(i=>matchesIdeaFacets(i,ideaListFilters));
   if(ideaListFilters.openNeeds)filtered=filtered.filter(i=>missingRoleCount(i)>0);
   if(ideaListFilters.followed)filtered=filtered.filter(i=>followedIdeas.has(i.id));
   if(selectedIdeaNeededSkills.size)filtered=filtered.filter(i=>[...selectedIdeaNeededSkills].some(skill=>ideaHasCompetency(i,skill,'needed')));
@@ -8865,7 +8878,7 @@ function renderIdeas(){
   }
   if(currentTab==='followed')filtered=filtered.filter(i=>followedIdeas.has(i.id));
   if(currentTab==='for-me') filtered=filtered.filter(i=>projectLifecycleStatus(i)==='in_progress'&&ideaMatchesUser(i));
-  if(ideaListFilters.status!=='all')filtered=filtered.filter(i=>projectLifecycleStatus(i)===ideaListFilters.status);
+
 
   const sorters={
     'activity-desc':(a,b)=>latestSubstantiveActivity(b)-latestSubstantiveActivity(a),
@@ -10977,11 +10990,7 @@ function createBlankPrivateIdeaDraft(){const id=nextIdeaId(),now=new Date().toIS
 function draftMatchesCatalogFilters(idea){
  const q=searchQ.toLocaleLowerCase('pl-PL').trim();
  if(q&&!`${idea.title||''} ${idea.desc||''} ${idea.cat||''}`.toLocaleLowerCase('pl-PL').includes(q))return false;
- if(ideaListFilters.status!=='all'&&projectLifecycleStatus(idea)!==ideaListFilters.status)return false;
- if(ideaListFilters.archive==='archived'&&!projectIsArchived(idea))return false;
- if(ideaListFilters.archive==='active'&&projectIsArchived(idea))return false;
- if(ideaListFilters.type==='variants'&&!ideaIsVariant(idea))return false;
- if(ideaListFilters.type==='ideas'&&ideaIsVariant(idea))return false;
+ if(!matchesIdeaFacets(idea,ideaListFilters))return false;
  if((ideaListFilters.followed&&!followedIdeas.has(idea.id))||(ideaListFilters.openNeeds&&missingRoleCount(idea)===0))return false;
  if(selectedIdeaNeededSkills.size&&![...selectedIdeaNeededSkills].some(skill=>ideaHasCompetency(idea,skill,'needed')))return false;
  if(selectedIdeaPresentSkills.size&&![...selectedIdeaPresentSkills].some(skill=>ideaHasCompetency(idea,skill,'present')))return false;
@@ -19270,7 +19279,7 @@ function renderResourceCatalog(){
   const libraryCards=resourceLibraryRows.map((row,index)=>`<button type="button" class="resource-library-card" onclick="openResourceLibraryItem(${index})"><i>${teamBoardDocumentIcon()}</i><span><b>${escHtml(row.title)}</b><small>${escHtml(row.subtitle)}</small>${row.owner?`<small>${escHtml(row.owner)}</small>`:''}</span><em>Otwórz ›</em></button>`).join('');
   const tabs=`<nav class="resource-kind-tabs" aria-label="Rodzaje zasobów">${RESOURCE_CATALOG_TABS.map(([key,label,icon])=>{const count=key==='documents'?library.length:catalogResources.filter(row=>key==='all'||resourceGroup(row)===key).length+(key==='all'?library.length:0);return `<button type="button" class="${section===key?'on':''}" aria-current="${section===key?'page':'false'}" onclick="setResourceCatalogSection('${key}')">${icon==='doc'?teamBoardDocumentIcon():catalogResourceIcon(icon)}<span>${label}</span><small>${count}</small></button>`;}).join('')}</nav>`;
   const searchIcon=`<label class="resource-sidebar-search">${catalogResourceIcon('search')}<input type="search" autocomplete="off"`;
-  const sidebar=`<aside class="resource-filter-sidebar ${isLibrary?'resource-library-filters':''}" aria-label="Filtry katalogu"><header><b>FILTRY</b><button type="button" class="filter-reset-icon" onclick="resetResourceCatalogFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></header>${catalogSidebarGroup('status','Status',catalogSidebarOption('status','all','Wszystkie',allCount)+catalogSidebarOption('status','available','Dostępne',available)+catalogSidebarOption('status','reserved','Zarezerwowane',reserved)+catalogSidebarOption('status','service','W serwisie',catalogResources.filter(resource=>resource.status==='service').length))}${catalogSidebarGroup('scope','Opiekun',catalogSidebarOption('scope','all','Wszyscy',allCount)+catalogSidebarOption('scope','mine','Moje zasoby',mine))}${catalogSidebarGroup('type','Typ zasobu',catalogSidebarOption('type','all','Wszystkie',allCount)+`<div class="resource-sidebar-scroll">${typeOptions||'<p class="resource-sidebar-empty">Brak pasujących typów</p>'}</div>`,{search:`${searchIcon} id="resource-type-search" value="${escAttr(resourceCatalogState.typeQuery)}" placeholder="Szukaj typu…" aria-label="Szukaj typu zasobu" oninput="setResourceCatalogFilter('typeQuery',this.value)"></label>`})}${catalogSidebarGroup('location','Lokalizacja',catalogSidebarOption('location','all','Wszystkie',allCount)+`<div class="resource-sidebar-scroll">${locationOptions||'<p class="resource-sidebar-empty">Brak pasujących lokalizacji</p>'}</div>`,{search:`${searchIcon} id="resource-location-search" value="${escAttr(resourceCatalogState.locationQuery)}" placeholder="Szukaj lokalizacji…" aria-label="Szukaj lokalizacji" oninput="setResourceCatalogFilter('locationQuery',this.value)"></label>`})}${catalogSidebarGroup('category','Kategoria',catalogSidebarOption('category','all','Wszystkie',allCount)+categoryOptions)}${catalogSidebarGroup('condition','Dostępność / stan',catalogSidebarOption('condition','all','Wszystkie',allCount)+conditionOptions)}</aside>`;
+  const sidebar=`<aside class="resource-filter-sidebar ${isLibrary?'resource-library-filters':''}" aria-label="Filtry katalogu"><header><b>FILTRY</b><button type="button" class="filter-reset-icon" onclick="resetResourceCatalogFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></header>${catalogSidebarGroup('status','Status',catalogSidebarOption('status','all','Wszystkie',allCount)+catalogSidebarOption('status','available','Dostępne',available)+catalogSidebarOption('status','reserved','Zarezerwowane',reserved)+catalogSidebarOption('status','service','W serwisie',catalogResources.filter(resource=>resource.status==='service').length))}${catalogSidebarGroup('scope','Opiekun',catalogSidebarOption('scope','all','Wszyscy',allCount)+catalogSidebarOption('scope','mine','Moje zasoby',mine))}${catalogSidebarGroup('type','Typ zasobu',catalogSidebarOption('type','all','Wszystkie',allCount)+`<div class="resource-sidebar-scroll">${typeOptions||'<p class="resource-sidebar-empty">Brak pasujących typów</p>'}</div>`,{search:`${searchIcon} id="resource-type-search" value="${escAttr(resourceCatalogState.typeQuery)}" placeholder="Szukaj typu…" aria-label="Szukaj typu zasobu" oninput="setResourceCatalogFilter('typeQuery',this.value)"></label>`})}${catalogSidebarGroup('location','Lokalizacja',catalogSidebarOption('location','all','Wszystkie',allCount)+`<div class="resource-sidebar-scroll">${locationOptions||'<p class="resource-sidebar-empty">Brak pasujących lokalizacji</p>'}</div>`,{search:`${searchIcon} id="resource-location-search" value="${escAttr(resourceCatalogState.locationQuery)}" placeholder="Szukaj lokalizacji…" aria-label="Szukaj lokalizacji" oninput="setResourceCatalogFilter('locationQuery',this.value)"></label>`})}${catalogSidebarGroup('category','Kategoria',catalogSidebarOption('category','all','Wszystkie',allCount)+categoryOptions)}${catalogSidebarGroup('condition','Dostępność / stan',catalogSidebarOption('condition','all','Wszystkie',allCount)+conditionOptions)}</aside>`;
   host.innerHTML=`<div class="resource-catalog-shell">${sidebar}<div class="resource-catalog-main"><header class="resource-catalog-header"><div class="resource-hero-art" aria-hidden="true"><span>${catalogResourceIcon('media')}</span><span>${catalogResourceIcon('space')}</span><span>${catalogResourceIcon('box')}</span></div><div><div class="resource-eyebrow">Zasoby organizacji</div><h1>Katalog zasobów</h1><span>Znajdź i udostępniaj zasoby w naszej organizacji. Korzystaj, współdziel i działaj razem.</span></div></header><div class="resource-search-actions"><label class="resource-catalog-search">${catalogResourceIcon('search')}<input id="resource-catalog-query" type="search" value="${escAttr(resourceCatalogState.query)}" placeholder="Szukaj zasobów po nazwie, opisie, lokalizacji lub cechach…" aria-label="Szukaj zasobów" oninput="setResourceCatalogFilter('query',this.value)"></label>${isLibrary?`<label class="resource-add-button resource-library-upload">＋ Dodaj dokument<input type="file" multiple accept=".pdf,.doc,.docx,.odt,.txt,.rtf,.xls,.xlsx,.ppt,.pptx" hidden onchange="uploadResourceLibraryDocuments(this)"></label>`:`<button type="button" class="catalog-add-button" aria-label="Dodaj zasób" onclick="openCatalogResourceForm()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>`}<div class="resource-inline-controls">${resourceCatalogSortMenu()}${resourceCatalogViewSwitch()}</div></div>${tabs}<section class="resource-catalog-list ${isLibrary?'resource-document-library':''} ${resourceCatalogState.view==='grid'?'grid':''}">${(isLibrary?libraryCards:cards+(section==='all'?libraryCards:''))||'<div class="resource-empty"><b>Brak elementów w tej zakładce</b><span>Zmień wyszukiwanie albo wyczyść filtry.</span><button type="button" onclick="resetResourceCatalogFilters()">Wyczyść filtry</button></div>'}</section></div></div>`;
 }
 function openCatalogTypesInfo(){appModal(`<h3>Typy zasobów</h3><p>Na start katalog korzysta z trzech prostych typów: sprzętu ogrodowego, multimediów i przestrzeni. Nazwy pochodzą ze wspólnego słownika CollaboHuba.</p><div class="app-modal-actions"><button class="vbtn voted-yes" onclick="closeAppModal()">Rozumiem</button></div>`);}
@@ -20356,7 +20365,7 @@ function renderDictionarySidebar(all){
   const side=document.getElementById('dictionary-sidebar');if(!side)return;
   const count=category=>all.filter(x=>category==='all'||x.category===category).length;
   const scount=status=>all.filter(x=>x.status===status).length;
-  side.innerHTML=`<div class="dictionary-sidebar-heading"><h1 class="catalog-side-title">Słownik</h1><button type="button" class="filter-reset-icon" onclick="clearDictionaryFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>
+  side.innerHTML=`<div class="dictionary-sidebar-heading"><h1 class="catalog-side-title">Słownik</h1><button type="button" class="filter-reset-icon" onclick="clearDictionaryFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>
     <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Kategorie <span>⌃</span></button><div class="dictionary-filter-options">
       ${dictionaryChoice('Kompetencje','competency',dictionaryCategory,'category',count('competency'))}${dictionaryChoice('Miasta','city',dictionaryCategory,'category',count('city'))}${dictionaryChoice('Regiony','region',dictionaryCategory,'category',count('region'))}${dictionaryChoice('Zasoby','resource',dictionaryCategory,'category',count('resource'))}${dictionaryChoice('Pojęcia','concept',dictionaryCategory,'category',count('concept'))}</div></section>
     <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Status <span>⌃</span></button><div class="dictionary-filter-options">
@@ -24252,7 +24261,7 @@ function platformChangeIdeaIcon(v){if(v.icon)return v.icon;const markup=platform
 function platformChangePhaseKey(v){const {initial,idea,result}=platformChangeChain(v);if(initial.status==='closed'&&!initial.accepted||result?.status==='closed'&&!result.accepted)return 'rejected';if(idea?.platformChangeDeployedAt)return 'implemented';if(result?.accepted)return 'deployment';if(result)return 'result';if(initial.accepted)return 'development';return 'support';}
 function platformChangePhaseLabel(key){return {support:'Zbieranie poparcia',development:'W opracowaniu',result:'Poparcie wdrożenia',deployment:'Do wdrożenia',implemented:'Wdrożone',rejected:'Odrzucone'}[key]||key;}
 const renderPlatformVoteFiltersBeforePhases=renderPlatformVoteFilters;
-renderPlatformVoteFilters=function(all){if(platformVoteView.section!=='platform')return renderPlatformVoteFiltersBeforePhases(all);const proposals=all.filter(v=>v.kind==='platform-change'&&!v.settingsChange&&!v.platformChangePhase);return `<div class="pv-filter-head"><h1 class="catalog-side-title">Głosowania</h1><button type="button" onclick="platformVoteView.phase='';clearPlatformVoteFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.5 7.3V18l-3 1.6v-7.3L4 5Z"/></svg></button></div><details class="pv-filter-section" open><summary>Etap<span>⌃</span></summary>${['support','development','result','deployment','implemented','rejected'].map(k=>[k,platformChangePhaseLabel(k)]).map(([key,label])=>`<button type="button" class="pv-filter-option ${(platformVoteView.phase||'')===key?'on':''}" aria-pressed="${(platformVoteView.phase||'')===key}" onclick="setPlatformVoteView('phase','${platformVoteView.phase===key?'':key}')"><span class="pv-filter-check">✓</span>${label}<small>${proposals.filter(v=>!key||platformChangePhaseKey(v)===key).length}</small></button>`).join('')}</details>`;};
+renderPlatformVoteFilters=function(all){if(platformVoteView.section!=='platform')return renderPlatformVoteFiltersBeforePhases(all);const proposals=all.filter(v=>v.kind==='platform-change'&&!v.settingsChange&&!v.platformChangePhase);return `<div class="pv-filter-head"><h1 class="catalog-side-title">Głosowania</h1><button type="button" onclick="platformVoteView.phase='';clearPlatformVoteFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg></button></div><details class="pv-filter-section" open><summary>Etap<span>⌃</span></summary>${['support','development','result','deployment','implemented','rejected'].map(k=>[k,platformChangePhaseLabel(k)]).map(([key,label])=>`<button type="button" class="pv-filter-option ${(platformVoteView.phase||'')===key?'on':''}" aria-pressed="${(platformVoteView.phase||'')===key}" onclick="setPlatformVoteView('phase','${platformVoteView.phase===key?'':key}')"><span class="pv-filter-check">✓</span>${label}<small>${proposals.filter(v=>!key||platformChangePhaseKey(v)===key).length}</small></button>`).join('')}</details>`;};
 </script>
 
 
@@ -24823,7 +24832,7 @@ renderTeamMeetings=function(t){if(selectedTeamMeetingPage?.id===String(t.id))ret
 #s-team-profile>#team-profile-body{margin-top:0!important;padding-top:0!important}
 </style>
 <link rel="stylesheet" href="assets/workspace/team-workspace.css?v=eb5287429f62" integrity="sha256-61KHQp9iHXZobsrxQpQdXffKAnFZlp8SZV8IHHK9Wo0=">
-<script src="assets/workspace/team-catalogs.js?v=93a16afc03fe" integrity="sha256-k6Fq/AP+dnNfcjelaYGd98VUE+C2Tdo1C+1TQ16n01Y="></script>
+<script src="assets/workspace/team-catalogs.js?v=1fbdd3095c52" integrity="sha256-H73TCVxSAXlMN5mLb0j9ucwH3GJHh9a2CG2BpVDYFKs="></script>
 <script src="assets/workspace/team-workspace.js?v=a1649ba4e6a9" integrity="sha256-oWSbpOapbt2kKPA7zaq6/VBaOv7YiTavBNWQmZtUNa8="></script>
 
 <script>
@@ -27966,7 +27975,7 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=e1bcfc8f9e36" integrity="sha256-4bz8j5426gH/h3cQ0ZtWUEnZYjKhnEkNEQ7txvwZPmA=">
-<script src="assets/workspace/resource-catalog.js?v=8340be6607d3" integrity="sha256-g0C+ZgfTYhGJVKikce8yl7G9qBWYwiD3WHnPvNtbr5w="></script>
+<script src="assets/workspace/resource-catalog.js?v=ecfa641ded4a" integrity="sha256-7PpkHe1KbVayO1zxiUyqk05GeOvUQ04TzULm9kAmwws="></script>
 <link rel="stylesheet" href="assets/workspace/resource-details.css?v=951fcbbe2002" integrity="sha256-lR/LviAC1ZsHj/j1ewPMkrYwR/n20s0yvW+LH/GYqZc=">
 <script src="assets/workspace/resource-details.js?v=dc0a6b7fb12e" integrity="sha256-3Aprf7EuOtX2/6iKnOQ2sJl717Ju6Mn3kxv1S60eRtE="></script>
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=7812b2d9998a" integrity="sha256-eBKy2ZmKpZv9RQYkqVWg0V5aPhQSlgcDMcjecDxV6Hw=">
@@ -29079,6 +29088,15 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 .board-reference-card[data-kind="project"] .board-reference-content>strong{grid-area:1/1;min-width:0;overflow-wrap:anywhere}
 .board-reference-card[data-kind="project"] .board-reference-content>span{grid-column:1/-1}
 .board-reference-card[data-kind="project"] .board-reference-content>span:not(.board-reference-needs){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@layer filterBroom {
+  button[aria-label="Wyczyść filtry"]:has(>svg){
+    display:inline-grid!important;place-items:center;width:34px!important;height:34px!important;
+    padding:0!important;flex:none;border:1px solid var(--p200)!important;border-radius:10px!important;
+    color:var(--p800)!important;background:var(--p050)!important;
+  }
+  button[aria-label="Wyczyść filtry"]:is(:hover,:focus-visible){background:var(--p100)!important;border-color:var(--p400)!important}
+  button[aria-label="Wyczyść filtry"]>svg,#search-clear-filters>svg{width:23px!important;height:23px!important;vertical-align:middle}
+}
 </style>
 </body>
 </html>
