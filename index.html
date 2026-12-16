@@ -9,6 +9,20 @@
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#fbfbfd">
 <title>CollaboHub · Zespoły i profile</title>
+<style id="collabohub-scrollbars">
+/* Zachowujemy przewijanie i usuwamy miejsce rezerwowane na paski. */
+@layer appScrollbars {
+  * {
+    scrollbar-width: none !important;
+    scrollbar-gutter: auto !important;
+  }
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}
+</style>
 <style id="app-boot-guard">
 html.app-booting body{min-height:100vh;overflow:hidden;background:#f8f7fc}
 html.app-booting body>*{visibility:hidden!important}
@@ -7285,7 +7299,7 @@ function renderRoleRequirements(idea,ideaId){
 
 function ideaCompetencyTileIcon(name){const approved=approvedCompetencyIcon(name);if(approved!==null)return approved;const key=String(name).toLocaleLowerCase('pl'),paths=key.includes('mandat')?'<path d="M3 21h18M5 18V10m5 8V10m4 8V10m5 8V10M3 9h18M6 9a6 6 0 0 1 12 0M12 3V1h3"/>':key.includes('weryfik')?'<path d="m12 2 8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5l8-3Z"/><path d="m8 11 3 3 5-6"/>':key.includes('praw')?'<path d="M12 3v18M6 21h12M3 7h18M6 7l-4 9h8L6 7Zm12 0-4 9h8l-4-9Z"/>':key.includes('research')||key.includes('źród')?'<circle cx="14" cy="11" r="6"/><path d="m18 16 4 5M2 3h11M2 8h3M2 13h3M2 18h5M2 23h11"/>':key.includes('koordyn')?'<circle cx="12" cy="4" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><path d="M8 10 5 13m11-3 3 3M9 8h6M2 23v-2a3 3 0 0 1 6 0v2m8 0v-2a3 3 0 0 1 6 0v2"/>':key.includes('redakc')?'<path d="m4 16 12-12 4 4L8 20H4v-4ZM13 7l4 4M3 23h18"/>':null;return paths?`<svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`:competencyChosenIcon(name);}
 function ideaAddIcon(){
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
 }
 function ideaAddButton(label,action){
   return `<button type="button" class="idea-add-button" ${ideaTeamHint(label)} onclick="${action}">${ideaAddIcon()}</button>`;
@@ -10325,7 +10339,7 @@ function projectCardOverview(idea,id){
   const exact=updated?boardExactDateLabel(updated):'';
   const dateHTML=updated?boardRelativeTimeHTML(boardRelativeDateLabel(updated),card.time||String(card.date).includes(':')?exact:exact.replace(/ o [0-9:]+$/,'')):escHtml(card.date||'bez daty');
   const person=card.author&&boardPersonHoverCardHTML(card.author);
-  const authorHTML=person?boardAuthorNameHTML(card.author,'openInvitationPerson(this.textContent)',person,'project-update-author'):escHtml(card.author||'');
+  const authorHTML=person?boardAuthorNameHTML(card.author,'openInvitationPerson(this.textContent)',person,'project-update-author participant-name-target'):escHtml(card.author||'');
   const voteHTML=pending?`<button type="button" class="project-card-approval voting" data-date-tooltip="Zobacz głosowanie" aria-label="W głosowaniu – zobacz głosowanie" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()" onclick="hideBoardDateTooltip();openVote(${id},${escAttr(JSON.stringify(pending.id))})">W głosowaniu</button>`:'';
   const icon=(kind)=>kind==='problem'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>':kind==='star'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M8.4 14.5A7 7 0 1 1 15.6 14.5c-1 .7-1.3 1.5-1.3 2.5H9.7c0-1-.3-1.8-1.3-2.5Z"/></svg>';
   const field=(key,value,extra='')=>editing?projectCardRichEditor(key,overviewDraft(idea)?.fields[key]??value,card,id):`<div class="project-identity-content ${extra}">${mdRender(value||'Do uzupełnienia.')}</div>${projectCardAttachmentMarkup(id,card,key)}`;
@@ -14576,7 +14590,7 @@ document.addEventListener('pointerdown',event=>{
 document.addEventListener('keydown',event=>{
   if(event.key!=='Escape')return;
   document.querySelectorAll('.participant-name-target.board-person-hover-open').forEach(target=>{
-    if(target.querySelector('.board-person-hover-card')?.contains(document.activeElement))target.querySelector('.idea-participant-name')?.focus();
+    if(target.querySelector('.board-person-hover-card')?.contains(document.activeElement))target.querySelector('.idea-participant-name,.board-author-name')?.focus();
     cancelBoardPersonHover(target);
   });
 });
@@ -28281,7 +28295,7 @@ body .board-person-hover-open :is(a[href^="#member/"], .board-comment-author-nam
 html.theme-dark #s-voting{background:var(--bg)}
 html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 </style>
-<link rel="stylesheet" href="assets/ui/controls.css?v=f56946df3da8" integrity="sha256-9WlG3z2oVZusEOPR88Iaf/CheaC5J/u8tYMTpt+TS8g=">
+<link rel="stylesheet" href="assets/ui/controls.css?v=5da7b90153c7" integrity="sha256-Xae5AVPH/c2d+7+y0OgXP4KzuKMRNz+J5+sIH9T+i5g=">
 <script id="app-ready-script">
 (()=>{
   let started=false;
@@ -29001,6 +29015,12 @@ body :is(#s-ideas,#s-members,#s-teams,#s-platform,#s-resources,#s-discover,#s-se
 
 #s-idea .idea-competency-tile-top a.team-term-link{font:inherit;color:inherit;background:transparent;text-decoration:none;cursor:pointer}
 #s-idea .idea-competency-tile-top a.team-term-link:is(:hover,:focus-visible){color:var(--p700);text-decoration:underline;text-underline-offset:3px}
+
+#s-idea .project-card-update-meta .project-update-author.board-person-hover-open>.board-person-hover-card,
+#s-idea .project-card-update-meta .project-update-author:focus-within>.board-person-hover-card:popover-open{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  pointer-events:auto!important;transform:none!important;white-space:normal;
+}
 </style>
 </body>
 </html>

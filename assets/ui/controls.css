@@ -84,26 +84,29 @@
 }
 
 #s-idea .idea-add-button {
-  --ch-button-hover: var(--p800);
-  --ch-button-active: var(--p900);
+  --ch-button-hover: var(--surf2);
+  --ch-button-active: var(--p100);
   display: inline-grid;
   place-items: center;
   box-sizing: border-box;
   flex: none;
-  inline-size: 36px;
-  min-inline-size: 36px;
-  block-size: 36px;
-  min-block-size: 36px;
+  inline-size: 43px;
+  min-inline-size: 43px;
+  block-size: 43px;
+  min-block-size: 43px;
   padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: var(--p700);
-  color: #fff;
+  border: 1px solid var(--bdr);
+  border-radius: 11px;
+  background: var(--surf);
+  color: var(--p700);
   cursor: pointer;
 }
 
-#s-idea .idea-add-button:hover:not(:disabled,[aria-disabled=true]) {
+#s-idea .idea-add-button:is(:hover,:focus-visible):not(:disabled,[aria-disabled=true]) {
   background: var(--ch-button-hover);
+  color: var(--p800);
+  border-color: var(--txf);
+  box-shadow: 0 3px 8px #6633bb1f;
 }
 
 #s-idea .idea-add-button:active:not(:disabled,[aria-disabled=true]) {
