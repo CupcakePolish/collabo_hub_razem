@@ -66,13 +66,16 @@ function imRow(idea,meeting,state){
     <span class="im-row-type ${protocol?'protocol':''}">${protocol?imIcon('file')+'Protokół':imIcon(meeting.link?'video':'pin')}</span></button>`;
 }
 function imCalendar(id,state,rows){
+  const idea=ideas.find(item=>String(item.id)===String(id));
+  const dates=(idea?.tasks||[]).flatMap(task=>(task.workElements||[]).filter(row=>row.type==='deadline').map(row=>({task,row})));
   const start=new Date((state.month||workspaceDateKey(new Date()).slice(0,7))+'-01T12:00Z');
   const first=(start.getUTCDay()+6)%7,days=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
   const dayKey=start.toISOString().slice(0,7);
   return `<div class="im-calendar"><header>${imButton('chevron','',`imMoveMonth(${id},-1)`).replace('<button','<button aria-label="Poprzedni miesiąc"')}<b>${escHtml(start.toLocaleDateString('pl-PL',{month:'long',year:'numeric',timeZone:'UTC'}))}</b>${imButton('chevron','',`imMoveMonth(${id},1)`).replace('<button','<button aria-label="Następny miesiąc"')}</header>
     <div class="im-calendar-grid">${['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(day=>`<small>${day}</small>`).join('')}${'<i></i>'.repeat(first)}${Array.from({length:days},(_,index)=>{
       const day=dayKey+'-'+String(index+1).padStart(2,'0'),events=rows.filter(row=>workspaceDateKey(row.date)===day);
-      return `<div class="im-calendar-day"><b>${index+1}</b>${events.map(row=>`<button type="button" onclick="imSelect(${imArgs(id,row.id)})" aria-pressed="${state.selected===row.id}">${escHtml(row.title||'Spotkanie')}</button>`).join('')}</div>`;
+      return `<div class="im-calendar-day"><b>${index+1}</b>${dates.filter(({row})=>row.day===day).map(({task,row})=>
+        `<button type="button" onclick="delete taskWorkspaceState(${imArgs(id)}).canvas;location.hash='#idea/${encodeURIComponent(id)}/zadania?task=${encodeURIComponent(task.id)}'">Termin · ${escHtml([row.time,row.name,twTitle(task)].filter(Boolean).join(' · '))}</button>`).join('')}${events.map(row=>`<button type="button" onclick="imSelect(${imArgs(id,row.id)})" aria-pressed="${state.selected===row.id}">${escHtml(row.title||'Spotkanie')}</button>`).join('')}</div>`;
     }).join('')}</div></div>`;
 }
 function imMoveMonth(id,offset){

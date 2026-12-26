@@ -8,7 +8,12 @@ const twDrag={column:'',task:''};
 let twDatePicker=null;
 function twArgs(...args){return args.map(value=>escAttr(JSON.stringify(value))).join(',');}
 function twIcon(key){
-  const paths={dots:'<path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="3"/>',undo:'<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-2"/>',history:'<path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6m3-5v5l3 2"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',pen:'<path d="m3 17 13-13 4 4L7 21H3Zm10-10 4 4"/>',home:'<path d="m3 10 9-7 9 7v11H3Z M9 21v-7h6v7"/>',box:'<path d="m3 7 9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5m-9 5v10m-5-17 10 5"/>',activity:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',document:'<path d="M5 2h10l5 5v15H5Z M15 2v6h5 M8 13h9m-9 4h9"/>',plus:'<path d="M12 4v16M4 12h16"/>',list:'<path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>',board:'<rect x="3" y="8" width="4.5" height="13" rx="1.25"/><rect x="9.75" y="5" width="4.5" height="16" rx="1.25"/><rect x="16.5" y="5" width="4.5" height="12" rx="1.25"/>',filter:'<path d="M3 5h18l-7 8v5l-4 2v-7z"/>',search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',chat:'<path d="M20 11a8 8 0 0 1-12 7l-4 2 1-5a8 8 0 1 1 15-4z"/>',file:'<path d="m8 13 6-6a3 3 0 1 1 4 4l-7 7a5 5 0 0 1-7-7l7-7m0 9 5-5"/>',check:'<path d="m5 12 4 4L19 6"/>',person:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m3-12v8m-4-4h8"/>',chevron:'<path d="m6 9 6 6 6-6"/>',skill:'<path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/>'};
+  const paths={
+    expand:'<path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>',
+    panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/>',
+    grip:'<path stroke-width="3" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
+    resize:'<path d="m6 19 13-13m-6 13 6-6"/>',
+    dots:'<path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="3"/>',undo:'<path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-2"/>',history:'<path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6m3-5v5l3 2"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',pen:'<path d="m3 17 13-13 4 4L7 21H3Zm10-10 4 4"/>',home:'<path d="m3 10 9-7 9 7v11H3Z M9 21v-7h6v7"/>',box:'<path d="m3 7 9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5m-9 5v10m-5-17 10 5"/>',activity:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',document:'<path d="M5 2h10l5 5v15H5Z M15 2v6h5 M8 13h9m-9 4h9"/>',plus:'<path d="M12 4v16M4 12h16"/>',list:'<path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>',board:'<rect x="3" y="8" width="4.5" height="13" rx="1.25"/><rect x="9.75" y="5" width="4.5" height="16" rx="1.25"/><rect x="16.5" y="5" width="4.5" height="12" rx="1.25"/>',filter:'<path d="M3 5h18l-7 8v5l-4 2v-7z"/>',search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',chat:'<path d="M20 11a8 8 0 0 1-12 7l-4 2 1-5a8 8 0 1 1 15-4z"/>',file:'<path d="m8 13 6-6a3 3 0 1 1 4 4l-7 7a5 5 0 0 1-7-7l7-7m0 9 5-5"/>',check:'<path d="m5 12 4 4L19 6"/>',person:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m3-12v8m-4-4h8"/>',chevron:'<path d="m6 9 6 6 6-6"/>',skill:'<path d="m3 8 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/>'};
   return key==='calendar'?IC.cal:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[key]||'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'}</svg>`;
 }
 function twActionIcon(key){
@@ -585,16 +590,17 @@ function twCloseDescriptionEmoji(){
 
 const twWorkModuleTypes={
   checklist:['Checklista','violet'],poll:['Sondaż','green'],note:['Notatka','amber'],
-  materials:['Materiały','blue'],resources:['Potrzeba zasobu','blue'],block:['Blokada','red'],
-  consultation:['Konsultacja','violet'],support:['Wsparcie','teal'],dependency:['Zależność','pink'],
-  deadline:['Termin','violet'],link:['Link','pink'],result:['Rezultat','blue']
+  resources:['Potrzeba zasobu','blue'],block:['Blokada','red'],
+  consultation:['Konsultacja','violet'],
+  deadline:['Termin','violet'],result:['Rezultat','blue']
 };
 function twWorkModuleIcon(type){
   const paths={
     checklist:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/>',
     poll:'<rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>',
     materials:'<path d="M3 19V5h7l3 3h8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
-    block:'<path d="M4 22V3m0 1c6-5 10 5 16 0v12c-6 5-10-5-16 0"/>',
+    block:'<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',
+    result:'<path d="M4 22V3m0 1c6-5 10 5 16 0v12c-6 5-10-5-16 0"/>',
     support:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m6 6 3 3m6 6 3 3M6 18l3-3m6-6 3-3"/>',
     consultation:'<circle cx="8" cy="7" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M2 21v-2a6 6 0 0 1 12 0v2m1-6a5 5 0 0 1 7 4v2"/>',
     dependency:'<path d="m9 15 6-6m-7 3-3 3a4 4 0 1 0 6 6l3-3m-4-12 3-3a4 4 0 1 1 6 6l-3 3"/>',
@@ -613,8 +619,8 @@ function twWorkTile(type,title,body,actions='',attrs='',titleIsMarkup=false){
 function twWorkDraftData(task){
   return JSON.parse(JSON.stringify({
     checklist:task.checklist||[],materialDocs:task.materialDocs||[],pliki:task.pliki||[],
-    resources:task.resources||[],links:task.links||[],workElements:task.workElements||[],
-    layout:task.workLayout||{},metadata:task.workTileMetadata||{},
+    resources:task.resources||[],links:task.links||[],workElements:twNormalizedRows(task),
+    layout:task.workLayout||{},noteText:task.workNoteText||'',legacyResult:task.legacyResult||{},metadata:task.workTileMetadata||{},
     names:task.workTileTitles||{},hidden:task.workHiddenTiles||[],hiddenDocs:task.workHiddenDocs||[]
   }));
 }
@@ -726,15 +732,16 @@ function twSaveWorkSection(id,tid){
   for(const row of data.workElements){
     const live=(t.workElements||[]).find(item=>item.id===row.id);
     const next={...row,name:row.name?.trim()||''};
-    if(!live){
-      if(['note','block','consultation','support'].includes(row.type)&&!row.text.trim())return toast('Uzupełnij treść kafelka.','warn');
+    const changed=!live||twWorkContentChanged(live,next);
+    if(changed||row.type==='deadline'||row.pendingNeed){
+      if((['block','consultation'].includes(row.type)||row.type==='note'&&!row.url&&!row.target&&!row.pliki?.length&&!row.materialDocs?.length)&&!row.text?.trim())return toast('Uzupełnij treść kafelka.','warn');
+      if(row.type==='note'&&row.url&&!/^https?:\/\//i.test(safeUserUrl(row.url)))return toast('Podaj poprawny adres URL.','warn');
       if(row.type==='deadline'&&(!/^\d{4}-\d{2}-\d{2}$/.test(row.day)||workspaceDateKey(row.day)!==row.day))return toast('Wybierz poprawny termin.','warn');
-      if(row.type==='dependency'&&!idea.tasks.some(item=>item!==t&&String(item.id)===row.target))return toast('Wybierz zadanie.','warn');
-      if(row.type==='resources'){
+      if(row.type==='resources'&&!row.pendingNeed){
         const ref=row.resources?.[0];
         if(!(ref?.kind==='material'?twWorkNeeds(idea).has(ref.id):ref?.kind==='resource'&&idea.sharedResources?.some(item=>String(item.id)===ref.id)))return toast('Wybierz zasób.','warn');
       }
-      if(['materials','result'].includes(row.type)&&!row.materialDocs.length&&!row.pliki.length&&!(row.type==='result'&&row.text.trim()))return toast('Uzupełnij materiały lub rezultat.','warn');
+      if(row.type==='result'&&!row.materialDocs?.length&&!row.pliki?.length&&!row.text?.trim())return toast('Opisz rezultat lub dodaj załącznik.','warn');
     }
     if(row.type==='poll'){
       if(twPollLocked(live)){
@@ -748,16 +755,24 @@ function twSaveWorkSection(id,tid){
       }
       delete next.optionText;
     }
-    if(row.type==='link'){
-      const url=safeUserUrl(row.url);
-      if(!/^https?:\/\//i.test(url))return toast('Podaj adres zaczynający się od https:// lub http://.','warn');
-      next.url=url;
-    }
     if(row.type==='checklist')next.rows=preserveChecks(row.rows||[],live?.rows);
-    if(row.type==='block'&&live)next.resolved=live.resolved;
-    if(live&&twWorkContentChanged(live,next))next.edited=editor;
+    if(row.type==='block'&&live){
+      next.resolved=live.resolved;
+      next.resolution=live.resolution;
+    }
+    if(live&&changed){
+      next.edited=editor;
+      if(row.type==='result')delete next.review;
+    }
     workElements.push(next);
   }
+  if(workElements.some(row=>row.pendingNeed)&&!isActiveProjectMember(idea))return;
+  for(const row of workElements)if(row.pendingNeed){
+    publishTaskNeed(idea,row.pendingNeed);
+    delete row.pendingNeed;
+  }
+  if(data.legacyResult.review&&(
+      twWorkContentChanged(t.legacyResult||{},data.legacyResult)||before.names.result!==data.names.result))delete data.legacyResult.review;
   if(draft.restoredCount)twWorkUndoStack(id,tid)?.splice(-draft.restoredCount);
   if(draft.removed.length){
     const live=t.workElements||[];
@@ -778,7 +793,7 @@ function twSaveWorkSection(id,tid){
     }
   }
   Object.assign(t,{
-    checklist,materialDocs:data.materialDocs,
+    checklist,materialDocs:data.materialDocs,workNoteText:data.noteText,legacyResult:Object.keys(data.legacyResult).length?data.legacyResult:undefined,
     pliki:data.pliki,resources:data.resources,links:data.links,workElements,
     workTileTitles:Object.fromEntries(Object.entries(data.names).map(([key,name])=>[key,name.trim()]).filter(([,name])=>name)),
     workHiddenTiles:data.hidden,workHiddenDocs:data.hiddenDocs,workLayout:data.layout,workTileMetadata:data.metadata
@@ -796,11 +811,18 @@ function twWorkDraftField(id,tid,key,field,value){
   const context=twWorkDraftContext(id,tid);
   if(!context)return;
   const {t,draft:{data}}=context,row=twWorkRow(data,key);
+  if(!row&&field==='text'&&['materials','result'].includes(key)){
+    twRememberWorkEdit(id,context.draft,key+':text');
+    if(key==='materials')data.noteText=value;
+    else data.legacyResult.text=value;
+    return;
+  }
   if(row){
     if(row.type==='poll'&&(twPollLocked(row)||twPollLocked((t.workElements||[]).find(item=>item.id===row.id))))return;
-    if(!['name','text','optionText','url','day','target','needId','resources'].includes(field)||row[field]===value)return;
+    if(!['name','text','optionText','url','day','time','context','condition','target','needId','resources'].includes(field)||row[field]===value)return;
     twRememberWorkEdit(id,context.draft,key+':'+field);
     if(field==='resources'){
+      delete row.pendingNeed;
       const [kind,resourceId]=value.split(':');
       row.resources=resourceId?[{kind,id:resourceId}]:[];
     }else row[field]=value;
@@ -842,8 +864,8 @@ function twWorkDraftRemove(id,tid,key){
 function twWorkDraftMaterial(id,tid,key,kind,value,remove=false){
   const context=twWorkDraftContext(id,tid);
   if(!context)return;
-  const data=context.draft.data,target=key==='materials'?data:twWorkRow(data,key);
-  if(!target||target!==data&&!['materials','result'].includes(target.type))return;
+  const data=context.draft.data,target=key==='materials'?data:key==='result'?data.legacyResult:twWorkRow(data,key);
+  if(!target||target!==data&&key!=='result'&&!['note','block','consultation','result'].includes(target.type))return;
   twRememberWorkEdit(id,context.draft);
   if(kind==='doc'){
     if(remove){
@@ -865,14 +887,14 @@ async function twWorkDraftFile(input,id,tid,key){
   if(!context||!file)return;
   input.value='';
   if(file.size>2000000)return toast('Maksymalny rozmiar pliku to 2 MB.','warn');
-  const {draft}=context,target=key==='materials'?draft.data:twWorkRow(draft.data,key);
-  if(!target||target!==draft.data&&!['materials','result'].includes(target.type))return;
+  const {draft}=context,target=key==='materials'?draft.data:key==='result'?draft.data.legacyResult:twWorkRow(draft.data,key);
+  if(!target||target!==draft.data&&key!=='result'&&!['note','block','consultation','result'].includes(target.type))return;
   draft.reading++;
   try{
     const dane=await fileAsData(file);
     if(!/^data:[^,]*;base64,/i.test(dane))throw Error();
     if(twWorkDraftContext(id,tid)?.draft!==draft)return;
-    if(target!==draft.data&&twWorkRow(draft.data,key)!==target)return;
+    if(key!=='result'&&target!==draft.data&&twWorkRow(draft.data,key)!==target)return;
     twRememberWorkEdit(id,draft);
     (target.pliki||=[]).push({id:crypto.randomUUID(),nazwa:file.name,dane,kto:MY_NAME,kiedy:TODAY});
     twRefresh(id);
@@ -881,7 +903,7 @@ async function twWorkDraftFile(input,id,tid,key){
 }
 function twWorkChecklistEditor(args,rows){
   return `<div class="tw-module-check-edit">
-    ${rows.map(row=>`<div><input value="${escAttr(row.title)}" maxlength="160" aria-label="Treść punktu" oninput="twWorkDraftCheck(${args},${twArgs(row.id)},this.value,'text')">
+    ${rows.map(row=>`<div ${twCheckAttrs(args,row)}><input value="${escAttr(row.title)}" maxlength="160" aria-label="Treść punktu" oninput="twWorkDraftCheck(${args},${twArgs(row.id)},this.value,'text')">
     ${twAction('Usuń punkt','close',`twWorkDraftCheck(${args},${twArgs(row.id)},'','remove')`)}</div>`).join('')}
     <form onsubmit="event.preventDefault();twWorkDraftCheck(${args},'',this.elements.newPoint.value,'add')">
       <input name="newPoint" aria-label="Nowy punkt" placeholder="Dodaj krok…" maxlength="160" required>
@@ -916,6 +938,7 @@ function twWorkActorId(name){
 }
 function twWorkContentChanged(previous,current){
   const content=row=>[row.name||'',row.text||'',row.url||'',row.options||[],row.materialDocs||[],row.pliki||[],
+    row.day,row.time,row.taskIds,row.resources,row.needId,row.context,row.condition,
     (row.rows||[]).map(({id,title})=>({id,title}))];
   return JSON.stringify(content(previous))!==JSON.stringify(content(current));
 }
@@ -954,37 +977,42 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
   const title=`<input aria-label="Nazwa kafelka" placeholder="${escAttr(label)}" maxlength="100" value="${escAttr((row?row.name:data.names[key])||label)}" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'name',this.value)">`;
   const controls=twAction('Usuń kafelek','close',`twWorkDraftRemove(${args})`);
   if(type==='checklist')body=twWorkChecklistEditor(args,row?.rows||data.checklist);
-  else if(type==='materials'&&key!=='links')body+=twWorkMaterialsEditor(idea,task,row||data,args,looseDocs);
+  else if(key==='materials'||key==='result'){
+    const source=key==='materials'?data:data.legacyResult;
+    body+=twTextField(args,'text','Opis',key==='materials'?data.noteText:source.text)+twWorkMaterialsEditor(idea,task,source,args,looseDocs);
+  }
   else if(type==='result'&&row){
     body=`<label>Opis rezultatu<textarea maxlength="1600" rows="2" oninput="twWorkDraftField(${args},'text',this.value)">${escHtml(row.text||'')}</textarea></label>`
       +twWorkMaterialsEditor(idea,task,row,args);
   }
-  else if(type==='resources'&&row)body=twWorkLinks(idea,row,twPhaseItem);
-  else if(type==='link'&&row)body=`<label>Adres URL<input type="url" value="${escAttr(row.url||'')}" oninput="twWorkDraftField(${args},'url',this.value)"></label>`;
-  else if(row&&['poll','note','consultation','support','block','deadline','dependency'].includes(type)){
-    const label=type==='poll'?'Pytanie sondażu':'Treść kafelka';
+  else if(type==='resources'&&row)body='';
+  else if(row&&['poll','note','consultation','block','deadline'].includes(type)){
+    const label=type==='poll'?'Pytanie sondażu':type==='consultation'?'Pytanie':type==='note'?'Treść':'Opis';
     body=`<label>${label}<textarea maxlength="1600" rows="2" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'text',this.value)">${escHtml(row.text||'')}</textarea></label>`;
     if(type==='poll')body+=`<label>Odpowiedzi, każda w osobnym wierszu<textarea maxlength="600" rows="3" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'optionText',this.value)">${escHtml(row.optionText??(row.options||[]).join('\n'))}</textarea></label>`;
     if(locked)body+='<p class="tw-work-edit-note">Oddano pierwszy głos. Nazwa, pytanie i odpowiedzi są zablokowane.</p>';
   }
-  if(row&&!task.workElements?.some(item=>item.id===row.id)){
-    if(type==='deadline')body=reTemporalField('day','Termin','date',row.day,`twWorkDraftField(${args},'day',this.value)`)+body;
+  if(row){
+    if(type==='note'&&row.url)body+=`<label>Adres URL<input type="url" value="${escAttr(row.url)}" oninput="twWorkDraftField(${args},'url',this.value)"></label>`;
+    if(type==='consultation')body+=twTextField(args,'context','Kontekst',row.context);
+    if(type==='block')body+=twTextField(args,'condition','Warunek rozwiązania',row.condition);
+    if(['note','consultation','block'].includes(type))body+=twWorkMaterialsEditor(idea,task,row,args);
+    if(type==='deadline')body=reTemporalField('day','Termin','date',row.day,`twWorkDraftField(${args},'day',this.value)`)+`<label>Godzina (opcjonalnie)<input type="time" value="${escAttr(row.time||'')}" onchange="twWorkDraftField(${args},'time',this.value)"></label>`+body+twDeadlineTasks(idea,task,row,args);
     const option=(value,label,current)=>`<option value="${escAttr(value)}" ${value===current?'selected':''}>${escHtml(label)}</option>`;
-    if(type==='dependency')body=`<label>Zadanie<select onchange="twWorkDraftField(${args},'target',this.value)">
-      <option value="">Wybierz zadanie</option>${idea.tasks.filter(item=>item!==task).map(item=>option(String(item.id),twTitle(item),row.target)).join('')}</select></label>`+body;
     if(type==='resources'||type==='block'){
       const block=type==='block',ref=row.resources?.[0],current=block?row.needId:ref&&ref.kind+':'+ref.id;
       const picker=`<label>${block?'Powiązana potrzeba zasobu':'Zasób lub potrzeba'}<select onchange="twWorkDraftField(${args},'${block?'needId':'resources'}',this.value)">
-        <option value="">${block?'Bez powiązania':'Wybierz zasób'}</option>
+        <option value="">${block?'Bez powiązania':'Wybierz potrzebę'}</option>
+        ${row.pendingNeed?option('material:'+row.pendingNeed.id,row.pendingNeed.name+' · do zgłoszenia',current):''}
         ${[...twWorkNeeds(idea)].map(([key,item])=>option(block?key:'material:'+key,item.name,current)).join('')}
         ${block?'':(idea.sharedResources||[]).map(item=>option('resource:'+item.id,item.name,current)).join('')}</select></label>`;
-      body=block?body+picker:picker+`<button type="button" class="tw-link" onclick="twCreateWorkNeed(${twArgs(idea.id,task.id,'')})">Zgłoś nową potrzebę zasobu</button>`;
+      body=block?body+picker:picker+`<button type="button" class="tw-link" onclick="twQuickNeed(${args})">Zgłoś nową potrzebę zasobu</button>`;
     }
   }
-  return twWorkTile(type,title,body+twWorkCreatedMarkup(task,row||(data.metadata[key]||{})),controls,`data-work-card="${escAttr(key)}"`,true);
+  return twWorkTile(type,title,body+(type==='checklist'?'':twWorkCreatedMarkup(task,row||(data.metadata[key]||{}))),controls,`data-work-card="${escAttr(key)}"`,true);
 }
 function twWorkTileChecks(idea,task,rows,editable,key=''){
-  return `<div class="tw-work-checklist">${rows.map(row=>`<div class="tw-work-check-row ${row.done?'is-done':''}" data-work-point="${escAttr(row.id)}"><label class="tw-check">
+  return `<div class="tw-work-checklist">${rows.map(row=>`<div class="tw-work-check-row ${row.done?'is-done':''}" ${editable?twCheckAttrs(twArgs(idea.id,task.id,key?'module:'+key:'checklist'),row):''}><label class="tw-check">
     <input type="checkbox" ${row.done?'checked':''} ${editable?`onchange="twToggleWorkPoint(${twArgs(idea.id,task.id,key,row.id)},this.checked)"`:'disabled'}>
     <span class="tw-check-title">${escHtml(row.title)}</span></label></div>`).join('')||'<p>Brak kroków.</p>'}</div>`;
 }
@@ -999,101 +1027,101 @@ function twToggleWorkPoint(id,tid,key,point,done){
   const root=twRoot(id),panel=root?.querySelector('.tw-modal')||root?.querySelector('.tw-selected-detail');
   [...(panel?.querySelectorAll('[data-work-point]')||[])].find(el=>el.dataset.workPoint===point)?.querySelector('input')?.focus({preventScroll:true});
 }
-function twWorkModuleTile(idea,task,row,editable){
+function twWorkModuleTile(idea,task,row,editable,interactive){
   const type=row.type,args=twArgs(idea.id,task.id,row.id);
   if(!Object.hasOwn(twWorkModuleTypes,type))return '';
   const text=`<p>${escHtml(row.text||'')}</p>`;
-  let body=text,summary='';
+  let body=text;
   if(type==='checklist'){
-    const rows=row.rows||[],done=rows.filter(item=>item.done).length;
-    body=twWorkTileChecks(idea,task,rows,editable,row.id);
-    summary=`<small aria-label="${done} z ${rows.length} punktów ukończonych">${done}/${rows.length}</small>`;
+    body=twWorkTileChecks(idea,task,row.rows||[],editable,row.id);
   }
-  if(['materials','result'].includes(type)){
-    body=(type==='result'&&row.text?text:'')+twWorkResult(idea,row,'materials',twPhaseItem)+(row.pliki||[]).map(file=>twPhaseItem('Plik',file.nazwa,
-      `onclick="twDownloadWorkFile(${twArgs(idea.id,task.id,'',file.id)})"`)).join('');
+  if(['note','result','consultation','block'].includes(type)){
+    if(row.context)body+=`<p>${escHtml(row.context)}</p>`;
+    if(row.condition)body+=`<p><b>Warunek rozwiązania</b> ${escHtml(row.condition)}</p>`;
+    body+=twAttachments(idea,task,row);
+    if(type==='result')body+=twReview(row,args,editable,interactive);
   }
   if(type==='resources')body=twWorkLinks(idea,row,twPhaseItem)||'<p>Zasób niedostępny.</p>';
-  if(type==='link'){
-    const url=safeUserUrl(row.url);
-    body=/^https?:\/\//i.test(url)?twPhaseItem('Link',row.text||url,`href="${escAttr(url)}" target="_blank" rel="noopener noreferrer"`,'a','file'):'';
-  }
   if(type==='poll'){
     const votes=Object.values(row.votes||{});
     const selected=(row.votes||{})[currentUserSubject()];
     body+=`<div class="tw-poll-options">${(row.options||[]).map((option,index)=>{
       const count=votes.filter(vote=>vote===index).length;
-      return `<button type="button" class="inv-secondary" aria-pressed="${selected===index}" ${editable?`onclick="twVoteModule(${args},${index})"`:'disabled'}>${escHtml(option)}${count?` <small>${count}</small>`:''}</button>`;
-    }).join('')}</div>`;
+      return `<button type="button" class="inv-secondary" aria-pressed="${selected===index}" ${editable?`onclick="twVoteModule(${args},${index})"`:'disabled'}>${escHtml(option)} <small>${count}</small></button>`;
+    }).join('')}</div><small>Sondaż niewiążący · Głosy: ${votes.length}</small>`;
   }
   if(type==='block'){
     const linked=row.needId?twWorkLinks(idea,{resources:[{id:row.needId,kind:'material'}]},twPhaseItem):'';
-    body+=linked+(editable?`<button type="button" class="inv-secondary tw-resolve-block" onclick="twResolveModule(${args})">${row.resolved?'Otwórz ponownie':'Rozwiązano?'}</button>`:'');
+    if(row.resolved)body+=`<p><b>Rozwiązano</b> ${escHtml(row.resolution||'')}</p>`;
+    body+=linked+(editable?`<button type="button" class="inv-secondary tw-resolve-block" onclick="twResolveModule(${args})">${row.resolved?'Otwórz ponownie':'Rozwiąż blokadę'}</button>`:'');
   }
-  if(type==='consultation'||type==='support'){
-    body+=`<button type="button" class="tw-link" onclick="twOpenChat(${twArgs(idea.id,task.id)})">Otwórz rozmowę zadania</button>`;
+  if(type==='consultation'){
+    body+=(row.answers||[]).map(reply=>`<p>${thProfile(reply)} · ${escHtml(reply.text)}</p>`).join('');
+    if(interactive)body+=`<button type="button" class="tw-link" onclick="twRespond(${args},'reply')">Odpowiedz</button>`;
   }
   if(type==='deadline'){
     const deadline=workspaceDeadline(row.day,{done:!!task.ukonczone});
-    body=(deadline?twDateMarkup(deadline):'')+(row.text?text:'');
+    body=`<strong>${deadline?twDateMarkup(deadline):''} ${escHtml(row.time||'')}</strong>`+(row.text?text:'')+twDeadlineLinks(idea,row);
   }
-  if(type==='dependency'){
-    const target=(idea.tasks||[]).find(item=>String(item.id)===String(row.target));
-    body=(target?twPhaseItem(taskWorkspaceStatus(target).label,twTitle(target),
-      `href="#idea/${idea.id}/zadania?task=${encodeURIComponent(target.id)}"`,'a','list'):'<p>Zadanie niedostępne.</p>')+(row.text?text:'');
-  }
-  return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body+twWorkCreatedMarkup(task,row),summary,row.resolved?'data-resolved="true"':'');
+  return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body+(type==='checklist'?'':twWorkCreatedMarkup(task,row)),'',row.resolved?'data-resolved="true"':'');
 }
 function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',links='',looseDocs=[]}={}){
   const args=twArgs(idea.id,task.id),draft=editable?twActiveWorkDraft(idea.id,task.id):null;
   const layout=draft?.data.layout||task.workLayout||{};
+  const canvas=!historical&&twCanvasState(idea.id,task.id);
+  const interactive=!historical&&!draft&&!task.ukonczone&&canAccessTw(idea)&&taskWorkspaceCanEdit(idea);
   const types=new Map(),titles=new Map();
   const data=draft?.data,hidden=data?.hidden||task.workHiddenTiles||[],items=new Map();
   const add=(key,type,label,body,actions='',attrs='')=>{
     if(hidden.includes(key))return;
     types.set(key,type);titles.set(key,(data?.names||task.workTileTitles)?.[key]||label);
     items.set(key,draft?twEditableWorkTile(idea,task,draft,key,type,label,key==='materials'?'':body,key==='materials'?looseDocs:[]):
-      twWorkTile(type,task.workTileTitles?.[key]||label,body+twWorkCreatedMarkup(task,task.workTileMetadata?.[key]),actions,attrs));
+      twWorkTile(type,task.workTileTitles?.[key]||label,body+(type==='checklist'?'':twWorkCreatedMarkup(task,task.workTileMetadata?.[key])),actions,attrs));
   };
   if(task.workChecklist||task.checklist?.length){
-    const rows=task.checklist||[],done=rows.filter(row=>row.done).length;
-    add('checklist','checklist','Do zrobienia',twWorkTileChecks(idea,task,rows,editable),
-      `<small aria-label="${done} z ${rows.length} punktów ukończonych">${done}/${rows.length}</small>`,'data-work-checklist');
+    add('checklist','checklist','Do zrobienia',twWorkTileChecks(idea,task,task.checklist||[],editable),'','data-work-checklist');
   }
-  if(materials)add('materials','materials','Materiały',materials,'','data-tw-section="materials"');
+  if(materials||task.workNoteText)add('materials','note','Notatka',`<p>${escHtml(task.workNoteText||'')}</p>`+materials,'','data-tw-section="materials"');
   if(links)add('resources','resources','Zasoby i potrzeby',links,'','data-tw-section="resources"');
   const linkRows=(task.links||[]).flatMap(link=>{
     const url=safeUserUrl(link.url);
     return /^https?:\/\//i.test(url)?[twPhaseItem('Link',link.title||url,`href="${escAttr(url)}" target="_blank" rel="noopener noreferrer"`,'a')]:[];
   }).join('');
-  if(linkRows)add('links','materials','Linki',linkRows);
+  if(linkRows)add('links','note','Notatka',linkRows);
   // Older tasks store results directly on the task. Keep their original references.
   const expected=twExpected(task),results=twWorkResult(idea,task,'result',twPhaseItem);
-  if(expected||results)add('result','result','Rezultat',
-    (expected?`<p><b>Oczekiwany rezultat</b> ${escHtml(expected)}</p>`:'')+results,'','data-tw-section="result"');
-  for(const row of data?.workElements||task.workElements||[]){
+  if(expected||results||task.legacyResult)add('result','result','Rezultat',
+    (expected?`<p><b>Oczekiwany rezultat</b> ${escHtml(expected)}</p>`:'')+results+(draft?'':`<p>${escHtml(task.legacyResult?.text||'')}</p>`+twAttachments(idea,task,task.legacyResult||{})+twReview(task.legacyResult||{},twArgs(idea.id,task.id,null),editable,interactive)),'','data-tw-section="result"');
+  for(const row of data?.workElements||twNormalizedRows(task)){
     if(!Object.hasOwn(twWorkModuleTypes,row.type))continue;
     const key='module:'+row.id;
     types.set(key,row.type);titles.set(key,row.name||twWorkModuleTypes[row.type][0]);
-    items.set(key,draft?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,editable));
+    items.set(key,draft?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,editable,interactive));
   }
-  const groups=twWorkGroups(layout,types);
+  if(!historical)twSharedDeadlines(idea,task,items,types,titles);
+  if(canvas?.focus&&!items.has(canvas.focus))canvas.focus='';
+  const edges=twEdges(layout,types);
+  if(!historical)for(const [key,markup] of items){
+    items.set(key,twDecorateTile(markup,key,edges,titles,args,canvas,!!draft));
+  }
+  const groups=twWorkGroups(canvas?{...layout,pairs:[]}:layout,types);
   const tiles=groups.map(([key,note])=>{
+    if(canvas?.focus&&canvas.focus!==key)return '';
     const controls=draft&&note?`<button type="button" class="tw-work-position inv-secondary"
       ${twHint('Rozłącz elementy')} onclick="twWorkSplit(this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M10 7V3m-3 7H3m5-2L5 5m9 12v4m3-7h4m-5 2 3 3M8 13l-3 3a3 3 0 0 0 4 4l3-3m0-10 3-3a3 3 0 0 1 4 4l-3 3"/>
       </svg></button>`:'';
-    const keyboard=draft?`tabindex="0" aria-label="${escAttr(titles.get(key))}"
+    const keyboard=draft&&!canvas?`tabindex="0" aria-label="${escAttr(titles.get(key))}"
       aria-keyshortcuts="Alt+PageUp Alt+PageDown" onkeydown="twWorkStep(event,this,${args})"`:'';
     return `<div class="tw-work-unit${note?' is-pair':''}" data-work-unit="${escAttr(key)}" data-work-note="${escAttr(note||'')}"
       data-work-type="${types.get(key)}" data-work-title="${escAttr(titles.get(key))}" ${keyboard}>
-      <div class="tw-work-unit-content">${items.get(key)}${note?items.get(note):''}${controls}</div></div>`;
+      <div class="tw-work-unit-content">${items.get(key)}${note?items.get(note):''}${controls}</div>${canvas&&!canvas.focus?twHandle('resize','Zmień rozmiar','resize'):''}</div>`;
   }).join('');
   if(historical&&!tiles)return '';
   const menu=editable?twMenu('Dodaj element',twIcon('plus'),
     Object.entries(twWorkModuleTypes).map(([key,[label,tone]])=>
-      `<button type="button" data-tone="${tone}" onclick="twAddModule(${args},${twArgs(key)},this)">${twWorkModuleIcon(key==='block'?'blockMenu':key==='link'?'dependency':key)}${label}</button>`).join(''),
+      `<button type="button" data-tone="${tone}" onclick="twAddModule(${args},${twArgs(key)},this)">${twWorkModuleIcon(key)}${label}</button>`).join(''),
     'tw-work-add-menu','tw-action inv-secondary'):'';
   const canUndo=draft&&(draft.undo.length>0||(twWorkUndoStack(idea.id,task.id)?.length||0)>draft.restoredCount);
   const undo=draft?`<button type="button" class="tw-action inv-secondary" data-work-undo
@@ -1104,13 +1132,13 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     ${menu}
   </div>`:editable?`<div class="tw-work-section-actions"><button type="button" class="tw-action inv-secondary" data-work-edit
     ${twHint('Edytuj elementy pracy')} onclick="twToggleWorkEdit(${args},true)">${twActionIcon('gear')}</button>${menu}</div>`:'';
-  const heading=tiles||draft||editable?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:'';
+  const heading=canvas?twCanvasHeader(task,args,actions,canvas):tiles||draft||editable?`<div class="tw-work-area-head"><h4>Elementy pracy</h4>${actions}</div>`:'';
   return `<section class="tw-work-area" data-tw-section="timeline" data-work-task="${escAttr(task.id)}" ${editable?`data-work-add-available="${draft?'draft':'live'}"`: ''}
-    ${draft?`onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twToggleWorkEdit(${args},false)}"`:''}>
+    ${draft&&!canvas?`onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();twToggleWorkEdit(${args},false)}"`:''}>
     ${heading}
     ${!tiles?`<div class="tw-work-empty"><p>${draft?'W tej sekcji nie ma już kafelków.':editable?'Dodaj element, żeby zacząć pracować nad zadaniem.':'Elementy pracy pojawią się tutaj po dodaniu ich przez wykonawcę.'}</p></div>`:''}
     <div data-tw-section="add-work"></div><div class="tw-work-grid"
-      ${draft?`data-work-organize onpointerdown="twWorkHold(event,this,${args})"`:''}
+      ${draft&&!canvas?`data-work-organize onpointerdown="twWorkHold(event,this,${args})"`:''}
       data-work-idea="${escAttr(idea.id)}">${tiles}</div>
   </section>`;
 }
@@ -1142,9 +1170,10 @@ function twCreateModule(id,tid,type){
     createdById:twWorkActorId(MY_NAME),name:type==='checklist'?'Do zrobienia':twWorkModuleTypes[type][0],text:''};
   if(type==='checklist')row.rows=[];
   if(type==='poll')Object.assign(row,{options:[],votes:{}});
-  if(type==='materials'||type==='result')Object.assign(row,{materialDocs:[],pliki:[]});
+  if(['note','consultation','block','result'].includes(type))Object.assign(row,{materialDocs:[],pliki:[]});
   twRememberWorkEdit(id,draft);
   draft.data.workElements.push(row);
+  const canvas=twCanvasState(id,tid);if(canvas)canvas.focus='';
   twRefresh(id);
   const title=twWorkAreaElement(id)?.querySelector(`[data-work-card="module:${row.id}"] h5 input`);
   title?.focus();
@@ -1162,8 +1191,10 @@ function twVoteModule(id,tid,key,index){
 function twResolveModule(id,tid,key){
   const {idea,t}=twFindTask(id,tid),row=t?.workElements?.find(item=>item.id===key&&item.type==='block');
   if(!twCanLiveWork(idea,t)||twActiveWorkDraft(id,tid)||!row)return;
-  row.resolved=!row.resolved;
-  twWorkChanged(idea,t,null,row.resolved?'Rozwiązano blokadę':'Ponownie otwarto blokadę');
+  if(!row.resolved)return twRespond(id,tid,key,'resolve');
+  row.resolved=false;
+  delete row.resolution;
+  twWorkChanged(idea,t,null,'Ponownie otwarto blokadę');
 }
 function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}={}){
   const id=idea.id,args=twArgs(id,task.id),workArgs=twArgs(id,task.id,'');
@@ -1195,9 +1226,11 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const resources=[...new Map([task,...(task.fazy||[])].flatMap(work=>work.resources||[]).map(link=>[link.kind+':'+link.id,link])).values()];
   const links=twWorkLinks(idea,{resources},twPhaseItem);
   const linkedDocs=new Set([...(task.materialDocs||[]),...[task,...(task.fazy||[]),...(task.removedPhases||[])].flatMap(work=>[...(work.materialDocs||[]),...twResultItems(work).filter(row=>row.kind==='document').map(row=>row.id)])]);
+  for(const row of [...(task.workElements||[]),task.legacyResult])for(const did of row?.materialDocs||[])linkedDocs.add(did);
   const looseDocs=(idea.docs||[]).filter(doc=>doc.taskId===task.id&&!linkedDocs.has(doc.did)&&!task.workHiddenDocs?.includes(String(doc.did))).map(doc=>doc.did);
   const looseMaterials=looseDocs.length?twWorkResult(idea,{materialDocs:looseDocs},'materials',twPhaseItem):'';
   const taskFiles=(task.pliki||[]).filter(file=>!file.descriptionAttachment).map(file=>twPhaseItem('Plik',file.nazwa||file.name||'Plik',`onclick="twDownloadWorkFile(${twArgs(id,task.id,'',file.id)})"`)).join('');
+  if(!historical&&twCanvasState(id,task.id))return twCanvasView(idea,task,twTaskWorkArea(idea,task,{editable:liveWork,materials:materials+looseMaterials+taskFiles,links,looseDocs}));
   const displayedPeople=draft?.setup.assignees??people;
   const take=taskJoin?`<button type="button" class="tw-take-task" onclick="twJoinTask(${args})">Dołącz do zadania</button>`:'';
   const displayedSkills=historicSkills??twWorkSkills(setup);
@@ -1211,7 +1244,7 @@ function twDetail(idea,task,modal=false,{historical=false,skills:historicSkills}
   const canLeave=!task.ukonczone&&twTaskOwners(task).includes(MY_NAME)&&taskWorkspaceCanEdit(idea);
   return `<div class="tw-detail-content"><header><div class="tw-detail-bar">
     <h3>${historical?escHtml(twTitle(task)):twTaskField(idea,task,'title','Nazwa zadania',draft?(task.tytul||task.title||''):twTitle(task))}</h3><div class="tw-title-actions tw-task-header-actions">
-    ${editControls}${taskStatus}
+    ${historical?'':twAction('Pełny ekran','expand',`twCanvas(${args},'open')`)}${editControls}${taskStatus}
     ${historical?'':`
     <button class="tw-chat" type="button" ${twHint("Rozmowa o zadaniu"+(unread?', nieprzeczytane: '+unread:''))} onclick="twOpenChat(${args})">${twIcon('chat')}${unread?`<sup>${unread}</sup>`:''}</button>
     <button class="tw-history-trigger" type="button" ${twHint('Historia zmian')} aria-expanded="${historyOpen}" onclick="twToggleHistory(${args})">${twIcon('history')}</button>
@@ -1292,6 +1325,8 @@ function twSetWorkStatus(id,tid,status){
   const {idea,t}=twFindTask(id,tid);
   if(!twCanSetWorkStatus(idea,t)||t.ukonczone||!['progress','open','finish'].includes(status))return;
   if(status==='finish'){
+    if(t.workElements?.some(row=>row.type==='block'&&!row.resolved)||twActiveWorkDraft(id,tid)?.data.workElements.some(row=>row.type==='block'&&!row.resolved))
+      return toast('Najpierw rozwiąż aktywne blokady.','warn');
     finalizeTaskCompletion(idea,t,false);
     queuePersistence();twRefresh(id);
     return;
@@ -1316,7 +1351,7 @@ function twDownloadWorkFile(id,tid,pid,fileId){
   if(!t||!canAccessTw(idea))return;
   const phase=[...(t.fazy||[]),...(t.removedPhases||[]),...(t.archivedPhases||[])].find(item=>item.id===pid);
   const draft=!pid&&twWorkDraftContext(id,tid)?.draft.data;
-  const item=phase||t,file=[...(draft?.pliki||[]),...(draft?.workElements||[]).flatMap(row=>row.pliki||[]),...(item.pliki||[]),...(item.postep||[]).flatMap(update=>update.pliki||[]),...twResultFiles(item),...(!pid?(t.workElements||[]).flatMap(row=>row.pliki||[]):[])].find(record=>record?.id===fileId);
+  const item=phase||t,file=[...(draft?.legacyResult?.pliki||[]),...(t.legacyResult?.pliki||[]),...(draft?.pliki||[]),...(draft?.workElements||[]).flatMap(row=>row.pliki||[]),...(item.pliki||[]),...(item.postep||[]).flatMap(update=>update.pliki||[]),...twResultFiles(item),...(!pid?(t.workElements||[]).flatMap(row=>row.pliki||[]):[])].find(record=>record?.id===fileId);
   if(file?.ref?.startsWith('doc:')){
     const did=file.ref.slice(4);
     if(idea.docs?.some(doc=>doc.did===did))openDoc(id,did);
@@ -1761,13 +1796,13 @@ function twWorkLinks(idea,work,render){
     const isNeed=link.kind==='material',row=(isNeed?idea.materialResources:idea.sharedResources)?.find(item=>String(item.id)===String(link.id));
     if(!row&&isNeed){
       const vote=(idea.votes||[]).find(item=>item.kind==='material-need-add'&&String(item.newMaterial?.id)===String(link.id));
-      if(vote&&render)return render(vote.open?'Zgłoszona potrzeba':'Potrzeba nie została przyjęta',vote.newMaterial.name,
+      if(vote&&render)return render(vote.open?'Zgłoszona potrzeba':'Potrzeba nie została przyjęta',twNeedLabel(vote.newMaterial),
         vote.open?`onclick="openVote(${twArgs(idea.id,vote.id)})"`:'',vote.open?'button':'div','box');
       if(vote)return `<div class="tw-doc-row"><span>${escHtml(vote.newMaterial.name)}</span><small>${vote.open?'Głosowanie':'Potrzeba nie została przyjęta'}</small></div>`;
     }
     if(!row)return '';
     const status=isNeed?resourceWorkspaceNeedStatus(idea,row).label:row.usedAt?'Wykorzystany':'Zapewniony';
-    if(render)return render(status,row.name,`onclick="twOpenWorkResource(${twArgs(idea.id,row.id,link.kind)})"`,'button','box');
+    if(render)return render(status,twNeedLabel(row),`onclick="twOpenWorkResource(${twArgs(idea.id,row.id,link.kind)})"`,'button','box');
     return `<div class="tw-doc-row"><button class="tw-link" onclick="twOpenWorkResource(${twArgs(idea.id,row.id,link.kind)})">${escHtml(row.name)}</button><small>${escHtml(status)}</small></div>`;
   }).join('');
 }
@@ -2045,6 +2080,7 @@ function twModal(idea,task){
 }
 function twModalKey(event,id){
   const draft=taskWorkspaceState(id).editTask;
+  if(event.key==='Escape'&&event.currentTarget.querySelector('.th-person.board-person-hover-open'))return;
   if(event.key==='Escape'&&draft&&twTaskDraft(id,draft.taskId)){event.preventDefault();twFinishTaskEdit(id,draft.taskId,false);return;}
   if(event.key==='Escape'){event.preventDefault();if(taskWorkspaceState(id).historyTask)twToggleHistory(id,taskWorkspaceState(id).historyTask);else twCloseTask(id);return;}
   if(event.key!=='Tab')return;
@@ -2064,6 +2100,8 @@ function twRender(idea,id){
       queuePersistence();
     }
   }
+  const full=idea.tasks?.find(task=>twCanvasState(id,task.id));
+  if(full)return `<section class="tw tw-canvas-root" data-task-workspace="${id}">${twDetail(idea,full)}</section>`;
   const rows=twRows(idea,view);
   const modal=(idea.tasks||[]).find(task=>String(task.id)===String(state.modalTask));
   return `<section class="tw" data-task-workspace="${id}" data-mode="${mode}">${mode==='board'?twToolbar(idea,state,view):''}${mode==='board'?twBoard(idea,state,view,rows):twList(idea,state,view,rows)}${state.createTask&&(mode==='board'||typeof matchMedia==='function'&&matchMedia('(max-width:680px)').matches)?`<div class="tw-overlay"><section class="tw-modal" role="dialog" aria-modal="true" aria-label="Dodaj zadanie">${twCreateTaskView(idea,state.createTask)}</section></div>`:modal&&(mode==='board'||typeof matchMedia==='function'&&matchMedia('(max-width:680px)').matches)?twModal(idea,modal):''}</section>`;
@@ -2074,7 +2112,7 @@ function twRefresh(id,focusSearch=false){
   if(!idea)return;
   if(!root)return taskWorkspaceRefresh(id);
   const pageOffset=[window.scrollX,window.scrollY];
-  const selectors=['.tw-list-scroll','.tw-detail-scroll','.tw-board','.tw-modal','.tw-history-panel'];
+  const selectors=['.tw-canvas-scroll','.tw-list-scroll','.tw-detail-scroll','.tw-board','.tw-modal','.tw-history-panel'];
   const offsets=selectors.map(selector=>{const el=root.querySelector(selector);return [el?.scrollLeft||0,el?.scrollTop||0];});
   const columnScroll=new Map([...root.querySelectorAll('.tw-column')].map(column=>[column.dataset.lane,column.querySelector('.tw-cards')?.scrollTop||0]));
   const disclosures=[...root.querySelectorAll('[data-tw-disclosure][open]')].map(el=>el.dataset.twDisclosure);
@@ -2083,6 +2121,7 @@ function twRefresh(id,focusSearch=false){
   twCloseDescriptionEmoji();
   root.outerHTML=twRender(idea,id);
   const next=twRoot(id);
+  next.querySelector('.tw-canvas-scroll')?.focus({preventScroll:true});
   next.querySelectorAll('.tw-work-grid').forEach(twWorkPlace);
   selectors.forEach((selector,index)=>{const el=next.querySelector(selector);if(el){el.scrollLeft=offsets[index][0];el.scrollTop=offsets[index][1];}});
   next.querySelectorAll('.tw-column').forEach(column=>{
@@ -2713,7 +2752,7 @@ function twWorkApplyLayout(grid,units,change,id,tid){
   const keys=units.flatMap(unit=>[unit.dataset.workUnit,unit.dataset.workNote].filter(Boolean));
   const pairs=(old.pairs||[]).filter(pair=>!change?.remove?.some(key=>pair.includes(key)));
   if(change?.pair)pairs.push(change.pair);
-  const layout={order:[...keys,...(old.order||[]).filter(key=>!keys.includes(key))],pairs};
+  const layout={...old,order:[...keys,...(old.order||[]).filter(key=>!keys.includes(key))],pairs};
   twRememberWorkEdit(id,draft);
   draft.data.layout=layout;
   twRefresh(id);
@@ -2786,6 +2825,7 @@ function twWorkPositions(width,sizes){
   return {positions,height:Math.max(0,...bottom.map(value=>value-gap))};
 }
 function twWorkPlace(grid){
+  if(grid.closest('.tw-canvas-root'))return twCanvasPlace(grid);
   const width=grid.clientWidth;
   if(!width)return;
   const units=[...grid.children],columns=width>=470?2:1;
@@ -2835,7 +2875,7 @@ function twWorkOverText(event){
 }
 function twWorkHold(event,grid,id,tid){
   if(!grid.hasAttribute('data-work-organize')||!twWorkDraftContext(id,tid))return;
-  if(!event.isPrimary||event.button!==0||event.target.closest('button,a,input,select,textarea,summary,time,[contenteditable],[role=button]:not([data-work-unit]),.tw-work-tile [onclick],.tw-phase-item,.tw-work-position,.tw-material-add,.tw-check')||twWorkOverText(event))return;
+  if(!event.isPrimary||event.button!==0||event.target.closest('[draggable=true],button,a,input,select,textarea,summary,time,[contenteditable],[role=button]:not([data-work-unit]),.tw-work-tile [onclick],.tw-phase-item,.tw-work-position,.tw-material-add,.tw-check')||twWorkOverText(event))return;
   const source=event.target.closest('[data-work-unit]');
   if(!source||source.parentElement!==grid||grid.closest('.tw-work-area').querySelector('.tw-work-confirm'))return;
   const original=twWorkUnits(grid),pointer=event.pointerId,startX=event.clientX,startY=event.clientY;
@@ -2988,4 +3028,340 @@ function twWorkHold(event,grid,id,tid){
   document.addEventListener('pointercancel',release);
   document.addEventListener('touchmove',touchMove,{passive:false});
   document.addEventListener('keydown',key,true);
+}
+
+
+// Preserve old references and attachment IDs when editing an older task.
+function twNormalizedRows(task){
+  return (task.workElements||[]).map(row=>{
+    if(!['materials','support','dependency','link'].includes(row.type))return row;
+    const text=row.text||'';
+    return {...row,type:'note',name:['Materiały','Wsparcie','Zależność','Link'].includes(row.name)?'Notatka':row.name,text};
+  });
+}
+function twNeedLabel(row){
+  return [row.name,[row.quantity,row.unit].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+}
+function twTextField(args,field,label,value){
+  return `<label>${label}<textarea maxlength="1600" rows="2" oninput="twWorkDraftField(${args},'${field}',this.value)">${escHtml(value||'')}</textarea></label>`;
+}
+function twAttachments(idea,task,row){
+  const url=safeUserUrl(row.url||''),target=idea.tasks?.find(t=>String(t.id)===row.target);
+  return (target?twTaskAnchor(idea,target,'Zależność'):'')+
+    (/^https?:\/\//i.test(url)?twPhaseItem('Link',url,`href="${escAttr(url)}" target="_blank" rel="noopener noreferrer"`,'a'):'')+
+    twWorkResult(idea,row,'materials',twPhaseItem)+(row.pliki||[]).map(file=>{
+      const action=`onclick="twDownloadWorkFile(${twArgs(idea.id,task.id,'',file.id)})"`;
+      return /^data:image\/(png|jpeg|webp|gif);base64,/i.test(file.dane)
+        ?`<button type="button" class="tw-photo" ${action}><img alt="${escAttr(file.nazwa)}" src="${escAttr(file.dane)}"></button>`
+        :twPhaseItem('Plik',file.nazwa||'Plik',action);
+    }).join('');
+}
+function twDialog(title,fields,submit,save){
+  const dialog=document.createElement('dialog');
+  dialog.className='tw-popup';
+  dialog.innerHTML=`<form class="ch-fields"><header><strong>${title}</strong>${twAction('Zamknij','close',"this.closest('dialog').close()")}</header>
+    ${fields}<output role="alert"></output><button class="inv-primary" type="submit">${submit}</button></form>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.onkeydown=e=>e.stopPropagation();
+  dialog.querySelector('form').onsubmit=e=>{
+    e.preventDefault();
+    try{
+      save(Object.fromEntries(new FormData(e.target)));
+      dialog.close();
+    }catch(error){dialog.querySelector('output').textContent=error.message;}
+  };
+  dialog.showModal();
+}
+function twQuickNeed(id,tid,key){
+  const draft=twWorkDraftContext(id,tid)?.draft;
+  if(!draft)return;
+  const terms=dictionaryEntries().filter(t=>t.category==='resource'&&t.status==='active');
+  twDialog('Nowa potrzeba',`<label>Zasób<select required name="termId"><option value="">Wybierz ze słownika</option>
+    ${terms.map(t=>`<option value="${escAttr(t.id)}">${escHtml(t.name)} · ${escHtml(t.unit||'szt.')}</option>`).join('')}</select></label>
+    <label>Ilość<input name="quantity" required type="number" min="1" value="1"></label>
+    <label>Do czego jest potrzebny?<textarea name="why" maxlength="800" required></textarea></label>
+    <small>Zgłoszenie trafi do zasobów po zapisaniu elementów pracy.</small>`,'Dodaj do zadania',fields=>{
+      const context=twWorkDraftContext(id,tid),row=twWorkRow(draft.data,key);
+      if(context?.draft!==draft||row?.type!=='resources')return;
+      const need=resourceCreatePayload(context.idea,{...fields,termId:terms.find(t=>String(t.id)===fields.termId)?.id,hours:'',taskId:tid,taskWorkspaceOrigin:tid});
+      twRememberWorkEdit(id,draft);
+      row.pendingNeed=need;
+      row.resources=[{kind:'material',id:need.id}];
+      twRefresh(id);
+    });
+}
+function twReview(row,args,editable,interactive){
+  const state=row.review?.state;
+  const label={pending:'Oczekuje na akceptację',accepted:'Zaakceptowany',changes:'Wymaga poprawek'}[state];
+  const button=(action,title)=>`<button type="button" class="inv-secondary" onclick="twRespond(${args},'${action}')">${title}</button>`;
+  const controls=state==='pending'&&interactive&&row.review.subject!==currentUserSubject()
+    ?button('accepted','Akceptuj')+button('changes','Zgłoś zastrzeżenia')
+    :editable&&(!state||state==='changes')?button('pending','Zgłoś do akceptacji'):'';
+  return `${label?`<p><b>${label}</b> · ${thProfile(row.review)}<br>${escHtml(row.review.text||'')}</p>`:''}<div class="tw-review">${controls}</div>`;
+}
+function twRespond(id,tid,key,action){
+  const save=({text=''})=>{
+    const {idea,t}=twFindTask(id,tid);
+    if(!t||t.ukonczone||!canAccessTw(idea)||!taskWorkspaceCanEdit(idea)||twActiveWorkDraft(id,tid))return;
+    const row=key===null?(t.legacyResult||={}):t.workElements?.find(item=>item.id===key);
+    if(!row)return;
+    const entry={text:text.trim(),by:MY_NAME,actorId:twWorkActorId(MY_NAME),subject:currentUserSubject(),at:new Date().toISOString()};
+    if(['changes','reply'].includes(action)&&!entry.text)throw Error('Uzupełnij treść.');
+    let label;
+    if(action==='reply'&&row.type==='consultation'){
+      (row.answers||=[]).push(entry);
+      label='Odpowiedziano na konsultację';
+    }else if(action==='resolve'&&row.type==='block'&&!row.resolved&&twCanLiveWork(idea,t)){
+      row.resolution=entry.text;row.resolved=true;label='Rozwiązano blokadę';
+    }else if(row.type==='result'||key===null){
+      if(action==='pending'){
+        if(!twCanLiveWork(idea,t)||['pending','accepted'].includes(row.review?.state))return;
+        label='Zgłoszono rezultat do akceptacji';
+      }else{
+        if(!['accepted','changes'].includes(action)||row.review?.state!=='pending'||row.review.subject===entry.subject)return;
+        label=action==='accepted'?'Zaakceptowano rezultat':'Zgłoszono zastrzeżenia do rezultatu';
+      }
+      row.review={...entry,state:action};
+      for(const person of participantsOf(idea).filter(name=>name!==MY_NAME))
+        notifyDemoPerson(person,label+' · '+twTitle(t),id,'zadania','tasks',{taskId:tid});
+    }else return;
+    twWorkChanged(idea,t,null,label);
+  };
+  const title={resolve:'Rozwiąż blokadę',reply:'Odpowiedz',changes:'Zgłoś zastrzeżenia'}[action];
+  if(!title)return save({});
+  const prompt={resolve:'Sposób rozwiązania (opcjonalnie)',reply:'Twoja odpowiedź',changes:'Co wymaga poprawy?'}[action];
+  twDialog(title,`<label>${prompt}<textarea autofocus rows="4" name="text" maxlength="1600" ${action==='resolve'?'':'required'}></textarea></label>`,title,save);
+}
+
+// A shared date lives on the source task only. Other tasks read it by reference.
+function twDeadlineTasks(idea,task,row,args){
+  const choices=idea.tasks.filter(t=>t!==task).map(t=>`<label class="tw-check">
+    <input type="checkbox" ${row.taskIds?.includes(t.id)?'checked':''} onchange="twShareDate(${args},${twArgs(t.id)},this.checked)">${escHtml(twTitle(t))}</label>`);
+  return choices.length?`<details class="tw-connections"><summary>Powiązane zadania</summary>${choices.join('')}</details>`:'';
+}
+function twShareDate(id,tid,key,target,checked){
+  const context=twWorkDraftContext(id,tid);
+  if(!context||tid===target||!context.idea.tasks.some(t=>t.id===target))return;
+  const row=twWorkRow(context.draft.data,key);
+  if(row?.type!=='deadline')return;
+  twRememberWorkEdit(id,context.draft);
+  row.taskIds=(row.taskIds||[]).filter(v=>v!==target);
+  if(checked)row.taskIds.push(target);
+}
+function twTaskAnchor(idea,t,label){
+  return twPhaseItem(label,twTitle(t),`href="#idea/${encodeURIComponent(idea.id)}/zadania?task=${encodeURIComponent(t.id)}" onclick="delete taskWorkspaceState(${twArgs(idea.id)}).canvas"`,'a','list');
+}
+function twDeadlineLinks(idea,row){
+  return (idea.tasks||[]).filter(t=>row.taskIds?.includes(t.id)).map(t=>twTaskAnchor(idea,t,'Wspólny termin')).join('');
+}
+function twSharedDeadlines(idea,task,items,types,titles){
+  for(const owner of idea.tasks||[])for(const row of owner.workElements||[]){
+    if(owner===task||row.type!=='deadline'||!row.taskIds?.includes(task.id))continue;
+    const key='shared:'+owner.id+':'+row.id,label=row.name||'Termin';
+    types.set(key,'deadline');titles.set(key,label);
+    items.set(key,twWorkTile('deadline',label,`<strong>${escHtml(row.day)} ${escHtml(row.time||'')}</strong>
+      <p>${escHtml(row.text||'')}</p>${twTaskAnchor(idea,owner,'Zadanie źródłowe')}`));
+  }
+}
+function twEdges(layout,types){
+  return [...(layout.pairs||[]).map(([a,b])=>[a,b,'related']),...(layout.connections||[])]
+    .filter(([a,b])=>types.has(a)&&types.has(b)&&a!==b);
+}
+function twConnect(id,tid,key,other,kind){
+  const draft=twWorkDraftContext(id,tid)?.draft;
+  if(!draft||key===other)return;
+  twRememberWorkEdit(id,draft);
+  const layout=draft.data.layout;
+  const keep=([a,b])=>!(a===key&&b===other||a===other&&b===key);
+  layout.pairs=(layout.pairs||[]).filter(keep);
+  layout.connections=(layout.connections||[]).filter(keep);
+  if(kind)layout.connections.push(kind==='required'?[other,key,'depends']:[key,other,kind]);
+  twRefresh(id);
+}
+function twDecorateTile(markup,key,edges,titles,args,canvas,draft){
+  const controls=`${canvas&&!canvas.focus?twHandle('move','Przesuń','grip'):''}
+    ${!canvas?.focus?twAction('Tryb skupienia','expand',`twCanvas(${args},'focus',${twArgs(key)})`):''}`;
+  let links='';
+  for(const [other,title] of titles){
+    if(key===other)continue;
+    const edge=edges.find(pair=>pair.slice(0,2).includes(key)&&pair.slice(0,2).includes(other));
+    const kind=edge?.[2]==='depends'&&edge[1]===key?'required':edge?.[2];
+    const labels={related:'Powiązanie',depends:'Zależy od',required:'Wymagany przez'};
+    if(draft)links+=`<label>${escHtml(title)}<select onchange="twConnect(${args},${twArgs(key,other)},this.value)">
+      <option value="">Brak</option>${Object.entries(labels).map(([v,label])=>`<option value="${v}" ${kind===v?'selected':''}>${label}</option>`).join('')}</select></label>`;
+    else if(kind)links+=`<button type="button" class="tw-link" onclick="twCanvas(${args},'focus',${twArgs(other)})">${labels[kind]} · ${escHtml(title)}</button>`;
+  }
+  if(draft&&links)links=`<details class="tw-connections"><summary>Powiązania</summary>${links}</details>`;
+  return markup.replace('</header>',()=>controls+'</header>').replace(/<\/section>\s*$/,()=>links+'</section>');
+}
+
+
+// Personal coordinates are independent of shared content and edit revisions.
+function twCanvasState(id,tid){
+  const view=taskWorkspaceState(id).canvas;
+  return view?.tid===tid&&view.actor===currentUserSubject()?view:null;
+}
+function twCanvas(id,tid,action,key=''){
+  const state=taskWorkspaceState(id);
+  let view=twCanvasState(id,tid);
+  if(!view){
+    view=state.canvas={tid,actor:currentUserSubject(),direct:action==='focus',focus:'',panel:twLoad(id,'panel:'+tid,false),boxes:twLoad(id,'boxes:'+tid,{})};
+  }
+  if(action==='focus')view.focus=key;
+  if(action==='panel'){
+    view.panel=!view.panel;
+    twStore(id,'panel:'+tid,view.panel);
+  }
+  if(action==='close'){
+    if(view.focus&&!view.direct)view.focus='';
+    else delete state.canvas;
+  }
+  twRefresh(id);
+  if(state.canvas)twWorkAreaFocus(id,'.tw-canvas-close');
+  else twRoot(id)?.querySelector('[aria-label="Pełny ekran"]')?.focus({preventScroll:true});
+}
+function twCanvasHeader(task,args,actions,view){
+  return `<header class="tw-work-area-head">
+    ${view.focus?'':twAction(view.panel?'Zwiń panel zadania':'Pokaż panel zadania','panel',`twCanvas(${args},'panel')`)}
+    <h4>${escHtml(twTitle(task))}</h4>${actions}
+    <button type="button" class="tw-icon tw-action inv-secondary tw-canvas-close" ${twHint(view.focus?'Wyjdź z trybu skupienia':'Zamknij pełny ekran')} onclick="twCanvas(${args},'close')">${twActionIcon('close')}</button>
+  </header>`;
+}
+function twCanvasView(idea,task,area){
+  const view=twCanvasState(idea.id,task.id),args=twArgs(idea.id,task.id);
+  const panel=view.panel&&!view.focus?`<aside><small>${escHtml(taskWorkspaceStatus(task).label)}</small>
+    <h3>${escHtml(twTitle(task))}</h3><p>${escHtml(task.opis||task.desc||'')}</p>
+    ${twDateMarkup(twTaskDeadline(task,taskWorkspaceStatus(task)))}<div>${taskWorkspacePeople(task).map(twPerson).join(' ')}</div></aside>`:'';
+  return `<div class="tw-selected-detail tw-canvas-scroll ${view.focus?'tw-focused':''}" role="dialog" aria-modal="true" aria-label="Elementy pracy"
+    tabindex="-1" onkeydown="twCanvasKey(event,${args})">
+    ${panel}${area}</div>`;
+}
+function twCanvasKey(event,id,tid){
+  if(event.defaultPrevented)return;
+  if(event.key==='Escape'){
+    event.preventDefault();event.stopPropagation();
+    const card=event.currentTarget.querySelector('.th-person.board-person-hover-open');
+    if(card){
+      card.querySelector('.board-comment-author-name')?.focus({preventScroll:true});
+      cancelBoardPersonHover(card);
+    }else twCanvas(id,tid,'close');
+  }else if(event.key==='Tab'){
+    const controls=[...event.currentTarget.querySelectorAll('button:not(:disabled),a[href],summary,textarea,input:not(:disabled),select')].filter(el=>el.getClientRects().length);
+    if(!controls.length)return;
+    if(event.shiftKey&&[controls[0],event.currentTarget].includes(event.target)){
+      event.preventDefault();controls.at(-1).focus();
+    }else if(!event.shiftKey&&event.target===controls.at(-1)){
+      event.preventDefault();controls[0].focus();
+    }
+  }
+}
+function twHandle(action,label,icon){
+  return `<button type="button" class="tw-handle tw-icon" data-handle="${action}" aria-label="${label}" title="${label} · strzałki" onpointerdown="twAdjust(event,this)" onkeydown="twAdjust(event,this)">${twIcon(icon)}</button>`;
+}
+function twCanvasContext(grid){
+  const id=twRootIdeaId(grid),tid=twWorkTaskId(id,grid.closest('[data-work-task]').dataset.workTask);
+  const view=twCanvasState(id,tid);
+  return {id,tid,view,step:(grid.clientWidth+20)/12};
+}
+function twCanvasPlace(grid,priority=''){
+  const {id,tid,view,step}=twCanvasContext(grid);
+  if(!view||view.focus||!grid.clientWidth)return;
+  const units=twWorkUnits(grid),placed=new Map();
+  const rank=u=>u.dataset.workUnit===priority?0:view.boxes[u.dataset.workUnit]?1:2;
+  units.sort((a,b)=>rank(a)-rank(b));
+  let bottom=0;
+  for(const unit of units){
+    const key=unit.dataset.workUnit,box=view.boxes[key],w=box?.w||4;
+    unit.style.width=(w*step-20)+'px';
+    unit.style.height=box?.h?box.h*32-20+'px':'';
+    const h=box?.h||Math.ceil((unit.offsetHeight+20)/32);
+    let x=box?.x||0,y=box?.y||0;
+    const overlaps=b=>x<b.x+b.w&&x+w>b.x&&y<b.y+b.h&&y+h>b.y;
+    while([...placed.values()].some(overlaps)){
+      if(box||++x+w>12){if(!box)x=0;y++;}
+    }
+    placed.set(key,{x,y,w,h});
+    unit.style.left=x*step+'px';unit.style.top=y*32+'px';
+    bottom=Math.max(bottom,(y+h)*32);
+  }
+  grid.twPlaced=placed;
+  grid.style.height=bottom+'px';
+  const layout=twActiveWorkDraft(id,tid)?.data.layout||twFindTask(id,tid).t.workLayout||{};
+  let lines=grid.parentElement.querySelector('.tw-wires');
+  const paths=twEdges(layout,placed).map(([a,b,kind])=>{
+    const from=placed.get(a),to=placed.get(b);
+    const center=box=>[(box.x+box.w/2)*step-10,(box.y+box.h/2)*32-10];
+    const [x,y]=center(from),[u,v]=center(to),mid=(x+u)/2;
+    return `<path d="M${x} ${y} C${mid} ${y} ${mid} ${v} ${u} ${v}" ${kind==='depends'?'stroke-dasharray="6 4" stroke="#ce7134"':''}/>`;
+  }).join('');
+  if(!lines&&paths){
+    grid.insertAdjacentHTML('beforebegin','<svg aria-hidden="true" class="tw-wires"></svg>');
+    lines=grid.previousElementSibling;
+  }
+  if(lines){
+    lines.style.top=grid.offsetTop+'px';lines.style.height=bottom+'px';
+    if(lines.twPaths!==paths){lines.innerHTML=paths;lines.twPaths=paths;}
+  }
+}
+function twAdjust(event,button){
+  const unit=button.closest('[data-work-unit]'),grid=unit.parentElement,key=unit.dataset.workUnit;
+  const {id,tid,view,step}=twCanvasContext(grid),box=grid.twPlaced?.get(key);
+  if(!box||!view)return;
+  const resize=button.dataset.handle==='resize',original=view.boxes;
+  function change(dx,dy){
+    const next=resize?{...box,w:Math.min(12-box.x,Math.max(3,box.w+dx)),h:Math.max(5,box.h+dy)}
+      :{...box,x:Math.max(0,Math.min(12-box.w,box.x+dx)),y:Math.max(0,box.y+dy),h:original[key]?.h};
+    view.boxes={...original,[key]:next};
+    twCanvasPlace(grid,key);
+  }
+  function save(){
+    for(const [k,b] of grid.twPlaced)view.boxes[k]={...b,h:view.boxes[k]?.h};
+    if(!twStore(id,'boxes:'+tid,view.boxes))toast('Nie udało się zapisać układu.','warn');
+  }
+  if(event.type==='keydown'){
+    const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+    if(delta){event.preventDefault();event.stopPropagation();change(...delta);save();}
+    return;
+  }
+  if(event.button!==0||!event.isPrimary)return;
+  event.preventDefault();event.stopPropagation();
+  button.setPointerCapture(event.pointerId);
+  const scroll=grid.closest('.tw-canvas-scroll'),start=scroll.scrollTop;
+  button.onpointermove=e=>{
+    if(e.clientY>innerHeight-36)scroll.scrollTop+=14;
+    if(e.clientY<76)scroll.scrollTop-=14;
+    change(Math.round((e.clientX-event.clientX)/step),Math.round((e.clientY-event.clientY+scroll.scrollTop-start)/32));
+  };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+    button.onpointermove=button.onpointerup=button.onpointercancel=button.onlostpointercapture=null;
+    if(e.type==='pointerup')save();
+    else{view.boxes=original;twCanvasPlace(grid);}
+  };
+}
+function twCheckDrag(event,el){
+  const parent=el.parentElement;
+  parent.twDragged=el;
+  event.dataTransfer.effectAllowed='move';
+  event.dataTransfer.setData('text/plain',el.dataset.workPoint);
+  el.ondragend=()=>{parent.twDragged=null;};
+}
+function twCheckDrop(event,el,id,tid,key){
+  event.preventDefault();
+  const parent=el.parentElement,source=parent.twDragged;
+  if(!source||source===el)return;
+  const {idea,t}=twFindTask(id,tid),draft=twActiveWorkDraft(id,tid);
+  if(!twCanLiveWork(idea,t))return;
+  const data=draft?.data||t;
+  const rows=key==='checklist'?data.checklist:twWorkRow(data,key)?.rows;
+  if(!rows)return;
+  const from=rows.findIndex(r=>String(r.id)===source.dataset.workPoint),to=rows.findIndex(r=>String(r.id)===el.dataset.workPoint);
+  if(from<0||to<0)return;
+  if(draft)twRememberWorkEdit(id,draft);
+  rows.splice(to,0,rows.splice(from,1)[0]);
+  if(draft)twRefresh(id);
+  else twWorkChanged(idea,t,null,'Zmieniono kolejność kroków');
+}
+function twCheckAttrs(args,row){
+  return `data-work-point="${escAttr(row.id)}" draggable="true" ondragstart="twCheckDrag(event,this)" ondragover="event.preventDefault()" ondrop="twCheckDrop(event,this,${args})"`;
 }
