@@ -812,6 +812,7 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-port::after{content:'';width:10px;height:10px;background:var(--surf);border:2px solid var(--p600);border-radius:50%;box-shadow:0 1px 5px #28223d25}
 .tb-world .tb-port:is(:hover,:active,:focus){background:transparent;outline:0;box-shadow:none}
 .tb-world .tb-port:is(:hover,:focus-visible)::after,.tb-source .tb-port::after{background:var(--p600);border-color:var(--surf);box-shadow:0 0 0 2px var(--p500)}
+.tb-port.n{top:-15px;left:calc(50% - 15px)}.tb-port.s{bottom:-15px;left:calc(50% - 15px)}
 .tb-port.e{top:calc(50% - 15px);right:-15px}.tb-port.w{top:calc(50% - 15px);left:-15px}
 .tb-frame[data-tool=connect] .tb-port,.tw-work-unit:is(:hover,:focus-within,.selected,.tb-source) .tb-port{opacity:1;pointer-events:auto}
 .locked .tb-resize,.tb-world .tw-work-unit:has([data-work-card]) .tb-resize{display:none}
@@ -1008,3 +1009,13 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tw .tw-work-tile-head .tf-finish[aria-pressed=true] svg,
 .tw .tw-work-tile-head .tf-finish:enabled:hover svg{background:#277450;color:white;border-color:#277450}
 .tw .tw-work-tile-head .tf-finish[aria-pressed=true]:hover svg{background:var(--surf);color:#277450}
+
+.tb-popup button[role=switch]{justify-content:space-between;font-size:13px}
+.tb-popup button[role=switch]::after{
+  content:'';flex:none;width:30px;height:18px;border-radius:20px;
+  background:radial-gradient(circle at 9px 50%,white 6px,transparent 6.5px) var(--txs)
+}
+.tb-popup button[role=switch][aria-checked=true]::after{
+  background:radial-gradient(circle at 21px 50%,white 6px,transparent 6.5px) #277450
+}
+.tb-popup button[role=switch]:disabled{opacity:.62;cursor:default;background:transparent;color:inherit}
