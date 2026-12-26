@@ -3741,8 +3741,10 @@ function tbNeedField(idea,row,args){
   return `<button type="button" class="tw-link" data-tb="need">${tbIcon('connect')} ${escHtml(booking|| (need?twNeedLabel(need):block?'Powiąż potrzebę':'Wybierz potrzebę'))}</button>${row.pendingBooking?'<small>Po zapisie wyślemy prośbę o rezerwację.</small>':''}`;
 }
 
-function tbMenu(anchor,items,search=false){
-  const menu=document.createElement('dialog');
+function tbMenu(anchor,items,search=false,menu=document.createElement('dialog')){
+  const scroll=menu.scrollTop;
+  const focused=[...menu.children].indexOf(document.activeElement);
+  menu.replaceChildren();
   menu.className='tb-popup';
   const rect=anchor.getBoundingClientRect?.()||{left:anchor.clientX,bottom:anchor.clientY};
   if(search){
@@ -3753,7 +3755,7 @@ function tbMenu(anchor,items,search=false){
   }
   for(const entry of items.filter(Boolean)){
     const [label,action,icon,selected,toggle]=entry,btn=document.createElement('button');
-    if(toggle){
+    if(toggle?.on!==undefined){
       btn.setAttribute('role','switch');
       btn.setAttribute('aria-checked',String(toggle.on));
       btn.disabled=!!toggle.reason;
@@ -3763,10 +3765,23 @@ function tbMenu(anchor,items,search=false){
     btn.type='button';
     if(icon)btn.innerHTML=icon.startsWith('edge:')?tbEdgeSample(icon.slice(5)):tbIcon(icon);
     btn.append(document.createTextNode(label));
-    btn.onclick=()=>{menu.close();action();};menu.append(btn);
+    btn.onclick=()=>{
+      if(toggle?.keepOpen)return toggle.keepOpen(menu,btn,action);
+      menu.close();action();
+    };
+    menu.append(btn);
+  }
+  if(menu.open){
+    menu.children[focused]?.focus({preventScroll:true});
+    menu.scrollTop=scroll;
+    return;
   }
   menu.onkeydown=e=>e.stopPropagation();
-  menu.onpointerdown=e=>{if(e.target===menu)menu.close();};
+  menu.onpointerdown=e=>{
+    if(e.target!==menu)return;
+    const r=menu.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)menu.close();
+  };
   menu.onclose=()=>menu.remove();document.body.append(menu);menu.showModal();
   menu.style.left=Math.max(8,Math.min(innerWidth-menu.offsetWidth-12,rect.left))+'px';
   menu.style.top=Math.max(8,Math.min(innerHeight-menu.offsetHeight-12,rect.bottom+5))+'px';
@@ -3936,7 +3951,7 @@ function tbComments(v,key){
 function tbLayoutChange(v,fn){
   const entry=tbSnapshot(v);fn();tbRemember(v,entry);tbStore(v);twRefresh(v.id);
 }
-function tbCompletionOptions(v,key){
+function tbCompletionOptions(v,key,keepOpen){
   const step=v.flow.get(key);
   if(!step||key.startsWith('shared:'))return [];
   const option=(field,label,on,reason='')=>[label,()=>{
@@ -3947,7 +3962,7 @@ function tbCompletionOptions(v,key){
       const target=twWorkRow(t,key)||((t.workTileMetadata||={})[key]||={});
       target.edited=tbEditor();
     },(on?'Wyłączono':'Włączono')+' „'+label+'” dla „'+step.title+'”');
-  },null,false,{on,reason}];
+  },null,false,{on,reason,keepOpen}];
   return [
     step.optional&&option('trackCompletion','Wymaga ukończenia',step.tracked,
       step.required?'Najpierw wyłącz „Wymagany do zakończenia zadania”.':''),
@@ -3956,22 +3971,34 @@ function tbCompletionOptions(v,key){
       !step.tracked?'Najpierw włącz „Wymaga ukończenia”.':'')
   ];
 }
-function tbTileMenu(v,key,button){
+function tbTileMenu(v,key,button,menu){
   const {id,tid}=v,{t}=twFindTask(id,tid),row=twWorkRow(t,key);
   const box=v.layout[key]||={w:tbWidth(row?.type)};
-  if(!tbOwn(v,key))return;
+  if(!tbOwn(v,key))return menu?.close();
+  // The board replaces its DOM on save. Keep the dialog and bind it to the new tile.
+  const keepOpen=(dialog,control,change)=>{
+    change();
+    const tile=twWorkUnits(v.grid).find(node=>node.dataset.workUnit===key);
+    const anchor=tile?.querySelector('[data-tb="more"]');
+    if(!anchor?.isConnected)return dialog.close();
+    tbTileMenu(v,key,anchor,dialog);
+  };
+  const setting=(label,action,icon)=>[label,action,icon,false,{keepOpen}];
+  const colors=['Domyślny','Lawenda','Wanilia','Błękit','Róż','Szałwia','Turkus','Brzoskwinia'];
   const edit=!key.startsWith('shared:');
   const checks=key==='checklist'||row?.type==='checklist';
   tbMenu(button,[
     edit&&['Edytuj',()=>tbEdit(v,key),'edit'],
-    ...tbCompletionOptions(v,key),
+    ...tbCompletionOptions(v,key,keepOpen),
     ['Komentarze',()=>tbComments(v,key),'chat'],
     edit&&v.titles.size>1&&['Połącz z…',()=>tbMenu(button,[...v.titles].filter(([k])=>k!==key&&tbOwn(v,k)).map(([k,title])=>[title,()=>tbLink(v,key,k,button)]),true),'connect'],
-    checks&&[box.progress?'Ukryj postęp':'Pokaż postęp',()=>tbLayoutChange(v,()=>box.progress=!box.progress)],
-    checks&&[box.doneLast?'Przywróć kolejność':'Ukończone na dole',()=>tbLayoutChange(v,()=>box.doneLast=!box.doneLast)],
-    [box.locked?'Odblokuj pozycję':'Zablokuj pozycję',()=>tbLayoutChange(v,()=>box.locked=!box.locked),'pin'],
-    ['Dopasuj do treści',()=>tbLayoutChange(v,()=>delete box.h),'resize'],
-    ['Kolor kafelka',()=>tbMenu(button,['Domyślny','Lawenda','Wanilia','Błękit','Róż','Szałwia','Turkus','Brzoskwinia'].map((name,i)=>[name,()=>tbLayoutChange(v,()=>box.color=i)]))],
+    checks&&setting(box.progress?'Ukryj postęp':'Pokaż postęp',()=>tbLayoutChange(v,()=>box.progress=!box.progress)),
+    checks&&setting(box.doneLast?'Przywróć kolejność':'Ukończone na dole',()=>tbLayoutChange(v,()=>box.doneLast=!box.doneLast)),
+    setting(box.locked?'Odblokuj pozycję':'Zablokuj pozycję',()=>tbLayoutChange(v,()=>box.locked=!box.locked),'pin'),
+    setting('Dopasuj do treści',()=>tbLayoutChange(v,()=>delete box.h),'resize'),
+    ['Kolor kafelka',null,null,false,{keepOpen:(dialog,control)=>tbMenu(control,colors.map((name,i)=>[
+      name,()=>keepOpen(dialog,control,()=>tbLayoutChange(v,()=>box.color=i)),null,(box.color||0)===i
+    ]))}],
     edit&&key==='checklist'&&['Duplikuj',()=>tbChange(v,task=>{
       const copy={id:crypto.randomUUID(),type:'checklist',name:(v.titles.get(key)||'Checklista')+' (kopia)',createdAt:new Date().toISOString(),createdBy:MY_NAME,createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME),
         rows:(task.checklist||[]).map(r=>({...r,id:crypto.randomUUID(),done:false}))};
@@ -3993,7 +4020,7 @@ function tbTileMenu(v,key,button){
       v.source='';v.selected=[];v.focus='';delete v.layout[key];
     },'Odpięto zadanie od planszy'),'close'],
     edit&&['Usuń element',()=>tbDelete(v,key),'close']
-  ]);
+  ],false,menu);
 }
 function tbDelete(v,key){
   if(!tbOwn(v,key)||key.startsWith('shared:')||!v.titles.has(key))return;
