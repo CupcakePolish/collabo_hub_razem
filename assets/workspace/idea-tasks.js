@@ -2251,7 +2251,7 @@ function twRefresh(id,focusSearch=false){
   twCloseDescriptionEmoji();
   root.outerHTML=twRender(idea,id);
   const next=twRoot(id);
-  next.querySelector('.tw-canvas-scroll')?.focus({preventScroll:true});
+  if(!document.activeElement?.closest('#discover-chats'))next.querySelector('.tw-canvas-scroll')?.focus({preventScroll:true});
   next.querySelectorAll('.tw-work-grid').forEach(twWorkPlace);
   selectors.forEach((selector,index)=>{const el=next.querySelector(selector);if(el){el.scrollLeft=offsets[index][0];el.scrollTop=offsets[index][1];}});
   next.querySelectorAll('.tw-column').forEach(column=>{
@@ -2976,17 +2976,17 @@ function twWorkPlace(grid){
 }
 const twWorkObserved=new Set();
 const twWorkResize=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
-  const grids=new Set(entries.map(({target})=>target.matches('.tw-work-grid')?target:target.parentElement));
+  const grids=new Set(entries.map(({target})=>target.closest('.tw-work-grid')));
   grids.forEach(grid=>{if(grid?.isConnected&&grid.matches('.tw-work-grid'))twWorkPlace(grid);});
 }):null;
 function twWorkObserve(){
   if(!twWorkResize)return;
-  const current=new Set(document.querySelectorAll('.tw-work-grid, .tw-work-grid > *'));
+  const current=new Set(document.querySelectorAll('.tw-work-grid, .tw-work-grid > *, .tb-world .tw-work-created > *'));
   for(const node of twWorkObserved)if(!current.has(node)){twWorkResize.unobserve(node);twWorkObserved.delete(node);}
   for(const node of current)if(!twWorkObserved.has(node)){twWorkObserved.add(node);twWorkResize.observe(node);}
 }
 if(twWorkResize&&typeof MutationObserver==='function')new MutationObserver(records=>{
-  if(records.some(({target,addedNodes,removedNodes})=>target.matches?.('.tw-work-grid')||
+  if(records.some(({target,addedNodes,removedNodes})=>target.matches?.('.tw-work-grid')||target.closest?.('.tb-world')&&[...addedNodes].some(n=>n.matches?.('.tw-work-created'))||
     [...addedNodes,...removedNodes].some(node=>node.matches?.('.tw-work-grid')||node.querySelector?.('.tw-work-grid'))))twWorkObserve();
 }).observe(document.documentElement,{childList:true,subtree:true});
 twWorkObserve();
@@ -3408,15 +3408,15 @@ function tbCard(v,markup,key,edges,editable,editing,layout){
     ${connections?`<button class="tb-btn tb-count" data-tb="links" aria-label="Powiązania">${tbIcon('connect')}${connections}</button>`:''}
     ${count?`<button class="tb-btn tb-count" data-tb="comments" aria-label="Komentarze">${tbIcon('chat')}${count}</button>`:''}
     <span class="tb-hover">${!v.focus?tbButton('focus','Tryb skupienia','expand'):''}${editable?tbButton('more','Opcje elementu','more'):`<span class="tb-read" title="Tylko autor może zmieniać ten kafelek">${by?escHtml(by)+' · ':''}Tylko odczyt</span>`}</span>`;
-  const badge=tbFlowBadge(v,key,editable,editing);
+  const {badge,action}=tbFlowBadge(v,key,editable,editing);
   const split=markup.lastIndexOf('<footer class="tw-work-created">');
   const end=split<0?markup.lastIndexOf('</section>'):split;
-  return markup.slice(0,end).replace('</header>',()=>tools+'</header><div class="tf-content">')+
+  return markup.slice(0,end).replace('</header>',()=>action+tools+'</header><div class="tf-content">')+
     badge+'</div>'+markup.slice(end);
 }
 function tbHandles(editable){
   return `<button class="tb-resize" aria-label="Zmień rozmiar" data-grab="resize">${twIcon('resize')}</button>`+
-    (editable?['n','s','e','w'].map(dir=>`<button class="tb-port ${dir}" data-grab="link" title="Przeciągnij do kafelka lub kliknij i wskaż cel" aria-label="Połącz elementy"></button>`).join(''):'');
+    (editable?['e','w'].map(dir=>`<button class="tb-port ${dir}" data-grab="link" title="Przeciągnij do kafelka lub kliknij i wskaż cel" aria-label="Połącz elementy"></button>`).join(''):'');
 }
 function tbArea(idea,t,v,tiles,menu,editable,draft,edges,titles){
   Object.assign(v,{edges,titles,editable});
@@ -3447,7 +3447,7 @@ function tbArea(idea,t,v,tiles,menu,editable,draft,edges,titles){
 }
 function twCanvasView(idea,t,area){
   const v=twCanvasState(idea.id,t.id);
-  return `<div class="tw-selected-detail tw-canvas-scroll${v.focus?' tw-focused':''}${v.present?' tb-present':''}" tabindex="-1" role="dialog" aria-modal="true" aria-label="Elementy pracy">${area}</div>`;
+  return `<div class="tw-selected-detail tw-canvas-scroll${v.focus?' tw-focused':''}${v.present?' tb-present':''}" tabindex="-1" role="region" aria-label="Elementy pracy">${area}</div>`;
 }
 function tbSnapshot(v,content=false){
   const t=twFindTask(v.id,v.tid).t;
@@ -4156,7 +4156,7 @@ function tbKeys(v,e){
     return twCanvas(v.id,v.tid,'close');
   }
   if(el.matches('h5 input')&&e.key==='Enter'){e.preventDefault();return tbFinish(v);}
-  if((typing&&e.key!=='Tab')||v.present)return;
+  if(typing||v.present)return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();tbUndo(v);}
   if(e.key==='Delete'&&v.selected.length===1){
     const key=v.selected[0];
@@ -4177,11 +4177,6 @@ function tbKeys(v,e){
         else{b.x+=dx;b.y+=dy;}
       }
     });
-  }
-  if(e.key==='Tab'){
-    const controls=[...e.currentTarget.querySelectorAll('button:not(:disabled),a[href],summary,textarea,input:not(:disabled),select')].filter(n=>n.getClientRects().length);
-    if(e.shiftKey&&el===controls[0]){e.preventDefault();controls.at(-1)?.focus();}
-    if(!e.shiftKey&&el===controls.at(-1)){e.preventDefault();controls[0]?.focus();}
   }
 }
 
@@ -4225,17 +4220,31 @@ function tbZoom(v,action,event){
   }
   tbTransform(v);
 }
+function tbMinWidth(unit){
+  const footer=unit?.querySelector('.tw-work-created');
+  if(!footer)return 242;
+  const tile=getComputedStyle(footer.parentElement),style=getComputedStyle(footer);
+  const inset=[tile.paddingLeft,tile.paddingRight,tile.borderLeftWidth,tile.borderRightWidth,style.paddingRight,style.paddingLeft]
+    .reduce((sum,length)=>sum+parseFloat(length),0);
+  const content=[...footer.children].reduce((sum,node)=>sum+node.offsetWidth,0);
+  return Math.max(242,Math.ceil(inset+content+(parseFloat(style.columnGap)||0)+2));
+}
 function twCanvasPlace(grid){
   const id=twRootIdeaId(grid),tid=twWorkTaskId(id,grid.closest('[data-work-task]').dataset.workTask),v=twCanvasState(id,tid);
   if(!v||!grid.isConnected)return;
   if(!grid.tbBound)tbBind(v,grid);
-  if(v.focus||v.dragging)return;
+  if(v.dragging)return;
+  if(v.focus){
+    for(const unit of twWorkUnits(grid))unit.style.minWidth=tbMinWidth(unit)+'px';
+    return;
+  }
   const frame=grid.closest('.tb-frame'),limit=Math.max(360,frame.clientWidth-140);
   const units=twWorkUnits(grid),placed=v.placed=new Map();
   const current=twActiveWorkDraft(id,tid)?.single;
   const rank=u=>Number(v.layout[u.dataset.workUnit]?.x==null);
   for(const u of units.sort((a,b)=>rank(a)-rank(b))){
     const key=u.dataset.workUnit,box=v.layout[key]||={w:tbWidth(u.dataset.workType)};
+    box.w=Math.max(box.w,tbMinWidth(u));
     u.style.width=box.w+'px';
     const minHeight=u.querySelector('.tw-work-created')?.offsetHeight||0;
     u.style.height=box.h&&key!==current?Math.max(box.h,136+minHeight)+'px':'';
@@ -4265,19 +4274,22 @@ function twCanvasPlace(grid){
   tbDraw(v);
   if(v.fitTasks){v.fitTasks=false;tbZoom(v,'fit');}else tbTransform(v);
 }
-// Route along card boundaries, using the shortest clear horizontal or vertical corridor.
+// Connect side midpoints. A clear, level gap needs no elbows.
 function tbRoute(a,b,boxes){
-  const straight=tbStraight(a,b,boxes);
-  if(straight)return straight;
-  const center=q=>[q.x+q.w/2,q.y+q.h/2];
-  const [x,y]=center(a),[u,w]=center(b);
-  const ports=q=>[[q.x,q.y+q.h/2,-1,0],[q.x+q.w,q.y+q.h/2,1,0],[q.x+q.w/2,q.y,0,-1],[q.x+q.w/2,q.y+q.h,0,1]];
+  const [left,right]=a.x<=b.x?[a,b]:[b,a];
+  const start=left.x+left.w,end=right.x;
+  const y=a.y+a.h/2,w=b.y+b.h/2;
+  if(y===w&&start<end&&!boxes.some(q=>q.x<end&&q.x+q.w>start&&q.y<y&&q.y+q.h>y)){
+    return a===left?`M${start} ${y}H${end}`:`M${end} ${y}H${start}`;
+  }
+  const ports=q=>[[q.x,q.y+q.h/2,-1],[q.x+q.w,q.y+q.h/2,1]];
   let best=Infinity,route;
-  const xs=[(x+u)/2],ys=[(y+w)/2];
+  const xs=[(start+end)/2],ys=[(y+w)/2];
   for(const q of boxes){xs.push(q.x-16,q.x+q.w+16);ys.push(q.y-16,q.y+q.h+16);}
-  for(const [i,j,dx,dy] of ports(a))for(const [k,l,ex,ey] of ports(b)){
-    const p=i+dx*14,r=j+dy*14,s=k+ex*14,t=l+ey*14;
-    const candidates=[[[p,t]],[[s,r]],...xs.map(z=>[[z,r],[z,t]]),...ys.map(z=>[[p,z],[s,z]])];
+  for(const [i,j,dx] of ports(a))for(const [k,l,ex] of ports(b)){
+    const lead=start<end?Math.min(14,(end-start)/2):14;
+    const p=i+dx*lead,r=j,s=k+ex*lead,t=l;
+    const candidates=[...xs.map(z=>[[z,r],[z,t]]),...ys.map(z=>[[p,z],[s,z]])];
     for(const mid of candidates){
       const line=[[i,j],[p,r],...mid,[s,t],[k,l]];
       let score=0,axis='';
@@ -4370,22 +4382,26 @@ function tbPointer(v,e){
     if(grab==='link'){
       const target=tbDropTarget(nodes,unit,ev);
       for(const node of nodes)node.classList.toggle('tb-target',node===target);
-      guide.classList.add('tb-arrow-preview');
-      guide.style.cssText=`left:${source.x}px;top:${source.y}px;width:${Math.hypot(dx,dy)}px;transform:rotate(${Math.atan2(dy,dx)}rad)`;
+      if(!guide.firstChild){
+        guide.innerHTML='<svg class="tb-wires" aria-hidden="true"><marker id="tb-preview-tip" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path fill="var(--p600)" d="M1 1 11 6 1 11Z"/></marker><path stroke="var(--p600)" marker-end="url(#tb-preview-tip)"/></svg>';
+      }
+      const to=target&&v.placed.get(target.dataset.workUnit);
+      const pointer={x:source.x+dx,y:source.y+dy,w:0,h:0};
+      guide.firstChild.lastChild.setAttribute('d',tbRoute(current,to||pointer,[...v.placed.values()]));
       return;
     }
     if(grab==='resize'){
       if(!tbOwn(v,key))return;
       const b=v.layout[key];
-      b.w=Math.max(242,Math.round((box.w+dx)/8)*8);
+      b.w=Math.max(minWidth,Math.round((box.w+dx)/8)*8);
       b.h=Math.max(174,Math.round((startHeight+dy)/8)*8);
-      unit.style.width=b.w+'px';unit.style.height=b.h+'px';Object.assign(current,b);
+      unit.style.width=b.w+'px';unit.style.height=b.h+'px';Object.assign(current,b,{h:unit.offsetHeight});
     }else{
       [dx,dy]=tbSnap(v,key,box,dx,dy,guide,ev.altKey);
       for(const n of [...nodes,...world.querySelectorAll('.tb-section')]){
         const k=n.dataset.workUnit||n.dataset.section,b=initial.layout[k];
         if(!v.selected.includes(k)||!b||b.locked||!tbOwn(v,k))continue;
-        const pos={x:Math.round(b.x+dx),y:Math.round(b.y+dy)};
+        const pos={x:Math.round(b.x+dx),y:Math.round((b.y+dy)*2)/2};
         Object.assign(v.layout[k],pos);Object.assign(v.placed.get(k),pos);
         n.style.left=pos.x+'px';n.style.top=pos.y+'px';
       }
@@ -4395,7 +4411,7 @@ function tbPointer(v,e){
       if(v.grid.isConnected&&!v.focus)tbDraw(v);
     });
   };
-  const startHeight=unit?.offsetHeight||0;
+  const startHeight=unit?.offsetHeight||0,minWidth=grab==='resize'?tbMinWidth(unit):242;
   const end=ev=>{
     if(ev.pointerId!==e.pointerId)return;
     window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);
@@ -4528,14 +4544,13 @@ function tbFlowState(idea,t,types,titles,layout,edges,rows){
 }
 function tbFlowBadge(v,key,editable,editing){
   const state=v.flow.get(key);
-  if(!state||editing)return '';
+  if(!state||editing)return {badge:'',action:''};
   const waiting=state.wait.map(n=>v.flow.get(n).title).join(', ');
   const info=waiting?`<button class="tf-wait" data-tb="requirements">Czeka na ${escHtml(waiting)}</button>`:'';
-  const action=editable&&state.manual?`<button type="button" class="tf-finish" data-tb="finishStep" ${state.wait.length&&!state.done?'disabled':''}>
-    ${tbIcon('check')}${state.done?'Otwórz ponownie':'Oznacz jako gotowe'}</button>`:'';
-  const status=state.done?'<span class="tf-done">Gotowe</span>':'';
-  if(!status&&!info&&!action)return '';
-  return `<div class="tf-status">${status}${info}${action}</div>`;
+  const label=state.done?'Otwórz ponownie':'Oznacz jako gotowe';
+  const action=editable&&state.manual?`<button type="button" class="tf-finish" data-tb="finishStep" aria-pressed="${!!state.done}" ${twHint(label)} ${state.wait.length&&!state.done?'disabled':''}>${tbIcon('check')}</button>`:'';
+  const status=state.done&&!action?'<span class="tf-done">Gotowe</span>':'';
+  return {action,badge:status||info?`<div class="tf-status">${status}${info}</div>`:''};
 }
 function tbFlowSummary(v){
   const states=[...v.flow.values()];
@@ -4688,20 +4703,23 @@ function tbPollState(id,tid,rid){
 
 // Use one nearest alignment per axis. Ignore far-away cards and prefer matching edges.
 function tbSnap(v,key,box,dx,dy,guide,bypass){
-  guide.replaceChildren();guide.style.cssText='display:contents';
+  guide.replaceChildren();
   if(bypass)return [dx,dy];
   const rect={...v.placed.get(key),x:box.x+dx,y:box.y+dy};
+  const linked=new Set(v.edges.flatMap(([a,b])=>a===key?[b]:b===key?[a]:[]));
   for(const [axis,size,cross,extent] of [['x','w','y','h'],['y','h','x','w']]){
     let best;
     for(const [k,q] of v.placed){
       if(v.selected.includes(k)||q.section)continue;
       const gap=Math.max(0,rect[cross]-q[cross]-q[extent],q[cross]-rect[cross]-rect[extent])*v.z;
-      if(gap>320)continue;
+      if(gap>320&&!linked.has(k))continue;
       for(const ratio of [0,1,.5]){
         const value=q[axis]+q[size]*ratio,offset=value-rect[axis]-rect[size]*ratio;
         const distance=Math.abs(offset)*v.z;
-        if(distance>5)continue;
-        const score=distance+gap/500+(ratio===.5 ? .6 : 0);
+        const mid=axis==='y'&&ratio===.5&&gap>0&&!rect.section;
+        const connected=mid&&linked.has(k);
+        if(distance>(connected?9:mid?7:5)||gap>320&&!connected)continue;
+        const score=distance+Math.min(1,gap/500)-(connected?20:mid?9:0);
         if(!best||score<best.score)best={score,offset,q,value};
       }
     }
@@ -4714,27 +4732,6 @@ function tbSnap(v,key,box,dx,dy,guide,bypass){
   }
   return [rect.x-box.x,rect.y-box.y];
 }
-function tbStraight(a,b,boxes){
-  for(const [axis,size,cross,extent] of [['x','w','y','h'],['y','h','x','w']]){
-    const [first,last]=a[axis]<b[axis]?[a,b]:[b,a];
-    const start=first[axis]+first[size],end=last[axis];
-    if(start>=end)continue;
-    let ranges=[[Math.max(a[cross],b[cross])+16,Math.min(a[cross]+a[extent],b[cross]+b[extent])-16]];
-    for(const q of boxes){
-      if(q===a||q===b||q[axis]>=end||q[axis]+q[size]<=start)continue;
-      ranges=ranges.flatMap(([l,r])=>[[l,Math.min(r,q[cross]-10)],[Math.max(l,q[cross]+q[extent]+10),r]]).filter(([l,r])=>l<=r);
-    }
-    const mid=(a[cross]+a[extent]/2+b[cross]+b[extent]/2)/2;
-    const candidates=ranges.filter(([l,r])=>l<=r).map(([l,r])=>Math.min(r,Math.max(l,mid)));
-    if(!candidates.length)continue;
-    const at=candidates.sort((x,y)=>Math.abs(x-mid)-Math.abs(y-mid))[0];
-    const [p,q]=first===a?[start,end]:[end,start];
-    return axis==='x'?`M${p} ${at}H${q}`:`M${at} ${p}V${q}`;
-  }
-}
-
-
-
 function tbSequence(v){
   const level=new Map();
   for(let size=-1;size!==level.size;){
@@ -4755,13 +4752,17 @@ function tbArrangeFlow(v){
     if(b.section||b.locked||!tbOwn(v,key))fixed.push(b);
     else (columns[levels.get(key)]||=[]).push(key);
   }
+  // Reserve the tallest tile in each row so adjacent columns share a centerline.
+  const heights=[];
+  columns.forEach(keys=>keys.forEach((key,i)=>{heights[i]=Math.max(heights[i]||0,v.placed.get(key).h);}));
   tbLayoutChange(v,()=>{
     let x=0;
     for(const keys of columns){
       if(!keys?.length)continue;
-      let y=0;
-      for(const key of keys){
-        const b=v.placed.get(key);
+      let rowTop=0;
+      for(const [i,key] of keys.entries()){
+        const b=v.placed.get(key),inset=(heights[i]-b.h)/2;
+        let y=rowTop+inset;
         for(const parent of v.flow.get(key).needs){
           const p=v.layout[parent];
           if(p)x=Math.max(x,p.x+p.w+78);
@@ -4769,7 +4770,7 @@ function tbArrangeFlow(v){
         let overlap;
         while((overlap=fixed.find(p=>x+b.w+32>p.x&&x<p.x+p.w+32&&y+b.h+32>p.y&&y<p.y+p.h+32)))y=overlap.y+overlap.h+38;
         Object.assign(v.layout[key],{x,y});
-        y+=b.h+40;
+        rowTop=y-inset+heights[i]+40;
       }
       x+=Math.max(...keys.map(k=>v.placed.get(k).w))+90;
     }
