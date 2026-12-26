@@ -1068,3 +1068,42 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-world .tb-formats[popover] button{width:29px;height:29px;color:inherit;border:0}
 .tb-world .tb-formats[popover] button:is(:hover,:focus-visible){background:#ffffff25}
 .tb-world .tb-formats[popover] button:nth-child(4){margin-left:4px}
+
+/* Legible at the board's default zoom, with room for pointer targets. */
+.tb-world .tw-work-unit .tw-work-tile{
+  min-height:200px;padding:17px 20px 18px;font-size:16px;line-height:1.5
+}
+.tb-world .tw-work-tile .tw-work-tile-head{min-height:34px;gap:5px;margin-bottom:10px}
+.tb-world .tw-work-tile .tw-work-tile-head h5{font-size:16px;gap:8px}
+.tb-world .tw-work-tile .tw-work-tile-head h5 svg{width:21px;height:21px}
+.tb-world .tw-work-tile .tw-work-tile-head :is(.tb-btn,.tf-finish){
+  min-width:34px;height:34px;padding:0 6px;border-radius:9px;box-sizing:border-box
+}
+.tb-world .tw-work-tile-head .tb-btn svg{width:20px;height:20px;flex:none}
+.tw .tb-world .tw-work-tile-head .tf-finish svg{width:22px;height:22px;flex:none}
+.tb-world .tw-work-tile-head .tb-count{gap:4px;font-size:14px}
+.tb-world .tw-work-tile .tf-content h4.tb-title,
+.tb-world .tw-work-tile[data-work-card] .tf-content textarea.tb-title{font-size:21px}
+.tb-world .tw-work-tile[data-work-kind=note] .tf-content h4.tb-title,
+.tb-world .tw-work-tile[data-work-kind=note][data-work-card] .tf-content textarea.tb-title{font-size:25px}
+.tb-world .tw-work-unit .tw-work-tile>.tw-work-created{font-size:13px;column-gap:10px}
+.tb-world .tw-work-created .tb-author{width:22px;height:22px}
+.tb-world .tw-work-tile .tf-content :is(.tw-link,.inv-secondary,.tf-wait,.tf-choice,.tw-action){min-height:34px;font-size:14px}
+.tb-world .tw-work-tile .tf-content .tw-action{min-width:34px}
+.tb-world .tw-work-tile .tb-attach [data-tb=attach]{font-size:14px;min-height:34px;padding-inline:9px}
+.tb-world .tw-work-tile .tb-steps :is(.tb-step,.tb-step-add),.tb-world .tw-work-tile .tw-work-check-row>label{min-height:38px;font-size:16px}
+.tb-world .tw-work-tile .tb-steps :is(.tb-step,.tb-step-add) button{width:30px;height:32px}
+.tb-world .tw-work-tile .tb-steps button svg{width:18px;height:18px}
+.tw .tb-world .tw-work-tile :is(.tb-steps,.tw-check) input[type=checkbox]{flex:0 0 21px;width:21px;height:21px}
+.tb-world .tw-work-unit .tb-resize{width:30px;height:30px}
+.tb-world .tw-work-tile .tf-content .tb-copy{font-size:16px;line-height:1.55;overflow-wrap:anywhere}
+.tb-world .tw-work-tile .tf-content .tb-copy :is(b,strong){font-weight:800}
+.tb-world .tw-work-tile[data-work-card] .tf-content .tb-note-text{
+  cursor:text;user-select:text;-webkit-user-select:text;white-space:pre-wrap;
+  outline:none;caret-color:var(--p700);min-height:1.55em
+}
+.tb-world .tb-note-text:empty::before{content:attr(aria-placeholder);color:var(--txs);pointer-events:none}
+.tb-world .tb-note-text::selection,.tb-world .tb-note-text *::selection{background:color-mix(in srgb,var(--p500) 26%,transparent)}
+.tb-world .tb-formats[popover] button{width:36px;height:36px;font-size:16px}
+.tb-world .tb-formats[popover] button[aria-pressed=true]{background:#ffffff35}
+.tb-popup button{min-height:38px}
