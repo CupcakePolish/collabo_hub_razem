@@ -1019,3 +1019,11 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
   background:radial-gradient(circle at 21px 50%,white 6px,transparent 6.5px) #277450
 }
 .tb-popup button[role=switch]:disabled{opacity:.62;cursor:default;background:transparent;color:inherit}
+
+.tb-frame .tb-marquee{
+  position:absolute;pointer-events:none;z-index:5;box-sizing:border-box;
+  border:1px solid var(--p600);background:color-mix(in srgb,var(--p500) 10%,transparent)
+}
+.tb-frame.selecting,.tb-frame.selecting *{cursor:crosshair;user-select:none}
+.tb-frame.selecting :is(.tb-port,.tb-hover,.tb-resize){opacity:0;pointer-events:none}
+.tb-frame[data-tool=pan]:not(.moving){cursor:grab}
