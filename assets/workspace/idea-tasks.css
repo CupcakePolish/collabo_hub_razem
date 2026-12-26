@@ -759,7 +759,7 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tb-nav>div{gap:2px}
 .tb-empty{position:absolute;top:42%;width:100%;text-align:center;pointer-events:none;color:var(--txs)}
 .tb-world .tw-work-unit .tw-work-tile{
- box-sizing:border-box;min-height:88px;height:100%;overflow:auto;overflow-wrap:anywhere;
+ box-sizing:border-box;min-height:146px;height:100%;overflow:visible;overflow-wrap:anywhere;
  border-radius:15px;border:1px solid color-mix(in srgb,var(--ink) 24%,var(--bdr));
  padding:14px 17px 15px;background:color-mix(in srgb,var(--ink) 5%,var(--surf));box-shadow:0 3px 12px #23143309;
  --ink:var(--custom,var(--hue,#8968bf));--tw-work-icon:var(--ink)}
@@ -828,7 +828,7 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tb-world .tw-work-tile[data-work-card] input[type=checkbox]{width:16px;accent-color:var(--p700);flex:none}
 .tb-world .tw-work-tile[data-work-card]>label{font-size:13px;display:block;margin:4px 0}
 .tb-world .tw-work-tile[data-work-card]>label textarea{font-size:14px}
-.tb-world .tw-work-tile[data-work-card]>footer{display:none}
+
 .tb-world .tw-module-check-edit{gap:2px}
 .tb-step-grip{cursor:grab;margin-left:-10px;color:var(--txs)}
 .tb-step-grip svg{width:13px}
@@ -929,3 +929,57 @@ tw-compact-names{position:relative;display:flex;flex-wrap:wrap;align-items:flex-
 .tb-world .tw-work-unit[data-readonly] .tw-work-tile-head h5{user-select:text}
 .tb-world .tw-work-unit[data-readonly] .tw-work-tile .tw-work-check-row .tw-check-title{cursor:default}
 .tb-step-add:focus-within button{color:var(--p700)}
+
+/* Workflow and tile details */
+.tb-world [data-work-type=competency]{--hue:#177f79}
+.tb-world .tw-work-unit .tw-work-tile>.tf-content{flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;gap:6px;overflow-wrap:anywhere;padding:2px 3px;margin:0 -3px}
+.tf-content>*{flex-shrink:0;min-width:0;max-width:100%;box-sizing:border-box}
+.tf-content:has(.re-date-picker details[open]){overflow:visible}
+.tw-work-tile .tf-author{display:inline-flex;align-items:center;gap:6px;color:var(--txt);font-weight:600;min-width:0;overflow-wrap:anywhere}
+.tw-work-tile .tf-times{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:4px;line-height:1.55}
+.tf-times>*{white-space:nowrap;max-width:100%}
+.tb-world .tw-work-unit .tw-work-tile>.tw-work-created{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:4px;flex-shrink:0;border-top:1px solid color-mix(in srgb,var(--ink) 15%,var(--bdr));padding:10px 4px 0 0;margin:12px 0 0;font-size:12px;line-height:1.5;color:var(--txs)}
+.tb-world .tw-work-unit:has(.tw-work-created:is(:hover,:focus-within)) :is(.tb-port,.tb-resize,.tb-read){opacity:0;pointer-events:none;transition:none}
+.tw-canvas-scroll .board-person-hover-card{display:none!important}
+.tb-world .tw-work-unit[data-readonly] .tb-hover .tb-read{position:static;max-width:86px;font-size:10px;padding:2px 5px}
+.tb-world .tw-work-unit .tw-work-tile .tb-steps{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0;box-sizing:border-box;padding:0 2px}
+.tw-work-tile .tb-steps :is(.tb-step,.tb-step-add){box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin-inline:0;padding:0;gap:4px}
+.tw-work-tile .tb-steps .tb-step-add{padding-left:15px}
+.tw-work-tile .tb-steps .tb-step-add .tb-line,.tw-work-tile .tb-steps .tb-step .tb-line{width:0;flex:1 1 0;min-width:0;box-sizing:border-box}
+.tb-guide>i{position:absolute;background:var(--p500);pointer-events:none}
+.tf-summary,.tf-status,.tf-finish,.tf-output,.tf-team,.tf-choice{display:flex;align-items:center;gap:7px}
+.tw .tf-summary,.tw .tf-finish,.tw .tf-wait{border:1px solid var(--bdr);background:var(--surf);color:var(--txt);border-radius:8px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:5px 9px}
+.tf-summary{white-space:nowrap}
+.tw .tf-summary:hover,.tw .tf-finish:not(:disabled):hover,.tw .tf-wait:hover{background:var(--p050);border-color:var(--p300)}
+.tf-summary b{font-variant-numeric:tabular-nums;color:var(--p700)}
+.tf-status{flex-wrap:wrap;justify-content:space-between;margin-top:4px;font-size:12px}
+.tw .tf-finish:disabled{opacity:.55;cursor:default}
+.tw .tf-finish svg,.tf-summary svg{width:15px;height:15px}
+.tf-done,.tw .tf-wait{padding:4px 8px;border-radius:7px;font-weight:600}
+.tf-done{color:#226344;background:#def1e4}
+.tw .tf-wait{background:#fff0d6;color:#82500d;overflow-wrap:anywhere;text-align:left;border:0}
+.tf-stage,.tf-book,.tf-poll{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.tf-stage small,.tf-book small,.tf-poll small{color:var(--txs)}
+.tf-output,.tf-book{border-radius:9px;padding:10px;background:var(--surf)}
+.tf-output svg{color:var(--tw-work-icon)}
+.tw .tf-team input[type=checkbox]{width:16px;flex:none;accent-color:var(--p700)}
+.tf-choice{position:relative;overflow:hidden;padding:9px 10px 12px;border:1px solid var(--bdr);border-radius:9px;background:var(--surf);text-align:left;color:var(--txt);font:inherit;cursor:pointer}
+.tf-choice:disabled{cursor:default;opacity:1}
+.tf-choice span{flex:1;min-width:0;overflow-wrap:anywhere}
+.tf-choice i{position:absolute;bottom:0;left:0;height:4px;background:var(--tw-work-icon);border-radius:4px}
+.tf-choice[aria-pressed=true],.tf-choice:enabled:hover{border-color:var(--tw-work-icon);background:color-mix(in srgb,var(--tw-work-icon) 9%,var(--surf))}
+.tf-choice small{min-width:20px;text-align:right}
+.tf-choice span svg{color:var(--tw-work-icon);margin-right:5px}
+.tb-rail{max-height:calc(100% - 60px)}
+@media(max-height:610px){.tb-rail{gap:1px;top:8px}.tb-rail .tb-btn{width:29px;height:29px}}
+@media(max-width:1050px){.tf-summary span,.tb-head .tb-faces{display:none}.tb-head .tf-summary{margin-left:auto}}
+
+
+.tw-work-tile .tf-times,.tw-work-tile .tf-author{max-width:100%;min-width:0}
+.tw-work-tile .tf-author .tb-author{flex:none}
+.tw-work-tile .tf-times>*{display:inline-flex;align-items:center}
+.tw-canvas-scroll .tf-content .tb-steps .tb-step-add{overflow:hidden;padding-right:2px}
+.tw-canvas-scroll .tf-content .tb-steps .tb-step-add input{margin:0;max-width:calc(100% - 28px)}
+.tw-canvas-scroll .tf-content .tw-work-tile-head{flex-shrink:0}
+.tw-popup .tf-poll{margin-block:12px}
+.tw-popup .tf-choice{--tw-work-icon:var(--p700)}

@@ -590,12 +590,13 @@ function twCloseDescriptionEmoji(){
 
 const twWorkModuleTypes={
   checklist:['Checklista','violet'],poll:['Sondaż','green'],note:['Notatka','amber'],
-  resources:['Potrzeba zasobu','blue'],block:['Blokada','red'],
+  competency:['Kompetencja','teal'],resources:['Potrzeba zasobu','blue'],block:['Blokada','red'],
   consultation:['Konsultacja','violet'],
   deadline:['Termin','violet'],result:['Rezultat','blue']
 };
 function twWorkModuleIcon(type){
   const paths={
+    competency:'<path d="M3 8l9-5 9 5-9 5zM6 10v6q6 5 12 0v-6m3-2v7"/>',
     checklist:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/>',
     poll:'<rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>',
     materials:'<path d="M3 19V5h7l3 3h8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
@@ -740,7 +741,8 @@ function twSaveWorkSection(id,tid,silent=false){
       if((['block','consultation'].includes(row.type)||row.type==='note'&&!row.url&&!row.target&&!row.pliki?.length&&!row.materialDocs?.length)&&!row.text?.trim())return toast('Uzupełnij treść kafelka.','warn');
       if(row.type==='note'&&row.url&&!/^https?:\/\//i.test(safeUserUrl(row.url)))return toast('Podaj poprawny adres URL.','warn');
       if(row.type==='deadline'&&(!/^\d{4}-\d{2}-\d{2}$/.test(row.day)||workspaceDateKey(row.day)!==row.day))return toast('Wybierz poprawny termin.','warn');
-      if(row.type==='resources'&&!row.pendingNeed){
+      if(row.type==='competency'&&(!row.skillName||!row.text?.trim()))return toast('Wybierz kompetencję i opisz, co trzeba zrobić.','warn');
+      if(row.type==='resources'&&!row.pendingNeed&&!row.pendingBooking&&!row.reservationId){
         const ref=row.resources?.[0];
         if(!(ref?.kind==='material'?twWorkNeeds(idea).has(ref.id):ref?.kind==='resource'&&idea.sharedResources?.some(item=>String(item.id)===ref.id)))return toast('Wybierz zasób.','warn');
       }
@@ -769,7 +771,24 @@ function twSaveWorkSection(id,tid,silent=false){
     }
     workElements.push(next);
   }
-  if(workElements.some(row=>row.pendingNeed)&&!isActiveProjectMember(idea))return;
+  const stages=workElements.filter(row=>row.type==='competency'&&row.teamNeed&&twOwnTile(t,'module:'+row.id,data)&&
+    !t.workElements?.some(old=>old.id===row.id&&old.teamNeed&&old.skillName===row.skillName));
+  const bookings=workElements.filter(row=>row.pendingBooking&&twOwnTile(t,'module:'+row.id,data));
+  if((stages.length||bookings.length||workElements.some(row=>row.pendingNeed))&&(!isActiveProjectMember(idea)||silent))return;
+  let records;
+  try{records=bookings.map(row=>tbBookingRecord(idea,t,row.pendingBooking));}
+  catch(error){return toast(error.message,'warn');}
+  for(const row of stages){
+    const skill=row.skillName;
+    if(tbRole(idea,skill)||tbRoleVote(idea,skill))continue;
+    const cap=projectCapabilityCatalog().find(c=>c.name===skill);
+    const lvl=cap?.binary?null:Number(row.level||1);
+    publishTeamRole(idea,{role:skill,skill,lvl,skills:[{name:skill,lvl}],task:row.text.trim()});
+  }
+  records.forEach((record,i)=>{
+    const row=bookings[i];row.reservationId=record.id;delete row.pendingBooking;
+    (idea.resourceReservations||=[]).push(record);
+  });
   for(const row of workElements)if(row.pendingNeed){
     publishTaskNeed(idea,row.pendingNeed);
     delete row.pendingNeed;
@@ -832,11 +851,11 @@ function twWorkDraftField(id,tid,key,field,value){
   }
   if(row){
     if(row.type==='poll'&&(twPollLocked(row)||twPollLocked((t.workElements||[]).find(item=>item.id===row.id))))return;
-    if(!['name','text','optionText','url','day','time','context','condition','target','needId','resources'].includes(field)||row[field]===value)return;
+    if(!['name','text','output','level','optionText','url','day','time','context','condition','target','needId','resources'].includes(field)||row[field]===value)return;
     twRememberWorkEdit(id,context.draft,key+':'+field);
     if(field==='needId')delete row.pendingNeed;
     if(field==='resources'){
-      delete row.pendingNeed;
+      delete row.pendingNeed;delete row.pendingBooking;delete row.reservationId;
       const [kind,resourceId]=value.split(':');
       row.resources=resourceId?[{kind,id:resourceId}]:[];
     }else row[field]=value;
@@ -879,7 +898,7 @@ function twWorkDraftMaterial(id,tid,key,kind,value,remove=false){
   const context=twWorkDraftContext(id,tid);
   if(!context)return;
   const data=context.draft.data,target=key==='materials'?data:key==='result'?data.legacyResult:twWorkRow(data,key);
-  if(!target||target!==data&&key!=='result'&&!['note','block','consultation','result'].includes(target.type))return;
+  if(!target||target!==data&&key!=='result'&&!['note','block','consultation','result','competency'].includes(target.type))return;
   twRememberWorkEdit(id,context.draft);
   if(kind==='doc'){
     if(remove){
@@ -902,7 +921,7 @@ async function twWorkDraftFile(input,id,tid,key){
   input.value='';
   if(file.size>2000000)return toast('Maksymalny rozmiar pliku to 2 MB.','warn');
   const {draft}=context,target=key==='materials'?draft.data:key==='result'?draft.data.legacyResult:twWorkRow(draft.data,key);
-  if(!target||target!==draft.data&&key!=='result'&&!['note','block','consultation','result'].includes(target.type))return;
+  if(!target||target!==draft.data&&key!=='result'&&!['note','block','consultation','result','competency'].includes(target.type))return;
   draft.reading++;
   try{
     const dane=await fileAsData(file);
@@ -1021,7 +1040,7 @@ function twGuardWorkData(t,data,before){
 
 function twWorkContentChanged(previous,current){
   const content=row=>[row.name||'',row.text||'',row.url||'',row.options||[],row.materialDocs||[],row.pliki||[],
-    row.day,row.time,row.taskIds,row.resources,row.needId,row.context,row.condition,
+    row.skillName,row.level,row.teamNeed,row.output,row.productId,row.reservationId,row.day,row.time,row.taskIds,row.resources,row.needId,row.context,row.condition,
     (row.rows||[]).map(({id,title})=>({id,title}))];
   return JSON.stringify(content(previous))!==JSON.stringify(content(current));
 }
@@ -1048,12 +1067,13 @@ function twWorkTime(at,person,label=''){
   return boardRelativeTimeHTML(label+when,[person,exact].filter(Boolean).join(' · '));
 }
 function twWorkCreatedMarkup(task,row={}){
-  const creator=twWorkCreator(task,row);
+  const creator=twWorkCreator(task,row)||(!row.id&&task.createdBy?{by:task.createdBy,actorId:task.createdById}:null);
   const photo=creator&&twWorkActorId(creator.by)!=null&&(creator.actorId==null||String(creator.actorId)===String(twWorkActorId(creator.by)))?`<span class="tb-author">${memberAvatarContent(creator.by,memberInitials(creator.by))}</span>`:'';
-  const author=creator?photo+thProfile(creator):'<span>Nieznany autor</span>';
-  const date=twWorkTime(row.createdAt,creator?.by)||'<span>Brak daty utworzenia</span>';
+  const plain=typeof ideaTaskWorkspaceUI!=='undefined'&&Object.values(ideaTaskWorkspaceUI).some(state=>state?.canvas&&state.canvas.tid===task.id&&state.canvas.actor===currentUserSubject());
+  const author=creator?`<span class="tf-author">${photo}${plain?escHtml(creator.by):thProfile(creator)}</span>`:'<span>Nieznany autor</span>';
+  const date=twWorkTime(row.createdAt||(!row.id?task.createdAt||task.date:null),creator?.by)||'<span>Brak daty utworzenia</span>';
   const edited=twWorkTime(row.edited?.at,row.edited?.by,'Edytowano ');
-  return `<footer class="tw-work-created">${[author,date,edited].filter(Boolean).join('<span aria-hidden="true">·</span>')}</footer>`;
+  return `<footer class="tw-work-created">${author}<span class="tf-times">${date}${edited}</span></footer>`;
 }
 function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[]){
   const data=draft.data,row=twWorkRow(data,key),args=twArgs(idea.id,task.id,key);
@@ -1069,6 +1089,7 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
     body=`<label>Opis rezultatu<textarea maxlength="1600" rows="2" oninput="twWorkDraftField(${args},'text',this.value)">${escHtml(row.text||'')}</textarea></label>`
       +twWorkMaterialsEditor(idea,task,row,args);
   }
+  else if(type==='competency'&&row)body=tbStageEditor(idea,task,row,args);
   else if(type==='resources'&&row)body='';
   else if(row&&['poll','note','consultation','block','deadline'].includes(type)){
     const label=type==='poll'?'Pytanie sondażu':type==='consultation'?'Pytanie':type==='note'?'Treść':'Opis';
@@ -1095,7 +1116,7 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
       body=block?body+picker:picker+`<button type="button" class="tw-link" onclick="twQuickNeed(${args})">Zgłoś nową potrzebę zasobu</button>`;
     }
   }
-  return twWorkTile(type,title,body+(type==='checklist'?'':twWorkCreatedMarkup(task,row||(data.metadata[key]||{}))),controls,`data-work-card="${escAttr(key)}"`,true);
+  return twWorkTile(type,title,body+twWorkCreatedMarkup(task,row||(data.metadata[key]||{})),controls,`data-work-card="${escAttr(key)}"`,true);
 }
 function twWorkTileChecks(idea,task,rows,editable,key=''){
   const view=twCanvasState(idea.id,task.id),box=view?.layout[key?'module:'+key:'checklist'];
@@ -1120,7 +1141,7 @@ function twToggleWorkPoint(id,tid,key,point,done){
   const root=twRoot(id),panel=root?.querySelector('.tw-modal')||root?.querySelector('.tw-selected-detail');
   [...(panel?.querySelectorAll('[data-work-point]')||[])].find(el=>el.dataset.workPoint===point)?.querySelector('input')?.focus({preventScroll:true});
 }
-function twWorkModuleTile(idea,task,row,editable,interactive){
+function twWorkModuleTile(idea,task,row,editable,interactive,historical=false){
   const type=row.type,args=twArgs(idea.id,task.id,row.id);
   if(!Object.hasOwn(twWorkModuleTypes,type))return '';
   const text=`<p data-tb-text="text">${escHtml(row.text||'')}</p>`;
@@ -1134,15 +1155,10 @@ function twWorkModuleTile(idea,task,row,editable,interactive){
     body+=twAttachments(idea,task,row);
     if(type==='result')body+=twReview(row,args,editable,interactive);
   }
-  if(type==='resources')body=twWorkLinks(idea,row,twPhaseItem)||'<p>Zasób niedostępny.</p>';
-  if(type==='poll'){
-    const votes=Object.values(row.votes||{});
-    const selected=(row.votes||{})[currentUserSubject()];
-    body+=`<div class="tw-poll-options">${(row.options||[]).map((option,index)=>{
-      const count=votes.filter(vote=>vote===index).length;
-      return `<button type="button" class="inv-secondary" aria-pressed="${selected===index}" ${editable?`onclick="twVoteModule(${args},${index})"`:'disabled'}>${escHtml(option)} <small>${count} · ${Math.round(100*count/(votes.length||1))}%</small><i style="width:${100*count/(votes.length||1)}%"></i></button>`;
-    }).join('')}</div><small>Sondaż niewiążący · Głosy: ${votes.length}</small>`;
-  }
+  if(type==='competency')body=tbStageView(idea,task,row,editable);
+  if(type==='resources')body=tbBookLabel(tbBooking(idea,row))+twWorkLinks(idea,row,twPhaseItem)||'<p>Zasób niedostępny.</p>';
+  if(type==='poll')body+=tbPoll(idea,task,row,editable&&!twActiveWorkDraft(idea.id,task.id)&&!historical)+
+    (editable?`<button class="tw-link" type="button" onclick="tbPollState(${args})">${row.closed?'Wznów sondaż':'Zakończ sondaż'}</button>`:'');
   if(type==='block'){
     const linked=row.needId?twWorkLinks(idea,{resources:[{id:row.needId,kind:'material'}]},twPhaseItem):'';
     if(row.resolved)body+=`<p><b>Rozwiązano</b> ${escHtml(row.resolution||'')}</p>`;
@@ -1156,7 +1172,7 @@ function twWorkModuleTile(idea,task,row,editable,interactive){
     const deadline=workspaceDeadline(row.day,{done:!!task.ukonczone});
     body=`<strong class="tb-date">${escHtml(new Date(row.day+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:'short',year:'numeric'}))} ${escHtml(row.time||'')}</strong>${deadline?twDateMarkup(deadline):''}`+(row.text?text:'')+twDeadlineLinks(idea,row);
   }
-  return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body+(type==='checklist'?'':twWorkCreatedMarkup(task,row)),'',row.resolved?'data-resolved="true"':'');
+  return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body+twWorkCreatedMarkup(task,row),'',row.resolved?'data-resolved="true"':'');
 }
 function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',links='',looseDocs=[]}={}){
   const args=twArgs(idea.id,task.id),draft=editable?twActiveWorkDraft(idea.id,task.id):null;
@@ -1171,7 +1187,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     if(hidden.includes(key))return;
     types.set(key,type);titles.set(key,(data?.names||task.workTileTitles)?.[key]||label);
     items.set(key,editing(key)?twEditableWorkTile(idea,task,draft,key,type,label,key==='materials'?'':body,key==='materials'?looseDocs:[]):
-      twWorkTile(type,task.workTileTitles?.[key]||label,body+(type==='checklist'?'':twWorkCreatedMarkup(task,task.workTileMetadata?.[key])),actions,attrs));
+      twWorkTile(type,task.workTileTitles?.[key]||label,body+twWorkCreatedMarkup(task,task.workTileMetadata?.[key]),actions,attrs));
   };
   if(task.workChecklist||task.checklist?.length){
     add('checklist','checklist','Do zrobienia',twWorkTileChecks(idea,task,task.checklist||[],canEdit('checklist')),'','data-work-checklist');
@@ -1191,13 +1207,14 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     if(!Object.hasOwn(twWorkModuleTypes,row.type))continue;
     const key='module:'+row.id;
     types.set(key,row.type);titles.set(key,row.name||twWorkModuleTypes[row.type][0]);
-    items.set(key,editing(key)?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,canEdit(key),interactive&&canEdit(key)));
+    items.set(key,editing(key)?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,canEdit(key),interactive&&canEdit(key),historical));
   }
   if(!historical)twSharedDeadlines(idea,task,items,types,titles);
   if(canvas)tbTaskCards(idea,task,layout,types,titles,items);
   if(canvas?.focus&&!items.has(canvas.focus))canvas.focus='';
   if(canvas?.source&&!items.has(canvas.source))canvas.source='';
   const edges=twEdges(layout,types);
+  if(canvas)canvas.flow=tbFlowState(idea,task,types,titles,layout,edges,data?.workElements||twNormalizedRows(task));
   const organize=!!draft&&[...items.keys()].every(canEdit);
   if(!historical)for(const [key,markup] of items){
     items.set(key,canvas?tbCard(canvas,markup,key,edges,canEdit(key),editing(key),layout):
@@ -1270,7 +1287,7 @@ function twCreateModule(id,tid,type){
     createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME),name:type==='checklist'?'Do zrobienia':twWorkModuleTypes[type][0],text:''};
   if(type==='checklist')row.rows=[];
   if(type==='poll')Object.assign(row,{options:[],votes:{}});
-  if(['note','consultation','block','result'].includes(type))Object.assign(row,{materialDocs:[],pliki:[]});
+  if(['note','consultation','block','result','competency'].includes(type))Object.assign(row,{materialDocs:[],pliki:[]});
   twRememberWorkEdit(id,draft);
   draft.data.workElements.push(row);
   const canvas=twCanvasState(id,tid);
@@ -1294,7 +1311,7 @@ function twCreateModule(id,tid,type){
 }
 function twVoteModule(id,tid,key,index){
   const {idea,t}=twFindTask(id,tid),row=t?.workElements?.find(item=>item.id===key&&item.type==='poll');
-  if(!twCanLiveWork(idea,t)||!twOwnTile(t,'module:'+key)||twActiveWorkDraft(id,tid)||!row||!Number.isInteger(index)||!row.options?.[index])return;
+  if(!t||t.ukonczone||!canAccessTw(idea)||!taskWorkspaceCanEdit(idea)||twActiveWorkDraft(id,tid)||!row||row.closed||!Number.isInteger(index)||!row.options?.[index])return;
   const voter=currentUserSubject(),votes=row.votes||={};
   row.voteStarted=true;
   if(Object.hasOwn(votes,voter)&&votes[voter]===index)delete votes[voter];
@@ -3200,7 +3217,7 @@ function twQuickNeed(id,tid,key){
       if(context?.draft!==draft||!['resources','block'].includes(row?.type))return;
       const need=resourceCreatePayload(context.idea,{...fields,termId:terms.find(t=>String(t.id)===fields.termId)?.id,hours:'',taskId:tid,taskWorkspaceOrigin:tid});
       twRememberWorkEdit(id,draft);
-      row.pendingNeed=need;
+      delete row.pendingBooking;delete row.reservationId;row.pendingNeed=need;
       if(row.type==='block')row.needId=need.id;else row.resources=[{kind:'material',id:need.id}];
       twRefresh(id);
     });
@@ -3276,7 +3293,7 @@ function twSharedDeadlines(idea,task,items,types,titles){
     const key='shared:'+owner.id+':'+row.id,label=row.name||'Termin';
     types.set(key,'deadline');titles.set(key,label);
     items.set(key,twWorkTile('deadline',label,`<strong>${escHtml(row.day)} ${escHtml(row.time||'')}</strong>
-      <p>${escHtml(row.text||'')}</p>${twTaskAnchor(idea,owner,'Zadanie źródłowe')}`));
+      <p>${escHtml(row.text||'')}</p>${twTaskAnchor(idea,owner,'Zadanie źródłowe')}${twWorkCreatedMarkup(owner,row)}`));
   }
 }
 function twEdges(layout,types){
@@ -3308,15 +3325,18 @@ function twDecorateTile(markup,key,edges,titles,args,canvas,draft,canEdit){
     else if(kind)links+=`<button type="button" class="tw-link" onclick="twCanvas(${args},'focus',${twArgs(other)})">${labels[kind]} · ${escHtml(title)}</button>`;
   }
   if(draft&&links)links=`<details class="tw-connections"><summary>Powiązania</summary>${links}</details>`;
-  return markup.replace('</header>',()=>controls+'</header>').replace(/<\/section>\s*$/,()=>links+'</section>');
+  const withControls=markup.replace('</header>',()=>controls+'</header>');
+  return withControls.includes('<footer class="tw-work-created">')?withControls.replace('<footer class="tw-work-created">',()=>links+'<footer class="tw-work-created">'):
+    withControls.replace(/<\/section>\s*$/,()=>links+'</section>');
 }
 
 
 
 // Viewport transforms are personal. Only explicit shared layouts live on the task.
-const tbRelations={arrow:'Strzałka',related:'Powiązanie',depends:'Zależy od',blocks:'Blokuje',from:'Wynika z',solves:'Rozwiązuje'};
-const tbColors={arrow:'#716095',related:'#9691a4',depends:'#d57832',blocks:'#d34848',from:'#8657c9',solves:'#319365'};
+const tbRelations={next:'Następny krok',arrow:'Strzałka',related:'Powiązanie',depends:'Zależy od',blocks:'Blokuje',from:'Wynika z',solves:'Rozwiązuje'};
+const tbColors={next:'#226d91',arrow:'#716095',related:'#9691a4',depends:'#d57832',blocks:'#d34848',from:'#8657c9',solves:'#319365'};
 const tbPaths={
+ next:'M3 4h7v6H3zM14 14h7v6h-7zM10 7h8v4m-3-3 3 3 3-3',
  task:'M4 3h16v18H4zM7 8l1 1 2-2m3 1h4M7 14l1 1 2-2m3 1h4',
  select:'M5 3l15 10-7 1-4 7z',pan:'M7 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7q0 6-6 6h-2q-3 0-5-4l-3-5q0-3 4 0z',
  clip:'M20 11l-9 9a5.7 5.7 0 0 1-8-8l10-10a4 4 0 0 1 6 6L9 18a2.1 2.1 0 0 1-3-3l9-9',
@@ -3388,7 +3408,11 @@ function tbCard(v,markup,key,edges,editable,editing,layout){
     ${connections?`<button class="tb-btn tb-count" data-tb="links" aria-label="Powiązania">${tbIcon('connect')}${connections}</button>`:''}
     ${count?`<button class="tb-btn tb-count" data-tb="comments" aria-label="Komentarze">${tbIcon('chat')}${count}</button>`:''}
     <span class="tb-hover">${!v.focus?tbButton('focus','Tryb skupienia','expand'):''}${editable?tbButton('more','Opcje elementu','more'):`<span class="tb-read" title="Tylko autor może zmieniać ten kafelek">${by?escHtml(by)+' · ':''}Tylko odczyt</span>`}</span>`;
-  return markup.replace('</header>',()=>tools+'</header>');
+  const badge=tbFlowBadge(v,key,editable,editing);
+  const split=markup.lastIndexOf('<footer class="tw-work-created">');
+  const end=split<0?markup.lastIndexOf('</section>'):split;
+  return markup.slice(0,end).replace('</header>',()=>tools+'</header><div class="tf-content">')+
+    badge+'</div>'+markup.slice(end);
 }
 function tbHandles(editable){
   return `<button class="tb-resize" aria-label="Zmień rozmiar" data-grab="resize">${twIcon('resize')}</button>`+
@@ -3397,14 +3421,15 @@ function tbHandles(editable){
 function tbArea(idea,t,v,tiles,menu,editable,draft,edges,titles){
   Object.assign(v,{edges,titles,editable});
   const args=twArgs(idea.id,t.id),people=taskWorkspacePeople(t);
+  const polls=!t.ukonczone&&taskWorkspaceCanEdit(idea)&&t.workElements?.some(r=>r.type==='poll'&&!r.closed)?tbButton('polls','Weź udział w sondażu','poll'):'';
   const review=tbPendingReviews(idea,t).length?tbButton('reviews','Rezultaty do oceny','result'):'';
   const buttons=tbButton('select','Zaznacz','select',v.tool==='select')+tbButton('pan','Przesuwaj planszę','pan',v.tool==='pan')+
-    (editable?menu+tbButton('note','Dodaj notatkę')+tbButton('checklist','Dodaj checklistę')+tbButton('task','Dodaj zadanie z projektu')+tbButton('connect','Narysuj strzałkę między kafelkami','connect',v.tool==='connect')+tbButton('clip','Dodaj plik do notatki'):'');
+    (editable?menu+tbButton('note','Dodaj notatkę')+tbButton('checklist','Dodaj checklistę')+tbButton('competency','Kompetencja lub potrzeba zespołu')+tbButton('resources','Zasób lub rezerwacja')+tbButton('task','Dodaj zadanie z projektu')+tbButton('connect','Narysuj strzałkę między kafelkami','connect',v.tool==='connect')+tbButton('clip','Dodaj plik do notatki'):'');
   return `<section class="tw-work-area" data-work-task="${escAttr(t.id)}" ${editable?'data-work-add-available="live"':''}>
     <header class="tb-head">${!v.focus?tbButton('panel',v.panel?'Zwiń panel':'Pokaż zadanie','panel',v.panel):''}
       <h4>${escHtml(twTitle(t))}</h4><small>${escHtml(taskWorkspaceStatus(t).label)}</small>
       <span class="tb-faces">${people.slice(0,4).map(n=>invitationAvatarHTML(n)).join('')}${people.length>4?'+'+(people.length-4):''}</span>
-      <output>${draft?'Edycja':''}</output>${review+tbButton('undo','Cofnij zmianę')+tbButton('chat','Rozmowa zadania')+tbButton('history','Historia zadania')+tbButton('options','Opcje planszy','more')+tbButton('close',v.focus?'Wróć z trybu skupienia':'Zamknij planszę','close')}
+      ${!v.focus?tbFlowSummary(v):''}<output>${draft?'Edycja':''}</output>${polls+review+tbButton('undo','Cofnij zmianę')+tbButton('chat','Rozmowa zadania')+tbButton('history','Historia zadania')+tbButton('options','Opcje planszy','more')+tbButton('close',v.focus?'Wróć z trybu skupienia':'Zamknij planszę','close')}
     </header>
     <div class="tb-body">
       ${v.panel&&!v.focus&&!v.present?`<aside><small>${escHtml(idea.title||'')}</small><h3>${escHtml(twTitle(t))}</h3><p>${escHtml(t.opis||t.desc||'')}</p>${twDateMarkup(twTaskDeadline(t,taskWorkspaceStatus(t)))}<div>${people.map(twPerson).join(' ')}</div></aside>`:''}
@@ -3462,8 +3487,9 @@ function tbSchedule(id,draft){
   draft.timer=setTimeout(()=>{
     if(twActiveWorkDraft(id,v.tid)!==draft||draft.reading)return;
     const row=twWorkRow(draft.data,draft.single);
+    if(row?.type==='competency'&&(!row.skillName||!row.text?.trim()||row.teamNeed))return;
     const rows=draft.single==='checklist'?draft.data.checklist:row?.rows;
-    if(rows?.some(step=>!step.title.trim())||draft.data.workElements.some(r=>r.pendingNeed)||
+    if(rows?.some(step=>!step.title.trim())||draft.data.workElements.some(r=>r.pendingNeed||r.pendingBooking||r.type==='competency'&&r.teamNeed&&!twWorkRow(twFindTask(id,draft.taskId).t,'module:'+r.id)?.teamNeed)||
       row?.type==='poll'&&(!row.text?.trim()||!twPollOptions(row.optionText??(row.options||[]).join('\n')))||
       row?.type==='resources'&&!row.resources?.length||row?.type==='deadline'&&!row.day||
       row&&['note','block','consultation','result'].includes(row.type)&&!row.text?.trim()&&!row.pliki?.length&&!row.materialDocs?.length)return;
@@ -3498,7 +3524,7 @@ function tbFinish(v,cancel=false){
     if(!draft.saved&&!draft.undo.length&&JSON.stringify(draft.data)===JSON.stringify(twWorkDraftData(t))){
       twToggleWorkEdit(id,tid,false);v.editStart=null;return true;
     }
-    const pending=draft.data.workElements.some(r=>r.pendingNeed);
+    const pending=draft.data.workElements.some(r=>r.pendingNeed||r.pendingBooking||r.type==='competency'&&r.teamNeed&&!twWorkRow(twFindTask(id,draft.taskId).t,'module:'+r.id)?.teamNeed);
     twSaveWorkSection(id,tid);
     if(twActiveWorkDraft(id,tid))return false;
     if(entry.before&&!pending)tbRemember(v,entry);
@@ -3597,9 +3623,13 @@ function tbStepAction(el,id,tid,key,action,value){
   }else if(action==='toggle')step.done=value;
   else if(action==='assign')step.person=value;
   else if(action==='rename')step.title=value;
+  const meta=twWorkRow(draft?.data||t,key)||((draft?draft.data.metadata:(t.workTileMetadata||={}))[key]||={});
+  meta.edited=tbEditor();
   if(before)tbRemember(v,before);
   if(!draft){taskActivity(t,'Zmieniono checklistę');queuePersistence();}
-  if(action==='rename'||action==='toggle'&&!v?.layout[key]?.doneLast){
+  if(action==='rename'||action==='toggle'&&!v){
+    const footer=el.closest('.tw-work-tile')?.querySelector('.tw-work-created');
+    if(footer)footer.outerHTML=twWorkCreatedMarkup(t,meta);
     const progress=el.closest('.tw-work-tile')?.querySelector('progress');
     if(progress)progress.value=rows.filter(r=>r.done).length;
     return;
@@ -3698,8 +3728,9 @@ function tbStepDrag(e,el,id,tid,key){
 
 function tbNeedField(idea,row,args){
   const block=row.type==='block',ref=row.resources?.[0];
+  const booking=row.pendingBooking?catalogResources.find(r=>r.id===row.pendingBooking.catalogId)?.name:tbBooking(idea,row)?.resourceName;
   const need=row.pendingNeed||twWorkNeeds(idea).get(String(block?row.needId:ref?.id))||idea.sharedResources?.find(r=>String(r.id)===ref?.id);
-  return `<button type="button" class="tw-link" data-tb="need">${tbIcon('connect')} ${escHtml(need?twNeedLabel(need):block?'Powiąż potrzebę':'Wybierz potrzebę')}</button>`;
+  return `<button type="button" class="tw-link" data-tb="need">${tbIcon('connect')} ${escHtml(booking|| (need?twNeedLabel(need):block?'Powiąż potrzebę':'Wybierz potrzebę'))}</button>${row.pendingBooking?'<small>Po zapisie wyślemy prośbę o rezerwację.</small>':''}`;
 }
 
 function tbMenu(anchor,items,search=false){
@@ -3733,7 +3764,7 @@ function tbChooseNeed(v,button,key){
     twWorkDraftField(id,tid,key,block?'needId':'resources',value);
     twRefresh(id);
   };
-  tbMenu(button,[['Zgłoś nową potrzebę',()=>twQuickNeed(id,tid,key),'plus'],block&&['Bez powiązania',()=>choose('')],
+  tbMenu(button,[!block&&['Wybierz z katalogu i zarezerwuj',()=>tbCatalog(v,button,key),'resources'],['Zgłoś nową potrzebę',()=>twQuickNeed(id,tid,key),'plus'],block&&['Bez powiązania',()=>choose('')],
     ...[...twWorkNeeds(idea)].map(([k,r])=>[twNeedLabel(r)+' · '+(idea.materialResources?.includes(r)?resourceWorkspaceNeedStatus(idea,r).label:'Zgłoszona'),()=>choose(block?k:'material:'+k),'resources']),
     ...(!block?(idea.sharedResources||[]).map(r=>[twNeedLabel(r)+' · Zapewniony',()=>choose('resource:'+r.id),'resources']):[])],true);
 }
@@ -3787,6 +3818,8 @@ function tbInline(v,el){
       for(const link of unit.querySelectorAll('.tb-note-link'))link.remove();
       target.outerHTML=tbNote(value);
     }else target.append(document.createTextNode(value));
+    const footer=unit.querySelector('.tw-work-created');
+    if(footer)footer.outerHTML=twWorkCreatedMarkup(t,metadata);
     tbRemember(v,previous);taskActivity(t,'Zmieniono treść elementu pracy');queuePersistence();
   }
   input.onblur=()=>finish(false);
@@ -3810,7 +3843,7 @@ function tbTaskCards(idea,task,layout,types,titles,items){
     items.set(key,`<section class="tw-work-tile" data-work-kind="task" data-tone="violet">
       <header class="tw-work-tile-head"><h5>${tbIcon('task')}${escHtml(name)}</h5></header>
       <small>${label} · ${escHtml(status.label)}</small>
-      ${twDateMarkup(twTaskDeadline(target,status))}${link}</section>`);
+      ${twDateMarkup(twTaskDeadline(target,status))}${link}${twWorkCreatedMarkup(target,target)}</section>`);
   }
 }
 function tbAddTask(v,anchor){
@@ -3858,16 +3891,19 @@ function tbDropTarget(nodes,source,e){
 function tbLink(v,a,b,anchor,direct=false){
   if(!tbOwn(v,a)||!tbOwn(v,b)||a===b||!v.titles.has(a)||!v.titles.has(b))return;
   const edge=v.edges.find(([x,y])=>x===a&&y===b||x===b&&y===a);
-  const connect=kind=>tbChange(v,(t,layout)=>{
+  const connect=kind=>{
+    if(tbFlowCycle(v.edges.filter(e=>e!==edge),a,b,kind))return toast('Ta zależność tworzy zamknięty cykl. Wybierz inny kierunek.','warn');
+    tbChange(v,(t,layout)=>{
     const keep=([x,y])=>!(x===a&&y===b||x===b&&y===a);
     layout.pairs=(layout.pairs||[]).filter(keep);
     layout.connections=(layout.connections||[]).filter(keep);
     if(kind)layout.connections.push([a,b,kind]);
-  },'Zmieniono powiązania');
+    },'Zmieniono powiązania');
+  };
   if(direct){
     v.hidden=false;v.source='';v.tool='select';v.selected=[b];
     if(edge){twRefresh(v.id);return toast('Te elementy są już połączone. Kliknij linię, aby ją zmienić.','ok');}
-    connect('arrow');return;
+    connect('next');return;
   }
   tbMenu(anchor,[...Object.entries(tbRelations).map(([k,title])=>[title,()=>connect(k),'edge:'+k,k===edge?.[2]]),edge&&edge[2]!=='related'&&['Odwróć kierunek',()=>{[a,b]=[b,a];connect(edge[2]);},'edge:reverse'],edge&&['Usuń połączenie',()=>connect(''),'close']]);
 }
@@ -3910,7 +3946,7 @@ function tbTileMenu(v,key,button){
     edit&&row&&['Duplikuj',()=>tbChange(v,task=>{
       const copy=structuredClone(row);copy.id=crypto.randomUUID();copy.name=(row.name||twWorkModuleTypes[row.type][0])+' (kopia)';
       Object.assign(copy,{createdAt:new Date().toISOString(),createdBy:MY_NAME,createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME)});
-      for(const field of ['edited','answers','review','resolved','resolution','votes','voteStarted','taskIds'])delete copy[field];
+      for(const field of ['edited','answers','review','resolved','resolution','votes','voteStarted','taskIds','closed','teamNeed','reservationId'])delete copy[field];
       for(const step of copy.rows||[]){step.id=crypto.randomUUID();step.done=false;}
       for(const f of copy.pliki||[])f.id=crypto.randomUUID();
       task.workElements.push(copy);
@@ -3938,6 +3974,7 @@ function tbOptions(v,button){
   const {id,tid}=v,{t}=twFindTask(id,tid),template=twLoad(id,'board-template',null);
   const units=twWorkUnits(v.grid);
   tbMenu(button,[
+    !v.focus&&v.editable&&['Ułóż według kolejności',()=>tbArrangeFlow(v),'next'],
     ['Tryb prezentacji',()=>{v.present=true;twRefresh(id);},'show'],
     v.editable&&!v.focus&&['Dodaj sekcję',()=>twDialog('Sekcja','<input name="name" required maxlength="70" placeholder="Nazwa sekcji">','Dodaj',({name})=>tbLayoutChange(v,()=>{
       v.layout['section:'+crypto.randomUUID()]={...tbCenter(v),w:440,owner:v.actor,section:name.trim()||'Sekcja'};
@@ -3970,7 +4007,7 @@ function tbPendingReviews(idea,t){
 }
 function tbToolbar(v,action,button,key){
   const {id,tid}=v,{idea,t}=twFindTask(id,tid);
-  if(key&&!tbOwn(v,key)&&!['comments','links','focus'].includes(action))return;
+  if(key&&!tbOwn(v,key)&&!['comments','links','focus','requirements'].includes(action))return;
   if(action==='undo')return tbUndo(v);
   if(action==='save'||action==='cancel')return tbFinish(v,action==='cancel');
   if(action==='close')return twCanvas(id,tid,'close');
@@ -3979,10 +4016,13 @@ function tbToolbar(v,action,button,key){
   if(action==='need')return tbChooseNeed(v,button,key);
   if(['minus','zoom','fit','reset'].includes(action))return tbZoom(v,action);
   if(!tbFinish(v))return;
+  if(action==='polls')return tbRespondPoll(v,button);
   if(action==='reviews')return tbMenu(button,tbPendingReviews(idea,t).map(row=>[row.name||'Rezultat',()=>tbMenu(button,[
     ['Akceptuj',()=>twRespond(id,tid,row.id??null,'accepted'),'check'],
     ['Zgłoś zastrzeżenia',()=>twRespond(id,tid,row.id??null,'changes'),'edit']
   ]),'result']));
+  if(action==='requirements'||action==='flow')return tbFlowMenu(v,button,key);
+  if(action==='finishStep')return tbFinishStep(v,key);
   if(action==='task')return tbAddTask(v,button);
   if(action==='focus')return twCanvas(id,tid,'focus',key);
   if(action==='more')return tbTileMenu(v,key,button);
@@ -3997,8 +4037,13 @@ function tbToolbar(v,action,button,key){
   if(action==='history'){
     delete taskWorkspaceState(id).canvas;taskWorkspaceState(id).historyTask='';return twToggleHistory(id,tid);
   }
-  if(action==='note'||action==='checklist'||action==='clip'){
+  if(['note','checklist','clip','competency','resources'].includes(action)){
     twCreateModule(id,tid,action==='clip'?'note':action);
+    if(action==='competency'||action==='resources'){
+      const d=twActiveWorkDraft(id,tid);
+      if(d&&action==='competency')tbPickSkill(v.grid.querySelector('[data-work-card] .tf-stage button'),id,tid,d.single);
+      if(d&&action==='resources')tbChooseNeed(v,v.grid.querySelector('[data-work-card] [data-tb=need]'),d.single);
+    }
     if(action==='clip')v.grid.querySelector('[data-work-card] input[type=file]')?.click();
     return;
   }
@@ -4059,7 +4104,7 @@ function tbBind(v,grid){
   frame.onpointerdown=e=>tbPointer(v,e);
   frame.onwheel=e=>{
     if(v.focus||e.target.closest('textarea,.tb-rail,.tb-nav,.tw-menu-content'))return;
-    const tile=e.target.closest('.tw-work-tile');
+    const tile=e.target.closest('.tf-content,.tw-work-tile');
     if(tile&&tile.scrollHeight>tile.clientHeight+1&&!e.ctrlKey&&!e.metaKey)return;
     e.preventDefault();
     if(e.ctrlKey||e.metaKey)tbZoom(v,v.z*Math.exp(-e.deltaY*.008),e);
@@ -4090,7 +4135,7 @@ function tbFiles(v,key,files){
   if(!v.editable||key&&!tbOwn(v,key))return;
   if(key&&!['materials','result'].includes(key)){
     const row=twWorkRow(twActiveWorkDraft(v.id,v.tid)?.data||twFindTask(v.id,v.tid).t,key);
-    if(!['note','result','consultation','block'].includes(row?.type))return toast('Wybierz notatkę, konsultację, blokadę lub rezultat.','warn');
+    if(!['note','result','consultation','block','competency'].includes(row?.type))return toast('Wybierz notatkę, konsultację, blokadę lub rezultat.','warn');
   }
   const list=Array.from(files),{id,tid}=v;
   if(!key){if(!tbFinish(v))return;twCreateModule(id,tid,'note');key=twActiveWorkDraft(id,tid)?.single;}
@@ -4128,7 +4173,7 @@ function tbKeys(v,e){
         if(!b||b.locked||!tbOwn(v,key))continue;
         const dx=(Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft'))*step;
         const dy=(Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp'))*step;
-        if(e.altKey){b.w=Math.max(242,b.w+dx);b.h=Math.max(106,(b.h||v.placed.get(key)?.h||120)+dy);}
+        if(e.altKey){b.w=Math.max(242,b.w+dx);b.h=Math.max(174,(b.h||v.placed.get(key)?.h||174)+dy);}
         else{b.x+=dx;b.y+=dy;}
       }
     });
@@ -4191,7 +4236,9 @@ function twCanvasPlace(grid){
   const rank=u=>Number(v.layout[u.dataset.workUnit]?.x==null);
   for(const u of units.sort((a,b)=>rank(a)-rank(b))){
     const key=u.dataset.workUnit,box=v.layout[key]||={w:tbWidth(u.dataset.workType)};
-    u.style.width=box.w+'px';u.style.height=box.h&&key!==current?box.h+'px':'';
+    u.style.width=box.w+'px';
+    const minHeight=u.querySelector('.tw-work-created')?.offsetHeight||0;
+    u.style.height=box.h&&key!==current?Math.max(box.h,136+minHeight)+'px':'';
     u.classList.toggle('tb-source',v.source===key);
     u.dataset.color=box.color||0;u.classList.toggle('locked',!!box.locked);
     u.classList.toggle('selected',v.selected.includes(key));
@@ -4220,6 +4267,8 @@ function twCanvasPlace(grid){
 }
 // Route along card boundaries, using the shortest clear horizontal or vertical corridor.
 function tbRoute(a,b,boxes){
+  const straight=tbStraight(a,b,boxes);
+  if(straight)return straight;
   const center=q=>[q.x+q.w/2,q.y+q.h/2];
   const [x,y]=center(a),[u,w]=center(b);
   const ports=q=>[[q.x,q.y+q.h/2,-1,0],[q.x+q.w,q.y+q.h/2,1,0],[q.x+q.w/2,q.y,0,-1],[q.x+q.w/2,q.y+q.h,0,1]];
@@ -4231,7 +4280,14 @@ function tbRoute(a,b,boxes){
     const candidates=[[[p,t]],[[s,r]],...xs.map(z=>[[z,r],[z,t]]),...ys.map(z=>[[p,z],[s,z]])];
     for(const mid of candidates){
       const line=[[i,j],[p,r],...mid,[s,t],[k,l]];
-      let score=mid.length*6;
+      let score=0,axis='';
+      for(let n=1;n<line.length;n++){
+        const [px,py]=line[n-1],[qx,qy]=line[n];
+        if(px===qx&&py===qy)continue;
+        const next=px===qx?'y':'x';
+        if(axis&&axis!==next)score+=38;
+        axis=next;
+      }
       for(let n=1;n<line.length&&score<best;n++){
         const [ax,ay]=line[n-1],[bx,by]=line[n];
         score+=Math.abs(bx-ax)+Math.abs(by-ay);
@@ -4242,7 +4298,7 @@ function tbRoute(a,b,boxes){
   }
   return 'M'+route.map(p=>p.join(' ')).join(' L');
 }
-const tbStroke={arrow:'',related:'2 4',depends:'7 4',blocks:'',from:'9 3 2 3',solves:'',reverse:''};
+const tbStroke={next:'',arrow:'',related:'2 4',depends:'7 4',blocks:'',from:'9 3 2 3',solves:'',reverse:''};
 function tbTip(kind){
   switch(kind){
     case 'related':return '<circle cx="7" cy="6" r="3" fill="currentColor"/>';
@@ -4322,19 +4378,10 @@ function tbPointer(v,e){
       if(!tbOwn(v,key))return;
       const b=v.layout[key];
       b.w=Math.max(242,Math.round((box.w+dx)/8)*8);
-      b.h=Math.max(106,Math.round((startHeight+dy)/8)*8);
+      b.h=Math.max(174,Math.round((startHeight+dy)/8)*8);
       unit.style.width=b.w+'px';unit.style.height=b.h+'px';Object.assign(current,b);
     }else{
-      guide.style.display='none';
-      for(const [k,q] of v.placed){
-        if(v.selected.includes(k)||ev.altKey)continue;
-        if(Math.abs(box.x+dx-q.x)<7/v.z){
-          dx=q.x-box.x;guide.style.cssText=`left:${q.x}px;top:${Math.min(q.y,box.y+dy)}px;width:1px;height:${Math.abs(q.y-box.y-dy)+q.h}px`;
-        }
-        if(Math.abs(box.y+dy-q.y)<7/v.z){
-          dy=q.y-box.y;guide.style.cssText=`left:${Math.min(q.x,box.x+dx)}px;top:${q.y}px;width:${Math.abs(q.x-box.x-dx)+q.w}px`;
-        }
-      }
+      [dx,dy]=tbSnap(v,key,box,dx,dy,guide,ev.altKey);
       for(const n of [...nodes,...world.querySelectorAll('.tb-section')]){
         const k=n.dataset.workUnit||n.dataset.section,b=initial.layout[k];
         if(!v.selected.includes(k)||!b||b.locked||!tbOwn(v,k))continue;
@@ -4396,4 +4443,359 @@ function twCheckDrop(event,el,id,tid,key){
 }
 function twCheckAttrs(args,row){
   return `data-work-point="${escAttr(row.id)}" draggable="true" ondragstart="twCheckDrag(event,this)" ondragover="event.preventDefault()" ondrop="twCheckDrop(event,this,${args})"`;
+}
+
+
+// Directed sequencing is separate from informational links.
+function tbPrerequisite([a,b,kind]){
+  if(['next','blocks'].includes(kind))return [a,b];
+  if(kind==='depends')return [b,a];
+  return null;
+}
+function tbFlowCycle(edges,a,b,kind){
+  const pair=tbPrerequisite([a,b,kind]);
+  if(!pair)return false;
+  const [start,end]=pair,queue=[end],seen=new Set();
+  while(queue.length){
+    const node=queue.pop();
+    if(node===start)return true;
+    if(seen.has(node))continue;
+    seen.add(node);
+    for(const edge of edges){
+      const p=tbPrerequisite(edge);
+      if(p?.[0]===node)queue.push(p[1]);
+    }
+  }
+  return false;
+}
+function tbRole(idea,skill){
+  return idea.roleRequirements?.find(r=>r.role===skill||r.skills?.some(s=>s.name===skill));
+}
+function tbRoleVote(idea,skill){
+  return idea.votes?.find(r=>r.open&&r.kind==='role'&&r.roleData?.role===skill);
+}
+function tbBooking(idea,row){
+  return idea.resourceReservations?.find(r=>r.id===row?.reservationId);
+}
+function tbFlowState(idea,t,types,titles,layout,edges,rows){
+  const states=new Map();
+  for(const [key,type] of types){
+    const row=rows.find(r=>'module:'+r.id===key);
+    const checks=key==='checklist'?t.checklist:row?.rows;
+    const target=idea.tasks.find(other=>'shared:task:'+other.id===key);
+    const ref=row?.resources?.[0],need=ref?.kind==='material'&&idea.materialResources?.find(r=>String(r.id)===ref.id);
+    const role=row?.skillName&&tbRole(idea,row.skillName);
+    let done=!!layout.completed?.[key],manual=true;
+    if(type==='checklist'){done=!!checks?.length&&checks.every(s=>s.done);manual=false;}
+    if(type==='block'){done=!!row?.resolved;manual=false;}
+    if(type==='result'){done=(row||t.legacyResult)?.review?.state==='accepted';manual=false;}
+    if(type==='resources'&&row){
+      done=ref?.kind==='resource'?!!idea.sharedResources?.some(r=>String(r.id)===ref.id):
+        need?resourceWorkspaceNeedStatus(idea,need).key==='ready':tbBooking(idea,row)?.status==='confirmed';
+      manual=false;
+    }
+    if(type==='competency'&&row?.teamNeed){done=!!role&&roleStatus(role);manual=false;}
+    if(type==='task'){done=!!target?.ukonczone;manual=false;}
+    if(key.startsWith('shared:')&&type==='deadline'){
+      for(const owner of idea.tasks){
+        const source=owner.workElements?.find(r=>'shared:'+owner.id+':'+r.id===key);
+        if(source)done=!!owner.workLayout?.completed?.['module:'+source.id];
+      }
+    }
+    if(type==='poll'){done=!!row?.closed;manual=false;}
+    if(key.startsWith('shared:'))manual=false;
+    states.set(key,{type,done,manual,title:titles.get(key),needs:[],next:[]});
+  }
+  for(const edge of edges){
+    const p=tbPrerequisite(edge);
+    if(!p)continue;
+    const [a,b]=p;
+    states.get(a).next.push(b);
+    states.get(b).needs.push(a);
+  }
+  // Propagate wait states through the whole chain, including legacy cycles.
+  const ready=new Set();
+  for(let size=-1;size!==ready.size;){
+    size=ready.size;
+    for(const [k,s] of states)if(s.done&&s.needs.every(n=>ready.has(n)))ready.add(k);
+  }
+  for(const [k,s] of states){
+    s.wait=s.needs.filter(n=>!ready.has(n));
+    s.label=s.wait.length?'Czeka':s.done?'Gotowe':s.type==='block'?'Blokada':s.type==='resources'?'Brak zasobu':'Do zrobienia';
+    s.state=s.wait.length?'waiting':s.done?'done':'open';
+  }
+  return states;
+}
+function tbFlowBadge(v,key,editable,editing){
+  const state=v.flow.get(key);
+  if(!state||editing)return '';
+  const waiting=state.wait.map(n=>v.flow.get(n).title).join(', ');
+  const info=waiting?`<button class="tf-wait" data-tb="requirements">Czeka na ${escHtml(waiting)}</button>`:'';
+  const action=editable&&state.manual?`<button type="button" class="tf-finish" data-tb="finishStep" ${state.wait.length&&!state.done?'disabled':''}>
+    ${tbIcon('check')}${state.done?'Otwórz ponownie':'Oznacz jako gotowe'}</button>`:'';
+  const status=state.done?'<span class="tf-done">Gotowe</span>':'';
+  if(!status&&!info&&!action)return '';
+  return `<div class="tf-status">${status}${info}${action}</div>`;
+}
+function tbFlowSummary(v){
+  const states=[...v.flow.values()];
+  if(!states.length)return '';
+  const done=states.filter(s=>s.state==='done').length;
+  return `<button type="button" data-tb="flow" class="tf-summary" aria-label="Kolejność pracy · ${done} z ${states.length} gotowe">
+    ${tbIcon('next')}<span>Kolejność pracy</span> <b>${done}/${states.length}</b></button>`;
+}
+function tbFlowMenu(v,button,key){
+  const levels=tbSequence(v);
+  const list=key?v.flow.get(key).needs:[...v.flow.keys()].sort((a,b)=>{
+    const rank=k=>({open:0,waiting:1,done:2})[v.flow.get(k).state];
+    return (levels.get(a)??Infinity)-(levels.get(b)??Infinity)||rank(a)-rank(b);
+  });
+  tbMenu(button,[...(!key&&!v.focus&&v.editable?[['Ułóż według kolejności',()=>tbArrangeFlow(v),'arrange']]:[]),...list.map(k=>{
+    const s=v.flow.get(k);
+    const status=s.wait.length?'Czeka na '+s.wait.map(n=>v.flow.get(n).title).join(', '):s.label;
+    return [(levels.has(k)?(levels.get(k)+1)+'. ':'')+s.title+' · '+status,()=>twCanvas(v.id,v.tid,'focus',k),s.done?'check':s.wait.length?'clock':'next'];
+  })],list.length>6);
+}
+function tbFinishStep(v,key){
+  if(!tbOwn(v,key))return;
+  const state=v.flow.get(key);
+  if(!state?.manual||state.wait.length&&!state.done)return;
+  tbChange(v,(t,layout)=>{
+    (layout.completed||={})[key]=!state.done;
+    const target=twWorkRow(t,key)||((t.workTileMetadata||={})[key]||={});
+    target.edited=tbEditor();
+  },state.done?'Ponownie otwarto krok':'Ukończono krok');
+}
+function tbEditor(){return {by:MY_NAME,actorId:twWorkActorId(MY_NAME),at:new Date().toISOString()};}
+function tbStageEditor(idea,task,row,args){
+  const role=tbRole(idea,row.skillName),vote=tbRoleVote(idea,row.skillName);
+  const title=row.skillName||'Wybierz kompetencję';
+  const products=availableTasksForWorkResult(idea).filter(t=>idea.outcomes?.some(o=>o.taskIds?.includes(t.id)));
+  const selected=products.find(t=>t.id===row.productId);
+  return `<div class="tf-stage">
+    <button class="tw-link" type="button" onclick="tbPickSkill(this,${args})">${tbIcon('competency')} ${escHtml(title)}</button>
+    ${twTextField(args,'text','Co trzeba zrobić?',row.text)}
+    ${twTextField(args,'output','Oczekiwany produkt lub efekt',row.output)}
+    ${products.length?`<button type="button" class="tw-link" onclick="tbPickProduct(this,${args})">${tbIcon('result')} ${escHtml(selected?twTitle(selected):'Powiąż produkt projektu')}</button>`:''}
+    ${row.skillName?`<label class="tf-team"><input type="checkbox" ${row.teamNeed?'checked':''} onchange="tbTeamFlag(this,${args})">
+    ${role?'Powiąż z potrzebą zespołu':vote?'Powiąż ze zgłoszoną potrzebą':isPrivateIdeaDraft(idea)?'Dodaj potrzebę do szkicu zespołu':'Zgłoś potrzebę zespołu do głosowania po zapisaniu'}</label>`:''}
+    ${row.teamNeed&&!role&&!vote?`<label>Poziom kompetencji<select onchange="twWorkDraftField(${args},'level',Number(this.value))">${SKILL_TIERS.map(({n})=>`<option value="${n}" ${n===row.level?'selected':''}>P${n}</option>`).join('')}</select></label>`:''}
+    ${twWorkMaterialsEditor(idea,task,row,args)}
+  </div>`;
+}
+function tbStageSet(id,tid,key,values){
+  const ctx=twWorkDraftContext(id,tid);
+  if(!ctx||!twOwnTile(ctx.t,key,ctx.draft.data))return;
+  const row=twWorkRow(ctx.draft.data,key);
+  if(!row)return;
+  twRememberWorkEdit(id,ctx.draft);Object.assign(row,values);twRefresh(id);
+}
+function tbTeamFlag(el,id,tid,key){tbStageSet(id,tid,key,{teamNeed:el.checked});}
+function tbPickSkill(button,id,tid,key){
+  const {idea}=twFindTask(id,tid);
+  const names=new Set([...(idea.roleRequirements||[]).flatMap(r=>r.skills?.map(s=>s.name)||[r.role]),
+    ...(idea.votes||[]).filter(r=>r.open&&r.kind==='role').map(r=>r.roleData?.role),
+    ...projectCapabilityCatalog().map(c=>c.name)]);
+  tbMenu(button,[...names].filter(Boolean).map(name=>{
+    const role=tbRole(idea,name),pending=tbRoleVote(idea,name);
+    return [name+(role?' · '+(roleStatus(role)?'Obsadzona':'Szukamy'):pending?' · Zgłoszona':''),()=>tbStageSet(id,tid,key,{skillName:name,level:1,teamNeed:!!role||!!pending}),'competency'];
+  }),true);
+}
+function tbPickProduct(button,id,tid,key){
+  const {idea}=twFindTask(id,tid);
+  tbMenu(button,[['Bez produktu',()=>tbStageSet(id,tid,key,{productId:null})],...availableTasksForWorkResult(idea)
+    .filter(t=>idea.outcomes?.some(o=>o.taskIds?.includes(t.id)))
+    .map(t=>[twTitle(t),()=>tbStageSet(id,tid,key,{productId:t.id}),'result'])],true);
+}
+function tbStageView(idea,t,row,editable){
+  const role=tbRole(idea,row.skillName),product=idea.tasks.find(task=>task.id===row.productId);
+  const status=role?roleStatus(role)?'Obsadzona':'Szukamy osoby':tbRoleVote(idea,row.skillName)?'Głosowanie w toku':'Brak aktywnego zgłoszenia';
+  return `<div class="tf-stage"><strong>${escHtml(row.skillName)}</strong>
+    ${row.teamNeed?`<small>${status}${role?.filledBy?.length?' · '+escHtml(role.filledBy.join(', ')):''}</small>`:''}
+    <p data-tb-text="text">${escHtml(row.text||'')}</p>
+    ${row.output?`<div class="tf-output">${tbIcon('result')}<span>${escHtml(row.output)}</span></div>`:''}
+    ${product?twTaskAnchor(idea,product,'Produkt projektu'):''}
+    ${editable&&!product&&!isPrivateIdeaDraft(idea)&&!taskAlreadyHasWorkResult(idea,t.id)&&!overviewDraft(idea)?`<button type="button" class="tw-link" onclick="tbProductProposal(${twArgs(idea.id,t.id,row.id)})">Zaproponuj zadanie jako produkt projektu</button>`:''}
+    ${twAttachments(idea,t,row)}
+    ${editable&&row.output?`<button type="button" class="tw-link" onclick="tbStageResult(${twArgs(idea.id,t.id,row.id)})">Dodaj rezultat</button>`:''}</div>`;
+}
+function tbStageResult(id,tid,rid){
+  const v=twCanvasState(id,tid),{idea,t}=twFindTask(id,tid),key='module:'+rid,row=twWorkRow(t,key);
+  if(!row||!twOwnTile(t,key)||!twCanLiveWork(idea,t)||twActiveWorkDraft(id,tid))return;
+  if(v){
+    const box=v.placed?.get(key);
+    if(box)v.spawn={x:box.x+box.w+64,y:box.y};
+  }
+  twCreateModule(id,tid,'result');
+  const draft=twActiveWorkDraft(id,tid);
+  if(!draft)return;
+  const next=draft.data.workElements.at(-1);
+  next.name=row.output.slice(0,100);next.text=row.output;
+  (draft.data.layout.connections||=[]).push([key,'module:'+next.id,'next']);
+  twRefresh(id);
+  if(v)tbZoom(v,'fit');
+}
+function tbCatalog(v,button,key){
+  const {idea,t}=twFindTask(v.id,v.tid);
+  const rows=resourceWorkspaceCatalogRows({catalogQuery:''});
+  if(!rows.length)return toast('Katalog jest pusty.','warn');
+  tbMenu(button,rows.map(r=>[[r.name,r.location,catalogStatusMeta(r).label].filter(Boolean).join(' · '),()=>{
+    twDialog('Rezerwacja z katalogu',`<b>${escHtml(r.name)}</b><small>${escHtml([r.location,r.description].filter(Boolean).join(' · ').slice(0,260))}</small>
+      <label>Od<input type="datetime-local" name="from" required></label>
+      <label>Do<input type="datetime-local" name="to" required></label>
+      <label>Cel<textarea name="purpose" maxlength="800" required>${escHtml(twTitle(t))}</textarea></label>
+      <small>Zapisanie kafelka wyśle prośbę o rezerwację. Termin potwierdza właściciel.</small>`,'Dodaj do zadania',fields=>{
+      const draft=twActiveWorkDraft(v.id,v.tid),row=draft&&twWorkRow(draft.data,key);
+      if(!row||!tbOwn(v,key))return;
+      const need=row.resources?.[0];
+      const data={catalogId:r.id,...fields,purpose:fields.purpose.trim(),needId:need?.kind==='material'&&idea.materialResources?.some(n=>String(n.id)===need.id)?need.id:null};
+      tbBookingRecord(idea,t,data);
+      tbStageSet(v.id,v.tid,key,{pendingNeed:null,pendingBooking:data,resources:data.needId?[need]:[],reservationId:null});
+    });
+  },'resources']),true);
+}
+function tbBookingRecord(idea,t,d){
+  const resource=catalogResources.find(r=>r.id===d.catalogId);
+  if(!resource||!isActiveProjectMember(idea))throw Error('Zasób jest niedostępny.');
+  if(!d.purpose||!d.from||!d.to||d.from>=d.to)throw Error('Sprawdź termin i cel rezerwacji.');
+  if(ideas.some(i=>i.resourceReservations?.some(r=>r.catalogId===d.catalogId&&r.status==='confirmed'&&resourceWorkspaceOverlap(r,d))))throw Error('Ten termin jest zajęty.');
+  return {...d,id:'rr'+crypto.randomUUID(),taskId:t.id,resourceName:resource.name,by:MY_NAME,status:'pending',createdAt:new Date().toISOString()};
+}
+function tbBookLabel(record){
+  if(!record)return '';
+  const status={confirmed:'Potwierdzona',pending:'Oczekuje na potwierdzenie',cancelled:'Anulowana',rejected:'Odrzucona'};
+  return `<div class="tf-book"><b>${escHtml(record.resourceName)}</b><span>${escHtml(status[record.status]||record.status)}</span>
+    <small>${escHtml(record.from.replace('T',' '))} – ${escHtml(record.to.replace('T',' '))}</small></div>`;
+}
+function tbPoll(idea,t,row,canVote){
+  const entries=Object.values(row.votes||{}),selected=row.votes?.[currentUserSubject()];
+  const items=(row.options||[]).map((text,index)=>{
+    const votes=entries.filter(n=>n===index).length,percent=entries.length?Math.round(votes/entries.length*100):0;
+    return `<button type="button" class="tf-choice" aria-pressed="${selected===index}" ${canVote&&!row.closed?`onclick="twVoteModule(${twArgs(idea.id,t.id,row.id)},${index})"`:'disabled'}>
+      <span>${selected===index?tbIcon('check'):''}${escHtml(text)}</span><b>${percent}%</b><small>${votes}</small><i style="width:${percent}%"></i></button>`;
+  });
+  return `<div class="tf-poll">${items.join('')}<small>${row.closed?'Zakończony':'Niewiążący'} · Głosy: ${entries.length}</small></div>`;
+}
+function tbPollState(id,tid,rid){
+  const {idea,t}=twFindTask(id,tid),key='module:'+rid;
+  if(!twCanLiveWork(idea,t)||!twOwnTile(t,key)||twActiveWorkDraft(id,tid))return;
+  const row=twWorkRow(t,key);
+  if(row?.type!=='poll')return;
+  row.closed=!row.closed;row.edited=tbEditor();
+  twWorkChanged(idea,t,null,row.closed?'Zakończono sondaż':'Wznowiono sondaż');
+}
+
+
+// Use one nearest alignment per axis. Ignore far-away cards and prefer matching edges.
+function tbSnap(v,key,box,dx,dy,guide,bypass){
+  guide.replaceChildren();guide.style.cssText='display:contents';
+  if(bypass)return [dx,dy];
+  const rect={...v.placed.get(key),x:box.x+dx,y:box.y+dy};
+  for(const [axis,size,cross,extent] of [['x','w','y','h'],['y','h','x','w']]){
+    let best;
+    for(const [k,q] of v.placed){
+      if(v.selected.includes(k)||q.section)continue;
+      const gap=Math.max(0,rect[cross]-q[cross]-q[extent],q[cross]-rect[cross]-rect[extent])*v.z;
+      if(gap>320)continue;
+      for(const ratio of [0,1,.5]){
+        const value=q[axis]+q[size]*ratio,offset=value-rect[axis]-rect[size]*ratio;
+        const distance=Math.abs(offset)*v.z;
+        if(distance>5)continue;
+        const score=distance+gap/500+(ratio===.5 ? .6 : 0);
+        if(!best||score<best.score)best={score,offset,q,value};
+      }
+    }
+    if(!best)continue;
+    rect[axis]+=best.offset;
+    const start=Math.min(best.q[cross],rect[cross]),end=Math.max(best.q[cross]+best.q[extent],rect[cross]+rect[extent]);
+    const line=document.createElement('i');
+    line.style.cssText=axis==='x'?`left:${best.value}px;top:${start}px;height:${end-start}px;width:1px`:`top:${best.value}px;left:${start}px;width:${end-start}px;height:1px`;
+    guide.append(line);
+  }
+  return [rect.x-box.x,rect.y-box.y];
+}
+function tbStraight(a,b,boxes){
+  for(const [axis,size,cross,extent] of [['x','w','y','h'],['y','h','x','w']]){
+    const [first,last]=a[axis]<b[axis]?[a,b]:[b,a];
+    const start=first[axis]+first[size],end=last[axis];
+    if(start>=end)continue;
+    let ranges=[[Math.max(a[cross],b[cross])+16,Math.min(a[cross]+a[extent],b[cross]+b[extent])-16]];
+    for(const q of boxes){
+      if(q===a||q===b||q[axis]>=end||q[axis]+q[size]<=start)continue;
+      ranges=ranges.flatMap(([l,r])=>[[l,Math.min(r,q[cross]-10)],[Math.max(l,q[cross]+q[extent]+10),r]]).filter(([l,r])=>l<=r);
+    }
+    const mid=(a[cross]+a[extent]/2+b[cross]+b[extent]/2)/2;
+    const candidates=ranges.filter(([l,r])=>l<=r).map(([l,r])=>Math.min(r,Math.max(l,mid)));
+    if(!candidates.length)continue;
+    const at=candidates.sort((x,y)=>Math.abs(x-mid)-Math.abs(y-mid))[0];
+    const [p,q]=first===a?[start,end]:[end,start];
+    return axis==='x'?`M${p} ${at}H${q}`:`M${at} ${p}V${q}`;
+  }
+}
+
+
+
+function tbSequence(v){
+  const level=new Map();
+  for(let size=-1;size!==level.size;){
+    size=level.size;
+    for(const [key,state] of v.flow){
+      if(!level.has(key)&&state.needs.every(k=>level.has(k)))
+        level.set(key,Math.max(0,...state.needs.map(k=>level.get(k)+1)));
+    }
+  }
+  return level;
+}
+function tbArrangeFlow(v){
+  if(v.focus||!v.placed)return;
+  const levels=tbSequence(v);
+  if(levels.size!==v.flow.size)return toast('Najpierw rozłącz cykliczne zależności.','warn');
+  const fixed=[],columns=[];
+  for(const [key,b] of v.placed){
+    if(b.section||b.locked||!tbOwn(v,key))fixed.push(b);
+    else (columns[levels.get(key)]||=[]).push(key);
+  }
+  tbLayoutChange(v,()=>{
+    let x=0;
+    for(const keys of columns){
+      if(!keys?.length)continue;
+      let y=0;
+      for(const key of keys){
+        const b=v.placed.get(key);
+        for(const parent of v.flow.get(key).needs){
+          const p=v.layout[parent];
+          if(p)x=Math.max(x,p.x+p.w+78);
+        }
+        let overlap;
+        while((overlap=fixed.find(p=>x+b.w+32>p.x&&x<p.x+p.w+32&&y+b.h+32>p.y&&y<p.y+p.h+32)))y=overlap.y+overlap.h+38;
+        Object.assign(v.layout[key],{x,y});
+        y+=b.h+40;
+      }
+      x+=Math.max(...keys.map(k=>v.placed.get(k).w))+90;
+    }
+    v.fitTasks=true;
+  });
+}
+function tbRespondPoll(v,button){
+  const {idea,t}=twFindTask(v.id,v.tid);
+  const polls=(t.workElements||[]).filter(r=>r.type==='poll'&&!r.closed);
+  tbMenu(button,polls.map(row=>[row.text,()=>{
+    const dialog=document.createElement('dialog');
+    dialog.className='tw-popup';
+    dialog.innerHTML=`<h3>${escHtml(row.text)}</h3>${tbPoll(idea,t,row,true)}<button type="button" class="inv-secondary">Zamknij</button>`;
+    dialog.onclick=e=>{if(e.target.closest('button'))dialog.close();};
+    dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+  },'poll']));
+}
+
+
+function tbProductProposal(id,tid,rid){
+  const {idea,t}=twFindTask(id,tid);
+  if(!twCanLiveWork(idea,t)||!twOwnTile(t,'module:'+rid)||!requireProjectMemberPermission(idea,'dodawać produkty projektu'))return;
+  twDialog('Produkt projektu',`<p>Zespół zagłosuje, czy oznaczyć zadanie „${escHtml(twTitle(t))}” jako produkt projektu.</p>`,'Rozpocznij głosowanie',()=>{
+    if(!twCanLiveWork(idea,t)||!twOwnTile(t,'module:'+rid)||isPrivateIdeaDraft(idea)||overviewDraft(idea)||twActiveWorkDraft(id,tid))return;
+    if(taskAlreadyHasWorkResult(idea,tid))throw Error('Zadanie jest już produktem lub trwa głosowanie.');
+    publishTaskProduct(idea,t);
+    twRefresh(id);toast('Zgłoszono produkt do głosowania.','ok');
+  });
 }
