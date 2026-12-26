@@ -822,8 +822,6 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-world .tw-work-unit:not(.locked) .tw-work-tile :is(.tw-work-created,.tw-check,p,.tb-copy){cursor:grab}
 .tb-world .tw-work-tile :is(input,textarea){user-select:text}
 .tb-world .tw-work-tile :is(a,button,input[type=checkbox]){cursor:pointer}
-.tb-world .tw-work-tile textarea.tb-inline{display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;line-height:inherit;color:inherit;resize:none;overflow:hidden;padding:0;border:0;margin:0;background:transparent;outline:0;box-shadow:0 1px var(--p400);cursor:text}
-.tb-world .tw-work-tile .tw-check-title:has(.tb-inline){flex:1}
 .tb-frame.moving .tw-work-unit .tw-work-tile,.tb-frame.moving .tw-work-unit .tw-work-tile *{cursor:grabbing}
 .tb-world .tw-work-unit:is(.tb-target,.tb-source) .tw-work-tile{outline:2px solid var(--p600);outline-offset:3px;box-shadow:0 0 0 7px var(--p100)}
 .tb-instruction{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:10;background:var(--surf);border:1px solid var(--bdr);border-radius:20px;padding:6px 14px;box-shadow:0 3px 12px #23143309;font-size:13px;pointer-events:none}
@@ -833,8 +831,6 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-world .tw-work-unit .tw-work-created{font-size:11px;gap:4px;margin-top:8px;padding:4px 0 0;color:var(--txs)}
 .tb-world .tw-work-created .board-comment-author-name{font-size:11px;font-weight:550;color:var(--txs)}
 .tb-world .tw-work-tile .tw-work-check-row>label{min-height:30px;font-size:14px;gap:8px}
-.tb-world .tw-work-tile[data-work-card] :is(input:not([type=file],[type=checkbox]),textarea){border:1px solid transparent;background:transparent;padding:4px 2px;border-radius:5px}
-.tb-world .tw-work-tile[data-work-card] :is(input:not([type=file],[type=checkbox]),textarea):is(:hover,:focus){background:var(--surf);border-color:var(--bdr)}
 .tb-world .tw-work-tile[data-work-card] textarea{resize:none;line-height:1.5;overflow:hidden}
 .tb-world .tw-work-tile[data-work-card] input[type=checkbox]{width:16px;accent-color:var(--p700);flex:none}
 .tb-world .tw-work-tile[data-work-card]>label{font-size:13px;display:block;margin:4px 0}
@@ -906,7 +902,6 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tw-work-section-actions .tw-work-add-menu>summary.tw-action{color:var(--txs);background:var(--surf)}
 .tw-work-section-actions .tw-work-add-menu:is([open],:hover)>summary.tw-action{background:var(--surf2);color:var(--txt)}
 .tb-frame[data-tool=connect] .tw-work-unit .tb-resize{display:none}
-.tb-frame .tw-work-unit .tw-work-tile .tb-inline{cursor:text}
 
 .tb-popup svg.tb-sample{width:52px;height:20px;flex:none}
 .tb-popup button[aria-current=true]{font-weight:700;background:var(--surf2)}
@@ -1027,3 +1022,49 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-frame.selecting,.tb-frame.selecting *{cursor:crosshair;user-select:none}
 .tb-frame.selecting :is(.tb-port,.tb-hover,.tb-resize){opacity:0;pointer-events:none}
 .tb-frame[data-tool=pan]:not(.moving){cursor:grab}
+
+/* Canvas editing keeps the typography and surface of the card. */
+.tb-world .tw-work-tile-head h5{font-size:14px;color:var(--ink);font-weight:700}
+.tw-focused .tb-world .tw-work-tile-head h5{font-size:16px}
+.tb-world .tw-work-tile-head .tb-hover:has([data-tb=more]){opacity:1}
+.tb-world .tw-work-tile-head [data-tb=more] svg{color:var(--txt)}
+.tb-world .tw-work-tile-head [data-tb=save] svg{color:var(--ink)}
+.tb-world .tw-work-unit .tw-work-tile[data-work-card]{
+  outline:1.5px solid var(--p500);outline-offset:1px;box-shadow:0 6px 24px #24143a0d
+}
+.tb-world .tw-work-unit:has([data-work-card]) .tb-port{opacity:0;pointer-events:none}
+.tb-world .tw-work-tile[data-work-card] .tf-content :is(textarea,select,input:not([type=file],[type=checkbox],[type=radio])){
+  background:transparent;border:none;border-radius:0;box-shadow:none;padding:0;margin:0;
+  min-height:1.5em;color:var(--txt);font:inherit;line-height:1.5;caret-color:var(--p700)
+}
+.tb-world .tw-work-tile[data-work-card] .tf-content :is(textarea,input:not([type=file],[type=checkbox],[type=radio])):focus{
+  outline:none;border:none;background:transparent;box-shadow:none
+}
+.tb-world .tw-work-tile[data-work-card] .tf-content textarea{
+  field-sizing:content;width:100%;height:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text
+}
+.tb-world .tw-work-tile[data-work-card] .tf-content label:has(>textarea){display:block;font:inherit;margin:0}
+.tb-world .tw-work-tile[data-work-card] .tf-content :is(textarea,input)::placeholder{color:var(--txs);opacity:.85}
+.tb-world .tw-work-tile .tf-content :is(textarea,input)::selection{background:color-mix(in srgb,var(--p500) 26%,transparent)}
+.tb-world .tw-work-tile .tf-content h4.tb-title,
+.tb-world .tw-work-tile[data-work-card] .tf-content textarea.tb-title{
+  display:block;margin:0 0 3px;padding:0;min-height:1.28em;letter-spacing:-.02em;
+  font:750 18px/1.28 'DM Sans',sans-serif;overflow-wrap:anywhere;color:var(--txt)
+}
+.tb-world [data-work-kind=note] .tf-content h4.tb-title,
+.tb-world .tw-work-tile[data-work-kind=note][data-work-card] .tf-content textarea.tb-title{
+  font:700 22px/1.28 Georgia,serif
+}
+.tb-world .tw-work-tile[data-work-card] .tf-content textarea.tb-title:placeholder-shown::placeholder{font-weight:500}
+.tb-world .tw-work-tile .tb-steps .tb-line:focus{box-shadow:inset 0 -1px var(--p300);background:transparent}
+.tb-world .tw-work-tile .tb-attach{justify-content:flex-start}
+.tb-world .tw-work-tile .tb-attach [data-tb=attach]{display:flex;width:auto;gap:6px;padding:3px 6px;font-size:12px}
+.tb-world .tw-work-tile .tb-attach [data-tb=attach]::after{content:'Dodaj załącznik'}
+.tb-world .tb-formats[popover]{
+  position:fixed;inset:auto;margin:0;padding:4px 6px;background:#302939;color:white;
+  border:0;border-radius:10px;box-shadow:0 5px 16px #21133638;width:max-content;gap:2px
+}
+.tb-world .tb-formats[popover]:not(:popover-open){display:none}
+.tb-world .tb-formats[popover] button{width:29px;height:29px;color:inherit;border:0}
+.tb-world .tb-formats[popover] button:is(:hover,:focus-visible){background:#ffffff25}
+.tb-world .tb-formats[popover] button:nth-child(4){margin-left:4px}
