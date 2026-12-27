@@ -859,7 +859,7 @@ function twWorkDraftField(id,tid,key,field,value){
   }
   if(row){
     if(row.type==='poll'&&(twPollLocked(row)||twPollLocked((t.workElements||[]).find(item=>item.id===row.id))))return;
-    if(!['name','text','output','level','optionText','url','day','time','context','condition','target','needId','resources'].includes(field)||row[field]===value)return;
+    if(!['name','text','output','level','optionText','url','day','time','context','condition','resolution','target','needId','resources'].includes(field)||row[field]===value)return;
     twRememberWorkEdit(id,context.draft,key+':'+field);
     if(field==='needId')delete row.pendingNeed;
     if(field==='resources'){
@@ -1048,7 +1048,7 @@ function twGuardWorkData(t,data,before){
 
 function twWorkContentChanged(previous,current){
   const content=row=>[row.name||'',row.text||'',row.richNote,row.url||'',row.options||[],row.materialDocs||[],row.pliki||[],
-    row.skillName,row.level,row.teamNeed,row.output,row.productId,row.reservationId,row.day,row.time,row.taskIds,row.resources,row.needId,row.context,row.condition,
+    row.skillName,row.level,row.teamNeed,row.output,row.productId,row.reservationId,row.day,row.time,row.taskIds,row.resources,row.needId,row.context,row.condition,row.resolution,
     (row.rows||[]).map(({id,title})=>({id,title}))];
   return JSON.stringify(content(previous))!==JSON.stringify(content(current));
 }
@@ -1076,9 +1076,11 @@ function twWorkTime(at,person,label=''){
 }
 function twWorkCreatedMarkup(task,row={}){
   const creator=twWorkCreator(task,row)||(!row.id&&task.createdBy?{by:task.createdBy,actorId:task.createdById}:null);
-  const photo=creator&&twWorkActorId(creator.by)!=null&&(creator.actorId==null||String(creator.actorId)===String(twWorkActorId(creator.by)))?`<span class="tb-author">${memberAvatarContent(creator.by,memberInitials(creator.by))}</span>`:'';
-  const plain=typeof ideaTaskWorkspaceUI!=='undefined'&&Object.values(ideaTaskWorkspaceUI).some(state=>state?.canvas&&state.canvas.tid===task.id&&state.canvas.actor===currentUserSubject());
-  const author=creator?`<span class="tf-author">${photo}${plain?escHtml(creator.by):thProfile(creator)}</span>`:'<span>Nieznany autor</span>';
+  const people=creator?members.filter(m=>creator.actorId!=null?String(m.id)===String(creator.actorId):m.name===creator.by):[];
+  const name=creator?escHtml(creator.by):'Nieznany autor';
+  const author=people.length===1
+    ?`<a class="tf-author" href="${escAttr(memberHash(people[0].id))}" ${twHint(creator.by+' · Zobacz profil','Zobacz profil')} onclick="hideBoardDateTooltip();if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey){event.preventDefault();openMember(${twArgs(people[0].id)})}">${name}</a>`
+    :`<span class="tf-author">${name}</span>`;
   const date=twWorkTime(row.createdAt||(!row.id?task.createdAt||task.date:null),creator?.by)||'<span>Brak daty utworzenia</span>';
   const edited=twWorkTime(row.edited?.at,row.edited?.by,'Edytowano ');
   return `<footer class="tw-work-created">${author}<span class="tf-times">${date}${edited}</span></footer>`;
@@ -1163,7 +1165,7 @@ function twWorkModuleTile(idea,task,row,editable,interactive,historical=false){
   }
   if(['note','result','consultation','block'].includes(type)){
     if(row.context)body+=`<p data-tb-text="context">${escHtml(row.context)}</p>`;
-    if(row.condition)body+=`<p><b>Warunek rozwiązania</b> ${escHtml(row.condition)}</p>`;
+    if(row.condition)body+=`<p><b>Warunek rozwiązania</b> <span data-tb-text="condition">${escHtml(row.condition)}</span></p>`;
     body+=twAttachments(idea,task,row);
     if(type==='result')body+=twReview(row,args,editable,interactive);
   }
@@ -1175,7 +1177,7 @@ function twWorkModuleTile(idea,task,row,editable,interactive,historical=false){
     (editable?`<button class="tw-link" type="button" onclick="tbToggleDiscussion(${args})">${row.closed?'Wznów sondaż':'Zamknij sondaż'}</button>`:'');
   if(type==='block'){
     const linked=row.needId?twWorkLinks(idea,{resources:[{id:row.needId,kind:'material'}]},twPhaseItem):'';
-    if(row.resolved)body+=`<p><b>Rozwiązano</b> ${escHtml(row.resolution||'')}</p>`;
+    if(row.resolved)body+=`<p><b>Rozwiązano</b> <span data-tb-text="resolution">${escHtml(row.resolution||'')}</span></p>`;
     body+=linked+(editable?`<button type="button" class="inv-secondary tw-resolve-block" onclick="twResolveModule(${args})">${row.resolved?'Otwórz ponownie':'Rozwiąż blokadę'}</button>`:'');
   }
   if(type==='consultation'){
@@ -1218,7 +1220,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
   // Older tasks store results directly on the task. Keep their original references.
   const expected=twExpected(task),results=twWorkResult(idea,task,'result',twPhaseItem);
   if(expected||results||task.legacyResult)add('result','result','Rezultat',
-    (expected?`<p><b>Oczekiwany rezultat</b> ${escHtml(expected)}</p>`:'')+results+(editing('result')?'':`<p>${escHtml(task.legacyResult?.text||'')}</p>`+twAttachments(idea,task,task.legacyResult||{})+twReview(task.legacyResult||{},twArgs(idea.id,task.id,null),canEdit('result'),false)),'','data-tw-section="result"');
+    (expected?`<p><b>Oczekiwany rezultat</b> ${escHtml(expected)}</p>`:'')+results+(editing('result')?'':`<p data-tb-text="text">${escHtml(task.legacyResult?.text||'')}</p>`+twAttachments(idea,task,task.legacyResult||{})+twReview(task.legacyResult||{},twArgs(idea.id,task.id,null),canEdit('result'),false)),'','data-tw-section="result"');
   for(const row of data?.workElements||twNormalizedRows(task)){
     if(!Object.hasOwn(twWorkModuleTypes,row.type))continue;
     const key='module:'+row.id;
@@ -3448,12 +3450,14 @@ function tbCard(v,markup,key,edges,editable,editing,layout){
     ${connections?`<button class="tb-btn tb-count" data-tb="links" aria-label="Powiązania">${tbIcon('connect')}${connections}</button>`:''}
     ${count?`<button class="tb-btn tb-count" data-tb="comments" aria-label="Komentarze">${tbIcon('chat')}${count}</button>`:''}
     <span class="tb-hover">${!v.focus?tbButton('focus','Tryb skupienia','expand'):''}${editable?tbButton('more','Opcje elementu','more'):`<span class="tb-read" title="Tylko autor może zmieniać ten kafelek">${by?escHtml(by)+' · ':''}Tylko odczyt</span>`}</span>`;
-  if(row?.boardImage&&!editing)markup=markup.replace('</svg>Notatka</h5>','</svg>Zdjęcie</h5>');
+  const note=v.flow.get(key)?.type==='note';
+  if(note)markup=markup.replace(/<header class="tw-work-tile-head">.*?<\/header>/s,'<header hidden></header>');
   const extraImages=(layout.imageSlots?.[key]?.pliki||[]).filter(tbPicture).map(tbImageView).join('');
   const {badge,action}=tbFlowBadge(v,key,editable,editing);
   const split=markup.lastIndexOf('<footer class="tw-work-created">');
   const end=split<0?markup.lastIndexOf('</section>'):split;
-  return markup.slice(0,end).replace('</header>',()=>action+tools+'</header><div class="tf-content">')+
+  const palette=`<div class="tb-card-actions tw-work-tile-head" role="group" aria-label="Opcje kafelka">${action}${tools}</div>`;
+  return markup.slice(0,end).replace('</header>',()=>'</header>'+palette+'<div class="tf-content">')+
     extraImages+badge+'</div>'+markup.slice(end);
 }
 function tbHandles(editable){
@@ -3551,6 +3555,7 @@ function tbSchedule(id,draft){
 }
 function tbFinish(v,cancel=false){
   if(!v)return true;
+  if(v.directEdit)return v.directEdit(cancel);
   const {id,tid}=v,draft=twActiveWorkDraft(id,tid);
   if(!draft)return true;
   clearTimeout(draft.timer);
@@ -4405,10 +4410,118 @@ function tbGrow(input){
   if(input.closest('.tf-content')&&CSS.supports('field-sizing','content'))return;
   input.style.height='auto';input.style.height=input.scrollHeight+3+'px';
 }
+// Edit the displayed text node in place, keeping files, controls and tile geometry intact.
+function tbDirectEdit(v,event){
+  const el=event.target.closest('.tb-copy,.tb-title,[data-tb-text],.tw-check-title,.tb-image figcaption');
+  if(!el||el.isContentEditable||v.directEdit||twActiveWorkDraft(v.id,v.tid))return;
+  const unit=el.closest('[data-work-unit]'),key=unit.dataset.workUnit;
+  if(!tbOwn(v,key)||key.startsWith('shared:'))return;
+  const {id,tid}=v,{t}=twFindTask(id,tid),live=twWorkRow(t,key);
+  if(live?.type==='poll'&&twPollLocked(live))return;
+  const rich=el.matches('.tb-copy'),title=el.matches('.tb-title');
+  const step=el.closest('[data-work-point]')?.dataset.workPoint;
+  const image=el.closest('[data-image]')?.dataset.image;
+  const field=title?'name':el.dataset.tbText||'text';
+  const limit=title?100:step?160:image?240:1600;
+  const singleLine=title||step||image;
+  const original=el.cloneNode(true),before=tbSnapshot(v,true);
+  twToggleWorkEdit(id,tid,true,false);
+  const draft=twWorkDraftContext(id,tid)?.draft;
+  if(!draft)return;
+  draft.single=key;v.editStart=before.before;
+  const stage=unit.closest('.tb-stage');
+  const abort=new AbortController();
+  const options={signal:abort.signal,capture:true};
+  el.contentEditable='true';
+  if(!rich)el.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
+  el.classList.add('tb-direct');
+  el.setAttribute('role','textbox');
+  el.setAttribute('aria-label',title?'Tytuł':step?'Treść kroku':image?'Podpis':'Treść');
+  if(rich){
+    el.classList.add('tb-note-text');
+    stage.insertAdjacentHTML('afterbegin',tbTextToolbar());
+    tbBindFormats(el,v);
+  }
+  const bar=stage.querySelector('.tb-format-row');
+  function write(e){
+    if(rich)return tbWriteNote(el,e,id,tid,key);
+    const value=el.innerText.replace(/\r/g,'').replace(singleLine?/\n/g:/\r/g,' ');
+    if(value.length>limit){
+      el.textContent=value.slice(0,limit);
+      getSelection().selectAllChildren(el);getSelection().collapseToEnd();
+    }
+    const text=value.slice(0,limit);
+    if(step){
+      const rows=key==='checklist'?draft.data.checklist:twWorkRow(draft.data,key)?.rows;
+      const item=rows?.find(r=>String(r.id)===step);
+      if(!item)return;
+      twRememberWorkEdit(id,draft,key+':point:'+step);item.title=text;
+    }else if(image){
+      const file=tbImageSlot(draft.data,key,draft.data.layout)?.pliki?.find(f=>String(f.id)===image);
+      if(!file)return;
+      twRememberWorkEdit(id,draft,key+':caption:'+image);file.caption=text;
+    }else twWorkDraftField(id,tid,key,field,text);
+  }
+  function finish(cancel=false){
+    clearTimeout(draft.timer);
+    if(!el.isConnected||draft!==twActiveWorkDraft(id,tid)){
+      abort.abort();delete v.directEdit;return true;
+    }
+    if(!cancel&&(step||title)&&!el.textContent.trim()){
+      toast('Wpisz tekst lub naciśnij Esc.','warn');el.focus();return false;
+    }
+    const changed=draft.saved||draft.undo.length;
+    if(!cancel&&changed&&twSaveWorkSection(id,tid,true)!==true){el.focus();return false;}
+    abort.abort();delete v.directEdit;
+    if(cancel&&draft.saved&&draft.savedSnapshot===JSON.stringify(twWorkDraftData(t)))tbRestore(v,before.before);
+    if(!cancel&&changed)tbRemember(v,before);
+    twToggleWorkEdit(id,tid,false,false);v.editStart=null;
+    if(el===document.activeElement)el.blur();
+    bar?.remove();
+    const clean=original.cloneNode(false);
+    if(cancel)el.replaceWith(original);
+    else{
+      if(rich)clean.innerHTML=el.innerHTML;
+      else clean.textContent=el.innerText.trim();
+      clean.style.cssText=el.style.cssText;
+      el.replaceWith(clean);
+      if(title)v.titles.set(key,clean.textContent);
+    }
+    const output=stage.closest('.tw-work-area').querySelector('.tb-head output');
+    if(output)output.textContent='';
+    if(!cancel&&changed){
+      const footer=unit.querySelector('.tw-work-created');
+      if(footer)footer.outerHTML=twWorkCreatedMarkup(t,twWorkRow(t,key)||t.workTileMetadata?.[key]);
+    }
+    twCanvasPlace(v.grid);
+    return true;
+  }
+  v.directEdit=finish;
+  el.addEventListener('input',write,options);
+  el.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing&&(singleLine||e.metaKey||e.ctrlKey)){
+      e.preventDefault();e.stopPropagation();
+      if(finish())stage.closest('.tw-canvas-scroll').focus({preventScroll:true});
+    }
+  },options);
+  function outside(e){
+    if(el.contains(e.target)||bar?.contains(e.target))return;
+    if(!finish()){e.preventDefault();e.stopPropagation();}
+  }
+  document.addEventListener('pointerdown',outside,options);
+  document.addEventListener('focusin',outside,options);
+  el.focus({preventScroll:true});
+  const pos=document.caretPositionFromPoint?.(event.clientX,event.clientY);
+  const range=pos?null:document.caretRangeFromPoint?.(event.clientX,event.clientY);
+  const node=pos?.offsetNode||range?.startContainer;
+  if(node&&el.contains(node))getSelection().collapse(node,pos?.offset??range.startOffset);
+  else{getSelection().selectAllChildren(el);getSelection().collapseToEnd();}
+}
 function tbBind(v,grid){
   const root=grid.closest('.tw-canvas-scroll'),frame=grid.closest('.tb-frame');
   const unitOf=el=>el.closest('[data-work-unit]'),keyOf=el=>unitOf(el)?.dataset.workUnit;
   v.grid=grid;grid.tbBound=true;
+  grid.onfocusin=()=>tbPositionActions(v);
   root.querySelectorAll('textarea').forEach(tbGrow);
   root.querySelectorAll('[data-work-card] label > textarea').forEach(field=>{
     const label=field.parentElement.firstChild;
@@ -4440,7 +4553,7 @@ function tbBind(v,grid){
   };
   frame.ondblclick=e=>{
     if(v.present||v.tool!=='select'||v.source||v.suppress||e.target.closest('button,input,textarea,select,a,.tb-nav,.tb-rail,[data-edge],[data-section],[data-work-card]'))return;
-    if(keyOf(e.target))return;
+    if(keyOf(e.target))return tbDirectEdit(v,e);
     if(v.editable&&!v.focus&&tbFinish(v)){
       const spot=tbPoint(v,e);
       tbMenu(e,Object.entries(twWorkModuleTypes).map(([type,[name]])=>[name,()=>{v.spawn=spot;twCreateModule(v.id,v.tid,type);},type]));
@@ -4479,10 +4592,13 @@ function tbBind(v,grid){
     const key=keyOf(e.target);
     if(!key)return;
     const stop=()=>{e.stopPropagation();e.preventDefault();};
-    if(tbOwn(v,key)&&(v.tool==='connect'||v.source||e.target.closest('.tb-port'))&&!e.target.closest('.tb-hover,[data-tb=save],[data-tb=cancel]')){
+    if(!e.target.closest('.tw-work-created,.tb-card-actions')&&tbOwn(v,key)&&(v.tool==='connect'||v.source||e.target.closest('.tb-port'))&&!e.target.closest('.tb-hover,[data-tb=save],[data-tb=cancel]')){
       stop();tbChooseSource(v,key);return;
     }
-    if(e.target.closest('.tw-check-title')&&!e.target.closest('[data-work-card]')){stop();return;}
+    if(e.target.closest('.tw-check-title')&&!e.target.closest('[data-work-card]')){
+      if(!e.target.isContentEditable)stop();
+      return;
+    }
     const d=twActiveWorkDraft(v.id,v.tid);
     if(d&&key!==d.single&&!e.target.closest('[data-tb]')){stop();tbFinish(v);}
   },true);
@@ -4560,6 +4676,7 @@ function tbKeys(v,e){
     e.stopPropagation();e.preventDefault();
     const card=e.currentTarget.querySelector('.board-person-hover-open');
     if(card)return cancelBoardPersonHover(card);
+    if(v.directEdit){v.directEdit(true);e.currentTarget.focus({preventScroll:true});return;}
     if(v.cancelMarquee)return v.cancelMarquee();
     if(v.present)return tbToolbar(v,'show');
     if(twActiveWorkDraft(v.id,v.tid))return tbFinish(v);
@@ -4608,6 +4725,7 @@ function tbTransform(v){
   frame.querySelector('.tb-world').style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`;
   frame.style.backgroundPosition=`${v.x}px ${v.y}px`;
   frame.style.backgroundSize=`${20*v.z}px ${20*v.z}px`;
+  tbPositionActions(v);
   frame.querySelector('[data-tb=reset]').textContent=Math.round(v.z*100)+'%';
   clearTimeout(v.persist);v.persist=setTimeout(()=>{if(twCanvasState(v.id,v.tid)===v)tbStore(v);},200);
   const map=frame.querySelector('canvas'),boxes=[...v.placed.values()];
@@ -4781,9 +4899,29 @@ function tbDraw(v){
   }).join('');
   if(svg.tbPaths!==paths){svg.innerHTML=paths;svg.tbPaths=paths;}
 }
+function tbPositionActions(v){
+  if(!v.grid?.isConnected)return;
+  v.grid.classList.toggle('tb-multiple',v.selected.length>1);
+  if(v.focus)return;
+  const frame=v.grid.closest('.tb-frame');
+  const top=frame.closest('.tb-stage').querySelector('.tb-format-row')?72:5;
+  for(const node of v.grid.querySelectorAll('.tw-work-unit:is(.selected,:focus-within,:has([data-work-card]))')){
+    const box=v.placed?.get(node.dataset.workUnit);
+    if(!box)continue;
+    const bar=node.querySelector('.tb-card-actions');
+    if(!bar)continue;
+    const room=v.y+box.y*v.z-top;
+    node.classList.toggle('tb-actions-below',room<56&&v.y+(box.y+box.h)*v.z+58<frame.clientHeight);
+    const center=v.x+(box.x+box.w/2)*v.z,margin=bar.offsetWidth/2+6;
+    const shift=Math.max(margin,Math.min(frame.clientWidth-margin,center))-center;
+    bar.style.setProperty('--tb-action-x',shift/v.z+'px');
+    bar.style.setProperty('--tb-action-scale',String(1/v.z));
+  }
+}
 function tbSetSelection(v,nodes,keys){
   v.selected=[...keys];
   for(const node of nodes)node.classList.toggle('selected',keys.has(node.dataset.workUnit));
+  tbPositionActions(v);
 }
 function tbMarquee(v,frame,e){
   e.preventDefault();
@@ -4875,7 +5013,7 @@ function tbPointer(v,e){
   if(v.focus||!e.isPrimary||e.button>1||v.cancelMarquee)return;
   const el=e.target,frame=v.grid.closest('.tb-frame'),unit=el.closest('[data-work-unit]'),section=el.closest('[data-section]');
   const key=unit?.dataset.workUnit||section?.dataset.section;
-  if(el.closest('.tb-rail,.tb-head,.tb-nav,.board-person-hover-card'))return;
+  if(el.closest('.tb-rail,.tb-head,.tb-nav,.board-person-hover-card,.tb-card-actions,.tw-work-created a'))return;
   const middle=e.button===1;
   if(middle)e.preventDefault();
   else if(el.closest('[data-edge],.tb-steps button'))return;
@@ -4885,8 +5023,15 @@ function tbPointer(v,e){
   if(v.sortPoint)return;
   const handle=el.closest('[data-grab]')?.dataset.grab;
   const grab=pan?null:v.tool==='connect'&&unit&&v.editable?'link':handle;
+  if(!pan&&el.isContentEditable)return;
   if(!grab&&!pan&&el.closest('input,textarea,select,summary,[contenteditable=true],[data-tb],.tw-action,.tb-formats,.re-date-picker,[data-work-card] [data-work-point]'))return;
-  if(!pan&&!tbOwn(v,key))return;
+  if(!pan&&!tbOwn(v,key)){
+    if(unit&&!el.closest('a,button,input,textarea,select')){
+      tbSetSelection(v,twWorkUnits(v.grid),new Set());
+      unit.tabIndex=-1;unit.focus({preventScroll:true});
+    }
+    return;
+  }
   if(!pan&&unit&&!grab&&!el.closest('a,button,.th-person,.tw-check input')){
     e.preventDefault();frame.closest('.tw-canvas-scroll').focus({preventScroll:true});
   }
@@ -5211,7 +5356,7 @@ function tbStageView(idea,t,row,editable){
   return `<div class="tf-stage"><strong>${escHtml(row.skillName)}</strong>
     ${row.teamNeed?`<small>${status}${role?.filledBy?.length?' · '+escHtml(role.filledBy.join(', ')):''}</small>`:''}
     <p data-tb-text="text">${escHtml(row.text||'')}</p>
-    ${row.output?`<div class="tf-output">${tbIcon('result')}<span>${escHtml(row.output)}</span></div>`:''}
+    ${row.output?`<div class="tf-output">${tbIcon('result')}<span data-tb-text="output">${escHtml(row.output)}</span></div>`:''}
     ${product?twTaskAnchor(idea,product,'Produkt projektu'):''}
     ${editable&&!product&&!isPrivateIdeaDraft(idea)&&!taskAlreadyHasWorkResult(idea,t.id)&&!overviewDraft(idea)?`<button type="button" class="tw-link" onclick="tbProductProposal(${twArgs(idea.id,t.id,row.id)})">Zaproponuj zadanie jako produkt projektu</button>`:''}
     ${twAttachments(idea,t,row)}

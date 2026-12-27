@@ -873,9 +873,6 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 @media (prefers-reduced-motion:no-preference){.tb-hover,.tb-port,.tb-resize,.tb-btn,.tb-world .tw-work-tile{transition:opacity .14s,background-color .14s,box-shadow .14s}}
 
 
-.tb-author{display:inline-grid;place-items:center;vertical-align:middle;border-radius:50%;width:18px;height:18px;background:var(--p100);color:var(--p700);font-size:9px;overflow:hidden}
-.tb-author img{width:100%;height:100%;object-fit:cover}
-.tw-work-created:has(.tb-author){align-items:center}
 .tb-progress{appearance:none;display:block;width:100%;height:4px;margin:2px 0 8px;accent-color:var(--p600);border:none;border-radius:4px;overflow:hidden}
 .tb-progress::-webkit-progress-bar{background:var(--p100)}
 .tb-progress::-webkit-progress-value{background:var(--p600)}
@@ -983,7 +980,6 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 
 
 .tw-work-tile .tf-times,.tw-work-tile .tf-author{max-width:100%;min-width:0}
-.tw-work-tile .tf-author .tb-author{flex:none}
 .tw-work-tile .tf-times>*{display:inline-flex;align-items:center}
 .tw-canvas-scroll .tf-content .tb-steps .tb-step-add{overflow:hidden;padding-right:2px}
 .tw-canvas-scroll .tf-content .tb-steps .tb-step-add input{margin:0;max-width:calc(100% - 28px)}
@@ -1080,7 +1076,6 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-world .tw-work-tile[data-work-kind=note] .tf-content h4.tb-title,
 .tb-world .tw-work-tile[data-work-kind=note][data-work-card] .tf-content textarea.tb-title{font-size:25px}
 .tb-world .tw-work-unit .tw-work-tile>.tw-work-created{font-size:13px;column-gap:10px}
-.tb-world .tw-work-created .tb-author{width:22px;height:22px}
 .tb-world .tw-work-tile .tf-content :is(.tw-link,.inv-secondary,.tf-wait,.tf-choice,.tw-action){min-height:34px;font-size:14px}
 .tb-world .tw-work-tile .tf-content .tw-action{min-width:34px}
 .tb-world .tw-work-tile .tb-attach [data-tb=attach]{font-size:14px;min-height:34px;padding-inline:9px}
@@ -1160,3 +1155,36 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-ink input::-webkit-color-swatch-wrapper{padding:0}
 .tb-ink input::-webkit-color-swatch{border:0;border-radius:4px}
 .tb-formats :is(button,input,select):focus-visible{outline:2px solid var(--p500);outline-offset:0}
+
+/* Keep the controls outside the content flow, even while the tile is moving. */
+.tb-world .tw-work-unit .tw-work-tile>.tb-card-actions{
+  display:none;position:absolute;z-index:10;bottom:calc(100% + 17px);left:calc(50% + var(--tb-action-x,0px));
+  transform:translateX(-50%) scale(var(--tb-action-scale,1));transform-origin:bottom center;
+  width:max-content;max-width:none;align-items:center;gap:2px;margin:0;padding:4px;
+  background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:24px;
+  box-shadow:0 3px 14px #2016341c;cursor:default
+}
+.tb-world .tw-work-grid:not(.tb-multiple)>.tw-work-unit.selected .tw-work-tile>.tb-card-actions,
+.tb-world .tw-work-unit[data-readonly]:focus-within .tw-work-tile>.tb-card-actions,
+.tb-world .tw-work-unit .tw-work-tile[data-work-card]>.tb-card-actions,
+.tw-focused .tb-world .tw-work-unit .tw-work-tile>.tb-card-actions{display:flex}
+.tb-world .tw-work-unit.tb-actions-below .tw-work-tile>.tb-card-actions{
+  bottom:auto;top:calc(100% + 17px);transform-origin:top center
+}
+.tb-world .tw-work-unit .tb-card-actions .tb-hover{opacity:1;display:flex;gap:2px}
+.tb-world .tw-work-unit .tb-card-actions .tb-btn{border-radius:50%}
+.tb-world .tw-work-unit .tb-card-actions .tb-count{border-radius:16px}
+.tb-world .tw-work-unit .tb-card-actions .tb-read{display:none}
+.tb-present .tb-card-actions,.tb-frame.moving .tb-card-actions,.tb-frame.selecting .tb-card-actions,
+.tb-frame[data-tool=connect] .tb-card-actions{display:none!important}
+.tw-focused .tb-world{padding-top:72px}
+.tw-focused .tb-stage:has(.tb-format-row) .tb-world{padding-top:128px}
+.tb-world .tw-work-unit .tw-work-tile .tf-content .tb-direct,
+.tb-world .tw-work-unit .tw-work-tile .tf-content .tb-direct *{
+  cursor:text;user-select:text;-webkit-user-select:text;outline:none;caret-color:var(--p700)
+}
+.tb-world .tw-work-unit:has(.tb-direct) :is(.tb-port,.tb-resize){opacity:0;pointer-events:none}
+.tb-world .tw-work-unit .tw-work-tile{padding-bottom:9px}
+.tb-world .tw-work-unit .tw-work-tile>.tw-work-created{margin-top:12px;padding:8px 8px 0 0}
+.tw-work-tile .tw-work-created a.tf-author{color:var(--txt);text-decoration:none;cursor:pointer}
+.tw-work-tile .tw-work-created a.tf-author:is(:hover,:focus-visible){color:var(--p700);text-decoration:underline;text-underline-offset:3px}
