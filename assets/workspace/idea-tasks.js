@@ -3969,10 +3969,24 @@ function tbSheetView(sheet,args,local=false,readOnly=false,historical=false,edit
     ondblclick="if(!event.target.closest('.tb-cell-ref'))tbCellEdit(event.target.closest('td'))" oninput="tbCellInput(event,this,${args})"
     onfocusout="if(event.target.matches('td'))event.target.removeAttribute('contenteditable')"`:'';
   const caption=sheet.caption||'';
-  const heading=`<div class="tb-sheet-heading"><strong>Tabela ${sheet.number}</strong>${!editing?
+  const grip=readOnly||historical?'':`<button type="button" class="tb-sheet-grip" title="Kliknij, aby zaznaczyć całą tabelę. Przeciągnij, aby ją przenieść." aria-label="Zaznacz całą tabelę" onclick="tbSheetAll(this,${args})">${twIcon('grip')}</button>`;
+  const heading=`<div class="tb-sheet-heading">${grip}<strong>Tabela ${sheet.number}</strong>${!editing?
     (readOnly?`<span>${escHtml(caption)}</span>`:`<button type="button" data-tb="sheetCaption" ${caption?'':'data-empty'} title="Edytuj tytuł" >${escHtml(caption||'Dodaj tytuł…')}</button>`):
     `<input aria-label="Tytuł tabeli" maxlength="100" placeholder="Dodaj tytuł…" value="${escAttr(caption)}" oninput="tbSheetCaption(this,${args})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.closest('.tw-work-tile').querySelector('.tb-sheet').focus()}">`}</div>`;
   return (local?tbSheetBar(args):'')+heading+`<div class="tb-sheet-wrap"><table class="tb-sheet" data-symmetric="${!!sheet.symmetric}"  data-cols="${sheet.cells[0].length}" data-stripes="${sheet.stripes}" ${click} ${events}>${tbSheetRows(sheet)}</table></div>`;
+}
+function tbSheetAll(button,id,tid,key){
+  const v=twCanvasState(id,tid);
+  if(v&&(v.suppress||v.dragging||v.present||v.source||v.tool!=='select'||!tbOwn(v,key)))return;
+  let table=button.closest('.tw-work-tile').querySelector('.tb-sheet');
+  if(!table.closest('[data-work-card]')&&v){
+    tbEdit(v,key);
+    table=tbSheetHost(id,key);
+  }
+  if(!table?.closest('[data-work-card]'))return;
+  table.focus({preventScroll:true});
+  table.lastPick=null;
+  tbSelectCells(table,[0,0],[table.rows.length-1,Number(table.dataset.cols)-1]);
 }
 function tbSheetRows(sheet){
   const {cells,merges,stripes,fit}=sheet;
@@ -3987,7 +4001,9 @@ function tbSheetRows(sheet){
     const align=['center','right'].includes(cell.align)?cell.align:'left';
     const fill=/^#[0-9a-f]{6}$/i.test(cell.fill)?cell.fill:'';
     const span=merge?`rowspan="${merge[2]-r+1}" colspan="${merge[3]-c+1}"`:'';
-    return `<td data-r="${r}" data-c="${c}" ${span} style="text-align:${align};font-family:'${font}';font-size:${size}px;font-weight:${(cell.bold??!r)?700:400};font-style:${cell.italic?'italic':'normal'};text-decoration:${cell.underline?'underline':'none'};background-color:${fill}">${tbCellMarkup(cell)}</td>`;
+    const bottom=(merge?.[2]??r)===cells.length-1,right=(merge?.[3]??c)===row.length-1;
+    const corners=[!r&&!c,!r&&right,bottom&&right,bottom&&!c].map(corner=>corner?'11px':'0').join(' ');
+    return `<td data-r="${r}" data-c="${c}" ${span} style="border-radius:${corners};text-align:${align};font-family:'${font}';font-size:${size}px;font-weight:${(cell.bold??!r)?700:400};font-style:${cell.italic?'italic':'normal'};text-decoration:${cell.underline?'underline':'none'};background-color:${fill}">${tbCellMarkup(cell)}</td>`;
   }).join('')}</tr>`).join('')+'</tbody>';
 }
 function tbSheetHost(id,key){
@@ -4060,8 +4076,8 @@ function tbRevealCell(v,cell){
   if(dx||dy){v.x+=dx;v.y+=dy;tbTransform(v);}
 }
 function tbSheetEdges(v,grid){
-  let line=null,dragging=false;
-  const hide=()=>{line?.remove();line=null;};
+  let line=null,dragging=false,reveal;
+  const hide=()=>{clearTimeout(reveal);line?.remove();line=null;};
   grid.addEventListener('pointermove',e=>{
     if(dragging||line?.contains(e.target))return;
     if(e.buttons||v.present||v.tool!=='select'||v.source)return hide();
@@ -4092,6 +4108,10 @@ function tbSheetEdges(v,grid){
       (index&&((vertical?Number(table.dataset.cols):table.rows.length)>1)?`<button type="button" data-minus title="Usuń ${label} ${where}" aria-label="Usuń ${label}">−</button>`:'');
     if(!index)line.classList.add('first');
     wrap.append(line);
+    // Keep the resize hit area immediate, but wait before exposing structural edits.
+    reveal=setTimeout(()=>{
+      if(line?.isConnected&&!dragging&&!v.present&&v.tool==='select'&&!v.source)line.classList.add('ready');
+    },450);
     line.onpointerdown=ev=>{
       if(ev.button!==0)return;
       ev.preventDefault();ev.stopPropagation();
@@ -4113,6 +4133,7 @@ function tbSheetEdges(v,grid){
     };
   });
   grid.addEventListener('pointerleave',()=>{if(!dragging)hide();});
+  grid.addEventListener('pointercancel',hide);
 }
 function tbResizeSheet(v,table,key,vertical,index,start,finish){
   const {id,tid}=v,draft=twWorkDraftContext(id,tid)?.draft;

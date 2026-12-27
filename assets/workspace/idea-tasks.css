@@ -1517,7 +1517,10 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-world .tw-work-unit[data-work-type=table] .tw-work-tile>.tw-work-created{
   margin:7px 0 0;padding:0 12px 0 2px;border:0;gap:9px;font-size:12px
 }
-.tb-world .tw-work-unit[data-work-type=table].selected .tb-sheet{outline:1px solid var(--p500);outline-offset:1px}
+.tb-world .tw-work-unit[data-work-type=table].selected .tb-sheet{outline:none;border-color:var(--p500)}
+.tb-world .tw-work-unit[data-work-type=table].selected .tb-sheet-wrap::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:12px;box-shadow:inset 0 0 0 1px var(--p500)
+}
 .tw-work-tile .tb-sheet-heading{display:flex;align-items:center;gap:13px;min-height:30px;margin:0 3px;cursor:grab}
 .tb-sheet-heading strong{font-size:14px;white-space:nowrap;color:var(--p700);font-weight:650}
 .tw-work-tile .tb-sheet-heading :is(input,button,span),.tb-world .tw-work-tile[data-work-card] .tf-content .tb-sheet-heading input:not([type=file]){
@@ -1643,3 +1646,15 @@ tg-board-preview .tb-image>div:has(button),tg-board-preview .tb-card-actions{dis
 .tg-head p{margin:5px 0 0;color:var(--txs)}
 .tg-title{align-items:flex-start;gap:6px}
 .tg-tab button{gap:8px}
+
+.tw-work-tile .tb-sheet-heading button.tb-sheet-grip{
+  display:inline-grid;place-items:center;flex:0 0 27px;height:27px;padding:0;margin-right:-7px;
+  color:var(--txs);background:transparent;border:0;border-radius:7px;cursor:grab;touch-action:none;user-select:none
+}
+.tw-work-tile .tb-sheet-heading button.tb-sheet-grip:is(:hover,:focus-visible){background:var(--p100);color:var(--p700)}
+.tw-work-tile .tb-sheet-heading button.tb-sheet-grip:active{cursor:grabbing}
+.tw-work-tile .tb-sheet-heading .tb-sheet-grip svg{width:21px;height:21px}
+.tw-work-tile .tb-sheet-heading:has(.tb-sheet-grip) button:not(.tb-sheet-grip){flex-shrink:1;min-width:0}
+.tb-world .tw-work-tile .tb-split-line:not(.ready) button{visibility:hidden;pointer-events:none}
+.tb-world .tb-split-line:not(.ready)::before{opacity:0}
+.tb-world .tb-split-line.ready::before{opacity:.7}
