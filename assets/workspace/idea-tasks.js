@@ -589,12 +589,14 @@ function twCloseDescriptionEmoji(){
 }
 
 const twWorkModuleTypes={
+  table:['Tabela','violet'],
   checklist:['Checklista','violet'],poll:['Sondaż','green'],note:['Notatka','amber'],
   competency:['Kompetencja','teal'],resources:['Potrzeba zasobu','blue'],block:['Blokada','red'],
   consultation:['Konsultacja','violet'],
   deadline:['Termin','violet'],result:['Rezultat','blue']
 };
 function twWorkModuleIcon(type){
+  if(type==='table')return tbIcon('tableGrid');
   const paths={
     competency:'<path d="M3 8l9-5 9 5-9 5zM6 10v6q6 5 12 0v-6m3-2v7"/>',
     checklist:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/>',
@@ -1057,7 +1059,7 @@ function twGuardWorkData(t,data,before){
 
 
 function twWorkContentChanged(previous,current){
-  const content=row=>[row.name||'',row.text||'',row.richNote,row.url||'',row.options||[],row.materialDocs||[],row.pliki||[],
+  const content=row=>[row.name||'',row.text||'',row.sheet,row.richNote,row.url||'',row.options||[],row.materialDocs||[],row.pliki||[],
     row.skillName,row.level,row.teamNeed,row.output,row.productId,row.reservationId,row.day,row.time,row.taskIds,row.resources,row.needId,row.context,row.condition,row.resolution,
     (row.rows||[]).map(({id,title})=>({id,title}))];
   return JSON.stringify(content(previous))!==JSON.stringify(content(current));
@@ -1102,7 +1104,8 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
   const title=draft.single?`<textarea class="tb-title" rows="1" aria-label="Tytuł" placeholder="Dodaj tytuł…" maxlength="100" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'name',this.value)">${escHtml(name===label?'':name||'')}</textarea>`:
     `<input aria-label="Nazwa kafelka" placeholder="${escAttr(label)}" maxlength="100" value="${escAttr((row?row.name:data.names[key])||label)}" ${locked?'disabled':''} oninput="twWorkDraftField(${args},'name',this.value)">`;
   const controls=draft.single?'':twAction('Usuń kafelek','close',`twWorkDraftRemove(${args})`);
-  if(type==='checklist')body=draft.single?tbChecks(idea,task,key,row?.rows||data.checklist):twWorkChecklistEditor(args,row?.rows||data.checklist);
+  if(type==='table')body=tbSheetView(row.sheet,args,!draft.single);
+  else if(type==='checklist')body=draft.single?tbChecks(idea,task,key,row?.rows||data.checklist):twWorkChecklistEditor(args,row?.rows||data.checklist);
   else if(key==='materials'||key==='result'){
     const source=key==='materials'?data:data.legacyResult;
     body+=(draft.single&&key==='materials'?tbNoteEditor(args,{name:data.names.materials,text:data.noteText,richNote:data.metadata.materials?.richNote}):twTextField(args,'text','Opis',key==='materials'?data.noteText:source.text))+twWorkMaterialsEditor(idea,task,source,args,looseDocs);
@@ -1138,7 +1141,7 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
       body=block?body+picker:picker+`<button type="button" class="tw-link" onclick="twQuickNeed(${args})">Zgłoś nową potrzebę zasobu</button>`;
     }
   }
-  return twWorkTile(type,title,body+twWorkCreatedMarkup(task,row||(data.metadata[key]||{})),controls,`data-work-card="${escAttr(key)}"`,true,!!draft.single);
+  return twWorkTile(type,draft.single&&type==='table'?'':title,body+twWorkCreatedMarkup(task,row||(data.metadata[key]||{})),controls,`data-work-card="${escAttr(key)}"`,true,!!draft.single);
 }
 function twWorkTileChecks(idea,task,rows,editable,key=''){
   const view=twCanvasState(idea.id,task.id),box=view?.layout[key?'module:'+key:'checklist'];
@@ -1170,6 +1173,7 @@ function twWorkModuleTile(idea,task,row,editable,interactive,historical=false){
   if(!Object.hasOwn(twWorkModuleTypes,type))return '';
   const text=`<p data-tb-text="text">${escHtml(row.text||'')}</p>`;
   let body=type==='note'?(row.boardImage&&!row.text?'':tbNote(row.text,row.richNote)):text;
+  if(type==='table')body=tbSheetView(row.sheet,editable&&twCanvasState(idea.id,task.id)?twArgs(idea.id,task.id,'module:'+row.id):'');
   if(type==='checklist'){
     body=twWorkTileChecks(idea,task,row.rows||[],editable,row.id);
   }
@@ -1314,6 +1318,7 @@ function twCreateModule(id,tid,type){
   const row={id:crypto.randomUUID(),type,createdAt:new Date().toISOString(),createdBy:MY_NAME,
     createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME),name:type==='checklist'?'Do zrobienia':twWorkModuleTypes[type][0],text:''};
   if(type==='checklist')row.rows=[];
+  if(type==='table')row.sheet=tbNewSheet();
   if(type==='poll')Object.assign(row,{options:[],votes:{}});
   if(['note','consultation','block','result','competency'].includes(type))Object.assign(row,{materialDocs:[],pliki:[]});
   twRememberWorkEdit(id,draft);
@@ -1335,8 +1340,8 @@ function twCreateModule(id,tid,type){
   }
   twRefresh(id);
   const title=twWorkAreaElement(id)?.querySelector(`[data-work-card="module:${row.id}"] :is(.tb-title,h5 input,.tb-note-text)`);
-  title?.focus();
-  title?.select?.();
+  if(type==='table'&&canvas)tbSheetHost(id,draft.single)?.focus({preventScroll:true});
+  else{title?.focus();title?.select?.();}
 }
 function twVoteModule(id,tid,key,index){
   const {idea,t}=twFindTask(id,tid),row=t?.workElements?.find(item=>item.id===key&&item.type==='poll');
@@ -3542,7 +3547,7 @@ function tbStore(v){
   const {id,tid,x,y,z,layout,panel,hidden}=v;
   if(!twStore(id,'studio:'+tid,{x,y,z,layout,panel,hidden}))toast('Brak miejsca na zapis układu.','warn');
 }
-function tbWidth(type){return ({deadline:344,note:452,result:448,checklist:398,resources:384,section:280})[type]||400;}
+function tbWidth(type){return ({table:760,deadline:344,note:452,result:448,checklist:398,resources:384,section:280})[type]||400;}
 function tbCenter(v){
   const frame=v.grid?.closest('.tb-frame');
   return {x:Math.round(((frame?.clientWidth||innerWidth)/2-v.x)/v.z-150),y:Math.round(((frame?.clientHeight||innerHeight)/2-v.y)/v.z-90)};
@@ -3584,7 +3589,7 @@ function tbArea(idea,t,v,tiles,menu,editable,draft,edges,titles){
   const polls=!t.ukonczone&&taskWorkspaceCanEdit(idea)&&t.workElements?.some(r=>r.type==='poll'&&!r.incomplete&&!r.closed)?tbButton('polls','Weź udział w sondażu','poll'):'';
   const review=tbPendingReviews(idea,t).length?tbButton('reviews','Rezultaty do oceny','result'):'';
   const buttons=tbButton('select','Zaznacz kafelki przeciągając po tle','select',v.tool==='select')+tbButton('pan','Przesuwaj planszę dłonią, dwoma palcami lub wciśniętą rolką','pan',v.tool==='pan')+
-    (editable?menu+tbButton('note','Dodaj notatkę')+tbButton('checklist','Dodaj checklistę')+tbButton('competency','Kompetencja lub potrzeba zespołu')+tbButton('resources','Zasób lub rezerwacja')+tbButton('task','Dodaj zadanie z projektu')+tbButton('connect','Narysuj strzałkę między kafelkami','connect',v.tool==='connect')+tbButton('clip','Dodaj plik do notatki'):'');
+    (editable?menu+tbButton('note','Dodaj notatkę')+tbButton('checklist','Dodaj checklistę')+tbButton('table','Dodaj tabelę')+tbButton('competency','Kompetencja lub potrzeba zespołu')+tbButton('resources','Zasób lub rezerwacja')+tbButton('task','Dodaj zadanie z projektu')+tbButton('connect','Narysuj strzałkę między kafelkami','connect',v.tool==='connect')+tbButton('clip','Dodaj plik do notatki'):'');
   return `<section class="tw-work-area" data-work-task="${escAttr(t.id)}" ${editable?'data-work-add-available="live"':''}>
     <header class="tb-head">${!v.focus?tbButton('panel',v.panel?'Zwiń panel':'Pokaż zadanie','panel',v.panel):''}
       <h4>${escHtml(twTitle(t))}</h4><small>${escHtml(taskWorkspaceStatus(t).label)}</small>
@@ -3594,6 +3599,7 @@ function tbArea(idea,t,v,tiles,menu,editable,draft,edges,titles){
     <div class="tb-body">
       ${v.panel&&!v.focus&&!v.present?`<aside><small>${escHtml(idea.title||'')}</small><h3>${escHtml(twTitle(t))}</h3><p>${escHtml(t.opis||t.desc||'')}</p>${twDateMarkup(twTaskDeadline(t,taskWorkspaceStatus(t)))}<div>${people.map(twPerson).join(' ')}</div></aside>`:''}
       <div class="tb-stage">
+        ${draft?.single&&twWorkRow(draft.data,draft.single)?.type==='table'?tbSheetBar(twArgs(idea.id,t.id,draft.single)):''}
         ${draft?.single&&tiles.includes('class="tb-copy tb-note-text"')?tbTextToolbar():''}
       <div class="tb-frame" data-tool="${v.tool}">
         <div class="tb-instruction" role="status">${v.source?'Wskaż cel strzałki · Esc anuluje':v.tool==='connect'?'Przeciągnij między kafelkami lub kliknij je kolejno':''}</div>
@@ -3717,6 +3723,8 @@ function tbEdit(v,key,field='text'){
   if(!d)return;
   d.single=key;v.editStart=structuredClone(d.data);v.selected=[key];twRefresh(id);
   const tile=v.grid.querySelector('[data-work-card]');
+  const sheet=tile?.querySelector('.tb-sheet');
+  if(sheet){sheet.focus({preventScroll:true});return;}
   const input=tile?.querySelector(field==='name'?'.tb-title,.tb-note-text':'.tb-note-text,textarea:not(.tb-title),[name=newPoint],input[type=date],.re-date-picker input')||tile?.querySelector('.tb-title');
   input?.focus({preventScroll:true});
   if(field==='name')input?.select?.();
@@ -3746,6 +3754,220 @@ function tbNoteHTML(source,rich){
     }else plain.push(lines[i]);
   }
   flush();return out.join('');
+}
+
+
+function tbNewSheet(){
+  return {cells:Array.from({length:4},(_,r)=>Array.from({length:4},(_,c)=>({text:r?'':'Kolumna '+(c+1)}))),merges:[],stripes:true};
+}
+function tbSheetBar(args){
+  const button=(action,label,icon='')=>`<button type="button" data-sheet-action="${action}" title="${label}" aria-label="${label}">${icon||label}</button>`;
+  return `<div class="tb-sheet-bar" role="toolbar" aria-label="Tabela" onmousedown="if(event.target.closest('button'))event.preventDefault()"
+    onclick="tbSheetTool(event,this,${args})" onchange="tbSheetTool(event,this,${args})">
+    ${button('column','+ Kolumna')}${button('row','+ Wiersz')}
+    <select aria-label="Usuń z tabeli" data-sheet-action="remove"><option value="">Usuń…</option><option value="clear">Zawartość</option><option value="rows">Wiersze</option><option value="cols">Kolumny</option></select>
+    ${button('merge','Scal komórki')}${button('fit','Dopasuj')}
+    <span></span>${['left','center','right'].map((align,i)=>button(align,['Do lewej','Wyśrodkuj','Do prawej'][i],`<svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7"><path d="M2 4h16M${2+3*i} 9h10M2 14h16"/></svg>`)).join('')}
+    <input type="color" data-sheet-action="fill" value="#fff3cd" title="Tło komórek" aria-label="Tło komórek">
+    ${button('stripes','Paski wierszy')}<span></span>
+    ${button('bold','Pogrubienie','<b>B</b>')}${button('italic','Kursywa','<i>I</i>')}${button('underline','Podkreślenie','<u>U</u>')}
+    <select data-sheet-action="font" aria-label="Krój pisma">${tbFonts.map(f=>`<option>${f}</option>`).join('')}</select>
+    ${button('smaller','Zmniejsz tekst','−')}<output>15</output>${button('larger','Powiększ tekst','+')}
+  </div>`;
+}
+function tbSheetView(sheet,args,local=false){
+  if(!sheet)return '';
+  const events=args?`tabindex="0" onpointerdown="tbSheetPick(event,this,${args})" onkeydown="tbSheetKey(event,this,${args})"
+    ondblclick="tbCellEdit(event.target.closest('td'))" oninput="tbCellInput(event,this,${args})"
+    onfocusout="if(event.target.matches('td'))event.target.removeAttribute('contenteditable')"`:'';
+  return (local?tbSheetBar(args):'')+`<table class="tb-sheet" data-cols="${sheet.cells[0].length}" data-stripes="${sheet.stripes}" ${events}>${tbSheetRows(sheet)}</table>`;
+}
+function tbSheetRows(sheet){
+  const {cells,merges,stripes,fit}=sheet;
+  const widths=cells[0].map((_,c)=>Math.min(38,Math.max(8,...cells.map(row=>row[c].text.length))));
+  const sum=widths.reduce((a,b)=>a+b,0);
+  const cols=fit?`<colgroup>${widths.map(n=>`<col style="width:${n/sum*100}%">`).join('')}</colgroup>`:'';
+  return cols+'<tbody>'+cells.map((row,r)=>`<tr class="${!r?'title':stripes&&r%2===0?'striped':''}">${row.map((cell,c)=>{
+    const merge=merges.find(([a,b,x,y])=>a<=r&&r<=x&&b<=c&&c<=y);
+    if(merge&&(merge[0]!==r||merge[1]!==c))return '';
+    const font=tbFonts.includes(cell.font)?cell.font:tbFonts[0];
+    const size=Math.max(10,Math.min(36,Number(cell.size)||15));
+    const align=['center','right'].includes(cell.align)?cell.align:'left';
+    const fill=/^#[0-9a-f]{6}$/i.test(cell.fill)?cell.fill:'';
+    const span=merge?`rowspan="${merge[2]-r+1}" colspan="${merge[3]-c+1}"`:'';
+    return `<td data-r="${r}" data-c="${c}" ${span} style="text-align:${align};font-family:'${font}';font-size:${size}px;font-weight:${(cell.bold??!r)?700:400};font-style:${cell.italic?'italic':'normal'};text-decoration:${cell.underline?'underline':'none'};background-color:${fill}">${escHtml(cell.text)}</td>`;
+  }).join('')}</tr>`).join('')+'</tbody>';
+}
+function tbSheetHost(id,key){
+  return [...(twWorkAreaElement(id)?.querySelectorAll('[data-work-card]')||[])].find(el=>el.dataset.workCard===key)?.querySelector('.tb-sheet');
+}
+function tbSheetPoint(td){return [+td.dataset.r,+td.dataset.c];}
+function tbSheetAt(table,r,c){
+  return [...table.querySelectorAll('td')].find(td=>{
+    const [a,b]=tbSheetPoint(td);
+    return a<=r&&r<a+td.rowSpan&&b<=c&&c<b+td.colSpan;
+  });
+}
+function tbSelectCells(table,start,end){
+  table.anchor=start;table.end=end;
+  let a=Math.min(start[0],end[0]),b=Math.min(start[1],end[1]),x=Math.max(start[0],end[0]),y=Math.max(start[1],end[1]);
+  // Grow to whole merged cells, even when crossing several adjacent merges.
+  let changed;
+  do{
+    changed=false;
+    for(const td of table.querySelectorAll('td[colspan]')){
+      const [r,c]=tbSheetPoint(td),last=r+td.rowSpan-1,right=c+td.colSpan-1;
+      if(r>x||c>y||last<a||right<b)continue;
+      if(r<a||c<b||last>x||right>y)changed=true;
+      a=Math.min(a,r);b=Math.min(b,c);x=Math.max(x,last);y=Math.max(y,right);
+    }
+  }while(changed);
+  table.bounds=[a,b,x,y];
+  for(const td of table.querySelectorAll('td')){
+    const [r,c]=tbSheetPoint(td);
+    td.classList.toggle('picked',r>=a&&r<=x&&c>=b&&c<=y);
+  }
+  const bar=table.closest('[data-work-card]').querySelector('.tb-sheet-bar')||table.closest('.tb-stage')?.querySelector('.tb-sheet-bar');
+  if(!bar)return;
+  const td=tbSheetAt(table,a,b),css=td.style;
+  const control=name=>bar.querySelector(`[data-sheet-action="${name}"]`);
+  for(const [name,on] of Object.entries({bold:css.fontWeight==='700',italic:css.fontStyle==='italic',underline:css.textDecoration.includes('underline'),stripes:!!table.querySelector('.striped')||table.dataset.stripes==='true'}))
+    control(name).setAttribute('aria-pressed',String(on));
+  for(const align of ['left','center','right'])control(align).setAttribute('aria-pressed',String(css.textAlign===align));
+  control('font').value=css.fontFamily.replace(/['"]/g,'');
+  bar.querySelector('output').value=parseInt(css.fontSize);
+  const merged=!!table.querySelector('td.picked[colspan]');
+  control('merge').textContent=merged?'Rozdziel':'Scal komórki';
+  control('merge').disabled=a===x&&b===y;
+}
+function tbSheetPick(e,table,id,tid,key){
+  const td=e.target.closest('td'),v=twCanvasState(id,tid);
+  if(!td||td.isContentEditable||e.button!==0||v&&(v.present||v.tool!=='select'||v.source||!tbOwn(v,key)))return;
+  e.preventDefault();e.stopPropagation();
+  const point=tbSheetPoint(td);
+  if(!table.closest('[data-work-card]')&&v){
+    tbEdit(v,key);table=tbSheetHost(id,key);
+    if(!table)return;
+  }
+  const anchor=e.shiftKey&&table.anchor?table.anchor:point;
+  table.focus({preventScroll:true});tbSelectCells(table,anchor,point);
+  const previous=table.lastPick;
+  table.lastPick={point,at:e.timeStamp};
+  if(previous&&e.timeStamp-previous.at<400&&point.join()===previous.point.join()&&!e.shiftKey){
+    table.lastPick=null;
+    return tbCellEdit(tbSheetAt(table,...point));
+  }
+  const abort=new AbortController(),opts={signal:abort.signal};
+  window.addEventListener('pointermove',ev=>{
+    const cell=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('td');
+    if(cell&&table.contains(cell)&&table.end.join()!==tbSheetPoint(cell).join()){
+      table.lastPick=null;tbSelectCells(table,anchor,tbSheetPoint(cell));
+    }
+  },opts);
+  for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,()=>abort.abort(),opts);
+}
+function tbCellEdit(td,text){
+  if(!td||!td.closest('[data-work-card]')||td.isContentEditable)return;
+  td.contentEditable='plaintext-only';
+  td.focus({preventScroll:true});
+  const sel=getSelection();sel.selectAllChildren(td);
+  if(text!==undefined)document.execCommand('insertText',false,text);
+}
+function tbCellInput(e,table,id,tid,key){
+  const draft=twWorkDraftContext(id,tid)?.draft,td=e.target.closest('td');
+  if(!draft||!td||table!==tbSheetHost(id,key)||!twOwnTile(twFindTask(id,tid).t,key,draft.data))return;
+  const [r,c]=tbSheetPoint(td),cell=twWorkRow(draft.data,key).sheet.cells[r][c];
+  twRememberWorkEdit(id,draft,key+':cell:'+r+':'+c);cell.text=td.innerText;
+}
+function tbSheetKey(e,table,id,tid,key){
+  if(e.isComposing)return;
+  const td=e.target.closest('td');
+  if(td?.isContentEditable){
+    if(e.key==='Escape'||e.key==='Enter'&&!e.shiftKey){
+      e.preventDefault();e.stopPropagation();table.focus({preventScroll:true});
+    }
+    return;
+  }
+  if(!table.closest('[data-work-card]')){
+    const v=twCanvasState(id,tid);
+    if(v&&tbOwn(v,key)&&e.key==='Enter'){e.preventDefault();tbEdit(v,key);tbSheetHost(id,key)?.focus();}
+    return;
+  }
+  if(!table.bounds)tbSelectCells(table,[0,0],[0,0]);
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const [r,c]=table.end,td0=tbSheetAt(table,r,c);
+  if(['Backspace','Delete'].includes(e.key)){
+    e.preventDefault();e.stopPropagation();
+    if(!e.repeat)tbSheetModify(id,tid,key,'clear');
+  }else if(e.key==='Enter'||e.key==='F2'||e.key.length===1){
+    e.preventDefault();e.stopPropagation();
+    tbCellEdit(td0,e.key.length===1?e.key:undefined);
+  }else if(e.key.startsWith('Arrow')){
+    e.preventDefault();e.stopPropagation();
+    let row=r,col=c;
+    if(e.key==='ArrowRight')col=+td0.dataset.c+td0.colSpan;
+    if(e.key==='ArrowLeft')col=+td0.dataset.c-1;
+    if(e.key==='ArrowDown')row=+td0.dataset.r+td0.rowSpan;
+    if(e.key==='ArrowUp')row=+td0.dataset.r-1;
+    const dest=tbSheetAt(table,row,col);
+    if(dest)tbSelectCells(table,e.shiftKey?table.anchor:tbSheetPoint(dest),tbSheetPoint(dest));
+  }
+}
+function tbSheetTool(e,bar,id,tid,key){
+  const control=e.target.closest('[data-sheet-action]');
+  if(!control||((e.type==='click')!==control.matches('button')))return;
+  e.stopPropagation();
+  const name=control.dataset.sheetAction,action=name==='remove'?control.value:name;
+  if(name==='remove')control.selectedIndex=0;
+  if(action)tbSheetModify(id,tid,key,action,control.value);
+}
+function tbSheetModify(id,tid,key,action,value){
+  const draft=twWorkDraftContext(id,tid)?.draft,table=tbSheetHost(id,key);
+  if(!draft||!table||draft.single&&draft.single!==key||!twOwnTile(twFindTask(id,tid).t,key,draft.data))return;
+  const sheet=twWorkRow(draft.data,key).sheet,{cells}=sheet;
+  if(!table.bounds)tbSelectCells(table,[0,0],[0,0]);
+  const [a,b,x,y]=table.bounds,first=cells[a][b];
+  const each=fn=>{for(let r=a;r<=x;r++)for(let c=b;c<=y;c++)fn(cells[r][c],r,c);};
+  if(action==='rows'&&x-a+1===cells.length||action==='cols'&&y-b+1===cells[0].length)return toast('Zostaw co najmniej jeden wiersz i jedną kolumnę.','warn');
+  twRememberWorkEdit(id,draft);
+  let start=[a,b],end=[x,y];
+  if(action==='row'){
+    cells.splice(x+1,0,cells[0].map(()=>({text:''})));
+    for(const m of sheet.merges)if(m[0]>x){m[0]++;m[2]++;}else if(m[2]>x)m[2]++;
+    start=end=[x+1,b];
+  }else if(action==='column'){
+    for(const row of cells)row.splice(y+1,0,{text:''});
+    for(const m of sheet.merges)if(m[1]>y){m[1]++;m[3]++;}else if(m[3]>y)m[3]++;
+    start=end=[a,y+1];
+  }else if(action==='rows'||action==='cols'){
+    const axis=action==='rows'?0:1,lo=axis?b:a,hi=axis?y:x,n=hi-lo+1;
+    if(axis)for(const row of cells)row.splice(lo,n);else cells.splice(lo,n);
+    sheet.merges=sheet.merges.filter(m=>{
+      if(m[axis]>hi){m[axis]-=n;m[axis+2]-=n;return true;}
+      return m[axis+2]<lo;
+    });
+    start=end=[Math.min(a,cells.length-1),Math.min(b,cells[0].length-1)];
+  }else if(action==='merge'){
+    const count=sheet.merges.length;
+    sheet.merges=sheet.merges.filter(([r,c])=>r<a||r>x||c<b||c>y);
+    if(count===sheet.merges.length&&(a!==x||b!==y))sheet.merges.push([a,b,x,y]);
+  }else if(action==='stripes'||action==='fit')sheet[action]=!sheet[action];
+  else if(['bold','italic','underline'].includes(action)){
+    const on=!(first[action]??(action==='bold'&&!a));
+    each(cell=>cell[action]=on);
+  }else each(cell=>{
+    if(action==='clear')cell.text='';
+    if(action==='fill'||action==='font')cell[action]=value;
+    if(['left','center','right'].includes(action))cell.align=action;
+    if(action==='larger'||action==='smaller')cell.size=Math.max(10,Math.min(36,(cell.size||15)+(action==='larger'?1:-1)));
+  });
+  table.dataset.cols=cells[0].length;
+  table.dataset.stripes=sheet.stripes;
+  table.innerHTML=tbSheetRows(sheet);
+  tbSelectCells(table,start,end);
+  table.focus({preventScroll:true});
+  const v=twCanvasState(id,tid);
+  if(v)twCanvasPlace(v.grid);
 }
 
 function tbProjectRefs(v){
@@ -3783,6 +4005,7 @@ function tbReadRef(v,link,items){
     if(file)item={kind,id,title:file.nazwa,group:'Plik',icon:tbPicture(file)?'picture':'clip',file,open:()=>twDownloadWorkFile(v.id,v.tid,'',id)};
   }
   if(kind==='date'&&/^\d{4}-\d\d-\d\d$/.test(id))item={kind,id,title:new Date(id+'T12:00:00').toLocaleDateString('pl-PL',{dateStyle:'long'}),group:'Termin',icon:'deadline'};
+  if(!item&&kind==='person'&&personProfileByName(id))item={kind,id,title:id,icon:'person',group:'Osoba',open:()=>openProjectParticipantProfile(v.id,id)};
   if(!item)item={kind,id,title:link.dataset.refLabel||link.textContent,group:'Element niedostępny',icon:'connect'};
   const date=/^\d{4}-\d\d-\d\d$/.test(due)?due:'';
   return {item,mode,due:date,key};
@@ -3797,7 +4020,19 @@ function tbRenderRef(v,link,items){
   link.dataset.refLabel=item.title;
   link.setAttribute('aria-haspopup','dialog');
   link.innerHTML=tbIcon(item.icon)+`<span>${escHtml(item.title)}</span>`;
-  if(mode!=='link'){
+  if(mode!=='link'&&item.kind==='person'&&item.open){
+    const {idea}=twFindTask(v.id,v.tid),name=item.id;
+    const active=participantsOf(idea).includes(name);
+    const profile=personProfileByName(name),context=projectParticipantContext(idea,name);
+    const skills=[...new Set([...context.competencies,...(profile?.skills||[]).map(skill=>typeof skill==='string'?skill:skill?.name)].filter(Boolean))];
+    const visible=mode==='mini'?skills.slice(0,3):skills;
+    link.innerHTML=`<span class="tb-ref-person">
+      <span class="tb-ref-avatar">${memberAvatarContent(name,memberInitials(name))}</span>
+      <span><strong>${escHtml(name)}</strong><span class="tb-ref-membership ${active?'active':''}">${active?'W tym pomyśle':'Poza pomysłem'}</span>
+      ${mode==='preview'&&active?`<span class="tb-ref-role">${escHtml(context.roleDescription)}</span>`:''}</span>
+      <span class="tb-ref-skills">${visible.map(skill=>`<span>${escHtml(skill)}</span>`).join('')||'Brak podanych kompetencji'}${skills.length>visible.length?`<span>+${skills.length-visible.length}</span>`:''}</span>
+    </span>`;
+  }else if(mode!=='link'){
     const details=document.createElement('small');
     details.textContent=mode==='preview'?item.detail||item.group:item.group;
     link.append(details);
@@ -3909,7 +4144,6 @@ function tbInsertMenu(v,input,range,trigger){
     const markup={
       heading:'<div><span style="font-size:22px;font-weight:700">Nagłówek</span></div>',
       list:'<ul><li><br></li></ul>',
-      table:'<table><tbody><tr><th>Kolumna 1</th><th>Kolumna 2</th></tr><tr><td><br></td><td><br></td></tr></tbody></table>',
       rule:'<hr>'
     };
     const holder=document.createElement('template');
@@ -3991,7 +4225,7 @@ function tbInsertMenu(v,input,range,trigger){
       ['Zadanie','task',()=>group('Szukaj zadania',['task'])],
       ['Zdjęcie','picture',()=>upload(true)],['Plik','clip',()=>upload(false)],
       ['Nagłówek','heading',()=>block('heading')],['Lista','listRows',()=>block('list')],
-      ['Tabela','tableGrid',()=>block('table')],['Separator','minus',()=>block('rule')]
+      ['Separator','minus',()=>block('rule')]
     ].map(([title,icon,run])=>({title,icon,run}));
     search.placeholder=trigger==='@'?'Szukaj w projekcie':'Wstaw do treści';
     search.hidden=false;search.value='';render();search.focus({preventScroll:true});
@@ -4094,15 +4328,7 @@ function tbContentMenu(v,key,button){
     if(!input.isConnected||!tbOwn(v,key))return;
     const el=document.createElement(kind);
     if(kind==='a'){el.href=url;el.textContent=text;}
-    else if(kind==='table'){
-      for(let i=0;i<3;i++){
-        const row=el.insertRow();
-        for(let j=0;j<2;j++){
-          const cell=document.createElement(i?'td':'th');
-          cell.textContent=i?'':'Kolumna '+(j+1);row.append(cell);
-        }
-      }
-    }else if(kind==='ul')el.innerHTML='<li><br></li>';
+    else if(kind==='ul')el.innerHTML='<li><br></li>';
     else if(kind!=='hr'){
       if(kind==='div'&&text){el.className='mdh';el.textContent=text;}
       else el.append(document.createElement('br'));
@@ -4130,7 +4356,6 @@ function tbContentMenu(v,key,button){
     ['Nagłówek',()=>insert('div','Nagłówek'),'edit'],
     ['Lista',()=>insert('ul'),'checklist'],
     ['Separator',()=>insert('hr'),'minus'],
-    ['Tabela',()=>insert('table'),'arrange'],
     ['Plik z komputera',()=>upload(''),'clip'],
     ['Dokument z Collabohub',()=>{
       if(!idea.docs?.length)return toast('W tym pomyśle nie ma jeszcze dokumentów.','warn');
@@ -4357,7 +4582,7 @@ function tbTextToolbar(){
       <button type="button" data-mark ${twHint('Zakreśl zaznaczony tekst')}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 12 17 2l5 5-10 10-5-5Zm1 1-4 4 3 3 4-4M3 19l-2 2h5"/></svg>
       </button>
-      <input type="color" data-highlight title="Kolor zakreślacza" aria-label="Kolor zakreślacza" value="#ffe78a">
+      <button type="button" data-highlight title="Kolor zakreślacza" aria-label="Kolor zakreślacza" aria-expanded="false" value="#ffe78a"></button>
     </div>
     <button type="button" data-unmark ${twHint('Usuń zakreślenie')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 14 12-12 7 7-11 11H9l-6-6Zm5-5 7 7m-5 4h12"/></svg></button>
     ${button('bold','Pogrubienie' ,'<b>B</b>')}${button('italic','Kursywa','<i>I</i>')}${button('underline','Podkreślenie','<u>U</u>')}${button('strikeThrough','Przekreślenie','<s>S</s>')}
@@ -4884,7 +5109,7 @@ function tbToolbar(v,action,button,key){
   if(action==='history'){
     delete taskWorkspaceState(id).canvas;taskWorkspaceState(id).historyTask='';return twToggleHistory(id,tid);
   }
-  if(['note','checklist','clip','competency','resources'].includes(action)){
+  if(['note','checklist','table','clip','competency','resources'].includes(action)){
     twCreateModule(id,tid,action==='clip'?'note':action);
     if(action==='competency'||action==='resources'){
       const d=twActiveWorkDraft(id,tid);
@@ -5287,7 +5512,63 @@ function tbBindFormats(input,v){
     control.oncancel=clearPreview;
   }
   bindColor(ink,'color','tb-preview-ink');
-  bindColor(marker,'hiliteColor','tb-preview-mark');
+  marker.style.setProperty('--swatch',marker.value);
+  marker.onclick=()=>{
+    const host=bar.parentElement;
+    if(host.querySelector('.tb-marker-panel'))return host.querySelector('.tb-marker-panel').closePicker(true);
+    if(!saved||saved.collapsed)return;
+    const panel=document.createElement('div');
+    host.querySelector('.tb-outline')?.setAttribute('hidden','');
+    host.querySelector('[data-outline]')?.setAttribute('aria-expanded','false');
+    panel.className='tb-marker-panel';panel.role='group';panel.ariaLabel='Kolor zakreślacza';
+    const colors=['#ffe78a','#ffbb86','#ff999e','#ffabe8','#c5adff','#9ccaff','#82e5e3','#adeda7','#eff988','#dedfe7'];
+    panel.innerHTML=`<div>${colors.map(c=>`<button type="button" data-swatch="${c}" style="--swatch:${c}" aria-label="${c}"></button>`).join('')}</div>
+      ${['R','G','B'].map(label=>`<label>${label}<input type="range" min="0" max="255"></label>`).join('')}
+      <input aria-label="Kod koloru" maxlength="7" type="text">`;
+    host.append(panel);
+    marker.setAttribute('aria-expanded','true');
+    const sliders=[...panel.querySelectorAll('[type=range]')],hex=panel.querySelector('[type=text]');
+    const left=marker.getBoundingClientRect().left-host.getBoundingClientRect().left-95;
+    panel.style.left=Math.max(0,Math.min(left,host.clientWidth-panel.offsetWidth))+'px';
+    let value=marker.value;
+    function set(color,preview=true){
+      value=color;hex.value=value;
+      sliders.forEach((slider,i)=>slider.value=parseInt(value.slice(1+i*2,3+i*2),16));
+      marker.style.setProperty('--swatch',value);
+      if(preview){
+        input.style.setProperty('--tb-live-color',value);
+        input.classList.add('tb-preview-mark');
+        if(CSS.highlights&&window.Highlight)CSS.highlights.set('tb-live-text',new Highlight(saved));
+      }
+    }
+    function outside(e){
+      if(panel.contains(e.target)||marker.contains(e.target))return;
+      panel.closePicker(true);
+    }
+    function escape(e){
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();panel.closePicker(false);restore();}
+    }
+    panel.closePicker=commit=>{
+      document.removeEventListener('pointerdown',outside,true);
+      document.removeEventListener('keydown',escape,true);
+      panel.remove();clearPreview();marker.setAttribute('aria-expanded','false');
+      if(commit&&input.isConnected&&marker.value!==value){
+        marker.value=value;apply('hiliteColor',value);
+      }
+      marker.style.setProperty('--swatch',marker.value);
+    };
+    set(value,false);
+    document.addEventListener('pointerdown',outside,true);
+    document.addEventListener('keydown',escape,true);
+    panel.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();panel.closePicker(true);}};
+    panel.onclick=e=>{
+      if(!e.target.dataset.swatch)return;
+      set(e.target.dataset.swatch);marker.value=value;
+      clearPreview();apply('hiliteColor',value);
+    };
+    for(const slider of sliders)slider.oninput=()=>set('#'+sliders.map(el=>Number(el.value).toString(16).padStart(2,'0')).join(''));
+    hex.oninput=()=>{if(/^#[a-f0-9]{6}$/i.test(hex.value))set(hex.value);};
+  };
   mark.onclick=()=>apply('hiliteColor',marker.value);
   erase.onclick=()=>apply('hiliteColor','transparent');
   spacing.onchange=()=>apply('lineHeight',spacing.value);
@@ -5494,6 +5775,8 @@ function tbBind(v,grid){
     });
   }
   tbBindReferences(v,grid);
+  const sheet=grid.querySelector('[data-work-card] .tb-sheet');
+  if(sheet)tbSelectCells(sheet,[0,0],[0,0]);
   root.oninput=e=>{if(e.target.matches('textarea'))tbGrow(e.target);};
   root.onclick=e=>{
     if(!root.isConnected||v.suppress)return;
@@ -5659,6 +5942,7 @@ function tbKeys(v,e){
     }
     return;
   }
+  if(e.target.closest('.tb-sheet-bar'))return;
   const card=e.target.closest('.tb-document');
   if(card&&e.key==='Enter'&&e.target.matches('.tb-doc-preview')&&!e.ctrlKey&&!e.metaKey&&tbOwn(v,card.closest('[data-work-unit]').dataset.workUnit)){
     e.preventDefault();e.stopPropagation();
@@ -5760,7 +6044,8 @@ function tbMinWidth(unit){
   const inset=[tile.paddingLeft,tile.paddingRight,tile.borderLeftWidth,tile.borderRightWidth,style.paddingRight,style.paddingLeft]
     .reduce((sum,length)=>sum+parseFloat(length),0);
   const content=[...footer.children].reduce((sum,node)=>sum+node.offsetWidth,0);
-  return Math.max(unit.classList.contains('tb-photo-unit')?144:320,Math.ceil(inset+content+(parseFloat(style.columnGap)||0)+2));
+  const sheet=unit.querySelector('.tb-sheet');
+  return Math.max(sheet?Number(sheet.dataset.cols)*78+46:0,unit.classList.contains('tb-photo-unit')?144:320,Math.ceil(inset+content+(parseFloat(style.columnGap)||0)+2));
 }
 function twCanvasPlace(grid){
   const id=twRootIdeaId(grid),tid=twWorkTaskId(id,grid.closest('[data-work-task]').dataset.workTask),v=twCanvasState(id,tid);
@@ -6029,7 +6314,7 @@ function tbPointer(v,e){
   const west=corner.includes('w'),north=corner.includes('n');
   const grab=pan?null:v.tool==='connect'&&unit&&v.editable?'link':handle;
   if(!pan&&el.isContentEditable)return;
-  if(!grab&&!pan&&el.closest('[data-tb-ref],.tb-document,.tb-after:empty,input,textarea,select,summary,[contenteditable=true],[data-tb],.tw-action,.tb-formats,.re-date-picker,[data-work-card] [data-work-point]'))return;
+  if(!grab&&!pan&&el.closest('.tb-sheet,[data-tb-ref],.tb-document,.tb-after:empty,input,textarea,select,summary,[contenteditable=true],[data-tb],.tw-action,.tb-formats,.re-date-picker,[data-work-card] [data-work-point]'))return;
   if(!pan&&!tbOwn(v,key)){
     if(unit&&!el.closest('a,button,input,textarea,select')){
       tbSetSelection(v,twWorkUnits(v.grid),new Set());
@@ -6201,7 +6486,7 @@ function tbBooking(idea,row){
 }
 // Board progress and task closure must use the same domain states, even off the board.
 function tbCompletion(idea,t,key,type,row,layout){
-  const optional=type==='note'||type==='deadline'||(type==='competency'&&!row?.teamNeed);
+  const optional=type==='table'||type==='note'||type==='deadline'||(type==='competency'&&!row?.teamNeed);
   const required=type==='block'||!!layout.requiredForTask?.[key];
   const tracked=!optional||required||!!(layout.trackCompletion?.[key]??layout.completed?.[key]);
   let done=false;
