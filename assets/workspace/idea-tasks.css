@@ -1702,8 +1702,6 @@ tg-board-preview .tb-image>div:has(button),tg-board-preview .tb-card-actions{dis
 .tp-ballot,.tp-editor{font:500 15px/1.45 'DM Sans',sans-serif;color:var(--txt);text-align:left}
 .tp-head,.tp-line,.tp-end,.tp-edit-row,.tp-editor label,.tp-editor summary,.tp-option,.tp-result>div:first-child,.tp-mine,.tp-time,.tp-foot,.tp-faces,.tp-voters span{display:flex;align-items:center;gap:8px;min-width:0}
 .tp-head{margin-bottom:5px;flex-wrap:wrap}
-.tp-head>svg{width:24px;height:24px;color:var(--p600);stroke-width:2}
-.tp-head strong{font-size:19px;color:color-mix(in srgb,#cf650e 78%,var(--txt))}
 .tp-head small,.tp-compact small{font-size:12px;border-radius:20px;padding:4px 10px;color:var(--p700);background:var(--p100)}
 .tp-head small.closed,.tp-mine{background:color-mix(in srgb,#41bb69 13%,var(--surf));color:color-mix(in srgb,#19814c 85%,var(--txt))}
 .tp-head button{margin-left:auto}
@@ -1786,3 +1784,7 @@ tg-board-preview .tb-image>div:has(button),tg-board-preview .tb-card-actions{dis
 .tw-work-tile .tb-sheet-heading button[data-empty],.tw-work-tile .tb-sheet-heading input::placeholder{
   font-size:14px;font-weight:450;color:var(--txs)
 }
+
+.tb-world .tp-heading{cursor:grab}
+.tb-world .tw-work-tile[data-work-kind=poll]>.tw-work-tile-head[hidden]{display:none}
+.tb-emoji-picker .reaction-pop-tabs{display:none}

@@ -1199,7 +1199,7 @@ function twWorkModuleTile(idea,task,row,editable,interactive,historical=false,ca
     const active=!historical&&canAccessTw(idea)&&taskWorkspaceCanEdit(idea)&&!task.ukonczone&&!twActiveWorkDraft(idea.id,task.id);
     const compact=!canvas&&!historical;
     const poll=compact?`<button class="tp-compact" type="button" onclick="tpOpen(${args})"><strong>${escHtml(row.text||'Szkic sondażu')}</strong><small>${tpCount(row)} · ${tpStatus(row)}</small></button>`:tpView(idea,task,row,active,editable&&!historical);
-    return twWorkTile('poll','Sondaż',poll+twWorkCreatedMarkup(task,row),'','',false,!!canvas);
+    return twWorkTile('poll',canvas?'Sondaż':'Sondaż '+row.pollNumber,poll+twWorkCreatedMarkup(task,row),'','',false,!!canvas);
   }
   if(type==='block'){
     const linked=row.needId?twWorkLinks(idea,{resources:[{id:row.needId,kind:'material'}]},twPhaseItem):'';
@@ -1251,7 +1251,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
   for(const row of data?.workElements||twNormalizedRows(task)){
     if(!Object.hasOwn(twWorkModuleTypes,row.type))continue;
     const key='module:'+row.id;
-    types.set(key,row.type);titles.set(key,row.type==='table'?tbSheetLabel(data||task,row):tbNumberedNote(row)?tbNoteLabel(data||task,row):row.name||twWorkModuleTypes[row.type][0]);
+    types.set(key,row.type);titles.set(key,row.type==='poll'?'Sondaż '+row.pollNumber:row.type==='table'?tbSheetLabel(data||task,row):tbNumberedNote(row)?tbNoteLabel(data||task,row):row.name||twWorkModuleTypes[row.type][0]);
     items.set(key,editing(key)?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,canEdit(key),interactive&&canEdit(key),historical,canvas));
   }
   if(!historical)twSharedDeadlines(idea,task,items,types,titles);
@@ -1283,7 +1283,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
       aria-keyshortcuts="Alt+PageUp Alt+PageDown" onkeydown="twWorkStep(event,this,${args})"`:'';
     const noteRow=canvas&&twWorkRow(data||task,key);
     const photo=noteRow?.boardImage;
-    const caption=tbNumberedNote(noteRow)?tbNoteHeading(titles.get(key),noteRow,canEdit(key)&&!preview,editing(key),twArgs(idea.id,task.id,key)):'';
+    const caption=noteRow?.type==='poll'?`<div class="tb-note-heading tp-heading"><strong>${escHtml(titles.get(key))}</strong></div>`:tbNumberedNote(noteRow)?tbNoteHeading(titles.get(key),noteRow,canEdit(key)&&!preview,editing(key),twArgs(idea.id,task.id,key)):'';
     return `<div class="tw-work-unit${photo?' tb-photo-unit':''}${note?' is-pair':''}" data-work-unit="${escAttr(key)}" data-work-note="${escAttr(note||'')}"
       data-work-type="${types.get(key)}" ${canEdit(key)?'':'data-readonly="true"'} data-work-title="${escAttr(titles.get(key))}" ${keyboard}>
       ${caption}<div class="tw-work-unit-content">${items.get(key)}${note?items.get(note):''}${controls}</div>${canvas&&!canvas.focus&&canEdit(key)?tbHandles(true):''}</div>`;
@@ -1346,7 +1346,7 @@ function twCreateModule(id,tid,type){
     createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME),name:type==='checklist'?'Do zrobienia':twWorkModuleTypes[type][0],text:''};
   if(type==='note')row.noteNumber=tbNextNote(draft.data);
   if(type==='table')row.sheet={...tbNewSheet(),number:tbLastSheet(draft.data)+1};
-  if(type==='poll')Object.assign(row,{options:[],votes:{},incomplete:true,visibility:'vote',allowChange:true});
+  if(type==='poll')Object.assign(row,{pollNumber:tpNextNumber(draft.data),options:[],votes:{},incomplete:true,visibility:'vote',allowChange:true});
   if(['note','consultation','block','result','competency'].includes(type))Object.assign(row,{materialDocs:[],pliki:[]});
   twRememberWorkEdit(id,draft);
   draft.data.workElements.push(row);
@@ -2276,6 +2276,10 @@ function twRender(idea,id){
   const state=taskWorkspaceState(id),mode=twMode(id),view=twView(idea);
   for(const task of idea.tasks||[]){
     migrateTaskModel(task);
+    let lastPoll=tpLastNumber(task);
+    for(const row of task.workElements||[]){
+      if(row.type==='poll'&&!row.pollNumber)row.pollNumber=++lastPoll;
+    }
     if(typeof thCapture==='function')thCapture(idea,task);
     if(task.fazy?.length){
       twArchiveTaskPhases(task);
@@ -3259,10 +3263,18 @@ function tbNoteCaption(input,id,tid,key){
   input.closest('[data-work-unit]').dataset.workTitle=label;
   twCanvasState(id,tid)?.titles.set(key,label);
 }
+function tpLastNumber(task){
+  return Math.max(0,...(task.workElements||[]).filter(r=>r.type==='poll').map(r=>Number(r.pollNumber)||0));
+}
+function tpNextNumber(task){
+  return tpLastNumber(task)+1+(task.workElements||[]).filter(r=>r.type==='poll'&&!r.pollNumber).length;
+}
 function twNormalizedRows(task){
+  let pollNumber=tpLastNumber(task);
   let noteNumber=Math.max(0,...(task.workElements||[]).filter(tbNumberedNote).map(row=>Number(row.noteNumber)||0));
   let number=tbLastSheet(task);
   return (task.workElements||[]).map(row=>{
+    if(row.type==='poll'&&!row.pollNumber)return {...row,pollNumber:++pollNumber};
     if(tbNumberedNote(row)&&!row.noteNumber)return {...row,noteNumber:++noteNumber};
     if(row.type==='table'&&!row.sheet.number)return {...row,sheet:{...row.sheet,number:++number}};
     if(!['materials','support','dependency','link'].includes(row.type))return row;
@@ -4425,7 +4437,7 @@ function tbProjectRefs(v){
   for(const task of idea.tasks||[]){
     const go=()=>{delete taskWorkspaceState(v.id).canvas;location.hash=`idea/${encodeURIComponent(v.id)}/zadania?task=${encodeURIComponent(task.id)}`;};
     add('task',task.id,twTitle(task),'Zadanie','task',task.ukonczone?'Zakończone':task.opis||'Zadanie projektu',go);
-    for(const row of task.workElements||[]){
+    for(const row of twNormalizedRows(task)){
       if(row.type==='table'){
         const local=task.id===v.tid;
         add('element',task.id+':'+row.id,tbSheetLabel(task,row),'Tabela','table',twTitle(task),
@@ -4433,7 +4445,7 @@ function tbProjectRefs(v){
         items.at(-1).sheetKey=local?'module:'+row.id:null;
         continue;
       }
-      const title=tbNumberedNote(row)?tbNoteLabel(task,row):row.name||row.text?.slice(0,70)||twWorkModuleTypes[row.type]?.[0];
+      const title=row.type==='poll'?'Sondaż '+row.pollNumber+(row.text?' · '+row.text:''):tbNumberedNote(row)?tbNoteLabel(task,row):row.name||row.text?.slice(0,70)||twWorkModuleTypes[row.type]?.[0];
       if(title&&task.id===v.tid&&v.grid){
         const key='module:'+row.id;
         add('element',task.id+':'+row.id,title,twWorkModuleTypes[row.type]?.[0]||'Element',row.type,twTitle(task),()=>tbGoToSheet(v,key));
@@ -6358,7 +6370,7 @@ function tbDirectEdit(v,event,target=null){
     }
   },options);
   function outside(e){
-    if(el.contains(e.target)||bar?.contains(e.target)||e.target.closest?.('.tb-insert,.tb-paragraph-add,.tb-reference-options'))return;
+    if(el.contains(e.target)||bar?.contains(e.target)||e.target.closest?.('.tb-insert,.tb-paragraph-add,.tb-reference-options,.tb-emoji-picker'))return;
     if(!finish()){e.preventDefault();e.stopPropagation();}
   }
   document.addEventListener('pointerdown',outside,options);
@@ -6375,6 +6387,7 @@ function tbBind(v,grid){
   const root=grid.closest('.tw-canvas-scroll'),frame=grid.closest('.tb-frame');
   const unitOf=el=>el.closest('[data-work-unit]'),keyOf=el=>unitOf(el)?.dataset.workUnit;
   v.grid=grid;grid.tbBound=true;
+  root.addEventListener('keydown',tbEmojiShortcut,true);
   grid.onfocusin=()=>tbPositionActions(v);
   root.querySelectorAll('textarea').forEach(tbGrow);
   root.querySelectorAll('[data-work-card] label > textarea').forEach(field=>{
@@ -7866,7 +7879,7 @@ function tpEditor(row,args,live){
   const local=date?new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16):'';
   const toggle=(prop,label)=>`<label>${label}<input type="checkbox" role="switch" data-setting="${prop}" ${row[prop]||prop==='allowChange'&&row[prop]!==false?'checked':''}></label>`;
   return `<section class="tp-editor" oninput="tpRead(this,${args})" onclick="tpControls(event,this,${args})" onkeydown="tpKeys(event,this,${args})" ondragstart="tpDrag(event,this)" ondragover="event.preventDefault()" ondrop="tpDrop(event,this,${args})">
-    <div class="tp-head">${tbIcon('poll')}<strong>Sondaż</strong><small>${live&&!live.incomplete?'Edycja':'Tworzenie'}</small><button type="button" class="tp-cancel" aria-label="Anuluj">${twIcon('close')}</button></div>
+    <div class="tp-head"><small>${live&&!live.incomplete?'Edycja':'Tworzenie'}</small><button type="button" class="tp-cancel" aria-label="Anuluj">${twIcon('close')}</button></div>
     <fieldset ${locked?'disabled':''}>
       <input class="tp-question" aria-label="Pytanie" type="text" maxlength="300" value="${escAttr(row.text||'')}" placeholder="Zadaj pytanie…">
       <div class="tp-rows">${options.map(o=>tpOption(o,locked)).join('')}</div>
@@ -7999,7 +8012,7 @@ function tpView(idea,t,row,active,owner,changing=false){
   };
   const time=closed?(row.closed?row.completion?.at:row.endsAt):row.endsAt;
   const details=[row.multiple?'Wiele odpowiedzi':'Jedna odpowiedź',row.anonymous?'Bez nazwisk':'Jawny',!closed&&row.allowChange===false?'Głos jest ostateczny':''].filter(Boolean).join(' · ');
-  const setup=`<div class="tp-head">${tbIcon('poll')}<strong>Sondaż</strong><small class="${closed?'closed':''}">${closed?'✓':'•'} ${tpStatus(row)}</small>
+  const setup=`<div class="tp-head"><small class="${closed?'closed':''}">${closed?'✓':'•'} ${tpStatus(row)}</small>
     ${active?`<button class="tp-control" type="button" aria-label="Opcje sondażu" onclick="tpMenu(this,${args})">${tbIcon('more')}</button>`:''}</div>`;
   const summary=`<div class="tp-foot">${names.length?`<span class="tp-faces">${names.slice(0,3).map(n=>`<span title="${escAttr(n)}">${memberAvatarContent(n,memberInitials(n))}</span>`).join('')}${total>3?`<span>+${total-3}</span>`:''}</span>`:''}${tpCount(row)}<small>Niewiążący</small></div>`;
   return `<section class="tp-ballot" onclick="tpBallot(event,this,${args})">
@@ -8099,7 +8112,7 @@ function tpMenu(button,id,tid,rid){
     owner&&!row.archived&&!row.incomplete&&[tpClosed(row)?'Wznów głosowanie':'Zakończ głosowanie',()=>tbToggleDiscussion(id,tid,rid),'check'],
     owner&&['Duplikuj',()=>tbChange(v,task=>{
       const copy=structuredClone(row),box=v.layout[key]||{x:0,y:0,w:tbWidth('poll')};
-      Object.assign(copy,{id:crypto.randomUUID(),votes:{},voteStarted:false,archived:false,closed:false,createdBy:MY_NAME,createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME),createdAt:new Date().toISOString()});
+      Object.assign(copy,{id:crypto.randomUUID(),pollNumber:tpNextNumber(task),votes:{},voteStarted:false,archived:false,closed:false,createdBy:MY_NAME,createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME),createdAt:new Date().toISOString()});
       delete copy.edited;delete copy.completion;delete copy.endsAt;
       task.workElements.push(copy);
       v.layout['module:'+copy.id]={x:(box.x||0)+box.w+38,y:box.y||0,w:box.w};
@@ -8113,4 +8126,89 @@ function tpMenu(button,id,tid,rid){
       row.archived=!row.archived;
     },row.archived?'Przywrócono sondaż':'Zarchiwizowano sondaż'),'clock']
   ]);
+}
+
+// Measure a native field without disturbing the live text, selection or undo stack.
+function tbFieldCaret(field,offset){
+  const mirror=document.createElement('div'),css=getComputedStyle(field);
+  for(const name of ['font','letterSpacing','lineHeight','padding','border','boxSizing','textAlign','direction','wordSpacing','tabSize','textTransform'])
+    mirror.style[name]=css[name];
+  Object.assign(mirror.style,{position:'fixed',visibility:'hidden',left:'0',top:'0',width:field.offsetWidth+'px',
+    whiteSpace:field.matches('textarea')?'pre-wrap':'pre',overflowWrap:'break-word'});
+  const marker=document.createElement('span');
+  marker.textContent='\u200b';
+  mirror.append(field.value.slice(0,offset),marker,field.value.slice(offset));
+  document.body.append(mirror);
+  const x=marker.offsetLeft-field.scrollLeft,y=marker.offsetTop-field.scrollTop,h=marker.offsetHeight||parseFloat(css.fontSize);
+  mirror.remove();
+  return {x,y,h};
+}
+function tbEmojiShortcut(e){
+  if(e.isComposing||e.altKey||e.shiftKey||!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='e')return;
+  const field=e.target.closest('textarea,input[type=text],input:not([type]),[contenteditable=true],[contenteditable=plaintext-only]');
+  if(!field||field.readOnly||field.disabled||!field.closest('[data-work-unit]')||field.closest('[inert],.tb-present,[data-readonly]'))return;
+  const plain=field.matches('textarea,input'),sel=getSelection();
+  if(!plain&&(!field.isContentEditable||!sel.rangeCount||!field.contains(sel.anchorNode)||!field.contains(sel.focusNode)))return;
+  e.preventDefault();e.stopPropagation();
+  if(e.repeat)return;
+  const start=field.selectionStart,end=field.selectionEnd;
+  const range=plain?null:sel.getRangeAt(0).cloneRange();
+  const point=range?.cloneRange();
+  point?.collapse(false);
+  const rect=field.getBoundingClientRect(),caret=point?.getBoundingClientRect();
+  const sx=rect.width/(field.offsetWidth||1)||1,sy=rect.height/(field.offsetHeight||1)||1;
+  const local=plain?tbFieldCaret(field,end):caret.height?
+    {x:(caret.left-rect.left)/sx,y:(caret.top-rect.top)/sy,h:caret.height/sy}:
+    {x:4,y:0,h:parseFloat(getComputedStyle(field).fontSize)};
+  const anchor={
+    get isConnected(){return field.isConnected;},
+    getBoundingClientRect(){
+      const r=field.getBoundingClientRect();
+      return new DOMRect(r.left+Math.max(0,Math.min(r.width,local.x*sx)),r.top+Math.max(0,local.y*sy),1,local.h*sy);
+    }
+  };
+  document.querySelectorAll('.emoji-panel.on').forEach(closeEmojiPanel);
+  const key='task-emoji-'+crypto.randomUUID(),panel=document.createElement('div');
+  panel.className='emoji-panel emoji-pop emoji-portal on tb-emoji-picker';
+  panel.id='epanel-'+key;panel.role='dialog';panel.ariaLabel='Wstaw emoji';
+  document.body.append(panel);
+  const editable=field.getAttribute('contenteditable');
+  function restore(emoji){
+    if(!field.isConnected||field.readOnly||field.disabled)return;
+    if(!plain&&editable)field.setAttribute('contenteditable',editable);
+    field.focus({preventScroll:true});
+    if(plain){
+      field.setSelectionRange(start,end);
+      if(emoji&&field.maxLength>=0&&field.value.length-(end-start)+emoji.length>field.maxLength){
+        toast('Brak miejsca na emoji w tym polu.','warn');return;
+      }
+    }else{
+      if(!field.contains(range.commonAncestorContainer))return;
+      sel.removeAllRanges();sel.addRange(range);
+    }
+    if(!emoji)return;
+    if(!document.execCommand('insertText',false,emoji)){
+      if(plain)field.setRangeText(emoji,start,end,'end');
+      else{
+        const text=document.createTextNode(emoji);
+        range.deleteContents();range.insertNode(text);sel.collapse(text,text.length);
+      }
+      field.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:emoji}));
+    }
+  }
+  messageReactionCallbacks.set(key,restore);
+  renderEmojiPanel(key);
+  panel.querySelector('[data-reaction-page=gif]')?.remove();
+  const search=panel.querySelector('input');
+  search.placeholder='Szukaj emoji…';
+  panel.onkeydown=ev=>{
+    ev.stopPropagation();
+    if(ev.key==='Escape'||((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='e')){
+      ev.preventDefault();closeEmojiPanel(panel);restore();
+    }else if(ev.key==='Enter'&&ev.target===search&&!ev.isComposing){
+      ev.preventDefault();panel.querySelector('.reaction-pop-item:not(.hidden)')?.click();
+    }
+  };
+  positionSharedEmojiMenu(panel,anchor);
+  search.focus({preventScroll:true});
 }
