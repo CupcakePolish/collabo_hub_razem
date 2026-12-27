@@ -1377,12 +1377,12 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-stage .tb-paragraph-add[hidden],.tb-insert [hidden]{display:none}
 .tb-paragraph-add svg{width:16px;height:16px}
 .tb-stage .tb-paragraph-add:hover{color:var(--p700);background:var(--p050)}
-.tb-stage .tb-insert{
+:is(.tb-stage,.tw-work-area)>.tb-insert{
   position:absolute;z-index:15;width:min(315px,98%);box-sizing:border-box;
   background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:15px;
   padding:7px;box-shadow:0 10px 32px #24143a21;font:500 15px/1.35 'DM Sans',sans-serif
 }
-.tb-stage .tb-insert input{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;padding:9px 10px;border:0;outline:none}
+:is(.tb-stage,.tw-work-area)>.tb-insert input{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;padding:9px 10px;border:0;outline:none}
 .tb-insert [role=listbox]{position:relative;max-height:min(420px,50vh);overflow-y:auto;overscroll-behavior:contain}
 .tb-insert [role=option]{
   display:flex;align-items:center;width:100%;text-align:left;color:inherit;font:inherit;
@@ -1477,3 +1477,31 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tw .tb-sheet-bar button:disabled{opacity:.45;cursor:default}
 .tw .tb-sheet-bar>span{height:20px;width:1px;background:var(--bdr);margin:0 3px}
 .tw .tb-sheet-bar output{font-size:14px;color:inherit}
+
+.tw-work-area:has(>.tb-insert){position:relative}
+.tw-work-tile table.tb-sheet button.tb-cell-ref{
+  display:inline-flex;align-items:center;vertical-align:middle;box-sizing:border-box;
+  width:fit-content;max-width:100%;min-width:0;gap:6px;padding:3px 4px;margin:1px 0;
+  border:none;border-radius:7px;cursor:pointer;background:transparent;color:var(--p700);
+  font:inherit;font-weight:550;line-height:1.35;text-align:left;white-space:normal
+}
+.tb-sheet .tb-cell-ref>span:last-of-type{overflow-wrap:anywhere;min-width:0}
+.tb-sheet button.tb-cell-ref svg{width:16px;height:16px;flex:none}
+.tw-work-tile table.tb-sheet button.tb-cell-ref:is(:hover,:focus-visible){background:var(--p100);text-decoration:underline}
+.tw-work-tile table.tb-sheet button.tb-cell-ref:is([data-kind=person],[data-kind=date]){color:inherit}
+.tb-sheet .tb-cell-face,.tb-insert button .tb-cell-face{
+  display:inline-grid;place-items:center;flex:0 0 25px;width:25px;height:25px;
+  overflow:hidden;border-radius:50%;font:650 11px/1 'DM Sans',sans-serif;
+  background:var(--p100);color:var(--p700)
+}
+.tb-cell-face img.member-photo{width:100%;height:100%;object-fit:cover}
+.tw-work-tile table.tb-sheet button.tb-cell-ref[data-kind=status]{
+  padding:5px 9px;border-radius:18px;background:var(--status-bg,#ececf1);
+  color:var(--status-fg,#525264);font-size:.92em;line-height:1.25;text-decoration:none
+}
+.tb-sheet .tb-cell-ref[data-id=doing],.tb-popup [data-cell-status=doing]{--status-bg:#fff0cd;--status-fg:#915400}
+.tb-sheet .tb-cell-ref[data-id=done],.tb-popup [data-cell-status=done]{--status-bg:#dff3df;--status-fg:#1c6839}
+.tb-sheet .tb-cell-ref[data-id=blocked],.tb-popup [data-cell-status=blocked]{--status-bg:#ffe3e3;--status-fg:#99353b}
+.tb-sheet .tb-cell-ref[data-kind=status] i{width:6px;height:6px;margin:-3px 2px 0 3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);flex:none}
+.tb-sheet .tb-cell-ref[data-kind=status]:hover{filter:brightness(.96)}
+.tb-popup button[data-cell-status] svg{color:var(--status-fg,inherit);padding:3px;border-radius:50%;background:var(--status-bg,var(--surf2))}
