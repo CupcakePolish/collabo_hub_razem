@@ -9434,7 +9434,7 @@ function decisionShortProposalTitle(pr){
 }
 function decisionShortVoteTitle(idea,v){
   const kind=String(v?.kind||'');
-  if(kind==='project-card-version')return `Założenia projektu: wersja ${Number(v.versionNumber||1)}`;
+  if(kind==='project-card-version')return v.versionNumber?`Założenia projektu: wersja ${Number(v.versionNumber)}`:(v.prop||'Zmiany pomysłu');
   if(kind==='element')return `${v.confirm?'Potwierdzenie':'Zmiana'} elementu: ${FIELD_LABELS[v.field]||v.field||'treść projektu'}`;
   if(kind==='element-dispute')return `Sprzeciw wobec elementu: ${FIELD_LABELS[v.field]||v.field||'treść projektu'}`;
   if(kind==='task-edit'){const t=(idea?.tasks||[]).find(x=>x.id===v.taskId);return `Zmiana zadania: ${t?.title||'opis zadania'}`;}
@@ -10369,13 +10369,17 @@ function projectCardFinishField(key){document.getElementById('mb-inp-project-car
 async function projectCardInputAttachments(key,ideaId){const idea=ideas.find(row=>row.id===ideaId),files=idea?.projectCardPendingFiles?.[key]||[];return Promise.all(files.map(async file=>({id:'pcf'+Date.now()+Math.random().toString(36).slice(2),name:file.name,type:file.type||'application/octet-stream',data:await fileAsData(file),author:MY_NAME,date:TODAY})));}
 function downloadProjectCardAttachment(ideaId,version,key,index){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;ensureProjectOverviewModel(idea);const card=idea.projectCardVersions.find(row=>Number(row.version)===Number(version)),file=card?.attachments?.[key]?.[index];if(!file?.data)return toast('Ten załącznik nie ma zapisanej zawartości.','warn');const link=document.createElement('a');link.href=file.data;link.download=file.name||'zalacznik';document.body.appendChild(link);link.click();link.remove();}
 function projectCardOverview(idea,id){
-  const current=currentProjectCardVersion(idea),editing=!!overviewDraft(idea),card=current,pending=(idea.votes||[]).find(v=>v.open&&(v.kind==='project-card-version'||(v.kind==='element'&&['opis','cel','rozwiazanie','zakres'].includes(v.field))));
+  const current=currentProjectCardVersion(idea),editing=!!overviewDraft(idea),card=overviewDraft(idea)?.baseCard||current,pending=(idea.votes||[]).filter(v=>v.open&&(v.kind==='project-card-version'||(v.kind==='element'&&['opis','cel','rozwiazanie','zakres'].includes(v.field))));
   const updated=boardDateFromValue(card.date,card.time);
   const exact=updated?boardExactDateLabel(updated):'';
   const dateHTML=updated?boardRelativeTimeHTML(boardRelativeDateLabel(updated),card.time||String(card.date).includes(':')?exact:exact.replace(/ o [0-9:]+$/,'')):escHtml(card.date||'bez daty');
   const person=card.author&&boardPersonHoverCardHTML(card.author);
   const authorHTML=person?boardAuthorNameHTML(card.author,'openInvitationPerson(this.textContent)',person,'project-update-author participant-name-target'):escHtml(card.author||'');
-  const voteHTML=pending?`<button type="button" class="project-card-approval voting" data-date-tooltip="Zobacz głosowanie" aria-label="W głosowaniu – zobacz głosowanie" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()" onclick="hideBoardDateTooltip();openVote(${id},${escAttr(JSON.stringify(pending.id))})">W głosowaniu</button>`:'';
+  const voteHTML=pending.map((vote,index)=>{
+    const label=pending.length===1?'W głosowaniu':'Propozycja '+(index+1);
+    const hint=[vote.prop,vote.proposedBy].filter(Boolean).join(' · ')||'Zobacz głosowanie';
+    return `<button type="button" class="project-card-approval voting" ${ideaTeamHint(hint)} onclick="hideBoardDateTooltip();openVote(${id},${escAttr(JSON.stringify(vote.id))})">${label}</button>`;
+  }).join('');
   const icon=(kind)=>kind==='problem'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>':kind==='star'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M8.4 14.5A7 7 0 1 1 15.6 14.5c-1 .7-1.3 1.5-1.3 2.5H9.7c0-1-.3-1.8-1.3-2.5Z"/></svg>';
   const field=(key,value,extra='')=>editing?projectCardRichEditor(key,overviewDraft(idea)?.fields[key]??value,card,id):`<div class="project-identity-content ${extra}">${mdRender(value||'Do uzupełnienia.')}</div>${projectCardAttachmentMarkup(id,card,key)}`;
   return `<article class="overview-long-card project-card-overview"><header class="overview-long-head"><div class="project-card-title-block"><h2>Karta projektu</h2><div class="project-card-meta-row">${voteHTML}<span class="project-card-update-meta">Ostatnia aktualizacja ${dateHTML}${card.author?' · '+authorHTML:''}</span></div></div></header><div class="overview-facts">
@@ -10464,8 +10468,30 @@ function projectEffectivenessOverview(idea,id){
 }
 function renderProjectOverviewBottom(idea,id){return `<div class="idea-centered-overview"><main class="idea-overview-content">${projectCardOverview(idea,id)}${projectEffectivenessOverview(idea,id)}</main></div>`;}
 function openProjectCardPreview(ideaId){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;const card=currentProjectCardVersion(idea),section=(title,text)=>`<section class="project-card-section"><h3>${title}</h3><p style="display:block">${escHtml(text||'Do uzupełnienia.')}</p></section>`;appModal(`<h3>Karta projektu · wersja ${Number(card.version||1)}</h3><p>${escHtml(card.approvedBy||'Zatwierdzona przez zespół')} · ${escHtml(card.date||'bez daty')}</p><div class="project-card-sections" style="margin-top:18px">${section('Problem',card.problem)}${section('Cel',card.goal)}${section('Proponowane rozwiązanie',card.solution)}${section('Opis projektu',card.description)}${section('Zakres',card.scope)}</div><div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Zamknij</button>${isActiveProjectMember(idea)?`<button class="vbtn voted-yes" onclick="closeAppModal();openProjectCardEditor(${ideaId})">Zaproponuj nową wersję</button>`:''}</div>`);}
+// Merge just the approved edits into the newest version, regardless of vote order.
+function approvedOverviewCard(idea,v){
+  const current=currentProjectCardVersion(idea),proposal=v.newProjectCard;
+  const next={...current,attachments:{...current.attachments}};
+  const base=idea.projectCardVersions.find(card=>card.version===v.baseVersion);
+  const fields=v.changedFields||['problem','importance','solution','description'];
+  for(const key of v.textChanges||fields){
+    if(typeof proposal[key]==='string')next[key]=proposal[key];
+  }
+  for(const key of v.attachmentChanges||fields){
+    const files=proposal.attachments?.[key];
+    if(!files)continue;
+    if(!base){next.attachments[key]=files.slice();continue;}
+    const identity=file=>file.id||JSON.stringify([file.name,file.data]);
+    const original=new Set((base.attachments?.[key]||[]).map(identity));
+    const proposed=new Set(files.map(identity));
+    const kept=(current.attachments?.[key]||[]).filter(file=>!original.has(identity(file))||proposed.has(identity(file)));
+    next.attachments[key]=kept.concat(files.filter(file=>!original.has(identity(file))));
+  }
+  v.versionNumber=Number(current.version||1)+1;
+  return {...next,version:v.versionNumber,status:'approved',approvedBy:'Zatwierdzona przez zespół',date:TODAY,time:NOW_TIME(),author:v.proposedBy||MY_NAME};
+}
 function applyOverviewMetrics(idea,v,changes){
-      changes.forEach(change=>{const previous=idea.expectedResults.find(item=>String(item.id)===String(change.resultId)),title=change.payload?.title||previous?.title||'Miernik';if(previous)idea.expectedResultsHistory.unshift({title:previous.title,action:change.action==='remove'?'Usunięta wersja':'Poprzednia wersja',date:TODAY,author:v.proposedBy||MY_NAME,snapshot:{...previous}});if(change.action==='add'&&change.payload)idea.expectedResults.push({...change.payload});else if(change.action==='edit'&&change.payload){const index=idea.expectedResults.findIndex(item=>String(item.id)===String(change.resultId));if(index>=0){idea.expectedResults[index]={...idea.expectedResults[index],...change.payload};delete idea.expectedResults[index].unit;}}else if(change.action==='remove')idea.expectedResults=idea.expectedResults.filter(item=>String(item.id)!==String(change.resultId));idea.expectedResultsHistory.unshift({title,action:change.action==='add'?'Dodano miernik':change.action==='remove'?'Usunięto miernik':'Zmieniono miernik',date:TODAY,author:v.proposedBy||MY_NAME,snapshot:change.payload?{...change.payload}:null});});
+      changes.forEach(change=>{const previous=idea.expectedResults.find(item=>String(item.id)===String(change.resultId)),title=change.payload?.title||previous?.title||'Miernik';if(previous)idea.expectedResultsHistory.unshift({title:previous.title,action:change.action==='remove'?'Usunięta wersja':'Poprzednia wersja',date:TODAY,author:v.proposedBy||MY_NAME,snapshot:{...previous}});if(change.action==='add'&&change.payload)idea.expectedResults.push({...change.payload});else if(change.action==='edit'&&change.payload){const index=idea.expectedResults.findIndex(item=>String(item.id)===String(change.resultId));if(index>=0){const edited=Object.entries(change.payload).filter(([field,value])=>!change.before||String(change.before[field]??'').trim()!==String(value).trim());idea.expectedResults[index]={...idea.expectedResults[index],...Object.fromEntries(edited)};delete idea.expectedResults[index].unit;}}else if(change.action==='remove')idea.expectedResults=idea.expectedResults.filter(item=>String(item.id)!==String(change.resultId));idea.expectedResultsHistory.unshift({title,action:change.action==='add'?'Dodano miernik':change.action==='remove'?'Usunięto miernik':'Zmieniono miernik',date:TODAY,author:v.proposedBy||MY_NAME,snapshot:change.payload?{...change.payload}:null});});
       recordOverviewSectionVersion(idea,'metrics',v.proposedBy||MY_NAME);
 }
 function applyOverviewProduct(idea,v){
@@ -10501,8 +10527,7 @@ function openProjectCardEditor(ideaId){
   if(!idea||!requireProjectMemberPermission(idea,'edytować pomysłu'))return;
   hideBoardDateTooltip();
   ensureProjectOverviewModel(idea);
-  if(idea.votes?.some(v=>v.open&&v.kind==='project-card-version'))return toast('Zmiany pomysłu są już w głosowaniu.','warn');
-  overviewEdits.set(idea,{author:MY_NAME,title:idea.title||'',fields:{},products:[],metrics:idea.expectedResults.map(r=>({...r})),removed:new Set()});
+  overviewEdits.set(idea,{author:MY_NAME,baseCard:currentProjectCardVersion(idea),baseTitle:idea.title||'',baseMetrics:idea.expectedResults.map(r=>({...r})),title:idea.title||'',fields:{},products:[],metrics:idea.expectedResults.map(r=>({...r})),removed:new Set()});
   idea.projectCardPendingFiles={};idea.projectCardRemovedAttachments={};
   openIdea(ideaId,true);
 }
@@ -10575,6 +10600,7 @@ function showOverviewVotePreview(idea,current,next,changes,fields,labels){
     <header><span aria-hidden="true">${IC.gavel}</span><h3 id="ov-question">Rozpocząć głosowanie?</h3>
     <button type="button" aria-label="Zamknij" onclick="closeAppModal()">${draftHeaderIcon('discard')}</button></header>
     <p>${lead}</p>
+    ${idea.votes?.some(v=>v.open&&v.kind==='project-card-version')?'<p>Inne propozycje są już w głosowaniu. Jeśli kilka z nich zmienia ten sam tekst, obowiązuje treść przyjęta jako ostatnia.</p>':''}
     <h4>Proponowane zmiany <span>${rows.length}</span></h4>
     <div class="ov-comparisons">${rows.map(([title,before,after],i)=>`<details ${i===0?'open':''}>
       <summary>${text(title)}<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></summary>
@@ -10593,18 +10619,18 @@ const title=document.querySelector('#idea-ph .overview-title-input')?.value.trim
 if(!title)return toast('Podaj tytuł pomysłu.','warn');
 const metrics=[],products=draft.products.map(p=>({...p,title:idea.tasks.find(t=>String(t.id)===String(p.taskId))?.tytul||idea.tasks.find(t=>String(t.id)===String(p.taskId))?.title||'Zadanie'}));
 for(const metric of draft.metrics){
-  const resultId=String(metric.id),before=idea.expectedResults.find(r=>String(r.id)===resultId);
+  const resultId=String(metric.id),before=draft.baseMetrics.find(r=>String(r.id)===resultId);
   if(draft.removed.has(resultId)){if(before)metrics.push({action:'remove',resultId,before:{...before}});continue;}
   const values=expectedResultDraftFromDom(resultId);
   if(before&&Object.keys(values).every(k=>values[k]===String(before[k]||(k==='direction'?'down':'')).trim()))continue;
   if(!values.title)return toast('Podaj nazwę efektu dla każdego miernika.','warn');
   metrics.push({action:before?'edit':'add',resultId,payload:{...values,id:metric.id},before:before?{...before}:null});
 }
-const overviewChanges={title:title===idea.title?'':title,photo:draft.photo||'',metrics,products};
+const overviewChanges={title:title===draft.baseTitle?'':title,photo:draft.photo||'',metrics,products};
 const extra=[overviewChanges.title?'Tytuł':'',overviewChanges.photo?'Zdjęcie':'',products.length?'Produkty projektu':'',metrics.length?'Efekty i mierniki':''].filter(Boolean);
-const current=currentProjectCardVersion(idea),keys=['problem','importance','solution','description'],labels={problem:'Problem',importance:'Dlaczego to ważne',solution:'Proponowane rozwiązanie',description:'Opis projektu'},values={},uploads={},removed=idea.projectCardRemovedAttachments||{};keys.forEach(key=>values[key]=(document.getElementById('mb-inp-project-card-'+key)?.value||'').trim());if(keys.some(key=>!values[key]&&String(current[key]||'').trim()))return toast('Uzupełnij wszystkie części pomysłu.','warn');await Promise.all(keys.map(async key=>{uploads[key]=await projectCardInputAttachments(key,ideaId);}));const textChanges=keys.filter(key=>values[key]!==String(current[key]||'').trim()),attachmentChanges=keys.filter(key=>uploads[key].length||(removed[key]||[]).length),changedFields=[...new Set([...textChanges,...attachmentChanges])];if(draft!==overviewDraft(idea))return;if(!changedFields.length&&!extra.length)return toast('Nie wprowadzono zmian.','warn');if((idea.votes||[]).some(v=>v.open&&v.kind==='project-card-version'))return toast('Jedna zmiana pomysłu jest już w głosowaniu.','warn');const newCard={...current,attachments:{}};keys.forEach(key=>{newCard[key]=values[key];newCard.attachments[key]=[...(current.attachments?.[key]||[]).filter((file,index)=>!(removed[key]||[]).includes(index)),...uploads[key]];});delete newCard.version;delete newCard.status;delete newCard.approvedBy;delete newCard.date;delete newCard.author;
+const current=draft.baseCard,keys=['problem','importance','solution','description'],labels={problem:'Problem',importance:'Dlaczego to ważne',solution:'Proponowane rozwiązanie',description:'Opis projektu'},values={},uploads={},removed=idea.projectCardRemovedAttachments||{};keys.forEach(key=>values[key]=(document.getElementById('mb-inp-project-card-'+key)?.value||'').trim());if(keys.some(key=>!values[key]&&String(current[key]||'').trim()))return toast('Uzupełnij wszystkie części pomysłu.','warn');await Promise.all(keys.map(async key=>{uploads[key]=await projectCardInputAttachments(key,ideaId);}));const textChanges=keys.filter(key=>values[key]!==String(current[key]||'').trim()),attachmentChanges=keys.filter(key=>uploads[key].length||(removed[key]||[]).length),changedFields=[...new Set([...textChanges,...attachmentChanges])];if(draft!==overviewDraft(idea))return;if(!changedFields.length&&!extra.length)return toast('Nie wprowadzono zmian.','warn');const newCard={...current,attachments:{}};keys.forEach(key=>{newCard[key]=values[key];newCard.attachments[key]=[...(current.attachments?.[key]||[]).filter((file,index)=>!(removed[key]||[]).includes(index)),...uploads[key]];});delete newCard.version;delete newCard.status;delete newCard.approvedBy;delete newCard.date;delete newCard.author;
 if(!confirmed)return showOverviewVotePreview(idea,current,newCard,overviewChanges,changedFields,labels);
-const version=Number(current.version||1)+1,vId='v'+Date.now(),changedLabels=extra.concat(changedFields.map(key=>labels[key]+(attachmentChanges.includes(key)&&!textChanges.includes(key)?' — załączniki':'')));idea.votes=idea.votes||[];if(!requireProjectWorkOpen(idea))return;idea.votes.push({id:vId,kind:'project-card-version',versionNumber:version,newProjectCard:newCard,overviewChanges,changedFields,prop:`Zatwierdzić zmiany pomysłu: ${changedLabels.join(', ')}`,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),reasons:[{rid:'r'+Date.now(),stance:'za',author:MY_NAME,text:`Zmieniono: ${changedLabels.join(', ')}. Pozostałe części pozostają bez zmian.`,date:TODAY,supporters:[],debunks:[]}]});idea.log=idea.log||[];idea.log.push({text:`Zmiany pomysłu trafiły pod głosowanie: ${changedLabels.join(', ')}`,date:TODAY,time:NOW_TIME(),type:'głosowanie',voteId:vId});maybeNotify(idea,`Nowe głosowanie: zmiany pomysłu — ${changedLabels.join(', ')}`,'glosowania','decisions',{voteId:vId});overviewEdits.delete(idea);idea.projectCardPendingFiles={};idea.projectCardRemovedAttachments={};queuePersistence();openVote(ideaId,vId);}
+const vId='v'+Date.now(),changedLabels=extra.concat(changedFields.map(key=>labels[key]+(attachmentChanges.includes(key)&&!textChanges.includes(key)?' — załączniki':'')));idea.votes=idea.votes||[];if(!requireProjectWorkOpen(idea))return;idea.votes.push({id:vId,kind:'project-card-version',baseVersion:current.version,newProjectCard:newCard,overviewChanges,changedFields,textChanges,attachmentChanges,prop:`Zatwierdzić zmiany pomysłu: ${changedLabels.join(', ')}`,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),reasons:[{rid:'r'+Date.now(),stance:'za',author:MY_NAME,text:`Zmieniono: ${changedLabels.join(', ')}. Pozostałe części pozostają bez zmian.`,date:TODAY,supporters:[],debunks:[]}]});idea.log=idea.log||[];idea.log.push({text:`Zmiany pomysłu trafiły pod głosowanie: ${changedLabels.join(', ')}`,date:TODAY,time:NOW_TIME(),type:'głosowanie',voteId:vId});maybeNotify(idea,`Nowe głosowanie: zmiany pomysłu — ${changedLabels.join(', ')}`,'glosowania','decisions',{voteId:vId});overviewEdits.delete(idea);idea.projectCardPendingFiles={};idea.projectCardRemovedAttachments={};queuePersistence();openVote(ideaId,vId);}
 function openProjectOutcomes(ideaId){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;ensureProjectOverviewModel(idea);appModal(`<h3>Rezultaty projektu</h3><p>Rezultat jest trwałym efektem pracy. Może łączyć zadania, dokumenty, odpowiedzialną osobę, termin i decyzję akceptującą.</p><div class="outcome-modal-list">${idea.outcomes.map(row=>`<button type="button" class="outcome-modal-row" onclick="openProjectOutcomeDetail(${ideaId},'${escAttr(row.id)}')"><span><b>${escHtml(row.title)}</b><small>${escHtml(row.owner||'Bez osoby odpowiedzialnej')} · ${escHtml(row.deadline||'bez terminu')}</small></span><span class="outcome-status ${escAttr(row.status)}">${outcomeStatusLabel(row.status)}</span></button>`).join('')}</div><div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Zamknij</button></div>`);}
 function openProjectOutcomeDetail(ideaId,outcomeId){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;ensureProjectOverviewModel(idea);const row=idea.outcomes.find(item=>String(item.id)===String(outcomeId));if(!row)return;const tasks=(row.taskIds||[]).map(taskId=>(idea.tasks||[]).find(task=>String(task.id)===String(taskId))).filter(Boolean),docs=(row.docIds||[]).map(docId=>(idea.docs||[]).find(doc=>String(doc.did)===String(docId))).filter(Boolean);appModal(`<h3>${escHtml(row.title)}</h3><span class="outcome-status ${row.status==='ready'||row.status==='accepted'?'ready':'preparing'}">${outcomeStatusLabel(row.status)}</span><div class="outcome-detail-grid"><div class="outcome-detail-cell"><span>Termin</span><b>${escHtml(row.deadline||'Do ustalenia')}</b></div><div class="outcome-detail-cell"><span>Powiązane zadania</span><b>${tasks.length}</b></div><div class="outcome-detail-cell"><span>Dokumenty</span><b>${docs.length}</b></div></div><div class="outcome-detail-cell"><span>Kryterium ukończenia</span><b>${escHtml(row.criteria||'Do ustalenia')}</b></div>${tasks.length?`<div class="outcome-modal-list">${tasks.map(task=>`<button type="button" class="outcome-modal-row" onclick="closeAppModal();openTaskDetail(${ideaId},'${escAttr(task.id)}')"><span><b>${escHtml(task.tytul||task.title)}</b><small>Zadanie powiązane z produktem</small></span><span>›</span></button>`).join('')}</div>`:''}${docs.length?`<div class="outcome-modal-list">${docs.map(doc=>`<button type="button" class="outcome-modal-row" onclick="closeAppModal();openDoc(${ideaId},'${escAttr(doc.did)}')"><span><b>${escHtml(doc.title)}</b><small>Dokument realizujący produkt</small></span><span>›</span></button>`).join('')}</div>`:''}<div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Zamknij</button></div>`,'work-result-detail-modal');}
 function evaluationStatusOptions(selected){return [['achieved','Osiągnięty'],['partial','Częściowo osiągnięty'],['failed','Nieosiągnięty'],['not_yet','Jeszcze nie można ocenić']].map(([value,label])=>`<option value="${value}" ${selected===value?'selected':''}>${label}</option>`).join('');}
@@ -15687,11 +15713,15 @@ function checkQuorum(idea,v){
         if(changes.title)idea.title=changes.title;
         if(changes.photo)idea.projectPhoto=changes.photo;
         if(changes.metrics.length)applyOverviewMetrics(idea,v,changes.metrics);
-        for(const product of changes.products)applyOverviewProduct(idea,{...v,...product});
+        for(const product of changes.products){
+          const exists=idea.outcomes.some(o=>o.taskIds?.some(id=>String(id)===String(product.taskId)));
+          if((product.productAction==='add')!==exists)applyOverviewProduct(idea,{...v,...product});
+        }
         if(changes.products.length)recordOverviewSectionVersion(idea,'products',v.proposedBy||MY_NAME);
       }
-      idea.projectCardVersions.push({version:Number(v.versionNumber||idea.projectCardVersions.length+1),status:'approved',approvedBy:'Zatwierdzona przez zespół',date:TODAY,...v.newProjectCard,author:v.proposedBy||MY_NAME});
-      if(typeof v.newProjectCard.description==='string'&&(!changes||v.changedFields.includes('description')))idea.desc=v.newProjectCard.description;
+      const approved=approvedOverviewCard(idea,v);
+      idea.projectCardVersions.push(approved);
+      if(typeof approved.description==='string'&&(!changes||(v.textChanges||v.changedFields||[]).includes('description')))idea.desc=approved.description;
       idea.log.push({text:`Założenia projektu — wersja ${Number(v.versionNumber||idea.projectCardVersions.length)} zostały zatwierdzone`,date:TODAY,time:NOW_TIME(),type:'głosowanie',detail:`<b>Wynik:</b> ${v.yes} za, ${v.no} przeciw.`});
     } else if(v.kind==='expected-result-change'){
       ensureProjectOverviewModel(idea);
