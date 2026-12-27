@@ -1333,9 +1333,20 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-popup.tb-doc-options>label input{width:auto;min-width:0;margin-left:auto;padding:6px}
 .tb-popup.tb-doc-options>label button{width:28px;min-height:28px;padding:4px}
 
-.tb-format-row .tb-formats button[data-unmark]:disabled{opacity:.42;cursor:default}
+.tb-format-row .tb-formats :is(button,input,select):disabled{opacity:.42;cursor:default}
+.tb-format-row .tb-ink:has(:disabled){color:var(--txs);cursor:default}
+.tb-format-row .tb-highlight{display:flex;align-items:center;gap:1px}
+.tb-format-row .tb-highlight button[data-mark]{min-width:30px;padding:0 4px}
+.tb-format-row .tb-highlight input[data-highlight]{
+  appearance:none;width:21px;height:23px;border:1px solid var(--bdr);border-radius:6px;padding:0;background:transparent;cursor:pointer
+}
+.tb-world .tb-note-text.tb-preview-mark::selection,
+.tb-world .tb-note-text.tb-preview-mark *::selection{background-color:var(--tb-live-color)}
+.tb-preview-mark::highlight(tb-live-text),.tb-preview-mark *::highlight(tb-live-text){background-color:var(--tb-live-color)}
+.tb-world .tb-note-text.tb-preview-ink::selection,
+.tb-world .tb-note-text.tb-preview-ink *::selection{color:var(--tb-live-color);background-color:transparent}
+.tb-preview-ink::highlight(tb-live-text),.tb-preview-ink *::highlight(tb-live-text){color:var(--tb-live-color);background-color:transparent}
 .tb-format-row .tb-formats button[data-unmark]{min-width:28px;padding:0 3px}
-.tb-format-row .tb-highlight input{width:24px}
 .tb-doc-preview :is(h1,h2,h3,p,ul,ol,table){max-width:100%}
 
 .tb-outline .tb-edge-choices{display:flex;align-items:center;gap:3px;padding:3px;border-radius:11px;background:var(--surf2)}

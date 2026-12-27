@@ -4009,11 +4009,13 @@ function tbTextToolbar(){
     <select aria-label="Krój pisma" data-font>${tbFonts.map(f=>`<option>${f}</option>`).join('')}</select>
     <div class="tb-size">${button('smaller','Zmniejsz tekst','−')}<input type="number" aria-label="Rozmiar tekstu" min="10" max="36" value="16">${button('larger','Powiększ tekst','+')}</div>
     <label class="tb-ink" title="Kolor tekstu">A<input type="color" aria-label="Kolor tekstu" value="#252335"></label>
-    <label class="tb-ink tb-highlight" title="Zakreśl tekst">
+    <div class="tb-highlight">
+      <button type="button" data-mark ${twHint('Zakreśl zaznaczony tekst')}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 12 17 2l5 5-10 10-5-5Zm1 1-4 4 3 3 4-4M3 19l-2 2h5"/></svg>
-      <input type="color" data-highlight aria-label="Kolor zakreślacza" value="#ffe78a">
-    </label>
-    <button type="button" data-unmark hidden ${twHint('Usuń zakreślenie')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 14 12-12 7 7-11 11H9l-6-6Zm5-5 7 7m-5 4h12"/></svg></button>
+      </button>
+      <input type="color" data-highlight title="Kolor zakreślacza" aria-label="Kolor zakreślacza" value="#ffe78a">
+    </div>
+    <button type="button" data-unmark ${twHint('Usuń zakreślenie')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 14 12-12 7 7-11 11H9l-6-6Zm5-5 7 7m-5 4h12"/></svg></button>
     ${button('bold','Pogrubienie' ,'<b>B</b>')}${button('italic','Kursywa','<i>I</i>')}${button('underline','Podkreślenie','<u>U</u>')}${button('strikeThrough','Przekreślenie','<s>S</s>')}
     <span></span>${['left','center','right'].map((side,i)=>button(side,['Do lewej','Wyśrodkuj','Do prawej'][i],lineIcon(side))).join('')}
     <span></span>${button('insertUnorderedList','Lista punktowana','• ☰')}${button('insertOrderedList','Lista numerowana','1 ☰')}
@@ -4816,12 +4818,24 @@ function tbBindFormats(input,v){
   const ink=bar.querySelector('.tb-ink input'),spacing=bar.querySelector('[data-spacing]');
   const marker=bar.querySelector('[data-highlight]'),erase=bar.querySelector('[data-unmark]');
   const align=['left','center','right'];
+  const mark=bar.querySelector('[data-mark]');
+  if(bar.tbActiveEditor===input)return;
+  bar.tbActiveEditor=input;
+  const selectionTools=[font,size,ink,marker,mark,erase,...bar.querySelectorAll('[data-command=larger],[data-command=smaller]')];
+  function enableTextTools(active){
+    for(const control of selectionTools)control.disabled=!active;
+  }
+  enableTextTools(false);
   let saved;
   function refresh(){
     if(!input.isConnected){document.removeEventListener('selectionchange',refresh);return;}
     const selection=getSelection();
-    if(!selection.rangeCount||!input.contains(selection.anchorNode)||!input.contains(selection.focusNode))return;
+    if(!selection.rangeCount||!input.contains(selection.anchorNode)||!input.contains(selection.focusNode)){
+      if(!bar.contains(document.activeElement)){saved=null;enableTextTools(false);}
+      return;
+    }
     saved=selection.getRangeAt(0).cloneRange();
+    enableTextTools(!saved.collapsed&&!!saved.toString());
     const node=saved.startContainer;
     const css=getComputedStyle(node.nodeType===3?node.parentElement:node);
     if(!bar.contains(document.activeElement)){
@@ -4831,8 +4845,6 @@ function tbBindFormats(input,v){
       const rgb=css.color.match(/\d+/g);
       if(rgb)ink.value='#'+rgb.slice(0,3).map(n=>Number(n).toString(16).padStart(2,'0')).join('');
     }
-    erase.hidden=false;
-    erase.disabled=selection.isCollapsed;
     const alignment=getComputedStyle(input).textAlign;
     for(const btn of bar.querySelectorAll('[data-command]')){
       const cmd=btn.dataset.command;
@@ -4850,9 +4862,12 @@ function tbBindFormats(input,v){
   function apply(command,value){
     const draft=twWorkDraftContext(v.id,v.tid)?.draft;
     if(!draft||draft.single!==key||!tbOwn(v,key))return;
+    const needsText=['fontFamily','color','fontSize','hiliteColor'].includes(command);
+    if(needsText&&(!saved||saved.collapsed||!input.contains(saved.commonAncestorContainer)))return;
     restore();
     const selection=getSelection();
-    if(align.includes(command)||command==='lineHeight'||(selection.isCollapsed&&['fontFamily','color','fontSize'].includes(command))){
+    if(needsText&&(selection.isCollapsed||!input.contains(selection.anchorNode)||!input.contains(selection.focusNode)))return;
+    if(align.includes(command)||command==='lineHeight'){
       twRememberWorkEdit(v.id,draft);
       const styles=draft.data.layout.typography||={};
       const prop=align.includes(command)?'textAlign':command;
@@ -4883,6 +4898,9 @@ function tbBindFormats(input,v){
     refresh();
   }
   const resize=n=>apply('fontSize',Math.min(36,Math.max(10,Math.round(n)||16))+'px');
+  bar.onpointerdown=()=>{
+    if(document.activeElement===input)refresh();
+  };
   bar.onmousedown=e=>{if(e.target.closest('button'))e.preventDefault();};
   bar.onclick=e=>{
     e.stopPropagation();
@@ -4892,18 +4910,41 @@ function tbBindFormats(input,v){
   };
   bar.onkeydown=e=>{
     e.stopPropagation();
-    if(e.key==='Escape'){e.preventDefault();restore();}
+    if(e.key==='Escape'){e.preventDefault();clearPreview();restore();}
     if(e.key==='Enter'&&e.target===size){e.preventDefault();size.blur();}
   };
   font.onchange=()=>apply('fontFamily',font.value);
   size.onchange=()=>resize(size.value);
-  ink.onchange=()=>apply('color',ink.value);
-  marker.onchange=()=>apply('hiliteColor',marker.value);
-  marker.oninput=()=>marker.closest('label').style.setProperty('--marker',marker.value);
+  // Preview without focusing the editor, closing the system picker or recording
+  // a separate undo step for every shade the pointer passes over.
+  function clearPreview(){
+    input.classList.remove('tb-preview-ink','tb-preview-mark');
+    input.style.removeProperty('--tb-live-color');
+    CSS.highlights?.delete('tb-live-text');
+  }
+  function bindColor(control,command,previewClass){
+    control.oninput=()=>{
+      if(!saved||saved.collapsed||!input.contains(saved.commonAncestorContainer))return;
+      input.style.setProperty('--tb-live-color',control.value);
+      input.classList.add(previewClass);
+      if(CSS.highlights&&window.Highlight)CSS.highlights.set('tb-live-text',new Highlight(saved));
+    };
+    control.onchange=()=>{
+      const value=control.value;
+      clearPreview();
+      apply(command,value);
+    };
+    control.onblur=clearPreview;
+    control.onkeydown=e=>{if(e.key==='Escape')clearPreview();};
+    control.oncancel=clearPreview;
+  }
+  bindColor(ink,'color','tb-preview-ink');
+  bindColor(marker,'hiliteColor','tb-preview-mark');
+  mark.onclick=()=>apply('hiliteColor',marker.value);
   erase.onclick=()=>apply('hiliteColor','transparent');
   spacing.onchange=()=>apply('lineHeight',spacing.value);
   spacing.value=input.style.lineHeight||'1.5';
-  input.onfocus=()=>{document.addEventListener('selectionchange',refresh);refresh();};
+  input.onfocus=()=>{clearPreview();document.addEventListener('selectionchange',refresh);refresh();};
   input.onblur=()=>document.removeEventListener('selectionchange',refresh);
   input.onkeydown=e=>{
     if(['ArrowUp','ArrowDown'].includes(e.key)&&!e.shiftKey&&!e.isComposing){
@@ -5085,7 +5126,8 @@ function tbBind(v,grid){
   for(const note of grid.querySelectorAll('.tb-note-text')){
     note.addEventListener('focus',()=>{
       note.closest('[data-work-card]').tbActiveNote=note;
-      note.onfocus=null;
+      const bar=note.closest('.tw-work-area').querySelector('.tb-formats');
+      if(bar?.tbActiveEditor===note)return;
       tbBindFormats(note,v);
       note.onfocus?.();
     });
