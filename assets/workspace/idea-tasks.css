@@ -1107,3 +1107,25 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-world .tb-formats[popover] button{width:36px;height:36px;font-size:16px}
 .tb-world .tb-formats[popover] button[aria-pressed=true]{background:#ffffff35}
 .tb-popup button{min-height:38px}
+
+.tb-world .tb-image{position:relative;display:block;margin:4px 0;min-width:0;width:100%;overflow:hidden;border-radius:11px}
+.tb-world .tb-image img{display:block;width:100%;height:auto;max-height:360px;object-fit:contain;background:var(--surf2);border-radius:11px;pointer-events:none}
+.tw-focused .tb-world .tb-image img{max-height:65vh}
+.tb-image figcaption{font-size:14px;line-height:1.45;margin:7px 3px;color:var(--txs);white-space:pre-wrap}
+.tb-world .tb-image>div{display:flex;position:absolute;right:9px;top:9px;gap:4px}
+.tb-world .tb-image .tb-btn{width:34px;height:34px;background:var(--surf);color:var(--txt);box-shadow:0 2px 6px #19142a24;border:1px solid var(--bdr)}
+.tb-image-dialog{background:transparent;padding:0;border:none;max-width:95vw;max-height:94dvh}
+.tb-image-dialog::backdrop{background:#12101ce8}
+.tb-image-dialog img{display:block;max-width:94vw;max-height:92dvh;object-fit:contain}
+.tb-image-dialog button{position:absolute;right:10px;top:10px;border:none;border-radius:50%;width:38px;height:38px;background:var(--surf);color:var(--txt);font-size:24px;cursor:pointer}
+.tb-world .tw-work-unit.tb-embedding{opacity:.38}
+.tb-world .tw-work-unit.tb-image-target .tw-work-tile{outline:2px solid var(--p500);box-shadow:0 0 0 5px var(--p100)}
+.tb-world .tb-image-target::after{content:'Upuść, aby dodać zdjęcie';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;background:var(--surf);color:var(--txt);padding:9px 13px;border-radius:10px;box-shadow:0 3px 14px #23143325}
+.tb-world .tw-work-tile .tb-add-content{display:flex;width:100%;align-items:center;gap:7px;color:var(--txs);background:transparent;border:0;border-radius:8px;font:inherit;font-size:14px;min-height:36px;padding:6px 8px;cursor:pointer}
+.tb-world .tw-work-tile .tb-add-content:is(:hover,:focus-visible){background:var(--surf);color:var(--txt)}
+.tb-popup.tb-content-menu[open]{display:grid;grid-template-rows:repeat(5,auto);grid-auto-flow:column;grid-template-columns:1fr 1.4fr;width:min(410px,94vw);padding:8px;gap:2px}
+.tb-content-menu button:nth-child(n+6){border-left:1px solid var(--bdr);border-radius:0 6px 6px 0}
+.tb-world .tb-copy .mdh{display:block;font-size:1.18em;font-weight:750;margin:6px 0}
+.tb-world .tb-copy table{width:100%;table-layout:fixed;border-collapse:collapse;margin:8px 0}
+.tb-world .tb-copy :is(th,td){min-width:0;border:1px solid var(--bdr);padding:5px;text-align:left;overflow-wrap:anywhere}
+.tb-world .tb-copy hr{border:0;border-top:1px solid var(--bdr);margin:12px 0}
