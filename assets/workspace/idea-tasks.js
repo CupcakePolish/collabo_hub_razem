@@ -746,15 +746,13 @@ function twSaveWorkSection(id,tid,silent=false){
     const next={...row,name:row.name?.trim()||''};
     const changed=!live||twWorkContentChanged(live,next);
     if(changed||row.type==='deadline'||row.pendingNeed){
-      if((['block','consultation'].includes(row.type)||row.type==='note'&&!row.url&&!row.target&&!row.pliki?.length&&!row.materialDocs?.length)&&!row.text?.trim())return toast('Uzupełnij treść kafelka.','warn');
       if(row.type==='note'&&row.url&&!/^https?:\/\//i.test(safeUserUrl(row.url)))return toast('Podaj poprawny adres URL.','warn');
-      if(row.type==='deadline'&&(!/^\d{4}-\d{2}-\d{2}$/.test(row.day)||workspaceDateKey(row.day)!==row.day))return toast('Wybierz poprawny termin.','warn');
-      if(row.type==='competency'&&(!row.skillName||!row.text?.trim()))return toast('Wybierz kompetencję i opisz, co trzeba zrobić.','warn');
-      if(row.type==='resources'&&!row.pendingNeed&&!row.pendingBooking&&!row.reservationId){
+      if(row.type==='deadline'&&row.day&&(!/^\d{4}-\d{2}-\d{2}$/.test(row.day)||workspaceDateKey(row.day)!==row.day))return toast('Wybierz poprawny termin.','warn');
+      if(row.type==='competency'&&row.teamNeed&&(!row.skillName||!row.text?.trim()))return toast('Wybierz kompetencję i opisz, co trzeba zrobić.','warn');
+      if(row.type==='resources'&&row.resources?.length&&!row.pendingNeed&&!row.pendingBooking&&!row.reservationId){
         const ref=row.resources?.[0];
         if(!(ref?.kind==='material'?twWorkNeeds(idea).has(ref.id):ref?.kind==='resource'&&idea.sharedResources?.some(item=>String(item.id)===ref.id)))return toast('Wybierz zasób.','warn');
       }
-      if(row.type==='result'&&!row.materialDocs?.length&&!row.pliki?.length&&!row.text?.trim())return toast('Opisz rezultat lub dodaj załącznik.','warn');
     }
     if(row.type==='poll'){
       if(twPollLocked(live)){
@@ -763,10 +761,12 @@ function twSaveWorkSection(id,tid,silent=false){
         Object.assign(next,{name:live.name,text:live.text,options:live.options,votes:live.votes,voteStarted:true});
       }else{
         const options=twPollOptions(row.optionText??(row.options||[]).join('\n'));
-        if(!row.text?.trim()||!options)return toast('Uzupełnij pytanie i od 2 do 8 różnych odpowiedzi sondażu.','warn');
-        next.text=row.text.trim();next.options=options;
+        next.text=(row.text||'').trim();
+        next.incomplete=!next.text||!options;
+        if(next.incomplete)next.optionText=row.optionText??(row.options||[]).join('\n');
+        next.options=options||[];
       }
-      delete next.optionText;
+      if(!next.incomplete)delete next.optionText;
     }
     if(row.type==='checklist')next.rows=preserveChecks(row.rows||[],live?.rows);
     if(row.type==='block'&&live){
@@ -1174,7 +1174,7 @@ function twWorkModuleTile(idea,task,row,editable,interactive,historical=false){
   }
   if(type==='competency')body=tbStageView(idea,task,row,editable);
   if(type==='resources')body=tbBookLabel(tbBooking(idea,row))+twWorkLinks(idea,row,twPhaseItem)||'<p>Zasób niedostępny.</p>';
-  if(type==='poll')body+=tbPoll(idea,task,row,editable&&!twActiveWorkDraft(idea.id,task.id)&&!historical)+
+  if(type==='poll'&&!row.incomplete)body+=tbPoll(idea,task,row,editable&&!twActiveWorkDraft(idea.id,task.id)&&!historical)+
     (editable?`<button class="tw-link" type="button" onclick="tbToggleDiscussion(${args})">${row.closed?'Wznów sondaż':'Zamknij sondaż'}</button>`:'');
   if(type==='block'){
     const linked=row.needId?twWorkLinks(idea,{resources:[{id:row.needId,kind:'material'}]},twPhaseItem):'';
@@ -1188,8 +1188,8 @@ function twWorkModuleTile(idea,task,row,editable,interactive,historical=false){
     if(interactive&&!row.closed)body+=`<button type="button" class="tw-link" onclick="twRespond(${args},'reply')">Odpowiedz</button>`;
   }
   if(type==='deadline'){
-    const deadline=workspaceDeadline(row.day,{done:!!task.ukonczone});
-    body=`<strong class="tb-date">${escHtml(new Date(row.day+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:'short',year:'numeric'}))} ${escHtml(row.time||'')}</strong>${deadline?twDateMarkup(deadline):''}`+(row.text?text:'')+twDeadlineLinks(idea,row);
+    const deadline=row.day&&workspaceDeadline(row.day,{done:!!task.ukonczone});
+    body=row.day?`<strong class="tb-date">${escHtml(new Date(row.day+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:'short',year:'numeric'}))} ${escHtml(row.time||'')}</strong>${deadline?twDateMarkup(deadline):''}`+(row.text?text:'')+twDeadlineLinks(idea,row):text;
   }
   return twWorkTile(type,row.name||(type==='block'&&row.resolved?'Rozwiązana blokada':twWorkModuleTypes[type][0]),body+twWorkCreatedMarkup(task,row),'',row.resolved?'data-resolved="true"':'',false,!historical&&!!twCanvasState(idea.id,task.id));
 }
@@ -1315,6 +1315,7 @@ function twCreateModule(id,tid,type){
     canvas.focus='';canvas.tool='select';
     draft.single='module:'+row.id;
     canvas.selected=[draft.single];
+    tbSchedule(id,draft);
     canvas.editStart=twWorkDraftData(t);
     const point=canvas.spawn||tbCenter(canvas);
     if(!canvas.spawn&&canvas.placed){
@@ -1331,7 +1332,7 @@ function twCreateModule(id,tid,type){
 }
 function twVoteModule(id,tid,key,index){
   const {idea,t}=twFindTask(id,tid),row=t?.workElements?.find(item=>item.id===key&&item.type==='poll');
-  if(!t||t.ukonczone||!canAccessTw(idea)||!taskWorkspaceCanEdit(idea)||twActiveWorkDraft(id,tid)||!row||row.closed||!Number.isInteger(index)||!row.options?.[index])return;
+  if(!t||t.ukonczone||!canAccessTw(idea)||!taskWorkspaceCanEdit(idea)||twActiveWorkDraft(id,tid)||!row||row.incomplete||row.closed||!Number.isInteger(index)||!row.options?.[index])return;
   const voter=currentUserSubject(),votes=row.votes||={};
   row.voteStarted=true;
   if(Object.hasOwn(votes,voter)&&votes[voter]===index)delete votes[voter];
@@ -3405,7 +3406,7 @@ function twDeadlineLinks(idea,row){
 }
 function twSharedDeadlines(idea,task,items,types,titles){
   for(const owner of idea.tasks||[])for(const row of owner.workElements||[]){
-    if(owner===task||row.type!=='deadline'||!row.taskIds?.includes(task.id))continue;
+    if(owner===task||row.type!=='deadline'||!row.day||!row.taskIds?.includes(task.id))continue;
     const key='shared:'+owner.id+':'+row.id,label=row.name||'Termin';
     types.set(key,'deadline');titles.set(key,label);
     items.set(key,twWorkTile('deadline',label,`<strong>${escHtml(row.day)} ${escHtml(row.time||'')}</strong>
@@ -3547,7 +3548,7 @@ function tbHandles(editable){
 function tbArea(idea,t,v,tiles,menu,editable,draft,edges,titles){
   Object.assign(v,{edges,titles,editable});
   const args=twArgs(idea.id,t.id),people=taskWorkspacePeople(t);
-  const polls=!t.ukonczone&&taskWorkspaceCanEdit(idea)&&t.workElements?.some(r=>r.type==='poll'&&!r.closed)?tbButton('polls','Weź udział w sondażu','poll'):'';
+  const polls=!t.ukonczone&&taskWorkspaceCanEdit(idea)&&t.workElements?.some(r=>r.type==='poll'&&!r.incomplete&&!r.closed)?tbButton('polls','Weź udział w sondażu','poll'):'';
   const review=tbPendingReviews(idea,t).length?tbButton('reviews','Rezultaty do oceny','result'):'';
   const buttons=tbButton('select','Zaznacz kafelki przeciągając po tle','select',v.tool==='select')+tbButton('pan','Przesuwaj planszę dłonią, dwoma palcami lub wciśniętą rolką','pan',v.tool==='pan')+
     (editable?menu+tbButton('note','Dodaj notatkę')+tbButton('checklist','Dodaj checklistę')+tbButton('competency','Kompetencja lub potrzeba zespołu')+tbButton('resources','Zasób lub rezerwacja')+tbButton('task','Dodaj zadanie z projektu')+tbButton('connect','Narysuj strzałkę między kafelkami','connect',v.tool==='connect')+tbButton('clip','Dodaj plik do notatki'):'');
@@ -3623,12 +3624,9 @@ function tbSchedule(id,draft){
   draft.timer=setTimeout(()=>{
     if(twActiveWorkDraft(id,v.tid)!==draft||draft.reading)return;
     const row=twWorkRow(draft.data,draft.single);
-    if(row?.type==='competency'&&(!row.skillName||!row.text?.trim()||row.teamNeed))return;
+    if(row?.type==='competency'&&row.teamNeed)return;
     const rows=draft.single==='checklist'?draft.data.checklist:row?.rows;
-    if(rows?.some(step=>!step.title.trim())||draft.data.workElements.some(r=>r.pendingNeed||r.pendingBooking||r.type==='competency'&&r.teamNeed&&!twWorkRow(twFindTask(id,draft.taskId).t,'module:'+r.id)?.teamNeed)||
-      row?.type==='poll'&&(!row.text?.trim()||!twPollOptions(row.optionText??(row.options||[]).join('\n')))||
-      row?.type==='resources'&&!row.resources?.length||row?.type==='deadline'&&!row.day||
-      row&&['note','block','consultation','result'].includes(row.type)&&!row.text?.trim()&&!row.pliki?.length&&!row.materialDocs?.length)return;
+    if(rows?.some(step=>!step.title.trim())||draft.data.workElements.some(r=>r.pendingNeed||r.pendingBooking||r.type==='competency'&&r.teamNeed&&!twWorkRow(twFindTask(id,draft.taskId).t,'module:'+r.id)?.teamNeed))return;
     twSaveWorkSection(id,v.tid,true);
   },500);
 }
@@ -3641,9 +3639,7 @@ function tbFinish(v,cancel=false){
   if(draft.reading){toast('Trwa wczytywanie pliku.','warn');return false;}
   const t=twFindTask(id,tid).t;
   const fresh=twWorkRow(draft.data,draft.single);
-  const emptyNote=fresh?.type==='note'&&!twWorkRow(t,draft.single)&&!fresh.text?.trim()&&
-    (!fresh.name?.trim()||fresh.name==='Notatka')&&!fresh.pliki?.length&&!fresh.materialDocs?.length&&!fresh.url&&!fresh.target;
-  if(cancel||emptyNote){
+  if(cancel){
     if(fresh&&!twWorkRow(t,draft.single)){
       delete v.layout[draft.single];
       v.selected=v.selected.filter(k=>k!==draft.single);
@@ -4561,7 +4557,7 @@ function tbDirectEdit(v,event){
     if(!el.isConnected||draft!==twActiveWorkDraft(id,tid)){
       abort.abort();delete v.directEdit;return true;
     }
-    if(!cancel&&(step||title)&&!el.textContent.trim()){
+    if(!cancel&&step&&!el.textContent.trim()){
       toast('Wpisz tekst lub cofnij zmianę.','warn');el.focus();return false;
     }
     const changed=draft.saved||draft.undo.length;
@@ -4579,7 +4575,7 @@ function tbDirectEdit(v,event){
       else clean.textContent=el.innerText.trim();
       clean.style.cssText=el.style.cssText;
       el.replaceWith(clean);
-      if(title)v.titles.set(key,clean.textContent);
+      if(title){v.titles.set(key,clean.textContent||twWorkModuleTypes[unit.dataset.workType][0]);if(!clean.textContent)clean.remove();}
     }
     if(!cancel&&changed){
       const footer=unit.querySelector('.tw-work-created');
@@ -5532,7 +5528,7 @@ function tbToggleDiscussion(id,tid,rid){
   const {idea,t}=twFindTask(id,tid),key='module:'+rid;
   if(!twCanLiveWork(idea,t)||!twOwnTile(t,key)||twActiveWorkDraft(id,tid))return;
   const row=twWorkRow(t,key);
-  if(!['poll','consultation'].includes(row?.type))return;
+  if(!['poll','consultation'].includes(row?.type)||row.incomplete)return;
   row.closed=!row.closed;row.edited=tbEditor();
   const subject=row.type==='poll'?'sondaż':'konsultację';
   twWorkChanged(idea,t,null,(row.closed?'Zakończono ':'Wznowiono ')+subject);
@@ -5631,7 +5627,7 @@ function tbArrangeFlow(v){
 }
 function tbRespondPoll(v,button){
   const {idea,t}=twFindTask(v.id,v.tid);
-  const polls=(t.workElements||[]).filter(r=>r.type==='poll'&&!r.closed);
+  const polls=(t.workElements||[]).filter(r=>r.type==='poll'&&!r.incomplete&&!r.closed);
   tbMenu(button,polls.map(row=>[row.text,()=>{
     const dialog=document.createElement('dialog');
     dialog.className='tw-popup';
