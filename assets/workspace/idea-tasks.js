@@ -6010,8 +6010,8 @@ function tbGrow(input){
   input.style.height='auto';input.style.height=input.scrollHeight+3+'px';
 }
 // Edit the displayed text node in place, keeping files, controls and tile geometry intact.
-function tbDirectEdit(v,event){
-  const el=event.target.closest('.tb-copy,.tb-title,[data-tb-text],.tw-check-title,.tb-image figcaption');
+function tbDirectEdit(v,event,target=null){
+  const el=target||event.target.closest('.tb-copy,.tb-title,[data-tb-text],.tw-check-title,.tb-image figcaption');
   if(!el||el.isContentEditable||v.directEdit||twActiveWorkDraft(v.id,v.tid))return;
   const unit=el.closest('[data-work-unit]'),key=unit.dataset.workUnit;
   if(!tbOwn(v,key)||key.startsWith('shared:'))return;
@@ -6189,10 +6189,31 @@ function tbBind(v,grid){
     const unit=unitOf(e.target);
     if(unit&&!v.present&&v.tool==='select'&&!v.source&&!v.suppress&&tbOwn(v,keyOf(unit))){
       if(e.target.closest('.tb-document'))return;
-      if(e.target.matches('.tf-content,.tw-work-tile,.tb-doc-block')){
+      if(e.target.matches('.tw-work-unit,.tw-work-unit-content,.tf-content,.tw-work-tile,.tb-doc-block')){
+        const key=keyOf(unit);
+        if(key==='description'){
+          const field=unit.querySelector('textarea');
+          field.focus({preventScroll:true});
+          field.setSelectionRange(field.value.length,field.value.length);
+          return;
+        }
         const slots=[...unit.querySelectorAll('.tb-document+.tb-after')];
         const slot=slots.filter(node=>node.getBoundingClientRect().top<=e.clientY+5).pop()||slots.at(-1);
-        if(slot)return tbGoAfter(v,keyOf(unit),slot.dataset.after);
+        if(slot)tbGoAfter(v,key,slot.dataset.after);
+        else if(unit.dataset.workType==='note'&&!unit.classList.contains('tb-photo-unit')){
+          const copy=unit.querySelector('.tb-note-text,.tb-copy');
+          if(!copy)return;
+          if(copy.isContentEditable)copy.focus({preventScroll:true});
+          else tbDirectEdit(v,e,copy);
+        }else return;
+        // A click in whitespace resumes typing without inserting blank lines.
+        const input=document.activeElement;
+        if(input?.matches('.tb-note-text')&&keyOf(input)===key){
+          const selection=getSelection();
+          selection.selectAllChildren(input);
+          selection.collapseToEnd();
+        }
+        return;
       }
     }
     if(v.present||v.tool!=='select'||v.source||v.suppress||e.target.closest('button,input,textarea,select,a,.tb-nav,.tb-rail,[data-edge],[data-section],[data-work-card]'))return;
