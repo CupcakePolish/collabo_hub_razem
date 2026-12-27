@@ -750,7 +750,10 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-wires g{pointer-events:stroke;cursor:pointer}
 .tb-wires g.highlight path:last-child,.tb-wires g:hover path:last-child{stroke-width:3}
 .tb-guide{display:contents;pointer-events:none}
-.tb-guide>.tb-wires,.tb-guide>i{z-index:8}
+.tb-guide>.tb-wires{z-index:8}
+.tb-frame.moving .tb-world .tw-work-unit.selected>.tw-work-unit-content>.tw-work-tile{outline-offset:-1.5px}
+.tb-frame.moving .tb-world>.tw-work-grid{z-index:2}
+.tb-guide>i{z-index:1}
 .tb-frame.moving,.tb-frame.moving *{user-select:none;cursor:grabbing}
 .tb-frame[data-tool=pan] .tb-world *{cursor:grab}
 .tb-frame[data-tool=connect] .tw-work-unit *{cursor:crosshair}

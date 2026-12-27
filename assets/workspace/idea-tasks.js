@@ -5272,6 +5272,7 @@ function tbSnap(v,key,box,dx,dy,guide,bypass){
   guide.replaceChildren();
   if(bypass)return [dx,dy];
   const rect={...v.placed.get(key),x:box.x+dx,y:box.y+dy};
+  const guides=[];
   const linked=new Set(v.edges.flatMap(([a,b])=>a===key?[b]:b===key?[a]:[]));
   for(const [axis,size,cross,extent] of [['x','w','y','h'],['y','h','x','w']]){
     let best;
@@ -5286,14 +5287,27 @@ function tbSnap(v,key,box,dx,dy,guide,bypass){
         const connected=mid&&linked.has(k);
         if(distance>(connected?9:mid?7:5)||gap>320&&!connected)continue;
         const score=distance+Math.min(1,gap/500)-(connected?20:mid?9:0);
-        if(!best||score<best.score)best={score,offset,q,value};
+        if(!best||score<best.score)best={score,offset,q,value,ratio};
       }
     }
     if(!best)continue;
     rect[axis]+=best.offset;
-    const start=Math.min(best.q[cross],rect[cross]),end=Math.max(best.q[cross]+best.q[extent],rect[cross]+rect[extent]);
+    guides.push({axis,size,cross,extent,...best});
+  }
+  // Draw only after both axes have snapped. Keep a one-screen-pixel stroke outside the tile.
+  const stroke=1/v.z;
+  for(const {axis,size,cross,extent,q,value,ratio} of guides){
+    const center=ratio===.5&&rect[size]!==q[size];
+    const start=center?Math.min(q[cross]+q[extent],rect[cross]+rect[extent]):Math.min(q[cross],rect[cross]);
+    const end=center?Math.max(q[cross],rect[cross]):Math.max(q[cross]+q[extent],rect[cross]+rect[extent]);
+    if(end<=start)continue;
+    // Equal-size tiles share both edges. Prefer the leading edge over a line through their text.
+    const at=center?value-stroke/2:ratio===1?value:q[axis]-stroke;
     const line=document.createElement('i');
-    line.style.cssText=axis==='x'?`left:${best.value}px;top:${start}px;height:${end-start}px;width:1px`:`top:${best.value}px;left:${start}px;width:${end-start}px;height:1px`;
+    line.style[axis==='x'?'left':'top']=at+'px';
+    line.style[axis==='x'?'top':'left']=start+'px';
+    line.style[axis==='x'?'width':'height']=stroke+'px';
+    line.style[axis==='x'?'height':'width']=(end-start)+'px';
     guide.append(line);
   }
   return [rect.x-box.x,rect.y-box.y];
