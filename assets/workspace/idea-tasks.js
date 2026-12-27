@@ -3555,7 +3555,7 @@ function tbArea(idea,t,v,tiles,menu,editable,draft,edges,titles){
     <header class="tb-head">${!v.focus?tbButton('panel',v.panel?'Zwiń panel':'Pokaż zadanie','panel',v.panel):''}
       <h4>${escHtml(twTitle(t))}</h4><small>${escHtml(taskWorkspaceStatus(t).label)}</small>
       <span class="tb-faces">${people.slice(0,4).map(n=>invitationAvatarHTML(n)).join('')}${people.length>4?'+'+(people.length-4):''}</span>
-      ${!v.focus?tbFlowSummary(v):''}<output>${draft?'Edycja':''}</output>${polls+review+tbButton('undo','Cofnij zmianę')+tbButton('chat','Rozmowa zadania')+tbButton('history','Historia zadania')+tbButton('options','Opcje planszy','more')+tbButton('close',v.focus?'Wróć z trybu skupienia':'Zamknij planszę','close')}
+      ${!v.focus?tbFlowSummary(v):''}${polls+review+tbButton('undo','Cofnij zmianę')+tbButton('chat','Rozmowa zadania')+tbButton('history','Historia zadania')+tbButton('options','Opcje planszy','more')+tbButton('close',v.focus?'Wróć z trybu skupienia':'Zamknij planszę','close')}
     </header>
     <div class="tb-body">
       ${v.panel&&!v.focus&&!v.present?`<aside><small>${escHtml(idea.title||'')}</small><h3>${escHtml(twTitle(t))}</h3><p>${escHtml(t.opis||t.desc||'')}</p>${twDateMarkup(twTaskDeadline(t,taskWorkspaceStatus(t)))}<div>${people.map(twPerson).join(' ')}</div></aside>`:''}
@@ -3620,8 +3620,6 @@ function tbSchedule(id,draft){
   clearTimeout(draft.timer);
   const v=twCanvasState(id,draft.taskId);
   if(!v)return;
-  const output=v.grid?.closest('.tw-work-area')?.querySelector('.tb-head output');
-  if(output)output.textContent='Edycja';
   draft.timer=setTimeout(()=>{
     if(twActiveWorkDraft(id,v.tid)!==draft||draft.reading)return;
     const row=twWorkRow(draft.data,draft.single);
@@ -3631,10 +3629,7 @@ function tbSchedule(id,draft){
       row?.type==='poll'&&(!row.text?.trim()||!twPollOptions(row.optionText??(row.options||[]).join('\n')))||
       row?.type==='resources'&&!row.resources?.length||row?.type==='deadline'&&!row.day||
       row&&['note','block','consultation','result'].includes(row.type)&&!row.text?.trim()&&!row.pliki?.length&&!row.materialDocs?.length)return;
-    if(twSaveWorkSection(id,v.tid,true)===true){
-      const label=v.grid?.closest('.tw-work-area')?.querySelector('.tb-head output');
-      if(label)label.textContent='Zapisano';
-    }
+    twSaveWorkSection(id,v.tid,true);
   },500);
 }
 function tbFinish(v,cancel=false){
@@ -4586,8 +4581,6 @@ function tbDirectEdit(v,event){
       el.replaceWith(clean);
       if(title)v.titles.set(key,clean.textContent);
     }
-    const output=stage.closest('.tw-work-area').querySelector('.tb-head output');
-    if(output)output.textContent='';
     if(!cancel&&changed){
       const footer=unit.querySelector('.tw-work-created');
       if(footer)footer.outerHTML=twWorkCreatedMarkup(t,twWorkRow(t,key)||t.workTileMetadata?.[key]);

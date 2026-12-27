@@ -732,7 +732,6 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-head{padding:10px 18px;gap:10px;border-bottom:1px solid var(--bdr);background:var(--surf);z-index:5}
 .tb-head h4{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb-head small{white-space:nowrap;background:var(--p050);color:var(--p700);padding:4px 10px;border-radius:20px}
-.tb-head output{font-size:12px;color:var(--txs)}
 .tb-faces{margin-left:auto;gap:0}
 .tb-faces .inv-face{margin-left:-5px;border:2px solid var(--surf);border-radius:50%}
 .tb-body{position:relative;min-height:0;flex:1;align-items:stretch;gap:0}
@@ -867,7 +866,7 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-present .tb-frame>.tb-btn{position:absolute;right:16px;top:16px;background:var(--surf);opacity:.4}
 .tb-present .tb-frame>.tb-btn:hover{opacity:1}
 @media (hover:none){.tb-hover,.tb-port,.tb-resize{opacity:1}}
-@media (max-width:760px){.tb-head{gap:4px;padding:8px}.tb-head :is(small,.tb-faces,output){display:none}.tb-head h4{flex:1}.tb-rail{left:6px}.tb-nav{left:6px;bottom:6px}}
+@media (max-width:760px){.tb-head{gap:4px;padding:8px}.tb-head :is(small,.tb-faces){display:none}.tb-head h4{flex:1}.tb-rail{left:6px}.tb-nav{left:6px;bottom:6px}}
 @media (prefers-reduced-motion:no-preference){.tb-hover,.tb-port,.tb-resize,.tb-btn,.tb-world .tw-work-tile{transition:opacity .14s,background-color .14s,box-shadow .14s}}
 
 
