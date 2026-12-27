@@ -744,7 +744,7 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-world{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}
 .tb-world>.tw-work-grid{display:block;width:100%;height:100%;position:relative}
 .tb-world .tw-work-unit{position:absolute;pointer-events:auto;box-sizing:border-box;scroll-margin:80px}
-.tb-world .tw-work-unit-content{height:100%;display:block}
+.tb-world .tw-work-unit-content{height:auto;display:block}
 .tw .tb-wires{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;fill:none;stroke-width:1.75;stroke-linejoin:round}
 .tb-wires g{pointer-events:stroke;cursor:pointer}
 .tb-wires g.highlight path:last-child,.tb-wires g:hover path:last-child{stroke-width:3}
@@ -774,7 +774,7 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-nav>div{gap:2px}
 .tb-empty{position:absolute;top:42%;width:100%;text-align:center;pointer-events:none;color:var(--txs)}
 .tb-world .tw-work-unit .tw-work-tile{
- box-sizing:border-box;min-height:146px;height:100%;overflow:visible;overflow-wrap:anywhere;
+ box-sizing:border-box;min-height:146px;height:auto;overflow:visible;overflow-wrap:anywhere;
  border-radius:15px;border:1px solid color-mix(in srgb,var(--ink) 24%,var(--bdr));
  padding:14px 17px 15px;background:color-mix(in srgb,var(--ink) 5%,var(--surf));box-shadow:0 3px 12px #23143309;
  --ink:var(--custom,var(--hue,#8968bf));--tw-work-icon:var(--ink)}
@@ -931,9 +931,9 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 
 /* Workflow and tile details */
 .tb-world [data-work-type=competency]{--hue:#177f79}
-.tb-world .tw-work-unit .tw-work-tile>.tf-content{flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;gap:6px;overflow-wrap:anywhere;padding:2px 3px;margin:0 -3px}
+.tb-world .tw-work-unit .tw-work-tile>.tf-content{flex:1 0 auto;min-width:0;display:flex;flex-direction:column;overflow:visible;gap:6px;overflow-wrap:anywhere;padding:2px 3px;margin:0 -3px}
 .tf-content>*{flex-shrink:0;min-width:0;max-width:100%;box-sizing:border-box}
-.tf-content:has(.re-date-picker details[open]){overflow:visible}
+.tb-world .tw-work-tile .tb-doc-block .tb-after[contenteditable=true]{display:block;min-height:1.55em;cursor:text}
 .tw-work-tile .tf-author{display:inline-flex;align-items:center;gap:6px;color:var(--txt);font-weight:600;min-width:0;overflow-wrap:anywhere}
 .tw-work-tile .tf-times{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:4px;line-height:1.55}
 .tf-times>*{white-space:nowrap;max-width:100%}
@@ -1054,7 +1054,7 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 
 /* Legible at the board's default zoom, with room for pointer targets. */
 .tb-world .tw-work-unit .tw-work-tile{
-  min-height:200px;padding:17px 20px 18px;font-size:16px;line-height:1.5
+  min-height:max(200px,var(--tb-min-height,0px));padding:17px 20px 18px;font-size:16px;line-height:1.5
 }
 .tb-world .tw-work-tile .tw-work-tile-head{min-height:34px;gap:5px;margin-bottom:10px}
 .tb-world .tw-work-tile .tw-work-tile-head h5{font-size:16px;gap:8px}

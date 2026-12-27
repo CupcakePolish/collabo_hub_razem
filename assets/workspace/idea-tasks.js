@@ -4695,15 +4695,18 @@ function tbDirectEdit(v,event){
   if(!tbOwn(v,key)||key.startsWith('shared:'))return;
   const {id,tid}=v,{t}=twFindTask(id,tid),live=twWorkRow(t,key);
   if(live?.type==='poll'&&twPollLocked(live))return;
-  if(el.matches('.tb-after')){
+  if(unit.querySelector('.tb-document')&&el.matches('.tb-copy,.tb-title')){
+    // Open all continuation paragraphs together, preserving the clicked text position.
     const selection=getSelection();
     const prefix=document.createRange();
     prefix.selectNodeContents(el);
     if(el.contains(selection.focusNode))prefix.setEnd(selection.focusNode,selection.focusOffset);
     let offset=prefix.toString().length;
-    tbGoAfter(v,key,el.dataset.after);
+    if(el.matches('.tb-after'))tbGoAfter(v,key,el.dataset.after);
+    else tbEdit(v,key,el.matches('.tb-title')?'name':'text');
     const input=document.activeElement;
-    if(input?.matches('.tb-after')){
+    if(input?.matches('textarea.tb-title'))input.setSelectionRange(offset,offset);
+    if(input?.matches('.tb-note-text')){
       const nodes=document.createTreeWalker(input,NodeFilter.SHOW_TEXT);
       while(nodes.nextNode()){
         const node=nodes.currentNode;
@@ -4857,8 +4860,31 @@ function tbBind(v,grid){
       tbGoAfter(v,keyOf(slot),slot.dataset.after);
     }
   });
+  // Defer only a pointer click on an editable document. Keyboard and menu
+  // activation still open it directly, and a double click stays on the board.
+  grid.addEventListener('click',e=>{
+    const open=e.target.closest('.tb-doc-open');
+    if(!open||!e.detail||v.present||v.tool!=='select'||v.source||!tbOwn(v,keyOf(open)))return;
+    e.preventDefault();e.stopPropagation();
+    clearTimeout(open.tbOpenTimer);
+    if(e.detail===1)open.tbOpenTimer=setTimeout(()=>{if(open.isConnected)open.click();},320);
+  },true);
   frame.ondblclick=e=>{
     if(v.crop)return;
+    const unit=unitOf(e.target);
+    if(unit&&!v.present&&v.tool==='select'&&!v.source&&!v.suppress&&tbOwn(v,keyOf(unit))){
+      const doc=e.target.closest('.tb-document');
+      if(doc&&!e.target.closest('[data-tb]')){
+        e.preventDefault();
+        clearTimeout(doc.querySelector('.tb-doc-open').tbOpenTimer);
+        return tbGoAfter(v,keyOf(unit),doc.dataset.ref);
+      }
+      if(e.target.matches('.tf-content,.tw-work-tile,.tb-doc-block')){
+        const slots=[...unit.querySelectorAll('.tb-document+.tb-after')];
+        const slot=slots.filter(node=>node.getBoundingClientRect().top<=e.clientY+5).pop()||slots.at(-1);
+        if(slot)return tbGoAfter(v,keyOf(unit),slot.dataset.after);
+      }
+    }
     if(v.present||v.tool!=='select'||v.source||v.suppress||e.target.closest('button,input,textarea,select,a,.tb-nav,.tb-rail,[data-edge],[data-section],[data-work-card]'))return;
     if(keyOf(e.target))return tbDirectEdit(v,e);
     if(v.editable&&!v.focus&&tbFinish(v)){
@@ -4877,9 +4903,7 @@ function tbBind(v,grid){
   frame.onauxclick=e=>{if(!v.focus&&e.button===1)e.preventDefault();};
   frame.onwheel=e=>{
     if(v.cancelMarquee){e.preventDefault();return;}
-    if(v.focus||e.target.closest('textarea,.tb-rail,.tb-nav,.tw-menu-content'))return;
-    const tile=e.target.closest('.tf-content,.tw-work-tile');
-    if(tile&&tile.scrollHeight>tile.clientHeight+1&&!e.ctrlKey&&!e.metaKey)return;
+    if(v.focus||e.target.closest('.tb-rail,.tb-nav,.tw-menu-content'))return;
     e.preventDefault();
     if(e.ctrlKey||e.metaKey)tbZoom(v,v.z*Math.exp(-e.deltaY*.008),e);
     else{v.x-=e.shiftKey?e.deltaY:e.deltaX;v.y-=e.shiftKey?0:e.deltaY;tbTransform(v);}
@@ -5115,8 +5139,9 @@ function twCanvasPlace(grid){
     box.w=Math.max(box.w,tbMinWidth(u));
     u.style.width=box.w+'px';
     if(key===current&&!CSS.supports('field-sizing','content'))u.querySelectorAll('textarea').forEach(tbGrow);
-    const minHeight=u.querySelector('.tw-work-created')?.offsetHeight||0;
-    u.style.height=box.h&&key!==current&&!u.classList.contains('tb-photo-unit')?Math.max(box.h,166+minHeight)+'px':'';
+    // A manual resize sets a floor. Content and the footer always fit.
+    if(box.h&&!u.classList.contains('tb-photo-unit'))u.style.setProperty('--tb-min-height',box.h+'px');
+    else u.style.removeProperty('--tb-min-height');
     u.classList.toggle('tb-source',v.source===key);
     u.dataset.color=box.color||0;u.classList.toggle('locked',!!box.locked);
     u.classList.toggle('selected',v.selected.includes(key));
@@ -5414,7 +5439,8 @@ function tbPointer(v,e){
       b.w=Math.max(minWidth,box.w+Math.round(delta));
       if(photo)delete b.h;
       else b.h=Math.max(200,startHeight+Math.round(dh));
-      unit.style.width=b.w+'px';unit.style.height=photo?'':b.h+'px';
+      unit.style.width=b.w+'px';
+      if(!photo)unit.style.setProperty('--tb-min-height',b.h+'px');
       const height=unit.offsetHeight;
       b.x=box.x+(west?box.w-b.w:0);
       b.y=box.y+(north?startHeight-height:0);
