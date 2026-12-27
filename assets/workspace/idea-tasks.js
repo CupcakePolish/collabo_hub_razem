@@ -1016,7 +1016,7 @@ function tbOwn(v,key){
 }
 function tbOwnedLayout(v,layout){
   const next=structuredClone(v.layout);
-  for(const [key,box] of Object.entries(layout))if(tbOwn(v,key))next[key]=structuredClone(box);
+  for(const [key,box] of Object.entries(layout))if(tbOwn(v,key)||(box.section&&box.owner===v.actor&&!next[key]))next[key]=structuredClone(box);
   return next;
 }
 function twGuardWorkData(t,data,before){
@@ -3473,9 +3473,10 @@ function tbArea(idea,t,v,tiles,menu,editable,draft,edges,titles){
       <span class="tb-faces">${people.slice(0,4).map(n=>invitationAvatarHTML(n)).join('')}${people.length>4?'+'+(people.length-4):''}</span>
       ${!v.focus?tbFlowSummary(v):''}<output>${draft?'Edycja':''}</output>${polls+review+tbButton('undo','Cofnij zmianę')+tbButton('chat','Rozmowa zadania')+tbButton('history','Historia zadania')+tbButton('options','Opcje planszy','more')+tbButton('close',v.focus?'Wróć z trybu skupienia':'Zamknij planszę','close')}
     </header>
-    ${draft?.single&&tiles.includes('class="tb-copy tb-note-text"')?tbTextToolbar():''}
     <div class="tb-body">
       ${v.panel&&!v.focus&&!v.present?`<aside><small>${escHtml(idea.title||'')}</small><h3>${escHtml(twTitle(t))}</h3><p>${escHtml(t.opis||t.desc||'')}</p>${twDateMarkup(twTaskDeadline(t,taskWorkspaceStatus(t)))}<div>${people.map(twPerson).join(' ')}</div></aside>`:''}
+      <div class="tb-stage">
+        ${draft?.single&&tiles.includes('class="tb-copy tb-note-text"')?tbTextToolbar():''}
       <div class="tb-frame" data-tool="${v.tool}">
         <div class="tb-instruction" role="status">${v.source?'Wskaż cel strzałki · Esc anuluje':v.tool==='connect'?'Przeciągnij między kafelkami lub kliknij je kolejno':''}</div>
         <div class="tb-world"><svg class="tb-wires" aria-label="Powiązania"></svg>
@@ -3485,6 +3486,7 @@ function tbArea(idea,t,v,tiles,menu,editable,draft,edges,titles){
         ${!v.focus?`<div class="tb-rail">${buttons}</div>
         <div class="tb-nav"><canvas width="320" height="180" aria-label="Minimapa"></canvas><div>${tbButton('arrange','Uporządkuj elementy')+tbButton('eye','Pokaż lub ukryj połączenia','eye',v.hidden)+tbButton('minus','Oddal')}<button data-tb="reset">100%</button>${tbButton('zoom','Przybliż','plus')+tbButton('fit','Dopasuj do okna','expand')+tbButton('show','Prezentacja')}</div></div>`:''}
         ${v.present?tbButton('show','Zakończ prezentację','close'):''}
+      </div>
       </div>
     </div></section>`;
 }
@@ -4091,24 +4093,38 @@ function tbTileMenu(v,key,button,menu){
       task.workElements.push(copy);
       v.layout['module:'+copy.id]={x:(box.x||0)+36,y:(box.y||0)+46,w:box.w};
     }),'plus'],
-    v.editable&&key.startsWith('shared:task:')&&['Usuń z planszy',()=>tbChange(v,(task,l)=>{
-      l.taskCards=(l.taskCards||[]).filter(id=>'shared:task:'+id!==key);
-      l.connections=(l.connections||[]).filter(([a,b])=>a!==key&&b!==key);
-      v.source='';v.selected=[];v.focus='';delete v.layout[key];
-    },'Odpięto zadanie od planszy'),'close'],
-    edit&&['Usuń element',()=>tbDelete(v,key),'close']
+    v.editable&&key.startsWith('shared:task:')&&['Usuń z planszy',()=>tbDelete(v,[key]),'close'],
+    edit&&['Usuń element',()=>tbDelete(v,[key]),'close']
   ],false,menu);
 }
-function tbDelete(v,key){
-  if(!tbOwn(v,key)||key.startsWith('shared:')||!v.titles.has(key))return;
-  tbChange(v,(t,l)=>{
-    if(key.startsWith('module:'))t.workElements=t.workElements.filter(r=>'module:'+r.id!==key);
-    else (t.workHiddenTiles||=[]).push(key);
-    for(const field of ['pairs','connections'])l[field]=(l[field]||[]).filter(([a,b])=>a!==key&&b!==key);
-    for(const field of ['trackCompletion','requiredForTask','completed','imageSlots','typography'])if(l[field])delete l[field][key];
-    delete v.layout[key];v.selected=[];v.focus='';
-  },'Usunięto element pracy');
-  toast('Usunięto element. Możesz cofnąć zmianę.','ok');
+function tbDelete(v,selection){
+  const keys=new Set(selection.filter(key=>tbOwn(v,key)&&(
+    v.layout[key]?.section||v.titles.has(key)&&(!key.startsWith('shared:')||key.startsWith('shared:task:'))
+  )));
+  if(!keys.size)return;
+  const clear=()=>{
+    for(const key of keys)delete v.layout[key];
+    v.selected=[];v.source='';v.focus='';
+  };
+  if([...keys].every(key=>v.layout[key]?.section))return tbLayoutChange(v,clear);
+  // One snapshot covers the tiles, their links and the original board positions.
+  tbChange(v,(task,layout)=>{
+    if(task.workElements)task.workElements=task.workElements.filter(row=>!keys.has('module:'+row.id));
+    if(layout.taskCards)layout.taskCards=layout.taskCards.filter(id=>!keys.has('shared:task:'+id));
+    if(layout.order)layout.order=layout.order.filter(key=>!keys.has(key));
+    for(const field of ['pairs','connections']){
+      if(layout[field])layout[field]=layout[field].filter(([a,b])=>!keys.has(a)&&!keys.has(b));
+    }
+    for(const key of keys){
+      if(!key.startsWith('module:')&&!key.startsWith('shared:')&&!v.layout[key]?.section)
+        (task.workHiddenTiles||=[]).push(key);
+      for(const field of ['trackCompletion','requiredForTask','completed','imageSlots','typography','cardOwners','comments','sharedBoxes']){
+        if(layout[field])delete layout[field][key];
+      }
+    }
+    clear();
+    toast('Usunięto z planszy: '+keys.size+'. Możesz cofnąć zmianę.','ok');
+  },keys.size===1?'Usunięto kafelek z planszy':'Usunięto kafelki z planszy');
 }
 function tbOptions(v,button){
   const {id,tid}=v,{t}=twFindTask(id,tid),template=twLoad(id,'board-template',null);
@@ -4558,11 +4574,13 @@ function tbKeys(v,e){
   }
   if(typing||v.present)return;
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){e.preventDefault();e.stopPropagation();return tbUndo(v);}
-  if(e.key==='Delete'&&v.selected.length===1){
-    const key=v.selected[0];
-    if(!tbOwn(v,key))return;
-    if(v.layout[key]?.section)return tbLayoutChange(v,()=>{delete v.layout[key];v.selected=[];});
-    if(v.titles.has(key))tbDelete(v,key);
+  if((e.key==='Backspace'||e.key==='Delete')&&v.selected.length){
+    if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||v.dragging||v.cancelMarquee||
+      twActiveWorkDraft(v.id,v.tid)||el.closest('.tb-formats,[role="textbox"]'))return;
+    if(v.focus&&(v.selected.length!==1||v.selected[0]!==v.focus))return;
+    e.preventDefault();e.stopPropagation();
+    if(!e.repeat)tbDelete(v,v.selected);
+    return;
   }
   if(!v.focus&&e.key.startsWith('Arrow')&&v.selected.length&&!typing){
     e.preventDefault();
