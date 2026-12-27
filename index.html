@@ -12559,9 +12559,11 @@ function sanitizeRichHtml(raw){
     const colspan=['TD','TH'].includes(el.tagName)&&/^\d{1,2}$/.test(el.getAttribute('colspan')||'')?el.getAttribute('colspan'):'';
     const rowspan=['TD','TH'].includes(el.tagName)&&/^\d{1,2}$/.test(el.getAttribute('rowspan')||'')?el.getAttribute('rowspan'):'';
     const safeStyles={};const styleRules={color:/^(#[\da-f]{3,8}|rgba?\([\d.,%\s]+\)|[a-z]+)$/i,backgroundColor:/^(#[\da-f]{3,8}|rgba?\([\d.,%\s]+\)|[a-z]+)$/i,fontFamily:/^[a-z\s,'"-]{1,100}$/i,fontWeight:/^(normal|bold|[1-9]00)$/,fontStyle:/^(normal|italic|oblique)$/,textDecoration:/^(none|underline|line-through)$/,textAlign:/^(left|center|right|justify)$/,lineHeight:/^(1|1\.15|1\.5|1\.75|2|2\.5|3)$/,marginLeft:/^(0|[1-9]\d?)px$/,fontSize:/^(1[0-9]|2[0-9]|3[0-6])px$/,listStyleType:/^(disc|circle|square|decimal|lower-alpha|upper-alpha|lower-roman|upper-roman)$/,marginTop:/^(0|12)px$/,marginBottom:/^(0|12)px$/,textDecorationStyle:/^(solid|double|dotted|dashed|wavy)$/,verticalAlign:/^(sub|super|baseline)$/,border:/^(none|[12]px solid (#[\da-f]{3,8}|rgb\([\d,\s]+\)))$/i};Object.entries(styleRules).forEach(([property,rule])=>{if(rule.test(el.style[property]||''))safeStyles[property]=el.style[property];});
+    const step=el.tagName==='LI'&&['open','done'].includes(el.dataset.tbStep)?el.dataset.tbStep:'';
     const language=/^(pl|en|de|fr|es)(-[A-Z]{2})?$/.test(el.getAttribute('lang')||'')?el.getAttribute('lang'):'';
     [...el.attributes].forEach(attr=>el.removeAttribute(attr.name));
     Object.assign(el.style,safeStyles);if(language)el.lang=language;
+    if(step)el.dataset.tbStep=step;
     if(el.tagName==='A'&&href){el.setAttribute('href',href);el.setAttribute('target','_blank');el.setAttribute('rel','noopener noreferrer');if(title)el.setAttribute('title',title);}
     if(el.tagName==='IMG'&&src){el.setAttribute('src',src);el.setAttribute('alt',alt);if(title)el.setAttribute('title',title);if(width)el.style.width=width;}
     if(el.tagName==='FIGURE'){el.className='doc-image-block';if(align)el.dataset.align=align;}
@@ -28084,9 +28086,9 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/idea-discussion.css?v=cde8582c2314" integrity="sha256-zehYLCMUwCfK5C4PFTyRGzSsLUmFdYxf5Gm7fGBE4mA=">
 <link rel="stylesheet" href="assets/workspace/idea-decisions.css?v=3f0d431bda96" integrity="sha256-Pw1DG9qW9wfrb3vFWcUZNpfEZg6EGGpl/N05VKkxfzU=">
 <link rel="stylesheet" href="assets/workspace/idea-library.css?v=ee4c09d02b49" integrity="sha256-7kwJ0CtJBB0NzfnKO1gKJu2MiVe2gd0dMLoFlBabJak=">
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=501f80c05763" integrity="sha256-UB+AwFdjDA/5NQC2VyiqDFvO51S215HYc9iMCtfphUI=">
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=e1f6bcd0e337" integrity="sha256-4fa80OM3LhY4R3Huol4IULoB5H2sD/yrO7Y/xHwGPoM=">
 <script src="assets/workspace/task-history.js?v=17cf220ba64b" integrity="sha256-F88iC6ZLKDtb0TrDQxnKMxpRvi7KJZmxF8tf2OV6Q68="></script>
-<script src="assets/workspace/idea-tasks.js?v=9051a4fb7774" integrity="sha256-kFGk+3d0NHzDfi6YT/wY7dgtb0zUieEbQKSl6oy45Yo="></script>
+<script src="assets/workspace/idea-tasks.js?v=c64ff4844d1e" integrity="sha256-xk/0hE0eEMMZVL7xK1+CNLxleDmywkA/wjlOOI+DcGc="></script>
 <script>
 thCaptureAll(true);
 </script>
