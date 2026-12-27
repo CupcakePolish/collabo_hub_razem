@@ -1188,3 +1188,24 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-world .tw-work-unit .tw-work-tile>.tw-work-created{margin-top:12px;padding:8px 8px 0 0}
 .tw-work-tile .tw-work-created a.tf-author{color:var(--txt);text-decoration:none;cursor:pointer}
 .tw-work-tile .tw-work-created a.tf-author:is(:hover,:focus-visible){color:var(--p700);text-decoration:underline;text-underline-offset:3px}
+
+/* Standalone clipboard photos use the image itself as the board surface. */
+.tb-world .tw-work-unit.tb-photo-unit .tw-work-tile{
+  min-height:0;height:auto;padding:0;gap:0;border:0;border-radius:5px;
+  background:transparent;box-shadow:none
+}
+.tb-world .tw-work-unit.tb-photo-unit .tw-work-tile>.tf-content{
+  margin:0;padding:0;overflow:visible;gap:5px
+}
+.tb-world .tb-photo-unit .tb-image{margin:0;border-radius:5px}
+.tb-world .tb-photo-unit .tb-image img{background:transparent;max-height:none;border-radius:5px}
+.tw-focused .tb-world .tb-photo-unit .tb-image img{max-height:75vh}
+.tb-world .tb-photo-unit:not(.selected,:focus-within,:hover) .tb-image>div{opacity:0;pointer-events:none}
+.tb-world .tw-work-unit.tb-photo-unit .tw-work-tile>.tw-work-created{
+  margin:5px 0 0;padding:0 20px 0 1px;border:0;gap:7px;
+  color:var(--txs);font-size:11px;line-height:1.4
+}
+.tb-world .tb-photo-unit .tw-work-created .tf-author{font-size:inherit;color:inherit;font-weight:550}
+.tb-world .tb-photo-unit .tw-work-created .tf-times{gap:7px;font-size:inherit}
+.tb-world .tb-photo-unit .tw-work-created .tf-times::before{content:'·'}
+.tb-world .tb-photo-unit .tb-resize{width:24px;height:24px}

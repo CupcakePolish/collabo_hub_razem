@@ -1159,7 +1159,7 @@ function twWorkModuleTile(idea,task,row,editable,interactive,historical=false){
   const type=row.type,args=twArgs(idea.id,task.id,row.id);
   if(!Object.hasOwn(twWorkModuleTypes,type))return '';
   const text=`<p data-tb-text="text">${escHtml(row.text||'')}</p>`;
-  let body=type==='note'?tbNote(row.text,row.richNote):text;
+  let body=type==='note'?(row.boardImage&&!row.text?'':tbNote(row.text,row.richNote)):text;
   if(type==='checklist'){
     body=twWorkTileChecks(idea,task,row.rows||[],editable,row.id);
   }
@@ -1248,7 +1248,8 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
       </svg></button>`:'';
     const keyboard=organize&&!canvas?`tabindex="0" aria-label="${escAttr(titles.get(key))}"
       aria-keyshortcuts="Alt+PageUp Alt+PageDown" onkeydown="twWorkStep(event,this,${args})"`:'';
-    return `<div class="tw-work-unit${note?' is-pair':''}" data-work-unit="${escAttr(key)}" data-work-note="${escAttr(note||'')}"
+    const photo=canvas&&twWorkRow(data||task,key)?.boardImage;
+    return `<div class="tw-work-unit${photo?' tb-photo-unit':''}${note?' is-pair':''}" data-work-unit="${escAttr(key)}" data-work-note="${escAttr(note||'')}"
       data-work-type="${types.get(key)}" ${canEdit(key)?'':'data-readonly="true"'} data-work-title="${escAttr(titles.get(key))}" ${keyboard}>
       <div class="tw-work-unit-content">${items.get(key)}${note?items.get(note):''}${controls}</div>${canvas&&!canvas.focus&&canEdit(key)?tbHandles(true):''}</div>`;
   }).join('');
@@ -4708,7 +4709,10 @@ function tbKeys(v,e){
         if(!b||b.locked||!tbOwn(v,key))continue;
         const dx=(Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft'))*step;
         const dy=(Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp'))*step;
-        if(e.altKey){b.w=Math.max(320,b.w+dx);b.h=Math.max(174,(b.h||v.placed.get(key)?.h||174)+dy);}
+        if(e.altKey){
+          if(twWorkRow(twFindTask(v.id,v.tid).t,key)?.boardImage)b.w=Math.max(144,b.w+dx+dy);
+          else{b.w=Math.max(320,b.w+dx);b.h=Math.max(174,(b.h||v.placed.get(key)?.h||174)+dy);}
+        }
         else{b.x+=dx;b.y+=dy;}
       }
     });
@@ -4763,7 +4767,7 @@ function tbMinWidth(unit){
   const inset=[tile.paddingLeft,tile.paddingRight,tile.borderLeftWidth,tile.borderRightWidth,style.paddingRight,style.paddingLeft]
     .reduce((sum,length)=>sum+parseFloat(length),0);
   const content=[...footer.children].reduce((sum,node)=>sum+node.offsetWidth,0);
-  return Math.max(320,Math.ceil(inset+content+(parseFloat(style.columnGap)||0)+2));
+  return Math.max(unit.classList.contains('tb-photo-unit')?144:320,Math.ceil(inset+content+(parseFloat(style.columnGap)||0)+2));
 }
 function twCanvasPlace(grid){
   const id=twRootIdeaId(grid),tid=twWorkTaskId(id,grid.closest('[data-work-task]').dataset.workTask),v=twCanvasState(id,tid);
@@ -4784,7 +4788,7 @@ function twCanvasPlace(grid){
     u.style.width=box.w+'px';
     if(key===current&&!CSS.supports('field-sizing','content'))u.querySelectorAll('textarea').forEach(tbGrow);
     const minHeight=u.querySelector('.tw-work-created')?.offsetHeight||0;
-    u.style.height=box.h&&key!==current?Math.max(box.h,166+minHeight)+'px':'';
+    u.style.height=box.h&&key!==current&&!u.classList.contains('tb-photo-unit')?Math.max(box.h,166+minHeight)+'px':'';
     u.classList.toggle('tb-source',v.source===key);
     u.dataset.color=box.color||0;u.classList.toggle('locked',!!box.locked);
     u.classList.toggle('selected',v.selected.includes(key));
@@ -5074,9 +5078,14 @@ function tbPointer(v,e){
     if(grab==='resize'){
       if(!tbOwn(v,key))return;
       const b=v.layout[key];
-      b.w=Math.max(minWidth,Math.round((box.w+dx)/8)*8);
-      b.h=Math.max(200,Math.round((startHeight+dy)/8)*8);
-      unit.style.width=b.w+'px';unit.style.height=b.h+'px';Object.assign(current,b,{h:unit.offsetHeight});
+      const photo=unit.classList.contains('tb-photo-unit');
+      const img=photo&&unit.querySelector('.tb-image img');
+      const ratio=img?.naturalHeight?img.naturalWidth/img.naturalHeight:1;
+      const delta=photo&&Math.abs(dy)>Math.abs(dx)?dy*ratio:dx;
+      b.w=Math.max(minWidth,Math.round((box.w+delta)/8)*8);
+      if(photo)delete b.h;
+      else b.h=Math.max(200,Math.round((startHeight+dy)/8)*8);
+      unit.style.width=b.w+'px';unit.style.height=photo?'':b.h+'px';Object.assign(current,b,{h:unit.offsetHeight});
     }else{
       if(photoDrop){
         const hit=photoDrop(ev);
