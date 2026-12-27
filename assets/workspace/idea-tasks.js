@@ -8,6 +8,7 @@ const twDrag={column:'',task:''};
 let twDatePicker=null;
 function twArgs(...args){return args.map(value=>escAttr(JSON.stringify(value))).join(',');}
 function twIcon(key){
+  if(key==='gallery')return tbIcon('arrange');
   const paths={
     expand:'<path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>',
     panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/>',
@@ -68,7 +69,9 @@ function twMode(id){
   if(state.twActor!==actor){
     if(state.twActor)Object.assign(state,{boardView:'',boardGroup:'',boardFilters:{},boardSort:'',selected:'',modalTask:'',modalFocus:'',search:'',participant:'',mine:false,free:false,status:'',skill:'',skillTermId:'',teamTaskReturn:null});
     state.twActor=actor;
-    state.view=!state.participant&&twLoad(id,'mode',state.view)==='board'?'board':'list';
+    const mode=twLoad(id,'taskModeV2','gallery');
+    state.view=state.participant?'list':['board','list'].includes(mode)?mode:'gallery';
+    state.galleryTab='all';
     state.listGroup=twLoad(id,'listGroup','');
     if(!Object.hasOwn(twGroups,state.listGroup))state.listGroup='';
     if(state.view==='board'){
@@ -102,7 +105,7 @@ function twRows(idea,view){
   return (idea.tasks||[]).filter(task=>{
     const people=taskWorkspacePeople(task);
     const matches=state.participant&&state.search===state.participant?people.includes(state.participant):
-      !query||[task.tytul,task.title,task.opis,task.desc,...people].join(' ').toLocaleLowerCase('pl').includes(query);
+      !query||[task.tytul,task.title,task.opis,task.desc,task.workspaceSummary,...people].join(' ').toLocaleLowerCase('pl').includes(query);
     return matches&&(!state.mine||people.includes(MY_NAME))&&(!state.free||taskWorkspaceCanEdit(idea)&&twUnclaimed(task))&&(!filters.status||taskWorkspaceStatus(task).key===filters.status)&&(!filters.skill||twSkills(task).includes(filters.skill))&&(!state.skillTermId||twTaskCompetencyIds(task,competencyCatalog).has(state.skillTermId));
   }).sort((a,b)=>{
     const sort=twMode(idea.id)==='board'?(state.boardSort||view.sort):state.listSort;
@@ -276,7 +279,7 @@ function twFitMenu(menu){
   content.style.removeProperty('--tw-menu-max-width');
   content.style.removeProperty('--tw-menu-max-height');
   if(!menu.open||getComputedStyle(content).position!=='absolute')return;
-  const panel=menu.closest('.tw-list-scroll,.tw-detail-scroll,.tw-modal,.tw-history-panel,.tw-board,.tw-compare');
+  const panel=menu.closest('.tg-scroll,.tw-list-scroll,.tw-detail-scroll,.tw-modal,.tw-history-panel,.tw-board,.tw-compare');
   const bounds=panel?.getBoundingClientRect();
   const left=Math.max(0,bounds?.left??0)+6,right=Math.min(window.innerWidth,bounds?.right??window.innerWidth)-6;
   const top=Math.max(0,bounds?.top??0)+6,bottom=Math.min(window.innerHeight,bounds?.bottom??window.innerHeight)-6;
@@ -307,7 +310,7 @@ function twFilter(id,key,value){
   else state[key]=value;
   if(key==='skill')state.skillTermId='';
   if(key==='search')delete state.participant;
-  if(key==='view'){state.modalTask='';delete state.editTask;twStore(id,'mode',value);}
+  if(key==='view'){if(value==='gallery'){state.mine=false;state.free=false;}state.modalTask='';delete state.editTask;twStore(id,'taskModeV2',value);}
   if(key==='listGroup')twStore(id,'listGroup',value);
   twRefresh(id,key==='search');
 }
@@ -318,12 +321,12 @@ function twToolbar(idea,state,view,part="all"){
   const sort=board?state.boardSort||view.sort:state.listSort||'manual';
   const filterBody=twDropdown('Status',filters.status||'',[['','Wszystkie'],...Object.entries(twLanes)],key=>`twFilter(${twArgs(id,'status',key)})`,{hint:false})+
     twDropdown('Kompetencje',filters.skill||(state.skillTermId?duRecord(state.skillTermId)?.name:'')||'',[['','Wszystkie'],...skills.map(name=>[name,name])],name=>`twFilter(${twArgs(id,'skill',name)})`,{hint:false})+
-    twDropdown('Sortowanie',sort,Object.entries(twSorts),key=>`twFilter(${twArgs(id,board?'boardSort':'listSort',key)})`,{hint:false})+
+    (state.view==='gallery'?'':twDropdown('Sortowanie',sort,Object.entries(twSorts),key=>`twFilter(${twArgs(id,board?'boardSort':'listSort',key)})`,{hint:false}))+
     (board?twDropdown('Zakres',state.mine?'mine':state.free?'free':'all',[['all','Wszystkie'],['mine','Moje'],['free','Do dołączenia']],key=>`twQuickFilter(${twArgs(id,key)})`):'');
   const filterCount=[filters.status,filters.skill||state.skillTermId,board&&(state.mine||state.free)].filter(Boolean).length;
   const filtersMenu=twMenu(filterCount?`Filtry · aktywne: ${filterCount}`:'Filtry',resourceReferenceControlIcon('filter')+(filterCount?`<small class="tw-filter-count">${filterCount}</small>`:''),filterBody,'tw-filter-popover tw-action-menu'+(filterCount?' tw-action-active':''),'',{hint:false});
   const add=taskWorkspaceCanEdit(idea)?ideaAddButton('Dodaj zadanie',`openWorkspaceTaskCreate(${args})`):'';
-  const controls=`<h2>Zadania</h2><nav class="tw-mode" aria-label="Widok zadań">${[['list','Lista'],['board','Tablica']].map(([key,label])=>`<button type="button" ${twHint(label)} aria-pressed="${state.view===key}" onclick="twFilter(${twArgs(id,'view',key)})">${twIcon(key)}</button>`).join('')}</nav>`;
+  const controls=`<h2>Zadania</h2><nav class="tw-mode" aria-label="Widok zadań">${[['gallery','Galeria'],['list','Lista'],['board','Tablica']].map(([key,label])=>`<button type="button" ${twHint(label)} aria-pressed="${state.view===key}" onclick="twFilter(${twArgs(id,'view',key)})">${twIcon(key)}</button>`).join('')}</nav>`;
   const search=`<label class="itw-search global-search-form">${twIcon('search')}<input class="global-search-input tw-search" type="search" aria-label="Szukaj zadań" placeholder="Szukaj zadań" value="${escAttr(state.search||'')}" oninput="twFilter(${twArgs(id,'search')},this.value)"></label>${filtersMenu}`;
   if(part==='search')return search;
   return `<header class="tw-toolbar">${controls}${part==='all'?filtersMenu:''}${add}</header>`;
@@ -1022,6 +1025,7 @@ function twIsCreator(row,task){
 function tbOwn(v,key){
   if(!v||!key||v.actor!==currentUserSubject())return false;
   const {idea,t}=twFindTask(v.id,v.tid);
+  if(key==='description')return tgCanDescribe(idea,t);
   if(!twCanLiveWork(idea,t))return false;
   if(key.startsWith('section:'))return v.layout[key]?.owner===v.actor;
   return twOwnTile(t,key,twActiveWorkDraft(v.id,v.tid)?.data);
@@ -1208,7 +1212,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
   const args=twArgs(idea.id,task.id),draft=editable?twActiveWorkDraft(idea.id,task.id):null;
   const layout=draft?.data.layout||task.workLayout||{};
   const canvas=!historical&&twCanvasState(idea.id,task.id);
-  const canEdit=key=>editable&&twOwnTile(task,key,draft?.data);
+  const canEdit=key=>key==='description'?tgCanDescribe(idea,task):editable&&twOwnTile(task,key,draft?.data);
   const editing=key=>canEdit(key)&&draft&&(!canvas||!draft.single||draft.single===key);
   const interactive=!historical&&!draft&&!task.ukonczone&&canAccessTw(idea)&&taskWorkspaceCanEdit(idea);
   const types=new Map(),titles=new Map();
@@ -1241,13 +1245,19 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
     items.set(key,editing(key)?twEditableWorkTile(idea,task,draft,key,row.type,twWorkModuleTypes[row.type][0]):twWorkModuleTile(idea,task,row,canEdit(key),interactive&&canEdit(key),historical));
   }
   if(!historical)twSharedDeadlines(idea,task,items,types,titles);
-  if(canvas)tbTaskCards(idea,task,layout,types,titles,items);
+  if(canvas){
+    tbTaskCards(idea,task,layout,types,titles,items);
+    types.set('description','description');
+    titles.set('description','Opis zadania');
+    items.set('description',tgDescription(idea,task));
+  }
   if(canvas?.focus&&!items.has(canvas.focus))canvas.focus='';
   if(canvas?.source&&!items.has(canvas.source))canvas.source='';
   const edges=twEdges(layout,types);
   if(canvas)canvas.flow=tbFlowState(idea,task,types,titles,layout,edges,data?.workElements||twNormalizedRows(task));
   const organize=!!draft&&[...items.keys()].every(canEdit);
   if(!historical)for(const [key,markup] of items){
+    if(key==='description')continue;
     items.set(key,canvas?tbCard(canvas,markup,key,edges,canEdit(key),editing(key),layout):
       twDecorateTile(markup,key,edges,titles,args,canvas,!!draft&&canEdit(key),canEdit));
   }
@@ -2274,15 +2284,18 @@ function twRender(idea,id){
   if(full)return `<section class="tw tw-canvas-root" data-task-workspace="${id}">${twDetail(idea,full)}</section>`;
   const rows=twRows(idea,view);
   const modal=(idea.tasks||[]).find(task=>String(task.id)===String(state.modalTask));
-  return `<section class="tw" data-task-workspace="${id}" data-mode="${mode}">${mode==='board'?twToolbar(idea,state,view):''}${mode==='board'?twBoard(idea,state,view,rows):twList(idea,state,view,rows)}${state.createTask&&(mode==='board'||typeof matchMedia==='function'&&matchMedia('(max-width:680px)').matches)?`<div class="tw-overlay"><section class="tw-modal" role="dialog" aria-modal="true" aria-label="Dodaj zadanie">${twCreateTaskView(idea,state.createTask)}</section></div>`:modal&&(mode==='board'||typeof matchMedia==='function'&&matchMedia('(max-width:680px)').matches)?twModal(idea,modal):''}</section>`;
+  return `<section class="tw" data-task-workspace="${id}" data-mode="${mode}">${mode==='board'?twToolbar(idea,state,view):''}${mode==='gallery'?tgGallery(idea,state,view,rows):mode==='board'?twBoard(idea,state,view,rows):twList(idea,state,view,rows)}${state.createTask&&(mode!=='list'||typeof matchMedia==='function'&&matchMedia('(max-width:680px)').matches)?`<div class="tw-overlay"><section class="tw-modal" role="dialog" aria-modal="true" aria-label="Dodaj zadanie">${twCreateTaskView(idea,state.createTask)}</section></div>`:modal&&(mode!=='list'||typeof matchMedia==='function'&&matchMedia('(max-width:680px)').matches)?twModal(idea,modal):''}</section>`;
 }
 function twRoot(id){return document.querySelector(`#s-idea.on [data-task-workspace="${id}"]`);}
 function twRefresh(id,focusSearch=false){
   const root=twRoot(id),idea=ideas.find(idea=>idea.id===id);
   if(!idea)return;
   if(!root)return taskWorkspaceRefresh(id);
+  const ui=taskWorkspaceState(id);
+  const oldGallery=root.querySelector('.tg-scroll');
+  if(oldGallery&&ui.canvas)ui.galleryOffset=oldGallery.scrollTop;
   const pageOffset=[window.scrollX,window.scrollY];
-  const selectors=['.tw-canvas-scroll','.tw-list-scroll','.tw-detail-scroll','.tw-board','.tw-modal','.tw-history-panel'];
+  const selectors=['.tg-scroll','.tw-canvas-scroll','.tw-list-scroll','.tw-detail-scroll','.tw-board','.tw-modal','.tw-history-panel'];
   const offsets=selectors.map(selector=>{const el=root.querySelector(selector);return [el?.scrollLeft||0,el?.scrollTop||0];});
   const columnScroll=new Map([...root.querySelectorAll('.tw-column')].map(column=>[column.dataset.lane,column.querySelector('.tw-cards')?.scrollTop||0]));
   const disclosures=[...root.querySelectorAll('[data-tw-disclosure][open]')].map(el=>el.dataset.twDisclosure);
@@ -2294,6 +2307,10 @@ function twRefresh(id,focusSearch=false){
   if(!document.activeElement?.closest('#discover-chats'))next.querySelector('.tw-canvas-scroll')?.focus({preventScroll:true});
   next.querySelectorAll('.tw-work-grid').forEach(twWorkPlace);
   selectors.forEach((selector,index)=>{const el=next.querySelector(selector);if(el){el.scrollLeft=offsets[index][0];el.scrollTop=offsets[index][1];}});
+  if(next.querySelector('.tg-scroll')&&ui.galleryOffset!=null){
+    next.querySelector('.tg-scroll').scrollTop=ui.galleryOffset;
+    delete ui.galleryOffset;
+  }
   next.querySelectorAll('.tw-column').forEach(column=>{
     const cards=column.querySelector('.tw-cards');
     if(cards)cards.scrollTop=columnScroll.get(column.dataset.lane)||0;
@@ -2310,7 +2327,7 @@ function twCloseTask(id){
   const state=taskWorkspaceState(id),root=twRoot(id),taskId=state.modalFocus||state.modalTask;
   state.modalTask='';state.modalFocus='';delete state.workSectionDraft;delete state.createTask;delete state.historyTask;delete state.thPreview;delete state.editTask;
   root?.querySelector('.tw-overlay')?.remove();
-  [...(root?.querySelectorAll('[data-tw-task]')||[])].find(el=>el.dataset.twTask===String(taskId))?.querySelector('.tw-card-open,button.tw-card-title')?.focus({preventScroll:true});
+  [...(root?.querySelectorAll('[data-tw-task]')||[])].find(el=>el.dataset.twTask===String(taskId))?.querySelector('.tg-more,.tw-card-open,button.tw-card-title')?.focus({preventScroll:true});
 }
 function twOpenTask(id,tid,trigger){
   const root=twRoot(id),idea=ideas.find(item=>item.id===id),state=taskWorkspaceState(id);
@@ -2323,11 +2340,11 @@ function twOpenTask(id,tid,trigger){
   if(state.historyTask&&state.historyTask!==task.id){
     state.historyTask=task.id;
     state.selected=task.id;
-    if(twMode(id)==='board'||matchMedia('(max-width:680px)').matches)state.modalTask=task.id;
+    if(twMode(id)!=='list'||matchMedia('(max-width:680px)').matches)state.modalTask=task.id;
     twRefresh(id);return;
   }
   state.selected=task.id;
-  if(twMode(id)==='board'||matchMedia('(max-width:680px)').matches){
+  if(twMode(id)!=='list'||matchMedia('(max-width:680px)').matches){
     if(trigger||!state.modalFocus)state.modalFocus=task.id;
     state.modalTask=task.id;root.querySelector('.tw-overlay')?.remove();
     root.insertAdjacentHTML('beforeend',twModal(idea,task));root.querySelector('.tw-modal')?.focus({preventScroll:true});
@@ -2336,7 +2353,7 @@ function twOpenTask(id,tid,trigger){
     panel.innerHTML=twCurrentDetail(idea,task);
     panel.parentElement.scrollTop=0;
   }
-  root.querySelectorAll('[data-tw-task]').forEach(card=>{const selected=card.dataset.twTask===String(tid);card.classList.toggle('on',selected);card.querySelector('.tw-card-open,button.tw-card-title').setAttribute('aria-current',String(selected));});
+  root.querySelectorAll('[data-tw-task]').forEach(card=>{const selected=card.dataset.twTask===String(tid);card.classList.toggle('on',selected);card.querySelector('.tg-more,.tw-card-open,button.tw-card-title').setAttribute('aria-current',String(selected));});
 }
 function twStep(id,offset){
   const idea=ideas.find(item=>item.id===id),state=taskWorkspaceState(id);
@@ -2403,7 +2420,7 @@ function twFinishTaskEdit(id,tid,save){
       changed=true;
       t[key]=value;
       if(key==='title')t.tytul=value;
-      if(key==='opis')t.desc=value;
+      if(key==='opis'){t.desc=value;delete t.workspaceSummary;}
       if(key==='deliverable'&&typeof t.rezultat!=='object')t.rezultat=value;
       if(key==='deadline')t.termin=value;
     }
@@ -2782,7 +2799,15 @@ function twCommitTaskDraft(id,form){
   if(view&&(target.group==='custom'||target.group==='deadline'&&target.key!=='none'||target.group==='person'&&target.key))
     twApplyMove(idea,task,view,target.group,target.key);
   delete state.createTask;state.search='';state.mine=false;state.free=false;state.status='';state.skill='';state.selected=task.id;
-  if(twMode(id)==='board'||matchMedia('(max-width:680px)').matches)state.modalTask=task.id;
+  if(twMode(id)==='gallery'){
+    const tabs=tgTabs(id),current=tabs.find(g=>g.id===state.galleryTab);
+    if(current){
+      current.ids.push(String(task.id));
+      if(!twStore(id,'galleryGroups',tabs))toast('Nie udało się dodać zadania do zakładki.','warn');
+    }else state.galleryTab='all';
+    queuePersistence();tgOpen(id,task.id);return;
+  }
+  if(twMode(id)!=='list'||matchMedia('(max-width:680px)').matches)state.modalTask=task.id;
   queuePersistence();twRefresh(id);
 }
 const twTaskMaterialBefore=openWorkspaceTaskMaterial;
@@ -3543,13 +3568,17 @@ function twCanvas(id,tid,action,key=''){
   }
   twRefresh(id);
   if(state.canvas)twWorkAreaFocus(id,'[data-tb="close"]');
-  else twRoot(id)?.querySelector('[aria-label="Pełny ekran"]')?.focus({preventScroll:true});
+  else if(state.view==='gallery'){
+    const card=[...twRoot(id)?.querySelectorAll('.tg-card')||[]].find(node=>node.dataset.twTask===String(tid));
+    card?.querySelector('.tg-open')?.focus({preventScroll:true});
+  }else twRoot(id)?.querySelector('[aria-label="Pełny ekran"]')?.focus({preventScroll:true});
 }
 function tbStore(v){
   const {id,tid,x,y,z,layout,panel,hidden}=v;
-  if(!twStore(id,'studio:'+tid,{x,y,z,layout,panel,hidden}))toast('Brak miejsca na zapis układu.','warn');
+  const heights=v.placed?Object.fromEntries([...v.placed].map(([key,b])=>[key,b.h])):twLoad(id,'studio:'+tid,{})?.heights;
+  if(!twStore(id,'studio:'+tid,{x,y,z,layout,panel,hidden,heights}))toast('Brak miejsca na zapis układu.','warn');
 }
-function tbWidth(type){return ({table:760,deadline:344,note:452,result:448,checklist:398,resources:384,section:280})[type]||400;}
+function tbWidth(type){return ({description:420,table:760,deadline:344,note:452,result:448,checklist:398,resources:384,section:280})[type]||400;}
 function tbCenter(v){
   const frame=v.grid?.closest('.tb-frame');
   return {x:Math.round(((frame?.clientWidth||innerWidth)/2-v.x)/v.z-150),y:Math.round(((frame?.clientHeight||innerHeight)/2-v.y)/v.z-90)};
@@ -5371,7 +5400,7 @@ function tbTileMenu(v,key,button,menu){
   ],false,menu);
 }
 function tbDelete(v,selection){
-  const keys=new Set(selection.filter(key=>tbOwn(v,key)&&(
+  const keys=new Set(selection.filter(key=>key!=='description'&&tbOwn(v,key)&&(
     v.layout[key]?.section||v.titles.has(key)&&(!key.startsWith('shared:')||key.startsWith('shared:task:'))
   )));
   if(!keys.size)return;
@@ -6451,7 +6480,7 @@ function twCanvasPlace(grid){
     const key=u.dataset.workUnit,box=v.layout[key]||={w:tbWidth(u.dataset.workType)};
     box.w=Math.max(box.w,tbMinWidth(u));
     u.style.width=box.w+'px';
-    if(key===current&&!CSS.supports('field-sizing','content'))u.querySelectorAll('textarea').forEach(tbGrow);
+    if(key==='description'||key===current&&!CSS.supports('field-sizing','content'))u.querySelectorAll('textarea').forEach(tbGrow);
     // A manual resize sets a floor. Content and the footer always fit.
     if(box.h&&u.dataset.workType!=='table'&&!u.classList.contains('tb-photo-unit'))u.style.setProperty('--tb-min-height',box.h+'px');
     else u.style.removeProperty('--tb-min-height');
@@ -6662,7 +6691,7 @@ function tbPhotoDrop(v,key,unit){
       .map(node=>node.closest('[data-work-unit]')).find(node=>node&&node!==unit&&v.grid.contains(node));
     const k=target?.dataset.workUnit;
     if(!k||!tbOwn(v,k)||v.layout[k]?.locked)return;
-    if(!k.startsWith('shared:')&&k!=='materials')return target;
+    if(!k.startsWith('shared:')&&k!=='materials'&&k!=='description')return target;
   };
 }
 function tbEmbedPhoto(v,key,target,initial){
@@ -6869,7 +6898,7 @@ function tbBooking(idea,row){
 }
 // Board progress and task closure must use the same domain states, even off the board.
 function tbCompletion(idea,t,key,type,row,layout){
-  const optional=type==='table'||type==='note'||type==='deadline'||(type==='competency'&&!row?.teamNeed);
+  const optional=type==='description'||type==='table'||type==='note'||type==='deadline'||(type==='competency'&&!row?.teamNeed);
   const required=type==='block'||!!layout.requiredForTask?.[key];
   const tracked=!optional||required||!!(layout.trackCompletion?.[key]??layout.completed?.[key]);
   let done=false;
@@ -7231,4 +7260,257 @@ function tbProductProposal(id,tid,rid){
     publishTaskProduct(idea,t);
     twRefresh(id);toast('Zgłoszono produkt do głosowania.','ok');
   });
+}
+
+// Task gallery. Tabs and framing follow the same account and idea as the canvas layout.
+const tgLimit=240;
+function tgSummary(t){
+  return (t.workspaceSummary??(t.opis||t.desc||'')).slice(0,tgLimit);
+}
+function tgCanDescribe(idea,t){
+  return !!t&&!t.ukonczone&&twCanChange(idea,t)&&(!t.createdBy||twIsCreator(t));
+}
+function tgDescription(idea,t){
+  const text=tgSummary(t);
+  return `<section class="tw-work-tile tg-description" data-work-kind="description" data-tone="violet">
+    <strong>${tbIcon('note')} Opis zadania <small>${text.length} / ${tgLimit}</small></strong>
+    <textarea aria-label="Opis zadania" rows="2" maxlength="${tgLimit}" placeholder="Krótko opisz cel zadania…" ${tgCanDescribe(idea,t)?`oninput="tgUpdate(this,${twArgs(idea.id,t.id)})"`:'readonly'}>${escHtml(text)}</textarea>
+    ${twWorkCreatedMarkup(t)}</section>`;
+}
+function tgUpdate(field,id,tid){
+  const {idea,t}=twFindTask(id,tid);
+  if(!tgCanDescribe(idea,t))return;
+  const value=field.value.slice(0,tgLimit);
+  // Retain long pre-existing descriptions and files in the detailed view.
+  if((t.opis||t.desc||'').length>tgLimit)t.workspaceSummary=value;
+  else {t.opis=t.desc=value;delete t.workspaceSummary;}
+  field.previousElementSibling.querySelector('small').textContent=value.length+' / '+tgLimit;
+  const panel=twRoot(id)?.querySelector('.tb-body aside p');
+  if(panel)panel.textContent=t.opis||t.desc||'';
+  queuePersistence();
+}
+function tgTabs(id){return twLoad(id,'galleryGroups',[]);}
+function tgSaveTabs(id,tabs,active){
+  if(!twStore(id,'galleryGroups',tabs))throw Error('Nie udało się zapisać zakładek.');
+  twFilter(id,'galleryTab',active);
+}
+function tgEditTab(id,key='',tid=null){
+  const tabs=tgTabs(id),tab=tabs.find(g=>g.id===key);
+  twDialog(tab?'Edytuj zakładkę':'Nowa zakładka',`<label>Nazwa zakładki<input autofocus required maxlength="36" name="name" value="${escAttr(tab?.name||'')}"></label>
+    <small>Zakładka jest widoczna tylko dla Ciebie. Zadania dodasz przez ich menu.</small>`,'Zapisz',({name})=>{
+    name=name.trim();
+    if(!name||['Wszystkie','Moje','W toku','Zakończone',...tabs.filter(g=>g!==tab).map(g=>g.name)].some(n=>n.toLowerCase()===name.toLowerCase()))throw Error('Wpisz inną nazwę zakładki.');
+    const group=tab||{id:crypto.randomUUID(),ids:tid==null?[]:[String(tid)]};
+    group.name=name;
+    if(!tab)tabs.push(group);
+    tgSaveTabs(id,tabs,group.id);
+  });
+}
+function tgTabMenu(btn,id,key){
+  tbMenu(btn,[['Zmień nazwę',()=>tgEditTab(id,key),'edit'],['Usuń zakładkę',()=>twDialog('Usuń zakładkę','<p>Wszystkie zadania pozostaną w galerii.</p>','Usuń',()=>tgSaveTabs(id,tgTabs(id).filter(g=>g.id!==key),'all')),'trash']]);
+}
+function tgAssign(id,tid){
+  const tabs=tgTabs(id),key=String(tid);
+  if(!tabs.length)return tgEditTab(id,'',tid);
+  twDialog('Zakładki zadania',`<div class="tg-members">${tabs.map((g,i)=>`<label><input type="checkbox" name="g${i}" ${g.ids.includes(key)?'checked':''}>${escHtml(g.name)}</label>`).join('')}</div>`,'Zastosuj',values=>{
+    tabs.forEach((g,i)=>{
+      g.ids=g.ids.filter(item=>item!==key);
+      if(values['g'+i])g.ids.push(key);
+    });
+    tgSaveTabs(id,tabs,taskWorkspaceState(id).galleryTab);
+  });
+}
+function tgOpen(id,tid){
+  const ui=taskWorkspaceState(id);
+  ui.modalTask='';ui.selected=tid;
+  delete ui.historyTask;delete ui.createTask;delete ui.editTask;
+  twCanvas(id,tid,'open');
+}
+function tgActions(btn,id,tid){
+  tbMenu(btn,[
+    ['Otwórz przestrzeń pracy',()=>tgOpen(id,tid),'expand'],
+    ['Zmień okładkę',()=>tgCoverEditor(id,tid),'picture'],
+    ['Dodaj do zakładek',()=>tgAssign(id,tid),'plus'],
+    ['Szczegóły zadania',()=>twOpenTask(id,tid,btn),'task']
+  ]);
+}
+
+function tgGallery(idea,state,view,rows){
+  const id=idea.id,tabs=[
+    ['all','Wszystkie',rows],
+    ['mine','Moje',rows.filter(t=>taskWorkspacePeople(t).includes(MY_NAME)||t.createdBy===MY_NAME)],
+    ['progress','W toku',rows.filter(t=>taskWorkspaceStatus(t).key==='progress')],
+    ['done','Zakończone',rows.filter(t=>taskWorkspaceStatus(t).key==='done')],
+    ...tgTabs(id).map(g=>[g.id,g.name,rows.filter(t=>g.ids.includes(String(t.id)))])
+  ];
+  const current=tabs.find(([key])=>key===state.galleryTab)||tabs[0];
+  const order=[['manual','Kolejność na tablicy'],['deadline','Najbliższy termin'],['name','Nazwa A–Z']];
+  const sort=state.listSort||'manual';
+  const sortMenu=twMenu('Sortuj zadania',`${order.find(([k])=>k===sort)?.[1]||order[0][1]} ${twIcon('chevron')}`,order.map(([k,label])=>twOption(label,`twFilter(${twArgs(id,'listSort',k)})`,sort===k)).join(''));
+  return `<div class="tg-scroll"><div class="tg-inner">
+    <header class="tg-head"><div><h2>Zadania</h2><p>Przestrzenie pracy i postępy zespołu</p></div>
+      <div class="tw-list-tools">${twToolbar(idea,state,view,'search')}${taskWorkspaceCanEdit(idea)?ideaAddButton('Nowe zadanie',`openWorkspaceTaskCreate(${id})`):''}</div>
+    </header>
+    <div class="tg-nav"><nav aria-label="Zakładki zadań" class="tg-tabs">
+      ${tabs.map(([key,name,set],i)=>`<span class="tg-tab" data-active="${current[0]===key}"><button type="button" aria-pressed="${current[0]===key}" onclick="twFilter(${twArgs(id,'galleryTab',key)})">${escHtml(name)} <small>${set.length}</small></button>${i>=4&&key===current[0]?`<button type="button" ${twHint('Opcje zakładki')} onclick="tgTabMenu(this,${twArgs(id,key)})">${tbIcon('more')}</button>`:''}</span>`).join('')}
+      <button type="button" ${twHint('Dodaj zakładkę')} onclick="tgEditTab(${id})">${tbIcon('plus')}</button>
+    </nav><nav class="tw-mode" aria-label="Widok zadań">${[['gallery','Galeria'],['list','Lista'],['board','Tablica']].map(([key,label])=>`<button type="button" ${twHint(label)} aria-pressed="${key==='gallery'}" onclick="twFilter(${twArgs(id,'view',key)})">${twIcon(key)}</button>`).join('')}</nav>${sortMenu}</div>
+    ${twTeamTaskFilters(idea,state)}
+    <div class="tg-grid">${current[2].map(t=>tgCard(idea,t)).join('')||`<div class="tg-empty">${tabs.indexOf(current)>=4?'Dodaj zadania do tej zakładki przez menu ••• w galerii.':'Brak zadań w tym widoku.'} <button type="button" class="tw-link" onclick="tgReset(${id})">Pokaż wszystkie</button></div>`}</div>
+  </div></div>`;
+}
+function tgReset(id){
+  Object.assign(taskWorkspaceState(id),{galleryTab:'all',search:'',participant:'',mine:false,free:false,status:'',skill:'',skillTermId:''});
+  twRefresh(id);
+}
+function tgCard(idea,t){
+  const id=idea.id,args=twArgs(id,t.id),status=taskWorkspaceStatus(t),date=twTaskDeadline(t,status);
+  const people=taskWorkspacePeople(t),names=people.length?people:t.createdBy?[t.createdBy]:[];
+  const messages=twMessages(idea,t).length,files=taskWorkspaceMaterialCount(idea,t)+(t.workElements||[]).reduce((n,r)=>n+(r.pliki?.length||0),0);
+  const count=twChecklistCount(t),title=twTitle(t),summary=tgSummary(t);
+  const scene=tgScene(idea,t);
+  return `<article class="tg-card" data-tw-task="${escAttr(String(t.id))}">
+    <div class="tg-cover">${tgSvg(scene,scene.frame)}<span class="tg-state ${status.key}">${escHtml(status.label)}</span></div>
+    <div class="tg-title"><button type="button" class="tg-open" onclick="tgOpen(${args})" aria-label="${escAttr('Otwórz przestrzeń pracy – '+title)}"><span>${escHtml(title)}</span></button>
+      <button type="button" class="tg-more" ${twHint('Opcje zadania')} onclick="tgActions(this,${args})">${tbIcon('more')}</button></div>
+    <p>${escHtml(summary)}</p>
+    <footer><span class="tg-faces" title="${escAttr(names.join(', '))}">${names.slice(0,3).map(n=>`<span>${memberAvatarContent(n,memberInitials(n))}</span>`).join('')}${names.length>3?`<span>+${names.length-3}</span>`:''}</span>
+      <span class="tg-date ${date?.delta<0&&status.key!=='done'?'late':''}">${twIcon('calendar')} ${escHtml(date?.label||'Bez terminu')}</span>
+      ${count?`<span title="Kroki">${tbIcon('checklist')} ${count}</span>`:''}
+      ${files?`<span title="Załączniki">${tbIcon('clip')} ${files}</span>`:''}
+      ${messages?`<span title="Wiadomości">${tbIcon('chat')} ${messages}</span>`:''}</footer></article>`;
+}
+
+function tgScene(idea,t,prefix='tg-'){
+  const prefs=twLoad(idea.id,'studio:'+t.id,{}),layout=t.workLayout||{},boxes=prefs.layout||layout.sharedBoxes||{};
+  const nodes=new Map();
+  function add(key,type,title,body='',photo=null,sheet=null){
+    if(t.workHiddenTiles?.includes(key)&&key!=='description')return;
+    const b=boxes[key]||{},w=Number(b.w)||tbWidth(type);
+    const text=String(body||'').replace(/\s+/g,' ').trim();
+    const h=Number(prefs.heights?.[key]||b.h)||(photo?240:type==='table'?226:146+Math.min(5,Math.ceil(text.length/40))*22);
+    nodes.set(key,{key,type,title,text,photo,sheet,x:b.x,y:b.y,w,h,paper:layout.typography?.[key]?.paper});
+  }
+  if(t.workChecklist||t.checklist?.length)add('checklist','checklist','Do zrobienia',twChecklistCount(t));
+  if(t.workNoteText||t.materialDocs?.length||t.pliki?.some(f=>!f.descriptionAttachment)||boxes.materials)add('materials','note','Notatka',t.workNoteText,t.pliki?.find(tbPicture));
+  if(t.resources?.length||boxes.resources)add('resources','resources','Zasoby i potrzeby');
+  if(t.links?.length)add('links','note','Notatka',t.links[0].title);
+  if(twExpected(t)||t.legacyResult||boxes.result)add('result','result','Rezultat',twExpected(t)||t.legacyResult?.text);
+  for(const row of twNormalizedRows(t)){
+    if(!Object.hasOwn(twWorkModuleTypes,row.type))continue;
+    const steps=row.rows?.map?.(r=>(r.done?'✓ ':'□ ')+(r.text||r.title||'')).join('  ');
+    add('module:'+row.id,row.type,row.type==='table'?tbSheetLabel(t,row):row.name||twWorkModuleTypes[row.type][0],
+      [row.day,row.text||row.question||steps].filter(Boolean).join(' '),row.pliki?.find(tbPicture),row.sheet);
+  }
+  for(const other of idea.tasks||[]){
+    if(other!==t)for(const r of other.workElements||[])if(r.type==='deadline'&&r.day&&r.taskIds?.includes(t.id))add('shared:'+other.id+':'+r.id,'deadline',r.name||'Termin',r.day);
+    if(layout.taskCards?.includes(other.id))add('shared:task:'+other.id,'task',twTitle(other),taskWorkspaceStatus(other).label);
+  }
+  add('description','description','Opis zadania',tgSummary(t));
+  const all=[...nodes.values()],placed=all.filter(b=>b.x!=null);
+  for(const b of all)if(b.x==null){
+    const choices=[{x:0,y:0},...placed.flatMap(p=>[{x:p.x+p.w+38,y:p.y},{x:p.x,y:p.y+p.h+38}])];
+    const pos=choices.filter(p=>p.x>=0&&p.x+b.w<=1150&&!placed.some(q=>p.x<q.x+q.w+26&&p.x+b.w+26>q.x&&p.y<q.y+q.h+26&&p.y+b.h+26>q.y)).sort((a,b)=>a.y-b.y||a.x-b.x)[0];
+    Object.assign(b,pos||{x:0,y:Math.max(0,...placed.map(q=>q.y+q.h+38))});
+    placed.push(b);
+  }
+  const left=Math.min(...all.map(b=>b.x)),top=Math.min(...all.map(b=>b.y));
+  const width=Math.max(...all.map(b=>b.x+b.w))-left,height=Math.max(...all.map(b=>b.y+b.h))-top;
+  const full={x:left+width/2,y:top+height/2,w:Math.max(width,height*2.2,640)*1.18};
+  const crop=twLoad(idea.id,'cover:'+t.id,null);
+  const frame=crop&&tgIntersects(all,crop)?crop:full;
+  const wires=prefs.hidden?'':twEdges(layout,nodes).map(([a,b,k],i)=>{
+    const kind=Object.hasOwn(tbColors,k)?k:'related',color=tbColors[kind];
+    const marker=prefix+safeId(idea.id+'-'+t.id)+'-'+i;
+    return `<marker id="${marker}" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="5" markerHeight="5" orient="auto" style="color:${color}">${tbTip(kind)}</marker>
+      <path d="${tbRoute(nodes.get(a),nodes.get(b),all)}" stroke="${color}" stroke-dasharray="${tbStroke[kind]||'none'}" marker-end="url(#${marker})" stroke-width="3" fill="none"/>`;
+  }).join('');
+  return {all,full,frame,content:wires+all.map(tgMini).join('')};
+}
+function tgMini({x,y,w,h,type,title,text,photo,paper,sheet}){
+  const tone=({note:'#c88736',deadline:'#bf6890',resources:'#528acd',block:'#dc6173',poll:'#4a997c',result:'#549d7a',description:'#8161bd'})[type]||'#9371d0';
+  if(photo)return `<image href="${escAttr(photo.dane)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+  const fill=/^#[0-9a-f]{6}$/i.test(paper?.fill)?paper.fill:'#fff';
+  const lines=[],limit=Math.max(12,Math.floor((w-54)/10));
+  for(let rest=text;rest&&lines.length<Math.floor((h-58)/25);){
+    const i=rest.length>limit?rest.lastIndexOf(' ',limit):-1,n=i>0?i:limit;
+    lines.push(rest.slice(0,n));rest=rest.slice(n).trimStart();
+  }
+  const cells=sheet?.cells||[];
+  const rowHeight=(h-74)/Math.max(1,cells.length),colWidth=(w-32)/Math.max(1,cells[0]?.length||1);
+  const table=cells.map((row,i)=>row.map((cell,j)=>{
+    const value=String(cell.text||'').slice(0,Math.max(0,Math.floor((colWidth-14)/9)));
+    return `<g transform="translate(${16+colWidth*j} ${56+i*rowHeight})">
+      <rect width="${colWidth}" height="${rowHeight}" fill="${tone}" fill-opacity="${!i ? .16 : sheet.stripes&&i%2===0 ? .07 : 0}" stroke="${tone}" stroke-opacity=".4"/>
+      <text x="7" y="${rowHeight*.61}" font-size="${Math.min(16,rowHeight*.6)}" font-weight="${i?400:700}" fill="#46385a">${escHtml(value)}</text></g>`;
+  }).join('')).join('');
+  return `<svg x="${x}" y="${y}" style="width:${Number(w)}px;height:${Number(h)}px" width="${w}" height="${h}" overflow="hidden">
+    <rect x="2" y="2" width="${w-4}" height="${h-4}" rx="16" stroke="${tone}" stroke-opacity=".6" stroke-width="2" fill="${fill}"/>
+    <rect x="3" y="3" width="${w-6}" height="${h-6}" rx="15" fill="${tone}" opacity=".075"/>
+    <circle cx="25" cy="31" r="6" fill="${tone}"/><text x="42" y="38" font-weight="700" font-size="21" fill="#302943">${escHtml(title)}</text>
+    ${type==='table'?table:lines.map((l,i)=>`<text x="22" y="${72+i*25}" font-size="17" fill="#544d66">${escHtml(l)}</text>`).join('')}
+  </svg>`;
+}
+function tgIntersects(nodes,frame){
+  return nodes.some(b=>Math.abs(b.x+b.w/2-frame.x)<(frame.w+b.w)/2&&Math.abs(b.y+b.h/2-frame.y)<(frame.w/2.2+b.h)/2);
+}
+function tgBox({x,y,w}){return [x-w/2,y-w/4.4,w,w/2.2].join(' ');}
+function tgSvg(scene,frame){
+  return `<svg aria-hidden="true" viewBox="${tgBox(frame)}" preserveAspectRatio="xMidYMid slice">${scene.content}</svg>`;
+}
+function tgCoverEditor(id,tid){
+  const {idea,t}=twFindTask(id,tid),scene=tgScene(idea,t,'tg-editor-');
+  const dlg=document.createElement('dialog');
+  dlg.className='tw-popup tg-editor';
+  dlg.innerHTML=`<form class="ch-fields"><header><strong>Zmień okładkę</strong>${twAction('Zamknij','close',"this.closest('dialog').close()")}</header>
+    <p>Przeciągnij planszę lub użyj strzałek. Suwakiem przybliż wybrany fragment.</p>
+    <div tabindex="0" aria-label="Kadr okładki" class="tg-cover">${tgSvg(scene,scene.frame)}</div>
+    <div class="tg-zoom"><span>−</span><input aria-label="Powiększenie" type="range" min="0" max="100" step="0.1"><span>+</span><button type="button" class="inv-secondary">Cała plansza</button></div>
+    <output role="alert"></output><footer><button type="button" class="inv-secondary">Anuluj</button><button type="submit" class="inv-primary">Zastosuj</button></footer></form>`;
+  const el=dlg.querySelector('.tg-cover'),slider=dlg.querySelector('input'),full=scene.full;
+  let frame={...scene.frame},auto=scene.frame===full,start;
+  function paint(){
+    frame.x=Math.min(full.x+full.w/2,Math.max(full.x-full.w/2,frame.x));
+    frame.y=Math.min(full.y+full.w/4.4,Math.max(full.y-full.w/4.4,frame.y));
+    el.firstElementChild.setAttribute('viewBox',tgBox(frame));
+    slider.value=100*Math.log(full.w/frame.w)/Math.log(full.w/120);
+  }
+  slider.oninput=()=>{auto=false;frame.w=full.w*Math.pow(120/full.w,+slider.value/100);paint();};
+  el.onpointerdown=e=>{
+    if(e.button)return;
+    el.setPointerCapture(e.pointerId);start={...frame,u:e.clientX,v:e.clientY};
+  };
+  el.onpointermove=e=>{
+    if(!start||!el.hasPointerCapture(e.pointerId))return;
+    auto=false;
+    frame.x=start.x+(start.u-e.clientX)*frame.w/el.clientWidth;
+    frame.y=start.y+(start.v-e.clientY)*frame.w/el.clientWidth;
+    paint();
+  };
+  el.onlostpointercapture=()=>{start=null;};
+  el.onkeydown=e=>{
+    const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!d)return;
+    e.preventDefault();auto=false;frame.x+=d[0]*frame.w/40;frame.y+=d[1]*frame.w/40;paint();
+  };
+  dlg.querySelector('.tg-zoom button').onclick=()=>{auto=true;frame={...full};paint();};
+  dlg.querySelector('footer button').onclick=()=>dlg.close();
+  dlg.onkeydown=e=>e.stopPropagation();
+  dlg.querySelector('form').onsubmit=e=>{
+    e.preventDefault();
+    const err=dlg.querySelector('output');
+    if(!tgIntersects(scene.all,frame)){
+      err.textContent='Przesuń kadr tak, aby obejmował fragment zadania.';return;
+    }
+    if(!auto){
+      const prefs=twLoad(id,'studio:'+tid,{});
+      prefs.layout||=structuredClone(t.workLayout?.sharedBoxes||{});
+      for(const {key,x,y,w} of scene.all)if(prefs.layout[key]?.x==null)prefs.layout[key]={...prefs.layout[key],x,y,w};
+      if(!twStore(id,'studio:'+tid,prefs)){err.textContent='Nie udało się zapisać układu.';return;}
+    }
+    if(!twStore(id,'cover:'+tid,auto?null:frame)){err.textContent='Nie udało się zapisać kadru.';return;}
+    dlg.close();twRefresh(id);
+  };
+  dlg.onclose=()=>dlg.remove();
+  document.body.append(dlg);paint();dlg.showModal();
 }
