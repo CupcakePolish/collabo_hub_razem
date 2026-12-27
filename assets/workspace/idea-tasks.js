@@ -972,7 +972,7 @@ function twWorkMaterialsEditor(idea,task,work,args,looseDocs=[]){
   const files=(work.pliki||[]).filter(file=>!file.descriptionAttachment);
   return `<div class="tw-module-material-edit">
     ${docs.map(([id,title])=>`<div>${twWorkResult(idea,{materialDocs:[id]},'materials',twPhaseItem)||`<span>${escHtml(title)}</span>`}${twAction('Odłącz dokument','close',`twWorkDraftMaterial(${args},'doc',${twArgs(String(id))},true)`)}</div>`).join('')}
-    ${files.map(file=>tbPicture(file)&&twCanvasState(idea.id,task.id)?tbImageView(file):`<div>${twPhaseItem('Plik',file.nazwa||file.name||'Plik',file.id!=null?`onclick="twDownloadWorkFile(${twArgs(idea.id,task.id,'',file.id)})"`:'',file.id!=null?'button':'div')}${file.id!=null?twAction('Usuń plik','close',`twWorkDraftMaterial(${args},'file',${twArgs(String(file.id))},true)`):''}</div>`).join('')}
+    ${files.map(file=>tbPicture(file)&&twCanvasState(idea.id,task.id)?tbImageView(file,work):`<div>${twPhaseItem('Plik',file.nazwa||file.name||'Plik',file.id!=null?`onclick="twDownloadWorkFile(${twArgs(idea.id,task.id,'',file.id)})"`:'',file.id!=null?'button':'div')}${file.id!=null?twAction('Usuń plik','close',`twWorkDraftMaterial(${args},'file',${twArgs(String(file.id))},true)`):''}</div>`).join('')}
     ${twCanvasState(idea.id,task.id)?tbAttachTools(args,work.type==='note'||work.noteText!==undefined):twMaterialPickers((idea.docs||[]).filter(doc=>!docs.some(([id])=>id===doc.did)),args)}
   </div>`;
 }
@@ -3212,24 +3212,30 @@ function tbImageSurface(file){
   if(!c||![c.x,c.y,c.w,c.h,c.ratio].every(Number.isFinite)||c.w<=0||c.h<=0||c.ratio<=0)return img;
   return `<span class="tb-cropped" style="aspect-ratio:${c.ratio};--iw:${100/c.w}%;--ix:${-100*c.x/c.w}%;--iy:${-100*c.y/c.h}%">${img}</span>`;
 }
-function tbImageView(file){
+function tbImageView(file,owner){
+  const standalone=owner?.boardImage&&owner.pliki?.[0]===file;
   return `<figure class="tb-image" data-image="${escAttr(file.id)}">
     ${tbImageSurface(file)}
-    <div>${tbButton('previewImage','Powiększ zdjęcie','expand')}${tbButton('imageMenu','Opcje zdjęcia','more')}</div>
+    ${standalone?'':`<div>${tbButton('previewImage','Powiększ zdjęcie','expand')}${tbButton('imageMenu','Opcje zdjęcia','more')}</div>`}
     ${file.caption?`<figcaption>${escHtml(file.caption)}</figcaption>`:''}</figure>`;
 }
 function tbCropPhoto(v,key){
   const {t}=twFindTask(v.id,v.tid),row=twWorkRow(t,key),file=row?.pliki?.[0];
   if(!row?.boardImage||!tbPicture(file))return;
-  const dialog=document.createElement('dialog');
-  dialog.className='tb-crop-dialog';
-  dialog.setAttribute('aria-label','Kadruj zdjęcie');
-  const sides={n:'Góra',e:'Prawa',s:'Dół',w:'Lewa',nw:'Lewy górny',ne:'Prawy górny',sw:'Lewy dolny',se:'Prawy dolny'};
-  dialog.innerHTML=`<strong>Kadruj zdjęcie</strong>
-    <div class="tb-crop-stage"><img draggable="false" alt="Oryginał" src="${escAttr(file.dane)}">
-      <div class="tb-crop-box">${Object.entries(sides).map(([dir,label])=>`<button data-side="${dir}" aria-label="${label}" style="left:${dir.includes('w')?0:dir.includes('e')?100:50}%;top:${dir.includes('n')?0:dir.includes('s')?100:50}%;cursor:${dir}-resize"></button>`).join('')}</div>
-    </div><footer><button data-reset>Całe zdjęcie</button><button data-cancel>Anuluj</button><button data-save>Zastosuj</button></footer>`;
-  const box=dialog.querySelector('.tb-crop-box'),stage=box.parentElement,img=stage.querySelector('img');
+  const unit=twWorkUnits(v.grid).find(node=>node.dataset.workUnit===key);
+  const surface=unit?.querySelector('.tb-image')?.firstElementChild;
+  const bar=unit?.querySelector('.tb-card-actions');
+  if(!surface||!bar||v.crop)return;
+  const tools=[...bar.childNodes];
+  const stage=document.createElement('span');
+  stage.className='tb-crop-stage';
+  const sides={n:'Górna',e:'Prawa',s:'Dolna',w:'Lewa'};
+  stage.innerHTML=`<img draggable="false" alt="Oryginał" src="${escAttr(file.dane)}">
+    <span class="tb-crop-box">${Object.entries(sides).map(([dir,label])=>`<button type="button" data-side="${dir}" aria-label="${label} krawędź kadru" style="left:${dir==='w'?0:dir==='e'?100:50}%;top:${dir==='n'?0:dir==='s'?100:50}%;cursor:${dir}-resize"></button>`).join('')}</span>`;
+  const box=stage.querySelector('.tb-crop-box'),img=stage.querySelector('img');
+  bar.innerHTML=`<button type="button" class="tb-btn" data-reset ${twHint('Całe zdjęcie')}>${tbIcon('undo')}</button>
+    <button type="button" class="tb-btn" data-cancel ${twHint('Anuluj kadrowanie')}>${tbIcon('close')}</button>
+    <button type="button" class="tb-btn" data-save>${tbIcon('check')} Zatwierdź</button>`;
   const light=img.cloneNode();
   light.setAttribute('aria-hidden','true');stage.insertBefore(light,box);
   const full={x:0,y:0,w:1,h:1};
@@ -3240,7 +3246,7 @@ function tbCropPhoto(v,key){
   }
   function change(c,side,dx,dy){
     const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-    const minW=Math.min(1,36/stage.clientWidth),minH=Math.min(1,36/stage.clientHeight);
+    const minW=Math.min(c.w,36/stage.clientWidth),minH=Math.min(c.h,36/stage.clientHeight);
     let x=c.x,y=c.y,right=x+c.w,bottom=y+c.h;
     if(!side){
       crop={...c,x:clamp(x+dx,0,1-c.w),y:clamp(y+dy,0,1-c.h)};
@@ -3255,10 +3261,11 @@ function tbCropPhoto(v,key){
   }
   box.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return;
-    const c=crop,side=e.target.dataset.side;
+    const c=crop,side=e.target.dataset.side,{width,height}=stage.getBoundingClientRect();
+    e.preventDefault();
     box.setPointerCapture(e.pointerId);
     box.onpointermove=p=>{
-      if(p.pointerId===e.pointerId)change(c,side,(p.clientX-e.clientX)/stage.clientWidth,(p.clientY-e.clientY)/stage.clientHeight);
+      if(p.pointerId===e.pointerId)change(c,side,(p.clientX-e.clientX)/width,(p.clientY-e.clientY)/height);
     };
     box.onlostpointercapture=()=>box.onpointermove=null;
   };
@@ -3269,19 +3276,30 @@ function tbCropPhoto(v,key){
     change(crop,e.target.dataset.side,((e.key==='ArrowRight')-(e.key==='ArrowLeft'))*d/stage.clientWidth,
       ((e.key==='ArrowDown')-(e.key==='ArrowUp'))*d/stage.clientHeight);
   };
-  dialog.querySelector('[data-reset]').onclick=()=>{crop={...full};draw();};
-  dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
-  dialog.querySelector('[data-save]').onclick=()=>{
-    if(!img.naturalWidth||!tbOwn(v,key)||twWorkRow(t,key)?.pliki?.[0]!==file)return;
-    dialog.close();
+  function finish(save){
+    if(save&&(!img.naturalWidth||!tbOwn(v,key)||twWorkRow(twFindTask(v.id,v.tid).t,key)?.pliki?.[0]!==file))return;
+    v.crop=null;
+    unit.classList.remove('tb-cropping');
+    stage.replaceWith(surface);
+    bar.replaceChildren(...tools);
+    bar.querySelector('[data-tb=crop]')?.focus({preventScroll:true});
+    twCanvasPlace(v.grid);
+    if(!save)return;
     tbChange(v,()=>{
       if(crop.w===1&&crop.h===1)delete file.crop;
       else file.crop={...crop,ratio:img.naturalWidth*crop.w/(img.naturalHeight*crop.h)};
       row.edited=tbEditor();
     },'Zmieniono kadr zdjęcia');
-  };
-  dialog.onclose=()=>dialog.remove();
-  document.body.append(dialog);dialog.showModal();draw();
+  }
+  v.crop={unit,finish};
+  bar.querySelector('[data-reset]').onclick=()=>{crop={...full};draw();};
+  bar.querySelector('[data-cancel]').onclick=()=>finish(false);
+  bar.querySelector('[data-save]').onclick=()=>finish(true);
+  unit.classList.add('tb-cropping');
+  draw();
+  surface.replaceWith(stage);
+  bar.querySelector('[data-save]').focus({preventScroll:true});
+  tbPositionActions(v);
 }
 function tbImagePreview(file){
   const dialog=document.createElement('dialog');
@@ -3297,7 +3315,7 @@ function twAttachments(idea,task,row){
   return (target?twTaskAnchor(idea,target,'Zależność'):'')+
     (/^https?:\/\//i.test(url)?twPhaseItem('Link',url,`href="${escAttr(url)}" target="_blank" rel="noopener noreferrer"`,'a'):'')+
     twWorkResult(idea,row,'materials',twPhaseItem)+(row.pliki||[]).map(file=>{
-      if(tbPicture(file)&&twCanvasState(idea.id,task.id))return tbImageView(file);
+      if(tbPicture(file)&&twCanvasState(idea.id,task.id))return tbImageView(file,row);
       const action=`onclick="twDownloadWorkFile(${twArgs(idea.id,task.id,'',file.id)})"`;
       return /^data:image\/(png|jpeg|webp|gif);base64,/i.test(file.dane)
         ?`<button type="button" class="tw-photo" ${action}><img alt="${escAttr(file.nazwa)}" src="${escAttr(file.dane)}"></button>`
@@ -3528,13 +3546,14 @@ function tbCard(v,markup,key,edges,editable,editing,layout){
     <span class="tb-hover">${!v.focus?tbButton('focus','Tryb skupienia','expand'):''}${editable?tbButton('more','Opcje elementu','more'):`<span class="tb-read" title="Tylko autor może zmieniać ten kafelek">${by?escHtml(by)+' · ':''}Tylko odczyt</span>`}</span>`;
   const note=v.flow.get(key)?.type==='note';
   if(note)markup=markup.replace(/<header class="tw-work-tile-head">.*?<\/header>/s,'<header hidden></header>');
-  const extraImages=(layout.imageSlots?.[key]?.pliki||[]).filter(tbPicture).map(tbImageView).join('');
+  const extraImages=(layout.imageSlots?.[key]?.pliki||[]).filter(tbPicture).map(file=>tbImageView(file)).join('');
   const {badge,action}=tbFlowBadge(v,key,editable,editing);
   const split=markup.lastIndexOf('<footer class="tw-work-created">');
   const end=split<0?markup.lastIndexOf('</section>'):split;
   const crop=editable&&!editing&&row?.boardImage&&tbPicture(row.pliki?.[0])?tbButton('crop','Kadruj zdjęcie'):'';
   const add=note&&editable&&key!=='links'&&(!row?.boardImage||editing)?tbButton('content','Dodaj zawartość','plus'):'';
-  const actions=add+crop+action+tools;
+  const readPhoto=!editable&&row?.boardImage&&tbPicture(row.pliki?.[0])?tbButton('imageMenu','Opcje zdjęcia','more'):'';
+  const actions=add+crop+action+tools+readPhoto;
   const palette=actions?`<div class="tb-card-actions tw-work-tile-head" role="group" aria-label="Opcje kafelka">${actions}</div>`:'';
 
   return markup.slice(0,end).replace('</header>',()=>'</header>'+palette+'<div class="tf-content">')+
@@ -4160,6 +4179,8 @@ function tbTileMenu(v,key,button,menu){
   const edit=!key.startsWith('shared:');
   const checks=key==='checklist'||row?.type==='checklist';
   tbMenu(button,[
+    row?.boardImage&&tbPicture(row.pliki?.[0])&&['Powiększ zdjęcie',()=>tbImagePreview(row.pliki[0]),'expand'],
+    row?.boardImage&&tbPicture(row.pliki?.[0])&&tbCaptionOption(v,key,row,row.pliki[0]),
     row?.boardImage&&tbPicture(row.pliki?.[0])&&['Pobierz zdjęcie',()=>twDownloadWorkFile(id,tid,'',row.pliki[0].id),'download'],
     row?.boardImage&&['Dodaj tekst',()=>tbEdit(v,key),'note'],
     edit&&['Edytuj',()=>tbEdit(v,key),'edit'],
@@ -4606,6 +4627,7 @@ function tbDirectEdit(v,event){
   else{getSelection().selectAllChildren(el);getSelection().collapseToEnd();}
 }
 function tbBind(v,grid){
+  v.crop=null;
   const root=grid.closest('.tw-canvas-scroll'),frame=grid.closest('.tb-frame');
   const unitOf=el=>el.closest('[data-work-unit]'),keyOf=el=>unitOf(el)?.dataset.workUnit;
   v.grid=grid;grid.tbBound=true;
@@ -4640,6 +4662,7 @@ function tbBind(v,grid){
     }
   };
   frame.ondblclick=e=>{
+    if(v.crop)return;
     if(v.present||v.tool!=='select'||v.source||v.suppress||e.target.closest('button,input,textarea,select,a,.tb-nav,.tb-rail,[data-edge],[data-section],[data-work-card]'))return;
     if(keyOf(e.target))return tbDirectEdit(v,e);
     if(v.editable&&!v.focus&&tbFinish(v)){
@@ -4651,7 +4674,10 @@ function tbBind(v,grid){
     if(e.target.closest('[data-work-unit]')&&!e.target.closest('[data-work-card] [data-work-point]')&&
       (v.tool!=='select'||!e.target.matches('[data-work-point]')||v.sortPoint!==e.target))e.preventDefault();
   };
-  frame.onpointerdown=e=>tbPointer(v,e);
+  root.addEventListener('pointerdown',e=>{
+    if(v.crop&&!v.crop.unit.contains(e.target))v.crop.finish(false);
+  },true);
+  frame.onpointerdown=e=>{if(!v.crop)tbPointer(v,e);};
   frame.onauxclick=e=>{if(!v.focus&&e.button===1)e.preventDefault();};
   frame.onwheel=e=>{
     if(v.cancelMarquee){e.preventDefault();return;}
@@ -4713,23 +4739,29 @@ async function tbPastePhotos(v,files,point){
     }
   },'Wklejono zdjęcie na planszę');
 }
-function tbPhotoAction(v,key,button,action){
+function tbCaptionOption(v,key,owner,file){
   const {id,tid}=v,{t}=twFindTask(id,tid),draft=twActiveWorkDraft(id,tid);
-  const data=draft?.data||t;
-  const layout=draft?.data.layout||t.workLayout||{},owner=tbImageSlot(data,key,layout);
-  const file=owner?.pliki?.find(f=>String(f.id)===button.closest('[data-image]')?.dataset.image);
-  if(!tbPicture(file))return;
-  if(action==='previewImage')return tbImagePreview(file);
-  const editable=tbOwn(v,key)&&(!draft||draft.single===key);
-  tbMenu(button,[
-    ['Pobierz zdjęcie',()=>twDownloadWorkFile(id,tid,'',file.id),'download'],
-    editable&&[file.caption?'Zmień podpis':'Dodaj podpis',()=>twDialog('Podpis zdjęcia',
+  return [file.caption?'Zmień podpis':'Dodaj podpis',()=>twDialog('Podpis zdjęcia',
       `<input name="caption" maxlength="240" aria-label="Podpis" value="${escAttr(file.caption||'')}">`,'Zapisz',({caption})=>{
         if(!tbOwn(v,key)||draft!==twActiveWorkDraft(id,tid))return;
         if(draft)twRememberWorkEdit(id,draft);
         const change=()=>{file.caption=caption.trim();if(owner!==t&&owner!==draft?.data)owner.edited=tbEditor();};
         if(draft){change();twRefresh(id);}else tbChange(v,change,'Zmieniono podpis zdjęcia');
-      }),'edit'],
+      }),'edit'];
+}
+function tbPhotoAction(v,key,button,action){
+  const {id,tid}=v,{t}=twFindTask(id,tid),draft=twActiveWorkDraft(id,tid);
+  const data=draft?.data||t;
+  const layout=draft?.data.layout||t.workLayout||{},owner=tbImageSlot(data,key,layout);
+  const image=button.closest('[data-image]');
+  const file=!image&&owner?.boardImage?owner.pliki?.[0]:owner?.pliki?.find(f=>String(f.id)===image?.dataset.image);
+  if(!tbPicture(file))return;
+  if(action==='previewImage')return tbImagePreview(file);
+  const editable=tbOwn(v,key)&&(!draft||draft.single===key);
+  tbMenu(button,[
+    !image&&['Powiększ zdjęcie',()=>tbImagePreview(file),'expand'],
+    ['Pobierz zdjęcie',()=>twDownloadWorkFile(id,tid,'',file.id),'download'],
+    editable&&tbCaptionOption(v,key,owner,file),
     editable&&!owner.boardImage&&['Usuń zdjęcie',()=>{
       if(layout.imageSlots?.[key]===owner){
         const remove=()=>{owner.pliki=owner.pliki.filter(f=>f.id!==file.id);};
@@ -4759,6 +4791,13 @@ function tbFiles(v,key,files,point){
 }
 function tbKeys(v,e){
   if(e.defaultPrevented)return;
+  if(v.crop){
+    if(e.key==='Escape'||(e.key==='Enter'&&!e.target.closest('.tb-card-actions button'))){
+      e.preventDefault();e.stopPropagation();
+      v.crop.finish(e.key==='Enter');
+    }
+    return;
+  }
   const el=e.target,typing=el.matches('input:not([type=checkbox]),textarea,select')||el.isContentEditable;
   if(e.key==='Escape'){
     e.stopPropagation();e.preventDefault();
