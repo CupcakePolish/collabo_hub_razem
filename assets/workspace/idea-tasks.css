@@ -1298,7 +1298,7 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-format-row input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
 .tb-outline{
   position:absolute;right:0;top:calc(100% + 7px);display:grid;gap:12px;padding:15px;
-  width:275px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);
+  width:296px;max-height:calc(100dvh - 185px);overflow-y:auto;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);
   border-radius:15px;box-shadow:0 6px 25px #2110361c;font:500 14px/1.4 'DM Sans',sans-serif
 }
 .tb-outline label{display:flex;gap:9px;justify-content:space-between;align-items:center}
@@ -1337,3 +1337,14 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-format-row .tb-formats button[data-unmark]{min-width:28px;padding:0 3px}
 .tb-format-row .tb-highlight input{width:24px}
 .tb-doc-preview :is(h1,h2,h3,p,ul,ol,table){max-width:100%}
+
+.tb-outline .tb-edge-choices{display:flex;align-items:center;gap:3px;padding:3px;border-radius:11px;background:var(--surf2)}
+.tb-outline .tb-edge-choices button{
+  display:grid;place-items:center;flex:1;min-width:0;height:33px;padding:0;border:1px solid transparent;
+  border-radius:8px;color:var(--txs);background:transparent
+}
+.tb-outline .tb-edge-choices button:hover{color:var(--txt);background:var(--surf)}
+.tb-outline .tb-edge-choices button[aria-pressed=true]{
+  background:var(--surf);border-color:var(--bdr);color:var(--p700);box-shadow:0 1px 3px #20163412
+}
+.tb-outline .tb-edge-choices svg{width:38px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}

@@ -4026,8 +4026,14 @@ function tbTextToolbar(){
   </div>
   <div class="tb-outline" role="group" aria-label="Wygląd notatki" hidden>
     <label>Obramowanie<input type="color" data-paper="stroke" value="#be820a"></label>
-    ${[['width','Grubość',10],['wave','Falowanie',10],['radius','Rogi',64]].map(([prop,label,max])=>
-      `<label>${label}<input type="range" min="0" max="${max}" data-paper="${prop}"><output></output></label>`).join('')}
+    ${tbEdgeChoices('line','Rodzaj linii',[
+      ['solid','Ciągła',''],['dash','Przerywana','8 5'],['dot','Kropkowana','0 6'],['mixed','Kreska i kropka','7 5 0 5']
+    ])}
+    ${tbEdgeRanges([['width','Grubość',0,10],['dash','Kreska',2,36],['gap','Odstęp',1,28]])}
+    ${tbEdgeChoices('shape','Kształt krawędzi',[
+      ['flat','Prosta'],['sine','Miękka fala'],['scallop','Łuki na zewnątrz'],['inset','Łuki do środka'],['zig','Zygzak']
+    ])}
+    ${tbEdgeRanges([['wave','Wysokość fal',0,10],['period','Długość fal',24,100],['radius','Rogi',0,64]])}
     <button type="button" data-paper-reset>Przywróć domyślny wygląd</button>
   </div></div>`;
 }
@@ -4643,15 +4649,70 @@ function tbWriteNote(input,event,...args){
   }
 }
 
-// Each side has a whole number of waves and ends tangent to its corners.
-function tbPaperPath(w,h,r,wave){
-  const edge=(length,horizontal)=>{
-    const count=Math.max(1,Math.round(Math.abs(length)/38)),step=length/count,amp=Math.min(Math.abs(step)/5,wave)*Math.sign(length)*(horizontal?1:-1);
-    const point=(x,y)=>horizontal?`${x} ${y}`:`${y} ${x}`;
-    if(!wave)return 'l'+point(length,0);
-    return (`c${point(step/4,0)} ${point(step/4,amp)} ${point(step/2,amp)}s${point(step/4,-amp)} ${point(step/2,-amp)}`).repeat(count);
-  };
-  return `M${r} 0${edge(w-2*r,true)}Q${w} 0 ${w} ${r}${edge(h-2*r,false)}Q${w} ${h} ${w-r} ${h}${edge(2*r-w,true)}Q0 ${h} 0 ${h-r}${edge(2*r-h,false)}Q0 0 ${r} 0Z`;
+function tbPaperWave(shape,phase){
+  if(shape==='flat')return 0;
+  if(shape==='zig')return 1-4*Math.abs(phase-Math.round(phase));
+  if(shape==='scallop'||shape==='inset'){
+    const arc=Math.sqrt(.04+Math.sin(Math.PI*phase)**2)-.2;
+    return (shape==='scallop'?1:-1)*arc*1.2;
+  }
+  return Math.cos(2*Math.PI*phase);
+}
+function tbEdgeChoices(prop,label,choices){
+  return `<div class="tb-edge-choices" role="group" aria-label="${label}">${choices.map(([value,name,dashes])=>{
+    const d=prop==='line'?'M3 10H37':Array.from({length:41},(_,i)=>
+      (i?'L':'M')+(2+i*.9)+' '+(10-5*tbPaperWave(value,i/20)).toFixed(2)).join('');
+    return `<button type="button" data-paper="${prop}" value="${value}" title="${name}" aria-label="${name}">
+      <svg viewBox="0 0 40 20" aria-hidden="true"><path d="${d}" stroke-dasharray="${dashes||'none'}"/></svg>
+    </button>`;
+  }).join('')}</div>`;
+}
+function tbEdgeRanges(ranges){
+  return ranges.map(([prop,label,min,max])=>`<label>${label}<input type="range" min="${min}" max="${max}" data-paper="${prop}"><output></output></label>`).join('');
+}
+// One continuous phase along the rounded perimeter, including all four arcs.
+function tbPaperPath(w,h,r,shape,wave,period){
+  const x=w-2*r,y=h-2*r,arc=Math.PI*r/2,total=2*(x+y)+4*arc;
+  if(!wave||shape==='flat'){
+    const turn=r?`a${r} ${r} 0 0 1 `:'l';
+    return `M${r} 0h${x}${turn}${r} ${r}v${y}${turn}${-r} ${r}h${-x}${turn}${-r} ${-r}v${-y}${turn}${r} ${-r}Z`;
+  }
+  const cycles=Math.max(2,2*Math.round(total/(2*period)));
+  const corners=[[w-r,r],[w-r,h-r],[r,h-r],[r,r]];
+  const points=[];
+  let distance=0;
+  for(let i=0;i<4;i++){
+    const [cx,cy]=corners[i],length=i%2?y:x,angle=(i-1)*Math.PI/2;
+    const steps=Math.ceil(length/2),turns=Math.max(8,Math.ceil(arc/2));
+    for(let j=0;j<steps+turns;j++){
+      const along=j<steps?length*j/steps:length;
+      const t=j<steps?0:(j-steps)/turns;
+      const a=angle+t*Math.PI/2;
+      const phase=(distance+along+arc*t-x/2)*cycles/total;
+      const radius=r+wave*tbPaperWave(shape,phase);
+      const px=cx+Math.cos(a)*radius+Math.sin(angle)*(length-along);
+      const py=cy+Math.sin(a)*radius-Math.cos(angle)*(length-along);
+      points.push(px.toFixed(2)+' '+py.toFixed(2));
+    }
+    distance+=length+arc;
+  }
+  return 'M'+points.join('L')+'Z';
+}
+function tbPaperStroke(path,paper){
+  const {line='solid',width=1,dash=10,gap=6}=paper;
+  path.style.strokeWidth=String(width);
+  path.style.strokeLinecap='round';
+  if(!width||line==='solid'){
+    path.style.strokeDasharray='none';
+    return;
+  }
+  // Round caps add one stroke width to each mark. Fit full repeats to the loop.
+  const space=gap+width;
+  const pattern=line==='dot'?[0,space]:line==='mixed'?[dash,space,0,space]:[dash,space];
+  const step=pattern.reduce((sum,n)=>sum+n,0);
+  const length=Number(path.dataset.length||=path.getTotalLength());
+  const scale=length/(step*Math.max(1,Math.round(length/step)));
+  path.style.strokeDasharray=pattern.map(n=>n*scale).join(' ');
 }
 function tbPaintPaper(unit,paper){
   const tile=unit.querySelector('.tw-work-tile');
@@ -4667,17 +4728,21 @@ function tbPaintPaper(unit,paper){
     tile.classList.add('tb-styled');
   }
   const w=tile.offsetWidth,h=tile.offsetHeight;
-  const r=Math.min(w/2,h/2,paper.radius??15);
+  if(!w||!h)return;
+  const shape=paper.shape||(paper.wave?'sine':'flat');
+  const wave=shape==='flat'?0:paper.wave||0;
+  const r=Math.min(w/2,h/2,Math.max(paper.radius??15,wave?wave+4:0));
   tile.style.borderRadius=r+'px';
   const path=svg.firstElementChild;
-  const signature=[w,h,r,paper.wave].join(',');
+  const signature=[w,h,r,shape,wave,paper.period].join(',');
   if(svg.dataset.shape!==signature){
     svg.dataset.shape=signature;
-    path.setAttribute('d',tbPaperPath(w,h,r,paper.wave||0));
+    path.setAttribute('d',tbPaperPath(w,h,r,shape,wave,paper.period||44));
+    delete path.dataset.length;
   }
   path.style.fill=/^#[0-9a-f]{6}$/i.test(paper.fill)?paper.fill:'';
   path.style.stroke=/^#[0-9a-f]{6}$/i.test(paper.stroke)?paper.stroke:'';
-  path.style.strokeWidth=String(paper.width??1);
+  tbPaperStroke(path,paper);
 }
 function tbPaperTools(bar,unit,v,key){
   const panel=bar.parentElement.querySelector('.tb-outline'),toggle=bar.querySelector('[data-outline]');
@@ -4688,29 +4753,47 @@ function tbPaperTools(bar,unit,v,key){
   if(panel.dataset.bound)return;
   panel.dataset.bound='1';
   const fields=bar.parentElement.querySelectorAll('[data-paper]');
-  const defaults={width:1,wave:0,radius:15,fill:'#faf7f2',stroke:'#be820a'};
+  const defaults={line:'solid',dash:10,gap:6,period:44,width:1,wave:0,radius:15,fill:'#faf7f2',stroke:'#be820a'};
   function sync(paper){
+    const settings={...defaults,...paper};
+    settings.shape||=settings.wave?'sine':'flat';
+    const visible={
+      dash:['dash','mixed'].includes(settings.line),gap:settings.line!=='solid',
+      wave:settings.shape!=='flat',period:settings.shape!=='flat'
+    };
     for(const field of fields){
       const prop=field.dataset.paper;
-      field.value=paper?.[prop]??defaults[prop];
-      if(field.type==='range')field.nextElementSibling.value=field.value+' px';
+      if(field.matches('button')){
+        field.setAttribute('aria-pressed',String(field.value===settings[prop]));
+        continue;
+      }
+      field.value=settings[prop];
+      if(field.type==='range'){
+        field.parentElement.hidden=visible[prop]===false;
+        field.nextElementSibling.value=field.value+' px';
+      }
     }
   }
   function update(field){
     const draft=twWorkDraftContext(v.id,v.tid)?.draft;
     if(!draft||draft.single!==key||!tbOwn(v,key))return;
-    twRememberWorkEdit(v.id,draft,field?'paper:'+key+':'+field.dataset.paper:'');
+    twRememberWorkEdit(v.id,draft,field&&!field.matches('button')?'paper:'+key+':'+field.dataset.paper:'');
     const styles=draft.data.layout.typography||={},style=styles[key]||={};
     if(field){
       const paper=style.paper||={};
       paper[field.dataset.paper]=field.type==='range'?field.valueAsNumber:field.value;
-      if(field.dataset.paper==='stroke'&&paper.width===0)paper.width=1;
+      if(field.dataset.paper==='shape'&&paper.shape!=='flat'&&!paper.wave)paper.wave=4;
+      if(field.dataset.paper==='wave'&&!paper.shape)paper.shape='sine';
+      if(['line','stroke'].includes(field.dataset.paper)&&paper.width===0)paper.width=1;
     }else delete style.paper;
     sync(style.paper);
     tbPaintPaper(unit,style.paper);
   }
   sync(twActiveWorkDraft(v.id,v.tid)?.data.layout.typography?.[key]?.paper);
-  for(const field of fields)field.oninput=()=>update(field);
+  for(const field of fields){
+    if(field.matches('button'))field.onclick=()=>update(field);
+    else field.oninput=()=>update(field);
+  }
   panel.querySelector('[data-paper-reset]').onclick=()=>update(null);
   function show(visible){
     panel.hidden=!visible;
