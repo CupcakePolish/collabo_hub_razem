@@ -1693,3 +1693,81 @@ tg-board-preview .tb-image>div:has(button),tg-board-preview .tb-card-actions{dis
   width:5px;height:9px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none
 }
 .tw-work-unit[data-readonly] .tb-copy li[data-tb-step]::before{cursor:default}
+
+/* Advisory poll editor and ballot */
+.tb-world .tw-work-unit[data-work-type=poll]{--hue:#c87836}
+.tp-ballot,.tp-editor,.tp-rows,.tp-choices,.tp-results,.tp-editor fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.tp-ballot,.tp-editor{font:500 15px/1.45 'DM Sans',sans-serif;color:var(--txt);text-align:left}
+.tp-head,.tp-line,.tp-end,.tp-edit-row,.tp-editor label,.tp-editor summary,.tp-option,.tp-result>div:first-child,.tp-mine,.tp-time,.tp-foot,.tp-faces,.tp-voters span{display:flex;align-items:center;gap:8px;min-width:0}
+.tp-head{margin-bottom:5px;flex-wrap:wrap}
+.tp-head>svg{width:24px;height:24px;color:var(--p600);stroke-width:2}
+.tp-head strong{font-size:19px;color:color-mix(in srgb,#cf650e 78%,var(--txt))}
+.tp-head small,.tp-compact small{font-size:12px;border-radius:20px;padding:4px 10px;color:var(--p700);background:var(--p100)}
+.tp-head small.closed,.tp-mine{background:color-mix(in srgb,#41bb69 13%,var(--surf));color:color-mix(in srgb,#19814c 85%,var(--txt))}
+.tp-head button{margin-left:auto}
+.tw-work-tile :is(.tp-editor,.tp-ballot) button,.tw-work-tile .tp-compact{
+  cursor:pointer;color:inherit;font:inherit;background:transparent;border:0;border-radius:9px;padding:6px;min-width:0;box-sizing:border-box
+}
+.tw-work-tile :is(.tp-editor,.tp-ballot) button:disabled{opacity:.5;cursor:default}
+.tw-work-tile :is(.tp-editor,.tp-ballot) button:enabled:hover{background:var(--p100);color:var(--p700)}
+.tp-editor fieldset{border:0;margin:0;padding:0}
+.tp-editor fieldset:disabled{opacity:.8}
+.tw .tw-work-tile[data-work-card] .tp-editor :is(input[type=text],input[type=datetime-local],select){
+  box-sizing:border-box;min-width:0;width:100%;margin:0;border:1px solid var(--bdr);border-radius:9px;background:var(--surf);
+  padding:7px 10px;font:500 14px/1.4 'DM Sans',sans-serif;color:var(--txt);min-height:36px
+}
+.tw .tw-work-tile[data-work-card] .tp-editor input.tp-question{font-size:16px;font-weight:700}
+.tw .tw-work-tile[data-work-card] .tp-editor :is(input,select):focus-visible{outline:2px solid var(--p500);outline-offset:1px}
+.tp-rows,.tp-choices{gap:7px}
+.tp-edit-row{gap:4px}
+.tw-work-tile .tp-editor button.tp-grip{cursor:grab;color:var(--txs)}
+.tp-editor .tp-edit-row button{flex:none}
+.tp-editor :is(.tp-line,label){justify-content:space-between;flex-wrap:wrap;gap:6px}
+.tw .tw-work-tile .tp-editor label{display:flex;margin:0;align-items:center;font:550 13px/1.35 'DM Sans',sans-serif;color:var(--txt)}
+.tw .tw-work-tile[data-work-card] .tp-editor label :is(select,input[type=datetime-local]){width:auto;max-width:100%;flex:0 1 auto;font-size:13px}
+.tw .tw-work-tile[data-work-card] .tp-editor input[role=switch]{
+  appearance:none;box-sizing:border-box;flex:none;width:36px;height:21px;min-height:0;padding:2px;margin:0;border:0;border-radius:16px;background:var(--txs);cursor:pointer
+}
+.tw .tw-work-tile[data-work-card] .tp-editor input[role=switch]:before{display:block;content:'';background:white;width:17px;height:17px;border-radius:50%}
+.tw .tw-work-tile[data-work-card] .tp-editor input[role=switch]:checked{background:var(--p600)}
+.tp-editor input[role=switch]:checked:before{transform:translateX(15px)}
+.tp-editor details{border:1px solid var(--bdr);padding:10px;border-radius:12px;background:color-mix(in srgb,var(--surf) 66%,transparent)}
+.tp-editor details[open] summary{margin-bottom:11px;padding-bottom:9px;border-bottom:1px solid var(--bdr)}
+.tp-editor summary{cursor:pointer;font-size:14px;font-weight:650;list-style:none}
+.tp-editor summary:after{content:'⌄';margin-left:auto}
+.tp-editor details[open] summary:after{transform:rotate(180deg)}
+.tp-editor details>label{margin-top:10px!important}
+.tp-end{justify-content:flex-end}
+.tp-editor output{font-size:13px;color:#bb3636}
+.tp-editor output:empty{display:none}
+.tw-work-tile :is(.tp-editor,.tp-ballot) button:is(.tp-add,.tp-propose,.tp-option),.tw-work-tile .tp-compact{
+  border:1px solid var(--bdr);background:color-mix(in srgb,var(--surf) 80%,transparent);padding:9px 12px;text-align:left;overflow-wrap:anywhere
+}
+.tw-work-tile .tp-editor button.tp-add{font-size:14px;padding:7px 10px}
+.tw-work-tile :is(.tp-editor,.tp-ballot) button.tp-submit{padding:10px 18px;font-weight:700;background:var(--p600);color:white;flex:1}
+.tw-work-tile :is(.tp-editor,.tp-ballot) button.tp-submit:enabled:hover{background:var(--p700);color:white}
+.tp-title{font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.tp-ballot>small,.tp-editor>small,.tp-foot small{font-size:12px;color:var(--txs)}
+.tp-ballot .tp-option i,.tp-result.mine div>i{display:grid;place-items:center;box-sizing:border-box;width:20px;height:20px;flex:none;border:1.5px solid var(--txs);border-radius:50%;font-style:normal}
+.tp-choices.many .tp-option i{border-radius:5px}
+.tw-work-tile .tp-ballot button.tp-option[aria-pressed=true]{border-color:var(--p300);background:var(--p100)}
+.tp-ballot .tp-option[aria-pressed=true] i,.tp-result.mine div>i{background:var(--p600);color:white;border-color:var(--p600)}
+.tp-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.tp-results{border:1px solid var(--bdr);border-radius:12px;padding:12px;background:color-mix(in srgb,var(--surf) 65%,transparent);gap:13px}
+.tp-result>div:first-child{font-size:14px;font-weight:650}
+.tp-track{height:9px;border-radius:9px;margin-top:6px;background:var(--p100);overflow:hidden}
+.tp-track i{display:block;height:100%;border-radius:inherit;background:color-mix(in srgb,var(--p500) 66%,var(--p100))}
+.tp-result.mine .tp-track i{background:linear-gradient(90deg,var(--p600),var(--p400,var(--p500)))}
+.tp-voters{margin-top:4px;font-size:12px;color:var(--txs)}
+.tp-voters summary{cursor:pointer}
+.tp-mine,.tp-time{border-radius:10px;padding:9px 11px;font-size:13px;overflow-wrap:anywhere}
+.tp-mine span{flex:1}
+.tw-work-tile .tp-ballot button.tp-change{color:var(--p700);text-decoration:underline;font-weight:650}
+.tp-time{padding-inline:0;color:var(--txs)}
+.tp-time.closed{padding-inline:10px;background:var(--p100);color:var(--p700)}
+.tp-foot{font-size:13px;flex-wrap:wrap}
+.tp-foot small{margin-left:auto}
+.tp-faces{gap:0;margin-left:5px}
+.tp-faces span{display:grid;place-items:center;margin-left:-5px;width:28px;height:28px;overflow:hidden;border:2px solid var(--surf);border-radius:50%;background:var(--p100);font-size:11px}
+.tp-faces img{width:100%;height:100%;object-fit:cover}
+.tw-work-tile .tp-compact{display:grid;gap:8px;width:100%;justify-items:start}

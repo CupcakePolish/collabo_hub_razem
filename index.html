@@ -26249,6 +26249,12 @@ function followWorkspaceTaskLink(){
   const state=taskWorkspaceState(idea.id);
   if(typeof twMode==='function')twMode(idea.id);
   Object.assign(state,{selected:task.id,detailTab:'description',search:'',participant:'',mine:false,free:false,status:'',skill:'',boardFilters:{status:'',skill:''}});
+  const poll=new URLSearchParams(location.hash.split('?')[1]||'').get('poll');
+  if(poll&&typeof tpOpen==='function'&&task.workElements?.some(row=>row.type==='poll'&&row.id===poll)){
+    setAppHash('#idea/'+idea.id+'/zadania',true);
+    switchIdeaTab(idea.id,'zadania');
+    requestAnimationFrame(()=>tpOpen(idea.id,task.id,poll));return;
+  }
   const change=new URLSearchParams(location.hash.split('?')[1]||'').get('change');
   if(!change)setAppHash('#idea/'+idea.id+'/zadania',true);
   switchIdeaTab(idea.id,'zadania');
@@ -28086,9 +28092,9 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/workspace/idea-discussion.css?v=cde8582c2314" integrity="sha256-zehYLCMUwCfK5C4PFTyRGzSsLUmFdYxf5Gm7fGBE4mA=">
 <link rel="stylesheet" href="assets/workspace/idea-decisions.css?v=3f0d431bda96" integrity="sha256-Pw1DG9qW9wfrb3vFWcUZNpfEZg6EGGpl/N05VKkxfzU=">
 <link rel="stylesheet" href="assets/workspace/idea-library.css?v=ee4c09d02b49" integrity="sha256-7kwJ0CtJBB0NzfnKO1gKJu2MiVe2gd0dMLoFlBabJak=">
-<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=e1f6bcd0e337" integrity="sha256-4fa80OM3LhY4R3Huol4IULoB5H2sD/yrO7Y/xHwGPoM=">
+<link rel="stylesheet" href="assets/workspace/idea-tasks.css?v=623025e56734" integrity="sha256-YjAl5Wc07pHO3zcwq5x4ZICxUYWvT72GNPNdLwd+3lM=">
 <script src="assets/workspace/task-history.js?v=17cf220ba64b" integrity="sha256-F88iC6ZLKDtb0TrDQxnKMxpRvi7KJZmxF8tf2OV6Q68="></script>
-<script src="assets/workspace/idea-tasks.js?v=c64ff4844d1e" integrity="sha256-xk/0hE0eEMMZVL7xK1+CNLxleDmywkA/wjlOOI+DcGc="></script>
+<script src="assets/workspace/idea-tasks.js?v=640f16085bfa" integrity="sha256-ZA8WCFv6/HeBdMysv22vVGZZeijwJGTnsOyFY0Ty5zw="></script>
 <script>
 thCaptureAll(true);
 </script>
