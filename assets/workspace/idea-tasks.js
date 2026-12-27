@@ -615,7 +615,9 @@ function twCanLiveWork(idea,task){
 function twWorkTile(type,title,body,actions='',attrs='',titleIsMarkup=false,canvas=false){
   if(canvas){
     const kind=twWorkModuleTypes[type][0];
-    if(titleIsMarkup)body=title+body;
+    if(type==='note'&&body.includes('class="tb-copy')){
+      if(!titleIsMarkup)body=body.replace('<div class="tb-copy">',match=>match+tbOldHeading(title));
+    }else if(titleIsMarkup)body=title+body;
     else if(title&&title!==kind&&!(type==='checklist'&&title==='Do zrobienia'))
       body=`<h4 class="tb-title">${escHtml(title)}</h4>`+body;
     title=kind;
@@ -1103,7 +1105,7 @@ function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[])
   if(type==='checklist')body=draft.single?tbChecks(idea,task,key,row?.rows||data.checklist):twWorkChecklistEditor(args,row?.rows||data.checklist);
   else if(key==='materials'||key==='result'){
     const source=key==='materials'?data:data.legacyResult;
-    body+=(draft.single&&key==='materials'?tbNoteEditor(args,{text:data.noteText,richNote:data.metadata.materials?.richNote}):twTextField(args,'text','Opis',key==='materials'?data.noteText:source.text))+twWorkMaterialsEditor(idea,task,source,args,looseDocs);
+    body+=(draft.single&&key==='materials'?tbNoteEditor(args,{name:data.names.materials,text:data.noteText,richNote:data.metadata.materials?.richNote}):twTextField(args,'text','Opis',key==='materials'?data.noteText:source.text))+twWorkMaterialsEditor(idea,task,source,args,looseDocs);
   }
   else if(type==='result'&&row){
     body=`<label>Opis rezultatu<textarea maxlength="1600" rows="2" oninput="twWorkDraftField(${args},'text',this.value)">${escHtml(row.text||'')}</textarea></label>`
@@ -1332,9 +1334,9 @@ function twCreateModule(id,tid,type){
     canvas.spawn=null;tbStore(canvas);
   }
   twRefresh(id);
-  const title=twWorkAreaElement(id)?.querySelector(`[data-work-card="module:${row.id}"] :is(.tb-title,h5 input)`);
+  const title=twWorkAreaElement(id)?.querySelector(`[data-work-card="module:${row.id}"] :is(.tb-title,h5 input,.tb-note-text)`);
   title?.focus();
-  title?.select();
+  title?.select?.();
 }
 function twVoteModule(id,tid,key,index){
   const {idea,t}=twFindTask(id,tid),row=t?.workElements?.find(item=>item.id===key&&item.type==='poll');
@@ -3710,9 +3712,9 @@ function tbEdit(v,key,field='text'){
   if(!d)return;
   d.single=key;v.editStart=structuredClone(d.data);v.selected=[key];twRefresh(id);
   const tile=v.grid.querySelector('[data-work-card]');
-  const input=tile?.querySelector(field==='name'?'.tb-title':'.tb-note-text,textarea:not(.tb-title),[name=newPoint],input[type=date],.re-date-picker input')||tile?.querySelector('.tb-title');
+  const input=tile?.querySelector(field==='name'?'.tb-title,.tb-note-text':'.tb-note-text,textarea:not(.tb-title),[name=newPoint],input[type=date],.re-date-picker input')||tile?.querySelector('.tb-title');
   input?.focus({preventScroll:true});
-  if(field==='name')input?.select();
+  if(field==='name')input?.select?.();
 }
 function tbChange(v,fn,label='Zmieniono elementy pracy'){
   if(!tbFinish(v))return;
@@ -3822,6 +3824,27 @@ function tbNoteParts(work,loose=[]){
   for(const [ref,item] of refs)parts.push({ref,item});
   return parts;
 }
+function tbDocumentPreview(doc,file){
+  if(doc){
+    const sections=doc.sections||[];
+    const content=sections.length?sections.map(section=>docSectionHtmlWithTitle({...section})).join(''):sanitizeRichHtml(doc.html||'');
+    // Keep references inside a preview inert. The whole surface opens its menu.
+    const page=document.createElement('template');
+    page.innerHTML=content;
+    for(const a of page.content.querySelectorAll('a'))a.replaceWith(...a.childNodes);
+    return page.innerHTML||'<p>Pusty dokument</p>';
+  }
+  if(/^data:application\/pdf;base64,[a-z0-9+/=]+$/i.test(file?.dane||'')){
+    return `<iframe title="Podgląd PDF" loading="lazy" src="${escAttr(file.dane)}#page=1&amp;toolbar=0&amp;view=FitH"></iframe>`;
+  }
+  if(/^data:text\/(plain|markdown|csv);base64,/i.test(file?.dane||'')){
+    try{
+      const bytes=Uint8Array.from(atob(file.dane.split(',')[1]),ch=>ch.charCodeAt(0));
+      return '<pre>'+escHtml(new TextDecoder().decode(bytes))+'</pre>';
+    }catch{}
+  }
+  return '<p>Podgląd niedostępny. Pobierz plik z menu dokumentu.</p>';
+}
 function tbNoteBlocks(idea,task,work,loose=[],args=''){
   const canvas=twCanvasState(idea.id,task.id);
   return tbNoteParts(work,loose).map(part=>{
@@ -3835,11 +3858,16 @@ function tbNoteBlocks(idea,task,work,loose=[],args=''){
       const ext=title.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase()||'Plik';
       const size=file?.dane?Math.ceil((file.dane.length-file.dane.indexOf(',')-1)*.75/1024):0;
       const info=file?ext+(size?' · '+(size>=1024?(size/1024).toLocaleString('pl-PL',{maximumFractionDigits:1})+' MB':size+' KB'):''):'Dokument Collabohub';
-      card=`<div class="tb-document${link?' compact':''}" data-ref="${escAttr(ref)}">
-        <button type="button" class="tb-doc-open" ${action?`onclick="${action}"`:'disabled'} title="${file?'Pobierz plik':'Otwórz dokument'}">
-          ${tbIcon(link?'connect':'document')}<span>${escHtml(title)}${link?'':`<small>${escHtml(info)}</small>`}</span>
+      const mode=part.mode||(link?'link':'mini');
+      const due=/^\d{4}-\d{2}-\d{2}$/.test(part.due||'')?part.due:'';
+      const date=due?new Date(due+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:'short',year:'numeric'}):'';
+      const trigger=canvas?'data-tb="docMenu" aria-haspopup="dialog"':action?`onclick="${action}"`:'';
+      card=`<div class="tb-document${mode==='link'?' compact':''}" data-ref="${escAttr(ref)}" data-mode="${escAttr(mode)}" data-due="${due}" ${canvas?'data-tb="docMenu"':''}>
+        <button type="button" class="tb-doc-open" ${trigger} title="${canvas?'Opcje dokumentu':file?'Pobierz plik':'Otwórz dokument'}">
+          ${tbIcon(mode==='link'?'connect':'document')}<span>${escHtml(title)}${mode==='link'?'':`<small>${escHtml(info)}</small>`}
+          ${date?`<time datetime="${due}">Termin · ${escHtml(date)}</time>`:''}</span>
         </button>
-        ${canvas?tbButton('docMenu','Opcje dokumentu','more'):''}
+        ${mode==='preview'?`<div class="tb-doc-preview" tabindex="0" aria-label="Podgląd dokumentu">${tbDocumentPreview(doc,file)}</div>`:''}
       </div>`;
     }
     if(!item&&!source&&!part.html)return '';
@@ -3873,9 +3901,11 @@ function tbGoAfter(v,key,ref){
 function tbDocMenu(v,key,button){
   const {id,tid}=v,{idea}=twFindTask(id,tid);
   const card=button.closest('.tb-document'),ref=card.dataset.ref;
-  const open=card.querySelector('.tb-doc-open');
   const editable=tbOwn(v,key);
-  const linked=card.classList.contains('compact');
+  const {mode,due}=card.dataset;
+  const file=ref.startsWith('file:'),docId=ref.slice(ref.indexOf(':')+1);
+  const doc=!file&&idea.docs?.find(d=>String(d.did)===docId);
+  const anchor=card.querySelector('.tb-doc-open');
   const used=new Set([...button.closest('[data-work-unit]').querySelectorAll('.tb-document')].map(el=>el.dataset.ref));
   const choices=(idea.docs||[]).filter(doc=>!used.has('doc:'+doc.did));
   function change(mode,replacement){
@@ -3898,20 +3928,44 @@ function tbDocMenu(v,key,button){
       // Keep the following paragraph in place even if its attachment goes away.
       part.ref=replacement?'doc:'+replacement.did:'text:'+crypto.randomUUID();
       if(replacement)(work.materialDocs||=[]).push(replacement.did);
-    }else part.link=mode==='link';
+      delete part.due;
+    }else if(mode==='date')part.due=replacement||'';
+    else{part.mode=mode;delete part.link;}
     tbStoreParts(work,parts);
     twRefresh(id);
     tbFocusAfter(v,part.ref);
   }
   const menu=document.createElement('dialog');
-  tbMenu(button,[
-    editable&&['Kafel z podglądem',()=>change('card'),'document',!linked],
-    editable&&['Tylko link',()=>change('link'),'connect',linked],
-    !open.disabled&&[open.title,()=>open.click(),ref.startsWith('file:')?'download':'expand'],
-    editable&&ref.startsWith('doc:')&&choices.length&&['Zmień dokument',()=>tbMenu(button,choices.map(doc=>[doc.title,()=>change('replace',doc),'document']),true),'edit'],
-    editable&&['Odłącz od notatki',()=>change('remove'),'close']
+  tbMenu(anchor,[
+    editable&&['Mini kafel',()=>change('mini'),'document',mode==='mini'],
+    editable&&['Sam link',()=>change('link'),'connect',mode==='link'],
+    editable&&['Z podglądem',()=>change('preview'),'expand',mode==='preview'],
+    file&&['Pobierz plik',()=>twDownloadWorkFile(id,tid,'',docId),'download'],
+    doc&&['Otwórz dokument',()=>{if(tbFinish(v))openDoc(id,doc.did);},'expand'],
+    editable&&!file&&choices.length&&['Zmień dokument',()=>tbMenu(anchor,choices.map(doc=>[doc.title,()=>change('replace',doc),'document']),true),'edit'],
+    editable&&['Odłącz od notatki',()=>change('remove'),'close'],
+    !file&&!doc&&!editable&&['Dokument niedostępny',()=>{},'document']
   ],false,menu);
-  if(editable)menu.classList.add('tb-doc-options');
+  if(!editable)return;
+  menu.classList.add('tb-doc-options');
+  const label=document.createElement('label');
+  label.innerHTML=`Termin ukończenia<input type="date" aria-label="Termin ukończenia dokumentu" value="${escAttr(due)}">`;
+  menu.insertBefore(label,menu.children[3]);
+  const date=label.querySelector('input');
+  date.onchange=()=>{
+    if(!date.validity.valid)return;
+    menu.close();change('date',date.value);
+  };
+  if(due){
+    const clear=document.createElement('button');
+    clear.type='button';clear.title='Usuń termin';clear.ariaLabel=clear.title;clear.innerHTML=tbIcon('close');
+    clear.onclick=e=>{e.preventDefault();menu.close();change('date','');};
+    label.append(clear);
+  }
+  const rect=card.getBoundingClientRect();
+  const left=rect.right+10+menu.offsetWidth<innerWidth?rect.right+10:rect.left-menu.offsetWidth-10;
+  menu.style.left=Math.max(8,Math.min(innerWidth-menu.offsetWidth-8,left<8?rect.left:left))+'px';
+  menu.style.top=Math.max(8,Math.min(innerHeight-menu.offsetHeight-8,rect.top))+'px';
 }
 function tbLooseRefs(v,key){
   if(key!=='materials')return [];
@@ -3955,15 +4009,35 @@ function tbTextToolbar(){
     <select aria-label="Krój pisma" data-font>${tbFonts.map(f=>`<option>${f}</option>`).join('')}</select>
     <div class="tb-size">${button('smaller','Zmniejsz tekst','−')}<input type="number" aria-label="Rozmiar tekstu" min="10" max="36" value="16">${button('larger','Powiększ tekst','+')}</div>
     <label class="tb-ink" title="Kolor tekstu">A<input type="color" aria-label="Kolor tekstu" value="#252335"></label>
-    ${button('bold','Pogrubienie','<b>B</b>')}${button('italic','Kursywa','<i>I</i>')}${button('underline','Podkreślenie','<u>U</u>')}${button('strikeThrough','Przekreślenie','<s>S</s>')}
+    <label class="tb-ink tb-highlight" title="Zakreśl tekst">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 12 17 2l5 5-10 10-5-5Zm1 1-4 4 3 3 4-4M3 19l-2 2h5"/></svg>
+      <input type="color" data-highlight aria-label="Kolor zakreślacza" value="#ffe78a">
+    </label>
+    <button type="button" data-unmark hidden ${twHint('Usuń zakreślenie')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 14 12-12 7 7-11 11H9l-6-6Zm5-5 7 7m-5 4h12"/></svg></button>
+    ${button('bold','Pogrubienie' ,'<b>B</b>')}${button('italic','Kursywa','<i>I</i>')}${button('underline','Podkreślenie','<u>U</u>')}${button('strikeThrough','Przekreślenie','<s>S</s>')}
     <span></span>${['left','center','right'].map((side,i)=>button(side,['Do lewej','Wyśrodkuj','Do prawej'][i],lineIcon(side))).join('')}
     <span></span>${button('insertUnorderedList','Lista punktowana','• ☰')}${button('insertOrderedList','Lista numerowana','1 ☰')}
     <select aria-label="Interlinia" title="Interlinia" data-spacing>${[1,1.25,1.5,1.75,2].map(n=>`<option value="${n}" ${n===1.5?'selected':''}>↕ ${n.toLocaleString('pl')}</option>`).join('')}</select>
+    <span data-paper-divider></span>
+    <label class="tb-paper" title="Tło notatki"><input type="color" data-paper="fill" aria-label="Tło notatki" value="#faf7f2"></label>
+    <button type="button" data-outline aria-expanded="false" ${twHint('Obramowanie i rogi')}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke-width="2"/><path d="M8 8h8v8H8z" stroke-dasharray="2 2"/></svg>
+    </button>
+  </div>
+  <div class="tb-outline" role="group" aria-label="Wygląd notatki" hidden>
+    <label>Obramowanie<input type="color" data-paper="stroke" value="#be820a"></label>
+    ${[['width','Grubość',10],['wave','Falowanie',10],['radius','Rogi',64]].map(([prop,label,max])=>
+      `<label>${label}<input type="range" min="0" max="${max}" data-paper="${prop}"><output></output></label>`).join('')}
+    <button type="button" data-paper-reset>Przywróć domyślny wygląd</button>
   </div></div>`;
+}
+// Legacy titles become part of the editable text on first write.
+function tbOldHeading(name){
+  return name&&name!==twWorkModuleTypes.note[0]?`<div><span style="font-size:25px;font-weight:700">${escHtml(name)}</span></div>`:'';
 }
 function tbNoteEditor(args,row){
   return `<div class="tb-copy tb-note-text" role="textbox" aria-multiline="true" contenteditable="true" spellcheck="true"
-      aria-label="Treść notatki" aria-placeholder="Zacznij pisać…" oninput="tbWriteNote(this,event,${args})">${tbNoteHTML(row.text||'',row.richNote)}</div>`;
+      aria-label="Treść notatki" aria-placeholder="Zacznij pisać…" oninput="tbWriteNote(this,event,${args})">${tbOldHeading(row.name)}${tbNoteHTML(row.text||'',row.richNote)}</div>`;
 }
 function tbAttachTools(args,note=false){
   if(note)return `<input class="tb-attach" hidden type="file" onchange="twWorkDraftFile(this,${args})">`;
@@ -4536,10 +4610,11 @@ function tbWriteNote(input,event,...args){
     }
   }
   const value=tbNoteMarkdown(input);
-  if(value.length>1600){
+  const limit=input.hasAttribute('data-after')?1600:1710;
+  if(value.length>limit){
     input.innerHTML=input.tbPrevious;
     selection.selectAllChildren(input);selection.collapseToEnd();
-    return toast('Notatka może mieć do 1600 znaków razem z formatowaniem.','warn');
+    return toast(`Notatka może mieć do ${limit} znaków razem z formatowaniem.`,'warn');
   }
   input.tbPrevious=input.innerHTML;
   if(!input.hasAttribute('data-after'))twWorkDraftField(...args,'text',value);
@@ -4561,17 +4636,102 @@ function tbWriteNote(input,event,...args){
   }
   if(row.richNote?.html!==html||row.richNote?.source!==value){
     if(row.richNote?.source===value)twRememberWorkEdit(id,draft,key+':format');
+    if(key==='materials')delete draft.data.names.materials;
+    else if(row.type==='note')row.name=twWorkModuleTypes.note[0];
     row.richNote={...row.richNote,source:value,html};
     tbSchedule(id,draft);
   }
+}
+
+// Each side has a whole number of waves and ends tangent to its corners.
+function tbPaperPath(w,h,r,wave){
+  const edge=(length,horizontal)=>{
+    const count=Math.max(1,Math.round(Math.abs(length)/38)),step=length/count,amp=Math.min(Math.abs(step)/5,wave)*Math.sign(length)*(horizontal?1:-1);
+    const point=(x,y)=>horizontal?`${x} ${y}`:`${y} ${x}`;
+    if(!wave)return 'l'+point(length,0);
+    return (`c${point(step/4,0)} ${point(step/4,amp)} ${point(step/2,amp)}s${point(step/4,-amp)} ${point(step/2,-amp)}`).repeat(count);
+  };
+  return `M${r} 0${edge(w-2*r,true)}Q${w} 0 ${w} ${r}${edge(h-2*r,false)}Q${w} ${h} ${w-r} ${h}${edge(2*r-w,true)}Q0 ${h} 0 ${h-r}${edge(2*r-h,false)}Q0 0 ${r} 0Z`;
+}
+function tbPaintPaper(unit,paper){
+  const tile=unit.querySelector('.tw-work-tile');
+  if(!tile||unit.classList.contains('tb-photo-unit'))return;
+  let svg=tile.querySelector(':scope > .tb-paper-shape');
+  if(!paper){
+    if(svg){svg.remove();tile.classList.remove('tb-styled');tile.style.removeProperty('border-radius');}
+    return;
+  }
+  if(!svg){
+    tile.insertAdjacentHTML('afterbegin','<svg class="tb-paper-shape" aria-hidden="true"><path/></svg>');
+    svg=tile.firstElementChild;
+    tile.classList.add('tb-styled');
+  }
+  const w=tile.offsetWidth,h=tile.offsetHeight;
+  const r=Math.min(w/2,h/2,paper.radius??15);
+  tile.style.borderRadius=r+'px';
+  const path=svg.firstElementChild;
+  const signature=[w,h,r,paper.wave].join(',');
+  if(svg.dataset.shape!==signature){
+    svg.dataset.shape=signature;
+    path.setAttribute('d',tbPaperPath(w,h,r,paper.wave||0));
+  }
+  path.style.fill=/^#[0-9a-f]{6}$/i.test(paper.fill)?paper.fill:'';
+  path.style.stroke=/^#[0-9a-f]{6}$/i.test(paper.stroke)?paper.stroke:'';
+  path.style.strokeWidth=String(paper.width??1);
+}
+function tbPaperTools(bar,unit,v,key){
+  const panel=bar.parentElement.querySelector('.tb-outline'),toggle=bar.querySelector('[data-outline]');
+  if(unit.classList.contains('tb-photo-unit')){
+    for(const node of bar.querySelectorAll('[data-paper-divider],.tb-paper,[data-outline]'))node.hidden=true;
+    return;
+  }
+  if(panel.dataset.bound)return;
+  panel.dataset.bound='1';
+  const fields=bar.parentElement.querySelectorAll('[data-paper]');
+  const defaults={width:1,wave:0,radius:15,fill:'#faf7f2',stroke:'#be820a'};
+  function sync(paper){
+    for(const field of fields){
+      const prop=field.dataset.paper;
+      field.value=paper?.[prop]??defaults[prop];
+      if(field.type==='range')field.nextElementSibling.value=field.value+' px';
+    }
+  }
+  function update(field){
+    const draft=twWorkDraftContext(v.id,v.tid)?.draft;
+    if(!draft||draft.single!==key||!tbOwn(v,key))return;
+    twRememberWorkEdit(v.id,draft,field?'paper:'+key+':'+field.dataset.paper:'');
+    const styles=draft.data.layout.typography||={},style=styles[key]||={};
+    if(field){
+      const paper=style.paper||={};
+      paper[field.dataset.paper]=field.type==='range'?field.valueAsNumber:field.value;
+      if(field.dataset.paper==='stroke'&&paper.width===0)paper.width=1;
+    }else delete style.paper;
+    sync(style.paper);
+    tbPaintPaper(unit,style.paper);
+  }
+  sync(twActiveWorkDraft(v.id,v.tid)?.data.layout.typography?.[key]?.paper);
+  for(const field of fields)field.oninput=()=>update(field);
+  panel.querySelector('[data-paper-reset]').onclick=()=>update(null);
+  function show(visible){
+    panel.hidden=!visible;
+    toggle.setAttribute('aria-expanded',String(visible));
+  }
+  toggle.onclick=()=>show(panel.hidden);
+  panel.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.key==='Escape'){show(false);toggle.focus();}
+  };
+  unit.addEventListener('pointerdown',()=>show(false));
 }
 function tbBindFormats(input,v){
   const bar=input.closest('.tw-work-area').querySelector('.tb-formats');
   input.tbPrevious=input.innerHTML;
   if(!bar)return;
   const key=input.closest('[data-work-unit]').dataset.workUnit;
+  tbPaperTools(bar,input.closest('[data-work-unit]'),v,key);
   const font=bar.querySelector('[data-font]'),size=bar.querySelector('[type=number]');
-  const ink=bar.querySelector('[type=color]'),spacing=bar.querySelector('[data-spacing]');
+  const ink=bar.querySelector('.tb-ink input'),spacing=bar.querySelector('[data-spacing]');
+  const marker=bar.querySelector('[data-highlight]'),erase=bar.querySelector('[data-unmark]');
   const align=['left','center','right'];
   let saved;
   function refresh(){
@@ -4588,6 +4748,8 @@ function tbBindFormats(input,v){
       const rgb=css.color.match(/\d+/g);
       if(rgb)ink.value='#'+rgb.slice(0,3).map(n=>Number(n).toString(16).padStart(2,'0')).join('');
     }
+    erase.hidden=false;
+    erase.disabled=selection.isCollapsed;
     const alignment=getComputedStyle(input).textAlign;
     for(const btn of bar.querySelectorAll('[data-command]')){
       const cmd=btn.dataset.command;
@@ -4630,7 +4792,7 @@ function tbBindFormats(input,v){
         selection.removeAllRanges();selection.addRange(range);
       }
     }else{
-      document.execCommand('styleWithCSS',false,['fontFamily','color'].includes(command));
+      document.execCommand('styleWithCSS',false,['fontFamily','color','hiliteColor'].includes(command));
       document.execCommand(({fontFamily:'fontName',color:'foreColor'})[command]||command,false,value||null);
       document.execCommand('styleWithCSS',false,false);
     }
@@ -4653,6 +4815,9 @@ function tbBindFormats(input,v){
   font.onchange=()=>apply('fontFamily',font.value);
   size.onchange=()=>resize(size.value);
   ink.onchange=()=>apply('color',ink.value);
+  marker.onchange=()=>apply('hiliteColor',marker.value);
+  marker.oninput=()=>marker.closest('label').style.setProperty('--marker',marker.value);
+  erase.onclick=()=>apply('hiliteColor','transparent');
   spacing.onchange=()=>apply('lineHeight',spacing.value);
   spacing.value=input.style.lineHeight||'1.5';
   input.onfocus=()=>{document.addEventListener('selectionchange',refresh);refresh();};
@@ -4828,6 +4993,7 @@ function tbBind(v,grid){
     label.remove();
   });
   const typography=(twActiveWorkDraft(v.id,v.tid)?.data.layout||twFindTask(v.id,v.tid).t.workLayout)?.typography;
+  for(const unit of twWorkUnits(grid))tbPaintPaper(unit,typography?.[unit.dataset.workUnit]?.paper);
   for(const copy of grid.querySelectorAll('.tb-copy')){
     const style=typography?.[keyOf(copy)];
     if(!style)continue;
@@ -4860,25 +5026,11 @@ function tbBind(v,grid){
       tbGoAfter(v,keyOf(slot),slot.dataset.after);
     }
   });
-  // Defer only a pointer click on an editable document. Keyboard and menu
-  // activation still open it directly, and a double click stays on the board.
-  grid.addEventListener('click',e=>{
-    const open=e.target.closest('.tb-doc-open');
-    if(!open||!e.detail||v.present||v.tool!=='select'||v.source||!tbOwn(v,keyOf(open)))return;
-    e.preventDefault();e.stopPropagation();
-    clearTimeout(open.tbOpenTimer);
-    if(e.detail===1)open.tbOpenTimer=setTimeout(()=>{if(open.isConnected)open.click();},320);
-  },true);
   frame.ondblclick=e=>{
     if(v.crop)return;
     const unit=unitOf(e.target);
     if(unit&&!v.present&&v.tool==='select'&&!v.source&&!v.suppress&&tbOwn(v,keyOf(unit))){
-      const doc=e.target.closest('.tb-document');
-      if(doc&&!e.target.closest('[data-tb]')){
-        e.preventDefault();
-        clearTimeout(doc.querySelector('.tb-doc-open').tbOpenTimer);
-        return tbGoAfter(v,keyOf(unit),doc.dataset.ref);
-      }
+      if(e.target.closest('.tb-document'))return;
       if(e.target.matches('.tf-content,.tw-work-tile,.tb-doc-block')){
         const slots=[...unit.querySelectorAll('.tb-document+.tb-after')];
         const slot=slots.filter(node=>node.getBoundingClientRect().top<=e.clientY+5).pop()||slots.at(-1);
@@ -4904,6 +5056,8 @@ function tbBind(v,grid){
   frame.onwheel=e=>{
     if(v.cancelMarquee){e.preventDefault();return;}
     if(v.focus||e.target.closest('.tb-rail,.tb-nav,.tw-menu-content'))return;
+    const preview=e.target.closest('.tb-doc-preview');
+    if(preview&&!e.ctrlKey&&!e.metaKey&&preview.scrollHeight>preview.clientHeight)return;
     e.preventDefault();
     if(e.ctrlKey||e.metaKey)tbZoom(v,v.z*Math.exp(-e.deltaY*.008),e);
     else{v.x-=e.shiftKey?e.deltaY:e.deltaX;v.y-=e.shiftKey?0:e.deltaY;tbTransform(v);}
@@ -5019,7 +5173,7 @@ function tbKeys(v,e){
     return;
   }
   const card=e.target.closest('.tb-document');
-  if(card&&e.key==='Enter'&&!e.target.closest('[data-tb]')&&!e.ctrlKey&&!e.metaKey&&tbOwn(v,card.closest('[data-work-unit]').dataset.workUnit)){
+  if(card&&e.key==='Enter'&&e.target.matches('.tb-doc-preview')&&!e.ctrlKey&&!e.metaKey&&tbOwn(v,card.closest('[data-work-unit]').dataset.workUnit)){
     e.preventDefault();e.stopPropagation();
     return tbGoAfter(v,card.closest('[data-work-unit]').dataset.workUnit,card.dataset.ref);
   }
@@ -5126,8 +5280,12 @@ function twCanvasPlace(grid){
   if(!v||!grid.isConnected)return;
   if(!grid.tbBound)tbBind(v,grid);
   if(v.dragging)return;
+  const paperStyles=(twActiveWorkDraft(id,tid)?.data.layout||twFindTask(id,tid).t.workLayout)?.typography;
   if(v.focus){
-    for(const unit of twWorkUnits(grid))unit.style.minWidth=tbMinWidth(unit)+'px';
+    for(const unit of twWorkUnits(grid)){
+      unit.style.minWidth=tbMinWidth(unit)+'px';
+      tbPaintPaper(unit,paperStyles?.[unit.dataset.workUnit]?.paper);
+    }
     return;
   }
   const frame=grid.closest('.tb-frame'),limit=Math.max(360,frame.clientWidth-140);
@@ -5145,6 +5303,7 @@ function twCanvasPlace(grid){
     u.classList.toggle('tb-source',v.source===key);
     u.dataset.color=box.color||0;u.classList.toggle('locked',!!box.locked);
     u.classList.toggle('selected',v.selected.includes(key));
+    tbPaintPaper(u,paperStyles?.[key]?.paper);
     const h=u.offsetHeight,w=box.w;
     if(box.x==null){
       const neighbors=[...placed.values()];
@@ -5442,6 +5601,7 @@ function tbPointer(v,e){
       unit.style.width=b.w+'px';
       if(!photo)unit.style.setProperty('--tb-min-height',b.h+'px');
       const height=unit.offsetHeight;
+      if(!photo)tbPaintPaper(unit,twFindTask(v.id,v.tid).t.workLayout?.typography?.[key]?.paper);
       b.x=box.x+(west?box.w-b.w:0);
       b.y=box.y+(north?startHeight-height:0);
       unit.style.left=b.x+'px';unit.style.top=b.y+'px';
