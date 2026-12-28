@@ -5903,6 +5903,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
 </div>
 
 <!-- PLATFORM DICTIONARY -->
+<div id="s-category-editor" class="screen"></div>
 <div id="s-dictionary-new" class="screen"><div class="dictionary-new-page" id="dictionary-new-content"></div></div>
 <div id="s-voting-new" class="screen"><main class="new-platform-proposal" id="new-platform-proposal-content"></main></div>
 <div id="s-voting" class="screen"><div class="platform-votes-page" id="platform-votes-content"></div></div>
@@ -5930,7 +5931,7 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>
               <span><strong>Nowe pojęcie</strong>Dodaj nazwę i definicję elementu wspólnego słownika.<span>Np. mikroskop, PCR, powierzchnia.</span></span>
             </button>
-            <button type="button" class="dict-add-option">
+            <button type="button" class="dict-add-option" id="dict-add-category" aria-haspopup="dialog">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h5l3 3h6a3 3 0 0 1 3 3v2H2m16 4v7m-3.5-3.5h7"/></svg>
               <span><strong>Nowa kategoria</strong>Grupuj pojęcia i określ ich wspólne właściwości oraz sposób prezentacji.<span>Np. przestrzenie, sprzęt laboratoryjny.</span></span>
             </button>
@@ -19648,7 +19649,7 @@ function saveCatalogResourceEdit(id){const resource=catalogResources.find(row=>r
 async function shareCatalogResource(id){const url=location.href.split('#')[0]+resourceHash(id);try{await navigator.clipboard.writeText(url);toast('Link do zasobu skopiowany.','ok');}catch{toast('Skopiuj adres z paska przeglądarki.','warn');}}
 
 const SCREEN_ROUTES=Object.freeze({
-  discover:'discover',search:'search',ideas:'ideas',members:'members',resources:'resources','resource-new':'resources/new',teams:'teams',platform:'platform',voting:'voting','dictionary-new':'dictionary/new','voting-new':'voting/new',
+  discover:'discover',search:'search',ideas:'ideas',members:'members',resources:'resources','resource-new':'resources/new',teams:'teams',platform:'platform',voting:'voting','category-editor':'dictionary/category-editor','dictionary-new':'dictionary/new','voting-new':'voting/new',
   'emoji-center':'about/emoji-center',guides:'about/guides','about-info':'about/collabohub','platform-rules':'about/platform-rules','platform-register':'about/platform-register','profile-me':'profile',about:'about',watch:'watch',submit:'submit'
 });
 const IDEA_TAB_ROUTES=Object.freeze({
@@ -19771,7 +19772,7 @@ function go(name,btn,nlId,opts={}){
   else if(name==='resources'||name==='resource'||name==='resource-new') document.getElementById('nl-resources')?.classList.add('on');
   else if(name==='teams'||name==='team-profile') document.getElementById('nl-teams')?.classList.add('on');
   else if(name==='voting') document.getElementById('nl-voting')?.classList.add('on');
-  else if(name==='dictionary-new')document.getElementById('nl-platform')?.classList.add('on');
+  else if(name==='dictionary-new'||name==='category-editor')document.getElementById('nl-platform')?.classList.add('on');
   else if(name==='platform') document.getElementById('nl-platform')?.classList.add('on');
   else if(name==='profile-me') document.getElementById('nl-profile')?.classList.add('on');
   else if(name==='about') document.getElementById('nl-about')?.classList.add('on');
@@ -19783,6 +19784,7 @@ function go(name,btn,nlId,opts={}){
   if(name==='resource') renderCatalogResourceDetail();
   if(name==='resource-new')renderCatalogResourceForm();
   if(name==='teams') renderTeams();
+  if(name==='category-editor')renderCategoryEditor();
   if(name==='dictionary-new')renderNewDictionaryEntry();
   if(name==='voting-new')renderNewPlatformProposal();
   if(name==='voting') renderPlatformVotes();
@@ -20752,6 +20754,23 @@ function renderPlatform(){
   document.querySelector('#dict-search-box .dict-reset').hidden=!dictionarySearch;
 }
 function setDictionarySearch(value){dictionarySearch=value;dictionaryPage=1;renderPlatform();}
+const dictionaryAreas={
+      resource:['Zasoby','Przedmioty, przestrzenie, materiały i inne dobra.','Sprzęt laboratoryjny'],
+      competency:['Kompetencje','Wiedza, umiejętności i zdolności.','Analiza danych'],
+      location:['Lokalizacje','Miejsca i obszary geograficzne.','Dzielnice'],
+      concept:['Pojęcia ogólne','Pozostałe pojęcia i wspólne definicje.','Metody badawcze']
+    };
+let categorySession=null;
+function categoryDraftKey(){return 'collabohub.categoryDrafts.'+(activeDemoAccountId||MY_NAME||'guest')}
+function categoryDrafts(){
+  try{return JSON.parse(localStorage.getItem(categoryDraftKey())||'[]').filter(d=>d&&typeof d.name==='string'&&Object.hasOwn(dictionaryAreas,d.area))}
+  catch{return []}
+}
+function startCategoryEditor(draft){
+  categorySession={owner:categoryDraftKey(),draft:{...draft}};
+  closeAppModal();
+  go('category-editor');
+}
 (function setupDictionaryAdd(){
   const panel=document.getElementById('dict-add-panel');
   const root=panel.parentElement,trigger=root.querySelector('.catalog-add-button');
@@ -20760,6 +20779,81 @@ function setDictionarySearch(value){dictionarySearch=value;dictionaryPage=1;rend
     trigger.setAttribute('aria-expanded',String(open));
   }
   trigger.addEventListener('click',()=>show(panel.hidden));
+  const addCategory=panel.querySelector('#dict-add-category');
+  addCategory.addEventListener('click',()=>{
+    show(false);
+    trigger.focus({preventScroll:true});
+    const areas=dictionaryAreas;
+    const tree='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M9 2h6v5H9zM2 16h6v5H2zm14 0h6v5h-6zM12 7v5m-7 4v-4h14v4"/></svg>';
+    appModal(`
+      <header class="dc-head">${addCategory.querySelector('svg').outerHTML}
+        <div><h3>Nowa kategoria</h3><p>Utwórz kategorię w słowniku i określ jej miejsce w strukturze.</p></div>
+      </header>
+      <fieldset class="dc-areas">
+        <legend>Obszar słownika <span aria-hidden="true">*</span>
+          <span class="dc-info" tabindex="0" aria-label="Informacje o obszarze" aria-describedby="dc-tip">i<small role="tooltip" id="dc-tip">Wybrany obszar określa, które kategorie nadrzędne możesz wybrać.</small></span>
+        </legend>
+        <p>Wybierz obszar systemowy, w którym znajdzie się nowa kategoria.</p>
+        <div class="dc-grid">${Object.entries(areas).map(([key,[title,description]])=>`
+          <label><input type="radio" name="dc-area" value="${key}" required ${key==='resource'?'checked':''}>
+            ${dictionaryNavIcon(key)}<strong>${title}</strong><span>${description}</span>
+          </label>`).join('')}
+        </div>
+      </fieldset>
+      <label class="dc-label" for="dc-parent">Miejsce w hierarchii</label>
+      <p id="dc-parent-help">Określ, gdzie w ramach wybranego obszaru ma zostać dodana kategoria.</p>
+      <div class="dc-select">${tree}<select id="dc-parent" aria-describedby="dc-parent-help"></select>${dictionaryNavIcon('arrow')}</div>
+      <label class="dc-label" for="dc-name">Nazwa kategorii <span aria-hidden="true">*</span></label>
+      <input id="dc-name" type="text" autocomplete="off" required>
+      <div class="dc-preview">${tree}<div><strong>Położenie nowej kategorii</strong>
+        <div aria-live="polite" aria-atomic="true"><span id="dc-prefix"></span><b id="dc-leaf"></b></div>
+      </div></div>
+      <div class="app-modal-actions">
+        <button type="button" class="ch-btn-secondary" onclick="closeAppModal()">Anuluj</button>
+        <button type="button" class="ch-btn-primary" id="dc-continue">Przejdź do edytora</button>
+      </div>`, 'dict-category-dialog');
+    const box=document.getElementById('app-modal');
+    const parent=box.querySelector('#dc-parent'),name=box.querySelector('#dc-name');
+    const drafts=categoryDrafts();
+    if(drafts.length){
+      const resume=document.createElement('select');
+      resume.className='dc-resume';
+      resume.setAttribute('aria-label','Otwórz zapisany szkic kategorii');
+      resume.add(new Option('Otwórz zapisany szkic…',''));
+      drafts.forEach((d,i)=>resume.add(new Option(d.name+' · '+dictionaryAreas[d.area][0],String(i))));
+      resume.onchange=()=>{if(resume.value!=='')startCategoryEditor(drafts[Number(resume.value)])};
+      box.querySelector('.dc-head').after(resume);
+    }
+    function proceed(){
+      name.setCustomValidity(name.value.trim()?'':'Wpisz nazwę kategorii.');
+      if(!name.reportValidity())return;
+      const area=box.querySelector('input[name="dc-area"]:checked').value;
+      startCategoryEditor({area,parent:parent.selectedOptions[0].dataset.key||'',name:name.value.trim(),description:'',icon:'layers',inherit:true});
+    }
+    box.querySelector('#dc-continue').onclick=proceed;
+    name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();proceed()}};
+    function preview(){
+      box.querySelector('#dc-prefix').textContent='Słownik › '+parent.value+' › ';
+      box.querySelector('#dc-leaf').textContent=name.value.trim()||'Nowa kategoria';
+    }
+    function chooseArea(){
+      const key=box.querySelector('input[name="dc-area"]:checked').value;
+      const [title,,example]=areas[key];
+      parent.replaceChildren(new Option('Bezpośrednio w: '+title,title));
+      if(key==='location'){
+        for(const child of dictionaryLocationCategories.slice().reverse()){
+          const path=title+' › '+DU_CATEGORIES[child].plural;
+          const option=new Option(path,path);option.dataset.key=child;parent.add(option);
+        }
+      }
+      name.placeholder='Np. '+example;
+      preview();
+    }
+    box.querySelector('.dc-areas').addEventListener('change',chooseArea);
+    parent.addEventListener('change',preview);
+    name.addEventListener('input',preview);
+    chooseArea();
+  });
   root.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!panel.hidden){
       event.stopPropagation();
@@ -28273,6 +28367,8 @@ mountResourceSharedChat=function(force=false){
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
 <link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=5fb54e7bad01" integrity="sha256-X7VOe60BgK+62Ur37+J0JXQL5ezdzZsqnNGnYj0MUd8=">
 <script src="assets/workspace/dictionary-unified.js?v=5bed8d8b1b79" integrity="sha256-W+2Nixt5D5yaZwteXinqW0CoATOjWisYYe/2gkiy0aU="></script>
+<link rel="stylesheet" href="assets/workspace/category-editor.css?v=1e9b68de7351" integrity="sha256-Hpto3nNRyFx680gZTkiW/C7ZnltBw25m8hMxQ88Lc6k=">
+<script src="assets/workspace/category-editor.js?v=16bb5f70683a" integrity="sha256-FrtfcGg6YoxuYuM2ivm5f53jM/Xf2BuznG+spgpF3xQ="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=1c52704eb319" integrity="sha256-HFJwTrMZGM3DHCG1eUA3rMpW1xzm6fSQBA/Diu8Jfu8=">
@@ -29152,6 +29248,52 @@ body input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-
 .dict-add-option strong{display:block;color:var(--txt);font-size:16px;font-weight:700;margin:2px 0 6px}
 .dict-add-option span span{display:block;margin-top:3px}
 @media(prefers-reduced-motion:no-preference){.dict-add-option{transition:background-color .15s}}
+
+#app-modal.dict-category-dialog{
+  max-width:790px;box-sizing:border-box;padding:22px 26px;background:var(--surf);
+  color:var(--txt);font:400 14px/1.45 var(--ch-work-font);scrollbar-gutter:auto
+}
+.dict-category-dialog .dc-head{display:flex;align-items:center;gap:18px;padding:0 36px 18px 0;border-bottom:1px solid var(--bdr)}
+.dict-category-dialog .dc-head>svg{flex:none;box-sizing:border-box;width:68px;height:68px;padding:16px;border-radius:15px;background:var(--p100);color:var(--p700)}
+.dict-category-dialog h3{margin:0;font:750 24px/1.25 var(--ch-work-font)}
+.dict-category-dialog p{margin:3px 0 0;font:400 14px/1.45 var(--ch-work-font);color:var(--txm)}
+.dict-category-dialog .dc-head p{font-size:15px}
+.dc-areas{padding:0;margin:15px 0 0;border:0;min-width:0}
+.dc-areas legend,.dc-label{display:block;padding:0;font-size:17px;font-weight:750;color:var(--txt)}
+.dc-label{margin-top:22px}
+.dc-label>span,.dc-areas legend>span[aria-hidden]{color:var(--danger,#bf2550)}
+.dc-info{display:inline-grid;place-items:center;vertical-align:middle;position:relative;width:17px;height:17px;margin-left:4px;color:var(--p700);border:1.6px solid currentColor;border-radius:50%;font:700 12px/1 var(--ch-work-font);cursor:help}
+.dc-info small{display:none;position:absolute;z-index:2;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);width:min(245px,65vw);padding:9px 12px;background:var(--txt);color:var(--surf);font:500 13px/1.4 var(--ch-work-font);border-radius:8px}
+.dc-info:is(:hover,:focus) small{display:block}
+.dc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.dc-grid label{position:relative;display:flex;flex-direction:column;gap:7px;padding:15px 13px;border:1px solid var(--bdr);border-radius:13px;background:var(--surf);cursor:pointer}
+.dc-grid label:hover{border-color:var(--p400);background:var(--p50)}
+.dc-grid label:has(:checked){background:var(--p100);border-color:var(--p600);color:var(--p700)}
+.dc-grid input{position:absolute;right:11px;top:11px;cursor:pointer}
+.dc-grid svg{width:30px;height:30px;color:var(--p700)}
+.dc-grid strong{font-size:16px;line-height:1.3}
+.dc-grid label>span{font-size:14px;color:var(--txm)}
+.dc-select{position:relative;margin-top:9px}
+.dc-select>svg{position:absolute;pointer-events:none;top:50%;left:14px;width:22px;height:22px;transform:translateY(-50%);color:var(--txm)}
+.dc-select>svg:last-child{left:auto;right:14px;width:18px;transform:translateY(-50%) rotate(90deg)}
+#dc-parent,#app-modal #dc-name{display:block;box-sizing:border-box;width:100%;height:42px;padding:8px 14px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:10px;font:500 15px/1.4 var(--ch-work-font);margin:7px 0 0}
+#dc-parent{appearance:none;cursor:pointer;padding-inline:46px 40px}
+@supports (appearance:base-select){
+  #dc-parent,#dc-parent::picker(select){appearance:base-select}
+  #dc-parent::picker-icon{display:none}
+  #dc-parent::picker(select){margin-block:4px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:12px;box-shadow:0 8px 25px #21133920;padding:6px}
+  #dc-parent option{padding:9px 12px;border-radius:7px;cursor:pointer}
+  #dc-parent option:is(:hover,:checked,:focus){background:var(--p100);color:var(--p700)}
+}
+.dc-grid label:has(:focus-visible),#dc-parent:focus-visible,#app-modal #dc-name:focus{outline:2px solid var(--p500);outline-offset:1px}
+.dc-preview{display:flex;align-items:center;gap:14px;background:var(--p50);padding:13px 17px;border-radius:12px;margin-top:22px;overflow-wrap:anywhere}
+.dc-preview svg{flex:none;width:24px;height:24px;color:var(--p700)}
+.dc-preview strong{display:block;font-size:13px;margin-bottom:3px}
+.dc-preview b{color:var(--p700)}
+.dict-category-dialog .app-modal-actions button{min-height:40px;padding-inline:20px}
+.dict-category-dialog .ch-btn-primary:disabled{cursor:not-allowed;opacity:.72}
+@media(max-width:780px){.dc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){.dc-grid label{transition:background-color .15s,border-color .15s}}
 #dict-recent[hidden]{display:none!important}
 #dict-recent{position:fixed;box-sizing:border-box;z-index:10000;max-height:min(350px,50vh);overflow:auto;padding:8px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:14px;box-shadow:0 12px 30px #27144819}
 #dict-recent strong{display:block;color:var(--txs);font-size:13px;padding:7px 12px}
