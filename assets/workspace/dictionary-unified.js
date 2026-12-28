@@ -532,14 +532,39 @@ function renderRoomTerm(host,item,breadcrumb){
   const h=escHtml,icon=dictionaryNavIcon;
   const rooms=rcRows().filter(r=>r.resourceType==='space'&&(!r.paused||rcOwn(r))&&
     (r.termId===item.id||r.termId==='resource-conference-room'||r.id==='room-011'));
-  const {amenities,amenityPaths,equipmentChoices}=meetingSpace;
+  const {amenities,amenityPaths}=meetingSpace;
   const terms=rcResourceTerms();
   const svg=path=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   const projector=svg('M3 9h18v11H3zM6 20v2m12-2v2M5 5l2 2m5-5v4m7-1-2 2M6 13h2m10 1.5a3 3 0 1 1-6 0 3 3 0 1 1 6 0');
-  const equipmentIcons=[projector,svg('M5 13V6q0-3 3-3h8q3 0 3 3v7M3 13h18v4H3zM6 17l-2 5m14-5 2 5'),svg('M2 4h20v13H2zM7 17l-3 5m13-5 3 5'),svg('M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4')];
+  const equipmentIcons={
+    projector,chairs:svg('M5 13V6q0-3 3-3h8q3 0 3 3v7M3 13h18v4H3zM6 17l-2 5m14-5 2 5'),
+    whiteboard:svg('M2 4h20v13H2zM7 17l-3 5m13-5 3 5'),
+    microphone:svg('M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4'),
+    speakers:svg('M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q6 7 0 14'),
+    mixer:icon('properties'),screen:svg('M2 3h20v13H2zM12 16v5m-4 0h8'),
+    camera:svg('M2 5h13v14H2zM15 10l7-4v12l-7-4z'),tv:icon('digital'),
+    presenter:svg('M3 16 16 3q5-2 5 5L8 21q-6 1-5-5M8 16h.1M15 9h.1'),
+    tables:svg('M2 10l3-5h14l3 5zM5 10v10m14 0V10'),
+    armchairs:svg('M5 10V7q0-4 4-4h6q4 0 4 4v3M6 15v-3a2 2 0 1 0-4 0v7h20v-7a2 2 0 1 0-4 0v3zM5 19v2m14-2v2'),
+    lectern:svg('M3 6h18v4H3zM6 10l2 11h8l2-11M11 6 8 2'),
+    cabinets:svg('M3 3h18v17H3zM12 3v17M9 10v3m6-3v3M6 20v2m12-2v2'),
+    shelves:svg('M3 2v20M21 2v20M3 4h18M3 12h18M3 20h18'),
+    markers:svg('M3 16 16 3l5 5L8 21H3zM6 13l5 5'),smartboard:icon('skill'),
+    paper:icon('documentation'),flipchart:svg('M5 3h14l2 12H3zM8 15l-2 7m10-7 2 7M8 8h8'),
+    corkboard:svg('M2 3h20v18H2zM14 7l3 3-5 4-2-2zM11 13l-4 4'),
+    magnets:svg('M3 4h5v9a4 4 0 0 0 8 0V4h5v9a9 9 0 0 1-18 0zM3 8h5m8 0h5'),
+    notes:svg('M3 3h18v12l-6 6H3zM15 21v-6h6'),
+    extension:svg('M6 20h10a4 4 0 0 0 0-8H8a4 4 0 0 1 0-8h5M13 2h6v5h-6zM19 3h3m-3 3h3'),
+    hdmi:svg('M5 7h14v10H5zM2 10h3v4H2zm17 0h3v4h-3zM9 11h6'),
+    charger:svg('M4 3h16v16H4zM13 6l-4 6h6l-4 5M8 19v3m8-3v3'),
+    strip:svg('M2 6h20v12H2zM6 11v2m6-2v2m6-2v2'),
+    adapter:svg('M3 14l8-8 7 7-8 8H3zM14 9l5-5 3 3-5 5'),
+    remote:svg('M6 2h12v20H6zM10 6h4m-4 5h.1m4 0h.1m-4 5h.1m4 0h.1')
+  };
   const types=['Sala konferencyjna','Sala szkoleniowa','Sala wykładowa','Sala warsztatowa'];
-  const equipmentName=name=>/^mikrofon\b/i.test(name)?'Mikrofon':/^krzesła\b/i.test(name)?'Krzesła':name;
-  const equipment=[...new Set(['Projektor','Krzesła','Tablica suchościeralna','Mikrofon',...equipmentChoices().map(equipmentName),...rooms.flatMap(r=>(r.space?.items||[]).map(x=>equipmentName(x.name)))])];
+  const equipmentTerms=terms.filter(t=>Object.hasOwn(roomEquipmentGroups,t.resourceCategory));
+  const equipmentName=name=>duFind(name,'resource',equipmentTerms)?.name||name;
+  const equipment=[...new Set([...equipmentTerms.map(t=>t.name),...rooms.flatMap(r=>(r.space?.items||[]).map(x=>equipmentName(x.name)))])];
   const make=(name,art,match)=>({
     name,art,term:duFind(name,'resource',terms),rows:rooms.filter(match)
   });
@@ -550,7 +575,11 @@ function renderRoomTerm(host,item,breadcrumb){
   const groups=[
     ['Rodzaje sal',types.map((name,i)=>make(name,icon(['competency','skill','qualification','room'][i]),r=>(r.space?.type||r.term?.name||r.name)===name))],
     ['Udogodnienia',[0,1,2,4,3,5,6,7].map(amenity)],
-    ['Wyposażenie',equipment.map((name,i)=>make(name,equipmentIcons[i]||icon('item'),r=>(r.space?.items||[]).some(x=>equipmentName(x.name)===name)))],
+    ['Wyposażenie',equipment.map(name=>{
+      const entry=make(name,icon('item'),r=>(r.space?.items||[]).some(x=>equipmentName(x.name)===name));
+      entry.art=equipmentIcons[entry.term?.id.replace('resource-','')]||entry.art;
+      return entry;
+    })],
     ['Dostępność architektoniczna',[9,10,11,8].map(amenity)]
   ];
   const relations=groups.map(([label,rows],i)=>[['space','properties','skill','permission'][i],label,rows.map(r=>r.name)]);
@@ -579,7 +608,7 @@ function renderRoomTerm(host,item,breadcrumb){
       const fields=isProjector?['Liczba sztuk','Model','Rozdzielczość','Jasność','Złącza','Instrukcja obsługi']:['Liczba sztuk','Model','Opis','Zdjęcia','Parametry','Instrukcja obsługi'];
       heading=`<div class="du-preview">
         <div class="du-preview-head"><span>${art}</span><div><h2>${h(name)}</h2>
-          <p>${isProjector?'Przedmiot · Sprzęt multimedialny':groups[group][0]}</p>
+          <p>${group===2&&term?.resourceCategory?'Przedmiot · '+h(term.resourceCategory):groups[group][0]}</p>
           ${term?`<button data-term="${escAttr(term.id)}">Pełna strona pojęcia ↗</button>`:''}</div>
           <button data-clear aria-label="Zamknij podgląd">×</button></div>
         ${term?.definition?`<p>${h(term.definition)}</p>`:''}
@@ -595,16 +624,48 @@ function renderRoomTerm(host,item,breadcrumb){
       return `<button class="du-room-tile" data-room="${escAttr(r.id)}"><span>${rcTilePhoto(r)}</span><div><b>${h(r.displayTitle||r.name)}</b><p>${h(info.filter(Boolean).join(' · '))}</p></div>${icon('arrow')}</button>`;
     }).join('')+(count>limit?`<button data-more>${all?'Pokaż mniej':'Zobacz wszystkie sale ('+count+') →'}</button>`:count?'':'<p>Brak pasujących sal.</p>');
   }
+  let localQuery='';
+  const equipmentGroup=2;
+  const compactIds=['resource-projector','resource-whiteboard','resource-chairs','resource-microphone'];
+  function buttons(entries,group,columns=false){
+    return `<div class="du-room-features${columns?' compact':''}" style="--row-count:${Math.ceil(entries.length/2)}">${entries.map(x=>`<button data-group="${group}" data-feature="${groups[group][1].indexOf(x)}" aria-pressed="${selected?.entry===x}">
+      ${x.art}<span>${h(x.name)}</span><small>${x.rows.length}</small></button>`).join('')}</div>`;
+  }
+  function filterEquipment(){
+    const sections=new Map();
+    for(const entry of groups[equipmentGroup][1]){
+      const category=entry.term?.resourceCategory||'Pozostałe wyposażenie';
+      const text=[entry.name,category,...(entry.term?.synonyms||[])].join(' ');
+      if(!duNorm(text).includes(duNorm(localQuery)))continue;
+      if(!sections.has(category))sections.set(category,[]);
+      sections.get(category).push(entry);
+    }
+    main.querySelector('.du-equipment-results').innerHTML=Array.from(sections,([label,entries])=>
+      `<div><h3>${h(label)}</h3>${buttons(entries,equipmentGroup,true)}</div>`
+    ).join('')||'<p role="status">Nie znaleziono wyposażenia.</p>';
+  }
   function features(){
     main.querySelector('.du-groups').innerHTML=groups.map(([label,entries],group)=>{
-      const matches=entries.filter(x=>duNorm(label+' '+x.name).includes(duNorm(query)));
+      const matches=entries.filter(x=>duNorm(label+' '+x.name+' '+(x.term?.resourceCategory||'')).includes(duNorm(query)));
       if(!matches.length)return '';
+      if(group===equipmentGroup&&expanded.has(group)&&!query){
+        return `<div class="du-group du-expanded"><div><h2>${label} (${entries.length})</h2>
+          <button data-expand="${group}" aria-expanded="true">Zwiń ↑</button></div>
+          <label class="du-room-search">${svg('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6')}
+            <input type="search" aria-label="Szukaj wyposażenia" placeholder="Szukaj wyposażenia…" value="${escAttr(localQuery)}"></label>
+          <div class="du-equipment-results"></div></div>`;
+      }
       const full=expanded.has(group)||!!query;
+      const compact=group===equipmentGroup?[...new Set([...compactIds.map(id=>entries.find(x=>x.term?.id===id)).filter(Boolean),...entries])]:entries;
       return `<div class="du-group"><div><h2>${label}</h2>
-        ${!query&&matches.length>4?`<button data-expand="${group}" aria-expanded="${full}">${full?'Pokaż mniej':'Pokaż wszystkie ('+matches.length+') →'}</button>`:''}</div>
-        <div class="du-room-features${full?'':' compact'}">${matches.slice(0,full?matches.length:4).map(x=>`<button data-group="${group}" data-feature="${entries.indexOf(x)}" aria-pressed="${selected?.entry===x}">
-          ${x.art}<span>${h(x.name)}</span><small>${x.rows.length}</small></button>`).join('')}</div></div>`;
+        ${!query&&matches.length>4?`<button data-expand="${group}" aria-expanded="${full}">${full?'Zwiń ↑':'Pokaż wszystkie ('+matches.length+') →'}</button>`:''}</div>
+        ${buttons(full?matches:compact.slice(0,4),group,!full)}</div>`;
     }).join('')||'<p>Nie znaleziono powiązań.</p>';
+    const search=main.querySelector('.du-expanded input');
+    if(search){
+      search.oninput=()=>{localQuery=search.value;filterEquipment();};
+      filterEquipment();
+    }
   }
   function tab(i){
     root.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.tab===i));
@@ -628,7 +689,14 @@ function renderRoomTerm(host,item,breadcrumb){
     if('expand' in d){
       const k=+d.expand;
       if(expanded.has(k))expanded.delete(k);else expanded.add(k);
+      if(k===equipmentGroup)localQuery='';
       features();
+      if(k===equipmentGroup&&expanded.has(k)){
+        const area=main.querySelector('.du-expanded');
+        area.scrollIntoView({block:'start'});
+        area.querySelector('input').focus({preventScroll:true});
+        return;
+      }
       main.querySelector(`[data-expand="${k}"]`)?.focus({preventScroll:true});
       return;
     }
@@ -642,7 +710,8 @@ function renderRoomTerm(host,item,breadcrumb){
       all=false;
       showRooms();
       if('clear' in d)previous?.focus({preventScroll:true});
-      if(selected&&panel.getBoundingClientRect().top<0)panel.scrollIntoView({block:'start'});
+      panel.parentElement.scrollTop=0;
+      if(selected&&window.matchMedia('(max-width:900px)').matches)panel.scrollIntoView({block:'start'});
     }
   });
   tab(0);showRooms();

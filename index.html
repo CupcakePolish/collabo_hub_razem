@@ -20511,14 +20511,58 @@ const dictionaryConcepts=[
   ['wspoltworca','Współtwórca','Osoba, która wnosi wkład w rozwój lub realizację pomysłu, na przykład opracowuje rozwiązanie, wykonuje zadania lub udostępnia zasoby.',['pomysl','zespol','kompetencja','portfolio']],
   ['portfolio','Portfolio','Zbiór prac i osiągnięć na profilu użytkownika. Pokazuje, w jakich pomysłach uczestniczył, co przygotował i jakie kompetencje wykorzystał.',['rezultat','kompetencja','punkt-pracy','wspoltworca']]
 ].map(([slug,name,definition,links])=>({id:'concept-'+slug,category:'concept',name,definition,status:'active',relatedIds:links.map(link=>'concept-'+link)}));
+const roomEquipmentGroups={
+  'Sprzęt multimedialny':[
+    ['projector','Projektor','Urządzenie do wyświetlania obrazu na ekranie lub ścianie.'],
+    ['microphone','Mikrofon','Urządzenie do rejestrowania lub nagłaśniania głosu.',['Mikrofon stołowy','Mikrofon bezprzewodowy']],
+    ['speakers','Głośniki','Urządzenia do odtwarzania dźwięku w sali.'],
+    ['mixer','Mikser audio','Urządzenie do łączenia i regulowania sygnałów dźwiękowych.'],
+    ['screen','Ekran projekcyjny','Powierzchnia do wyświetlania obrazu z projektora.',['Ekran']],
+    ['camera','Kamera konferencyjna','Kamera przekazująca obraz z sali uczestnikom spotkania online.'],
+    ['tv','Telewizor','Odbiornik z ekranem do prezentacji obrazu i dźwięku.'],
+    ['presenter','Prezenter','Pilot do sterowania prezentacją.']
+  ],
+  'Meble':[
+    ['chairs','Krzesła','Miejsca siedzące dla uczestników spotkania.',['Krzesła konferencyjne']],
+    ['armchairs','Fotele','Siedziska z oparciem i podłokietnikami.'],
+    ['lectern','Mównica','Pulpit na notatki dla osoby prowadzącej wystąpienie.'],
+    ['tables','Stoły','Blaty robocze dla uczestników spotkania.'],
+    ['cabinets','Szafki','Zamykane meble do przechowywania materiałów.'],
+    ['shelves','Regały','Meble z półkami na materiały i sprzęt.']
+  ],
+  'Wyposażenie do prowadzenia zajęć':[
+    ['whiteboard','Tablica suchościeralna','Tablica do pisania ścieralnymi markerami.'],
+    ['markers','Markery','Pisaki do pracy na tablicy lub papierze.'],
+    ['smartboard','Tablica interaktywna','Tablica umożliwiająca sterowanie treścią za pomocą dotyku.'],
+    ['paper','Bloki papieru','Arkusze do szkicowania i zapisywania wyników pracy.'],
+    ['flipchart','Flipchart','Stojak z uchwytem na duże arkusze papieru.'],
+    ['corkboard','Tablica korkowa','Powierzchnia do przypinania notatek i materiałów.'],
+    ['magnets','Magnesy','Uchwyty do mocowania kartek na tablicy magnetycznej.'],
+    ['notes','Karteczki samoprzylepne','Małe kartki z klejem do zapisywania i grupowania pomysłów.']
+  ],
+  'Akcesoria i zasilanie':[
+    ['extension','Przedłużacz','Przewód zwiększający zasięg gniazdka elektrycznego.'],
+    ['hdmi','Kabel HDMI','Przewód do przesyłania cyfrowego obrazu i dźwięku.'],
+    ['charger','Ładowarka','Urządzenie do ładowania akumulatorów.'],
+    ['strip','Listwa zasilająca','Zestaw gniazd do podłączenia kilku urządzeń.'],
+    ['adapter','Adapter USB-C','Przejściówka do podłączania urządzeń przez port USB-C.'],
+    ['remote','Pilot','Urządzenie do zdalnego sterowania sprzętem.']
+  ]
+};
+const roomEquipmentTerms=Object.entries(roomEquipmentGroups).flatMap(([resourceCategory,rows])=>
+  rows.map(([slug,name,definition,synonyms=[]])=>({
+    id:'resource-'+slug,name,definition,synonyms,resourceCategory,category:'resource',resourceType:'item',unit:'szt.',status:'active',
+    ...(slug==='projector'?{people:7,teams:'1 zespół',projects:'1 projekt',status:'active',added:'25 kwi 2026',by:'Anna Wiśniewska'}:{})
+  })));
 let dictionaryBaseEntries=[
+  ...roomEquipmentTerms,
   ...dictionaryConcepts,
   {id:'city-wroclaw',name:'Wrocław',category:'city',definition:'Miasto na prawach powiatu w województwie dolnośląskim.',people:17,teams:'2 zespoły lokalne',projects:'',status:'active',added:'12 maj 2026',by:'Katarzyna Zielińska'},
   {id:'city-warszawa',name:'Warszawa',category:'city',definition:'Miasto stołeczne i miejsce działania zespołów lokalnych.',people:31,teams:'4 zespoły lokalne',projects:'',status:'active',added:'18 maj 2026',by:'Anna Wiśniewska'},
   {id:'region-dolnoslaskie',name:'Dolnośląskie',category:'region',definition:'Jedno z 16 województw w południowo-zachodniej Polsce.',people:23,teams:'4 zespoły lokalne',projects:'',status:'active',added:'12 maj 2026',by:'Katarzyna Zielińska'},
   {id:'region-mazowieckie',name:'Mazowieckie',category:'region',definition:'Województwo obejmujące Warszawę i zespoły działające w regionie.',people:42,teams:'6 zespołów lokalnych',projects:'',status:'active',added:'20 maj 2026',by:'Anna Wiśniewska'},
   {id:'resource-mower',name:'Kosiarka',category:'resource',definition:'Sprzęt do koszenia trawy i terenów zielonych.',people:9,teams:'3 zespoły',projects:'2 projekty',status:'active',added:'30 kwi 2026',by:'Tomasz Górski'},
-  {id:'resource-projector',name:'Projektor',category:'resource',definition:'Urządzenie do wyświetlania obrazu na ekranie lub ścianie.',people:7,teams:'1 zespół',projects:'1 projekt',status:'active',added:'25 kwi 2026',by:'Anna Wiśniewska'},
+
   {id:'resource-documentation',name:'Dokumentacja',category:'resource',resourceType:'documentation',unit:'szt.',definition:'Dokumenty i materiały referencyjne udostępniane przez odnośnik do źródła.',status:'active'},
   {id:'resource-conference-room',name:'Sala konferencyjna',category:'resource',resourceType:'space',unit:'szt.',definition:'Przestrzeń do konferencji, prezentacji i spotkań stacjonarnych lub hybrydowych.',synonyms:['Sala do spotkań','Sala do prezentacji'],status:'active'},
   {id:'resource-room',name:'Sala',synonyms:['Sala spotkań'],category:'resource',resourceType:'space',resourceCategory:'Przestrzeń',unit:'sala',reusable:true,definition:'Pomieszczenie przeznaczone do spotkań, zajęć lub pracy w grupie.',people:12,teams:'4 zespoły',projects:'3 projekty',status:'active',added:'8 mar 2026',by:'Marek Nowak'}
@@ -28423,8 +28467,8 @@ mountResourceSharedChat=function(force=false){
 
 <link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
-<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=cfc2ee6c66af" integrity="sha256-z8LubGavd6SRRzAcpZOZ9EcYuMvf0FUzMJCSWjeSUXk=">
-<script src="assets/workspace/dictionary-unified.js?v=da8ea011340e" integrity="sha256-2o6gETQOTtr34mv1lBFbY6mkmztxdMpGaWW6QsLcv80="></script>
+<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=3eff22a437dd" integrity="sha256-Pv8ipDfdswYpZY2sEXNi1zF/RooYhof242Iw2Izu2ck=">
+<script src="assets/workspace/dictionary-unified.js?v=8961d19a2906" integrity="sha256-iWHRmikGOEjH44A+8fO1ltzRZ2joOKwrhkhMfNP9dd0="></script>
 <link rel="stylesheet" href="assets/workspace/category-editor.css?v=7d373111d6da" integrity="sha256-fTcxEdbakajdWyzcVD+aLd/uZwCE6GptmFje1Wais5U=">
 <script src="assets/workspace/category-editor.js?v=221676d4983e" integrity="sha256-IhZ21Jg+iE1U7YtpkukrnsAXjUGPXm+RWcZo1OxrnuU="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
