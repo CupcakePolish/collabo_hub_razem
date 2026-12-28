@@ -3,16 +3,14 @@
 .ce-shell svg,.ce-icons svg{width:20px;height:20px;flex:none}
 .ce-shell button:not(:disabled),.ce-shell summary,.ce-shell select{cursor:pointer}
 .ce-shell button:focus-visible,.ce-shell summary:focus-visible,.ce-shell input:focus-visible,.ce-shell textarea:focus-visible,.ce-placement:focus-within{outline:2px solid var(--p500);outline-offset:2px}
-.ce-head,.ce-back,.ce-state,.ce-nav h2,.ce-nav button,.ce-preview summary,.ce-tree details>div,.ce-placement,.ce-inherit{display:flex;align-items:center;gap:12px}
+.ce-head,.ce-state,.ce-nav h2,.ce-nav button,.ce-preview summary,.ce-tree details>div,.ce-placement{display:flex;align-items:center;gap:12px}
 .ce-head{padding:21px 0;gap:14px;flex-wrap:wrap}
 .ce-head h1,.ce-panel h2{margin:0;font:750 clamp(22px,1.8vw,28px)/1.25 var(--ch-work-font);letter-spacing:-.025em;color:var(--txt)}
-.ce-head>svg{color:var(--txs);width:16px}
-.ce-back,.ce-nav button{background:transparent;color:var(--txm);border:0;font:inherit}
-.ce-back{padding:7px 0;gap:8px}
-.ce-back:hover{color:var(--p600)}
+.ce-nav button{background:transparent;color:var(--txm);border:0;font:inherit}
 .ce-state{margin-left:auto;color:var(--txs);gap:8px;font-size:14px}
 .ce-state:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--p400)}
 .ce-head .ch-btn-primary,.ce-head .ch-btn-secondary{min-height:40px;padding-inline:16px;border-radius:11px}
+.ce-head .ch-btn-secondary[data-save]{width:40px;height:40px;padding:0}
 .ce-head :disabled{cursor:not-allowed;opacity:.72}
 .ce-layout{display:grid;grid-template-columns:clamp(195px,16vw,248px) minmax(0,1.63fr) minmax(300px,1fr);gap:clamp(14px,1.4vw,24px)}
 .ce-nav section{border-top:1px solid var(--bdr);padding:16px 0 20px}
@@ -24,7 +22,7 @@
 .theme-dark .ce-panel{background:var(--surf)}
 .ce-info>p{margin:6px 0 0;color:var(--txs)}
 .ce-info label{font-weight:700;min-width:0}
-.ce-info>label:not(.ce-inherit){display:block}
+.ce-info>label{display:block}
 .ce-info>label,.ce-identity{margin-top:24px}
 .ce-identity{display:grid;grid-template-columns:clamp(82px,7vw,110px) minmax(0,1fr);align-items:center;gap:24px}
 .ce-identity em{color:var(--redtx);font-style:normal}
@@ -40,13 +38,6 @@
 .ce-placement{position:relative;overflow-wrap:anywhere}
 .ce-placement svg:last-of-type{transform:rotate(90deg);margin-left:auto;width:17px}
 .ce-placement select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font:inherit}
-.ce-inherit{border:1px solid var(--bdr);border-radius:13px;padding:18px;align-items:flex-start;cursor:pointer}
-.ce-inherit svg{color:var(--p700)}
-.ce-inherit small{display:block;color:var(--txs);font:500 14px/1.5 var(--ch-work-font);margin-top:4px}
-.ce-inherit input[type=checkbox]{appearance:none;flex:none;margin:0 0 0 auto;width:42px;height:24px;padding:3px;border:0;border-radius:15px;background:var(--txf);cursor:pointer}
-.ce-inherit input:checked{background:var(--p600)}
-.ce-inherit input:before{content:'';display:block;border-radius:50%;width:18px;height:18px;background:white}
-.ce-inherit input:checked:before{transform:translateX(18px)}
 .ce-preview{padding:clamp(16px,1.5vw,24px)}
 .ce-preview h2{font-size:21px}
 .ce-preview>details{border:1px solid var(--bdr);border-radius:14px;overflow:hidden;margin-top:20px}
@@ -80,6 +71,6 @@
   .ce-nav h2{display:none}
 }
 @media(prefers-reduced-motion:no-preference){
-  .ce-nav button,.ce-symbol,.ce-inherit input,.ce-preview summary{transition:background-color .15s,color .15s}
-  .ce-inherit input:before,.ce-preview summary svg{transition:transform .15s}
+  .ce-nav button,.ce-symbol,.ce-preview summary{transition:background-color .15s,color .15s}
+  .ce-preview summary svg{transition:transform .15s}
 }
