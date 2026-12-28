@@ -42,8 +42,9 @@ function reOpenDraft(id){
   setAppHash(reDraftHash(id));
   go('resource-new',null,null,{fromRoute:true});
 }
-function reCreateDraft(){
-  const legacy=reLegacyDraft(),row=legacy||reBlankDraft();
+function reCreateDraft({termId}={}){
+  const legacy=termId?null:reLegacyDraft(),row=legacy||reBlankDraft();
+  if(termId)row.termId=termId;
   if(!reWriteDrafts([row,...reDrafts()]))return toast('Nie udało się utworzyć szkicu.','warn');
   if(legacy){try{localStorage.removeItem(catalogResourceDraftKey());}catch{}}
   reOpenDraft(row.id);

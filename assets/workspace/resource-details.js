@@ -239,12 +239,12 @@ function rdResourceOwner(row){
 function rdResourceCaretaker(row){
   return row.caretaker||(row.owner&&row.owner!==rdResourceOwner(row)?row.owner:row.owner!=='Organizacja'?row.owner:'');
 }
-function rdPerson(name,id){
+function rdPerson(name,id,renderMember){
   if(!name)return '';
   const person=members.find(person=>id!=null&&String(person.id)===String(id))||members.find(person=>person.name===name);
   const team=projectTeams.find(team=>team.name===name);
   if(person){
-    const link=`<a class="board-comment-author-name" href="#member/${encodeURIComponent(person.id)}">${escHtml(person.name)}</a>`;
+    const link=renderMember?renderMember(person):`<a class="board-comment-author-name" href="#member/${encodeURIComponent(person.id)}">${escHtml(person.name)}</a>`;
     const card=members.filter(item=>item.name===person.name).length===1?boardPersonHoverCardHTML(person.name):'';
     return card?`<span class="board-person-hover-target board-comment-person-hover re-profile">${link}${card}</span>`:link;
   }

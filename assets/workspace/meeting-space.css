@@ -60,7 +60,8 @@
 .ms-tags>span,.ms-layout .ms-tags button[data-ms]{background:var(--p100);color:var(--p700);padding:5px 14px;border-radius:20px;font-size:14px}
 .ms-people,.ms-availability .ms-person,.ms-request .ms-person{margin-top:20px;border-top:1px solid var(--line);padding-top:16px;border-bottom:0}
 .ms-person .inv-face{width:40px;height:40px}
-.ms-person a{color:var(--txt);font-weight:700;text-decoration:none}
+.ms-person .ms-profile{padding:0;text-align:left}
+.ms-person a,.ms-person .ms-profile{color:var(--txt);font-weight:700;text-decoration:none}
 .ms-availability,.ms-box,.ms-equipment details{border:1px solid var(--line);border-radius:14px}
 .ms-availability{padding:clamp(14px,1.4vw,25px)}
 .ms-availability h2{padding-bottom:16px;border-bottom:1px solid var(--line)}
@@ -219,3 +220,5 @@
 .ms-layout .ms-rules-file svg,.ms-layout .ms-term svg{width:25px;height:25px}
 @media(max-width:1100px){.ms-rules-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){.ms-instructions summary svg{transition:transform .15s ease}}
+.ms-meta button[data-ms=room-term]{padding:0}
+.ms-meta button[data-ms=room-term]:hover{text-decoration:underline}

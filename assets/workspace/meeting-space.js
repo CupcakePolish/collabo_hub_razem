@@ -12,7 +12,8 @@ const meetingSpace=(()=>{
     return /^data:image\/(png|jpeg|webp);base64,/.test(src)?`<span class="ms-photo"><img src="${a(src)}" alt="${a(alt)}"></span>`:`<span class="ms-photo ms-placeholder">${icon('tools')}</span>`;
   };
   const button=(key,text,cl='',attrs='')=>`<button type="button" class="${cl}" data-ms="${key}" ${attrs}>${text}</button>`;
-  const person=(name,role)=>`<div class="ms-person">${invitationAvatarHTML(name)}<div><small>${role}</small>${rdPerson(name)}</div></div>`;
+  const profileButton=member=>button('profile',h(member.name),'board-comment-author-name ms-profile',`data-key="${a(String(member.id))}"`);
+  const person=(name,role)=>`<div class="ms-person">${invitationAvatarHTML(name)}<div><small>${role}</small>${rdPerson(name,null,profileButton)}</div></div>`;
   function seed(){
     const today=rcDay(),monday=rdWeek(today);
     const reservations=[[0,9,11],[1,15,17],[2,13,15],[4,15,17]].map(([i,start,end])=>{
@@ -68,7 +69,7 @@ const meetingSpace=(()=>{
     return `<div class="ms-columns"><section class="ms-overview">
       <div class="ms-line"><h1>${h(title(r))}</h1>${button('like',liked?'♥':'♡','ms-square',`aria-label="Ulubione" aria-pressed="${liked}"`)}${button('share','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.5 10.5l7-4m-7 7 7 4"/></svg>','ms-square','aria-label="Udostępnij"')}</div>
       <div class="ms-meta">
-        <span>${dictionaryNavIcon('concept')}Zasób · Przestrzeń${/^Sala\b/.test(p.type)?' · Sala':''}</span>
+        <span>${dictionaryNavIcon('concept')}Zasób · Przestrzeń${/^Sala\b/.test(p.type)?' · <button type="button" data-ms="room-term">Sala</button>':''}</span>
         <strong>${h(p.type)}</strong>
       </div>
       <div class="ms-place">${dictionaryNavIcon('location')}
@@ -374,6 +375,8 @@ const meetingSpace=(()=>{
       const {ms,key,day,i,j}=btn.dataset;
       switch(ms){
         case 'tab':return rdTab(key);
+        case 'room-term':return openDictionaryEntry('resource-room');
+        case 'profile':return openMember(Number(key));
         case 'zoom':return zoom(+i);
         case 'competencies':return openProfileCompetencyManager();
         case 'tasks':return showDictionaryCompetencyUsage(key,'tasks');
@@ -438,7 +441,7 @@ const meetingSpace=(()=>{
       refresh();
     };
   }
-  return {render,pic,seed};
+  return {render,pic,seed,amenities,amenityPaths};
 })();
 if(!catalogResources.some(row=>row.id==='meeting-space-001'))catalogResources.unshift(meetingSpace.seed());
 

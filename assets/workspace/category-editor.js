@@ -63,7 +63,7 @@ function renderCategoryEditor(){
   }
   placement.value=d.parent||d.area;
   const counts={};
-  for(const row of dictionaryEntries())if(row.status!=='archived'){const key=row.category==='competency'?competencyKind(row):row.category;counts[key]=(counts[key]||0)+1;}
+  for(const row of dictionaryEntries())if(row.status!=='archived'){const key=dictionaryLeaf(row.category,row);counts[key]=(counts[key]||0)+1;}
   const nested=document.createElement('details');
   nested.open=true;
   $('.ce-tree').append(nested);
