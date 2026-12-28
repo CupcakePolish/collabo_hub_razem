@@ -20772,6 +20772,45 @@ function dictionaryNavIcon(key){
   };
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]||paths.resource}"/></svg>`;
 }
+function dictionaryFilterTags(){
+  const side=document.getElementById('dictionary-sidebar');
+  const tags=[];
+  function tag(label,kind,key){
+    tags.push(`<button type="button" class="dict-filter-tag" data-kind="${kind}" data-key="${escAttr(key)}" aria-label="Usuń filtr – ${escAttr(label)}" onclick="removeDictionaryTag(this)"><span>${escHtml(label)}</span><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8m0-8-8 8"/></svg></button>`);
+  }
+  function category(key){
+    const state=dictionaryCategoryState(key);
+    if(!state)return;
+    const label=side.querySelector(`[data-category="${key}"] span`).textContent;
+    const children=dictionaryChildren[key]||[];
+    if(state===true&&!(children.length===1&&!dictionaryCategories.has(key))){
+      tag(label,'category',key);
+      return;
+    }
+    if(dictionaryCategories.has(key))tag(label+' · bez podkategorii','direct',key);
+    children.forEach(category);
+  }
+  if(dictionaryCategories.size)Object.keys(dictionaryAreas).forEach(category);
+  for(const button of side.querySelectorAll('[data-dict-filter][aria-pressed=true]')){
+    const [kind,key]=button.dataset.dictFilter.split('-');
+    tag(button.firstElementChild.textContent,kind,key);
+  }
+  if(dictionarySearch.trim())tag('„'+dictionarySearch.trim()+'”','search','');
+  return tags.join('');
+}
+function removeDictionaryTag(button){
+  const {kind,key}=button.dataset;
+  if(kind==='category')for(const leaf of dictionaryFilterKeys(key))dictionaryCategories.delete(leaf);
+  if(kind==='direct')dictionaryCategories.delete(key);
+  if(kind==='status')dictionaryStatus='all';
+  if(kind==='proposal')dictionaryProposalTypes.delete(key);
+  if(kind==='search')dictionarySearch='';
+  const index=[...button.parentElement.querySelectorAll('button')].indexOf(button);
+  dictionaryPage=1;
+  renderPlatform();
+  const remaining=document.querySelectorAll('.dict-filter-tag');
+  (remaining[index]||remaining[index-1]||document.querySelector('.dictionary-list-toolbar strong'))?.focus({preventScroll:true});
+}
 function renderDictionarySidebar(all){
   const side=document.getElementById('dictionary-sidebar');if(!side)return;
   const current=side.contains(document.activeElement)?document.activeElement.dataset:null;
@@ -20952,7 +20991,7 @@ function renderPlatform(){
   dictionaryTargets.clear();
   dictionaryConceptIndex=new Map(all.filter(r=>!r.pendingVoteId).map(r=>[r.id,r]));
   dictionaryVisibleResources=null;dictionaryActiveNeeds=null;
-  body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong>${dictionarySizePicker()}</div>
+  body.innerHTML=`<div class="dictionary-list-toolbar"><div class="dict-result-summary"><strong tabindex="-1" aria-live="polite">Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong>${dictionaryFilterTags()}</div>${dictionarySizePicker()}</div>
     <div class="dictionary-table">
     <div class="dictionary-rows">${rows.length?rows.map(dictionaryListTile).join(''):'<div class="dictionary-empty"><strong>Brak pojęć pasujących do filtrów</strong><span>Zmień filtry albo wyszukiwaną frazę.</span></div>'}</div></div>
     ${pages>1?`<nav class="dictionary-pagination" aria-label="Strony słownika">
@@ -29418,6 +29457,13 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 #s-platform .dictionary-pagination{flex-wrap:wrap;row-gap:12px}
 #s-platform .dictionary-pagination>button:not(.active),.dict-size summary,.dict-size>div{background:var(--surf);color:var(--txm);border:1px solid var(--bdr)}
 #s-platform .dictionary-list-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.dict-result-summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1 1 190px;min-width:0}
+.dict-result-summary strong{margin-right:6px;white-space:nowrap}
+.dict-filter-tag{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:5px 9px 5px 12px;border:0;border-radius:20px;background:var(--p100);color:var(--p700);font:600 13px/1.35 'DM Sans',sans-serif;cursor:pointer}
+.dict-filter-tag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dict-filter-tag svg{width:15px;height:15px;flex:none}
+.dict-filter-tag:hover{background:var(--p200)}
+.dict-filter-tag:focus-visible{outline:2px solid var(--p600);outline-offset:2px}
 .dict-size{position:relative;margin-left:auto}
 .dict-size summary{display:flex;align-items:center;gap:12px;padding:0 12px;box-sizing:border-box;height:38px;cursor:pointer;border-radius:10px;font:600 14px 'DM Sans',sans-serif;list-style:none}
 .dict-size summary::-webkit-details-marker{display:none}
