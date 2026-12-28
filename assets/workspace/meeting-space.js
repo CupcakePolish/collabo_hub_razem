@@ -454,9 +454,9 @@ const meetingSpace=(()=>{
     if(s.owner!==MY_NAME){
       finishEdit(s);
       const initial=rcRange()?.[0]?.slice(0,10)||rcDay();
-      Object.assign(s,{owner:MY_NAME,draft:null,edit:'',scope:'individual',note:'',target:'',linked:'',day:initial,from:'',to:'',repeatUntil:'',repeatOpen:false,quantity:1});
+      Object.assign(s,{owner:MY_NAME,needs:null,draft:null,edit:'',scope:'individual',note:'',target:'',linked:'',day:initial,from:'',to:'',repeatUntil:'',repeatOpen:false,quantity:1});
     }
-    const tabs=[['overview','Przegląd',catalogResourceIcon('box')],['rules','Zasady korzystania',ruleGlyph('M12 21H4V3h15v9M8 8h7M8 12h4m2 5 3 3 5-6')],['reservations','Rezerwacje',icon('calendar')],['equipment','Wyposażenie',icon('tools')],['ideas','Powiązane pomysły',icon('idea')],['opinions','Opinie',catalogResourceIcon('opinion')],['history','Historia',icon('clock')]];
+    const tabs=[['overview','Przegląd',catalogResourceIcon('box')],['rules','Zasady korzystania',ruleGlyph('M12 21H4V3h15v9M8 8h7M8 12h4m2 5 3 3 5-6')],['reservations','Rezerwacje',icon('calendar')],['equipment','Wyposażenie',icon('tools')],['ideas','Powiązane pomysły',icon('idea')],['needs','Powiązane potrzeby',ruleGlyph('M9 15l6-6M7 11l-2 2a4 4 0 0 0 6 6l3-3M10 8l3-3a4 4 0 0 1 6 6l-2 2')],['opinions','Opinie',catalogResourceIcon('opinion')],['history','Historia',icon('clock')]];
     if(!canEdit(r)&&s.draft)finishEdit(s);
     if(requested==='settings'){
       catalogResourceDetailTab='overview';
@@ -466,7 +466,7 @@ const meetingSpace=(()=>{
     const [tab,caption]=tabs.find(([k])=>k===requested)||tabs[0];
     const editing=s.draft&&['overview','equipment'].includes(tab);
     const view=editing?s.draft:r;
-    const contents={overview:()=>overview(r,s),rules:()=>rules(r),reservations:()=>reservation(r,s),equipment:()=>equipment(r),ideas:()=>reRelatedIdeas(r),opinions:()=>catalogResourceOpinionsViewV2(r,{showHeading:false}),history:()=>rdHistory(r)};
+    const contents={overview:()=>overview(r,s),rules:()=>rules(r),reservations:()=>reservation(r,s),equipment:()=>equipment(r),ideas:()=>reRelatedIdeas(r),needs:()=>'<section class="rn"></section>',opinions:()=>catalogResourceOpinionsViewV2(r,{showHeading:false}),history:()=>rdHistory(r)};
     const editContent=()=>`<form class="ms-settings">${editBar(s)}
       ${tab==='overview'?`<div class="ms-columns">${inlineFields(view,s.item,tab)}<div inert>${availability(r,s)}</div></div>`:inlineFields(view,s.item,tab)}
     </form>`;
@@ -476,6 +476,7 @@ const meetingSpace=(()=>{
       ${tabs.map(([k,text,svg])=>button('tab',svg+h(text),'',`data-key="${k}" aria-pressed="${tab===k}"`)).join('')}</aside>
       <div class="ms-content" role="region" aria-label="${a(caption)}">${editing?editContent():heading+contents[tab]()}</div></div>`;
     const root=host.querySelector('.ms-layout');
+    if(tab==='needs')roomNeeds.mount(root.querySelector('.rn'),r,s);
     const commitTag=editing?bindInline(root,r,s,tab):null;
     function choose(day){
       s.day=day;s.week=rdWeek(day);s.endDay=day;s.from='';s.to='';

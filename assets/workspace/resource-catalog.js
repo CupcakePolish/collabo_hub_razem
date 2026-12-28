@@ -119,7 +119,7 @@ function rcToggleFavorite(button){
 }
 function rcTilePhoto(row){
   if(!row.photo&&!row.space){
-    if(row.id==='projector-014'&&typeof meetingSpace!=='undefined')return meetingSpace.pic(3,row.name);
+    if((row.id==='projector-014'||row.demoDistance)&&typeof meetingSpace!=='undefined')return meetingSpace.pic(3,row.name);
     if(row.id==='room-011')return '<img loading="lazy" src="assets/resources/conference-room.png" alt="">';
   }
   return rcImage(row,row.term);
