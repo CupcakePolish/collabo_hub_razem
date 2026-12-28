@@ -67,7 +67,7 @@ const meetingSpace=(()=>{
     const exact=[p.street,p.building,p.floor&&'Piętro '+p.floor,p.room&&'Sala '+p.room].filter(Boolean).join(', ');
     const liked=(r.spaceLikes||[]).includes(MY_NAME);
     return `<div class="ms-columns"><section class="ms-overview">
-      <div class="ms-line"><h1>${h(title(r))}</h1>${button('like',liked?'♥':'♡','ms-square',`aria-label="Ulubione" aria-pressed="${liked}"`)}${button('share','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.5 10.5l7-4m-7 7 7 4"/></svg>','ms-square','aria-label="Udostępnij"')}</div>
+      <div class="ms-line"><h1>${h(title(r))}</h1>${canEdit(r)?gear():''}${button('like',liked?'♥':'♡','ms-square',`aria-label="Ulubione" aria-pressed="${liked}"`)}${button('share','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.5 10.5l7-4m-7 7 7 4"/></svg>','ms-square','aria-label="Udostępnij"')}</div>
       <div class="ms-meta">
         <span>${dictionaryNavIcon('concept')}Zasób · Przestrzeń${/^Sala\b/.test(p.type)?' · <button type="button" data-ms="room-term">Sala</button>':''}</span>
         <strong>${h(p.type)}</strong>
@@ -125,6 +125,11 @@ const meetingSpace=(()=>{
   }
   const amenities=[['Wi-Fi','Sieć dla gości. Dane do logowania udostępnia opiekun.'],['Klimatyzacja','Pilot przy wejściu.'],['Ogrzewanie','Indywidualna regulacja temperatury na termostacie przy drzwiach.'],['Światło dzienne','Duże okna z roletami.'],['Dostęp do kuchni','Kuchnia obok sali.'],['Toaleta','Na tym samym piętrze.'],['Parking','Miejsca dla gości od strony dziedzińca.'],['Gniazdka elektryczne','Pod stołem i przy ekranie.'],['Dostęp dla osób na wózkach','Przejazd od wejścia do sali.'],['Winda','Z parteru na piętro sali.'],['Wejście bez schodów','Wejście główne z poziomu chodnika.'],['Dostosowana toaleta','Przy windzie na piętrze sali.']];
   const amenityPaths=['M2 8Q12-1 22 8M5 12q7-7 14 0M9 16q3-3 6 0M12 20v-1','M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3','M4 5h16v14H4zM8 3v18m4-18v18m4-18v18','M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2','M3 6h14v8a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 7h3a3 3 0 0 1 0 6h-3M2 22h19','M7 3v2m-4 9V8h8v6M7 9v12M17 3v2m-4 10 3-7h2l3 7zM17 15v6','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 17V7h4a3 3 0 0 1 0 6H9','M14 2 4 14h7l-1 8 10-12h-7z','M9 5a2 2 0 1 1 0-4 2 2 0 1 1 0 4v9h7l4 7 2-1M9 9h6M6 11a6 6 0 1 0 8 7','M3 2h18v20H3zM8 16V8l-2 2m2-2 2 2m6-2v8l-2-2m2 2 2-2','M2 19h20V5z','M4 4h16v8H4zM5 12q0 6 5 6v3h4v-3q5 0 5-6'];
+  const defaultAmenities=amenities.map(([name])=>name);
+  amenities.push(['Rolety','Możliwość zaciemnienia sali.'],['Woda pitna','Dostęp do wody pitnej.'],['Szatnia','Miejsce na odzież wierzchnią.'],['Stojaki rowerowe','Miejsce do przypięcia roweru.']);
+  amenityPaths.push('M3 3h18v13H3zM3 7h18M3 11h18M18 16v5','M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2Z','M9 6a3 3 0 1 1 3 3v3L2 19h20l-10-7','M9 16a4 4 0 1 1-8 0 4 4 0 0 1 8 0M23 16a4 4 0 1 1-8 0 4 4 0 0 1 8 0M5 16l5-8 4 8H5m9 0 3-10h-3m3 0 2 10');
+  const amenityGroups=[[0,1,2,4,3,5,6,7,12,13,14,15],[9,10,11,8]];
+
   const ruleGlyph=path=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
   const roomConditions=[
     ['building-access','Aktywne','Nieaktywne','Zobacz uprawnienie'],
@@ -189,7 +194,14 @@ const meetingSpace=(()=>{
       </aside></div></section>`;
   }
   function equipment(r){
-    const features=(from,to)=>`<div class="ms-amenities">${amenities.slice(from,to).map(([name,desc],i)=>`<details><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${amenityPaths[from+i]}"/></svg>${name}${dictionaryNavIcon('arrow')}</summary><p>${desc}</p></details>`).join('')}</div>`;
+    const features=amenityGroups.map((ids,n)=>{
+      const visible=ids.filter(i=>duOffersAmenity(r,amenities[i][0]));
+      if(!visible.length)return '';
+      return `<h2>${n?'Dostępność architektoniczna':'Udogodnienia'}</h2><div class="ms-amenities">${visible.map(i=>{
+        const [name,desc]=amenities[i];
+        return `<details><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${amenityPaths[i]}"/></svg>${h(name)}${dictionaryNavIcon('arrow')}</summary><p>${h(desc)}</p></details>`;
+      }).join('')}</div>`;
+    }).join('');
     return `<section class="ms-equipment">${r.space.items.map((item,i)=>{
       const linked=catalogResources.find(x=>x.id===item.link&&rcVisible(x)&&(!x.sourceDocument||rcDocument(x))&&(!x.paused||rcOwn(x)));
       return `<details ${i===0?'open':''}><summary>${pic(item.photos[0],item.name)}<span><strong>${h(item.name)}</strong>${h(info(item))}</span>${dictionaryNavIcon('arrow')}</summary>
@@ -197,41 +209,79 @@ const meetingSpace=(()=>{
       ${item.photos.slice(1).map(src=>pic(src,item.name)).join('')}
       ${linked?`<a href="${a(resourceHash(linked.id))}">Powiązany zasób</a>`:''}
       ${item.pdf&&(item.pdf.data==='assets/meeting-projector.pdf'||/^data:application\/pdf;base64,/.test(item.pdf.data))?`<a download="${a(item.pdf.name)}" href="${a(item.pdf.data)}">Instrukcja obsługi PDF</a>`:''}</div></details>`;
-    }).join('')||'<p>Brak wyposażenia.</p>'}<h2>Udogodnienia</h2>${features(0,8)}<h2>Dostępność architektoniczna</h2>${features(8)}</section>`;
+    }).join('')||'<p>Brak wyposażenia.</p>'}${features}</section>`;
   }
   function info(item){return [item.qty+' '+item.unit,item.model].filter(Boolean).join(' · ')}
 
-  function settings(d,index){
+  const gear=()=>button('edit-space',profileGearIcon(),'ms-square','aria-label="Edytuj salę" title="Edytuj salę"');
+  function beginEdit(r,s){
+    const {displayTitle,location,description,tags,space,id}=r;
+    s.draft=structuredClone({id,displayTitle:displayTitle||r.name,location,description,tags,space});
+    s.draft.space.amenities??=amenities.filter(([name])=>duOffersAmenity(r,name)).map(([name])=>name);
+    s.undo=[];s.redo=[];s.item=0;
+  }
+  function finishEdit(s){
+    s.draft=null;s.undo=[];s.redo=[];s.item=0;
+  }
+  function editBar(s){
+    return `<div class="ms-editbar"><strong>Edytujesz salę</strong>
+      ${button('undo','↶ Cofnij','',s.undo.length?'':'disabled')}
+      ${button('redo','↷ Ponów','',s.redo.length?'':'disabled')}
+      ${button('cancel','Odrzuć','ch-btn-secondary')}
+      <button type="submit" class="ch-btn-primary">Zapisz zmiany</button></div>`;
+  }
+  function editAmenities(p){
+    return amenityGroups.map((ids,n)=>{
+      const list=ids.map(i=>({name:amenities[i][0],i}));
+      const missing=list.filter(x=>!p.amenities.includes(x.name));
+      const heading=n?'Dostępność architektoniczna':'Udogodnienia';
+      return `<section class="ms-edit-amenities"><h2>${heading}</h2><div class="ms-tags">
+        ${list.filter(x=>p.amenities.includes(x.name)).map(({name,i})=>button('remove-amenity',h(name)+' ×','',`data-i="${i}" aria-label="Usuń – ${a(name)}"`)).join('')}
+        ${missing.length?`<select data-add-amenity aria-label="Dodaj – ${heading}">${options([['','＋ Dodaj z listy'],...missing.map(x=>[String(x.i),x.name])],'')}</select>`:''}
+      </div></section>`;
+    }).join('');
+  }
+  function inlineFields(d,index,tab){
     const p=d.space,item=p.items[index];
     const field=(key,text,obj=p,type='text',extra='')=>label(text,`<input type="${type}" data-bind="${key}" value="${a(String(obj[key]??''))}" ${extra}>`);
     const photos=(arr,main)=>`<div class="ms-photos">${arr.map((src,i)=>`<div>${pic(src)}${main?button('primary',i?'Ustaw główne':'★ Główne','',`data-i="${i}"`):''}${button(main?'remove-photo':'remove-item-photo','×','ms-x',`data-i="${i}" aria-label="Usuń zdjęcie"`)}</div>`).join('')}<label>＋ Dodaj zdjęcia<input type="file" multiple accept="image/jpeg,image/png,image/webp" data-upload="${main?'room':'item'}"></label></div>`;
     const select=(key,text,list,val)=>label(text,`<select data-bind="${key}">${options(list.map(v=>[v,v]),val)}</select>`);
-    const panel=(name,body,ico='tools')=>`<section class="ms-box"><h2>${icon(ico)}${name}</h2><div class="ms-fields">${body}</div></section>`;
+    if(tab==='overview')return `<section class="ms-overview ms-edit-overview">
+      <input class="ms-edit-title" data-bind="displayTitle" aria-label="Nazwa sali" required value="${a(d.displayTitle)}">
+      <div class="ms-meta"><span>${dictionaryNavIcon('concept')}Zasób · Przestrzeń · Sala</span>
+      ${select('type','Rodzaj przestrzeni',[...new Set(['Sala konferencyjna','Sala szkoleniowa','Sala wykładowa','Sala warsztatowa','Biuro','Pracownia','Studio','Inna przestrzeń',p.type])],p.type)}</div>
+      <div class="ms-edit-address">
+        <div class="ms-pair">${field('location','Miasto',d,'text','required')}${field('country','Kraj')}</div>
+        <details><summary>${dictionaryNavIcon('location')} Adres i widoczność ${dictionaryNavIcon('arrow')}</summary>
+          <div class="ms-stack"><div class="ms-pair">${field('region','Województwo')}${field('street','Ulica i numer')}</div>
+          <div class="ms-pair">${field('building','Budynek')}${field('floor','Piętro')}${field('room','Sala')}</div>
+          <label class="ms-check"><input type="checkbox" data-bind="hidden" ${p.hidden?'checked':''}> Ukryj dokładny adres do czasu przyznania dostępu</label></div>
+        </details>
+      </div>
+      ${photos(p.images,true)}
+      <div class="ms-pair">${field('size','Powierzchnia (m²)',p,'number','min="0.1" step="0.1" required')}${field('seats','Pojemność (osoby)',p,'number','min="1" required')}</div>
+      <div><h2><label for="ms-description">O przestrzeni</label></h2>
+      <div class="ms-format">${['Pogrubienie','Kursywa','Lista punktowana','Lista numerowana'].map((t,i)=>button('format',['<b>B</b>','<em>I</em>','• ≡','1. ≡'][i],'',`data-i="${i}" title="${t}"`)).join('')}</div>
+      <textarea id="ms-description" data-bind="description" rows="4">${h(d.description)}</textarea></div>
+      <div><h3>Przeznaczenie</h3><div class="ms-tags">${d.tags.map((t,i)=>button('untag',h(t)+' ×','',`data-i="${i}"`)).join('')}<input data-tag placeholder="Dodaj i naciśnij Enter" aria-label="Dodaj przeznaczenie"></div></div>
+      ${editAmenities(p)}
+      ${button('edit-equipment','Edytuj wyposażenie →','ch-btn-secondary')}
+    </section>`;
     const linked=rcRows().filter(x=>x.id!==d.id&&!x.sourceDocument&&!x.paused&&catalogResources.some(y=>y.id===x.id));
-    return `<form class="ms-settings">
-      <div class="ms-settings-grid">
-      ${panel('Informacje podstawowe',
-        field('displayTitle','Nazwa',d,'text','required')+
-        select('type','Rodzaj przestrzeni',['Sala konferencyjna','Sala warsztatowa','Biuro','Pracownia','Studio','Inna przestrzeń'],p.type)+
-        `<div><strong>Przeznaczenie</strong><div class="ms-tags">${d.tags.map((t,i)=>button('untag',h(t)+' ×','',`data-i="${i}"`)).join('')}<input data-tag placeholder="Dodaj i naciśnij Enter" aria-label="Dodaj przeznaczenie"></div></div>
-        <div><label for="ms-description">Opis</label><div class="ms-format">${['Pogrubienie','Kursywa','Lista punktowana','Lista numerowana'].map((t,i)=>button('format',['<b>B</b>','<em>I</em>','• ≡','1. ≡'][i],'',`data-i="${i}" title="${t}"`)).join('')}</div>
-        <textarea id="ms-description" data-bind="description" rows="7">${h(d.description)}</textarea></div>
-        <div class="ms-pair">${field('size','Powierzchnia (m²)',p,'number','min="0.1" step="0.1" required')}${field('seats','Pojemność (osoby)',p,'number','min="1" required')}</div>`,'check')}
-      <div class="ms-stack">${panel('Galeria',photos(p.images,true),'issue')}
-      ${panel('Lokalizacja',`<div class="ms-pair">${field('country','Kraj')}${field('region','Województwo')}${field('location','Miasto',d,'text','required')}</div>
-      ${field('street','Ulica i numer')}<div class="ms-pair">${field('building','Budynek')}${field('floor','Piętro')}</div>${field('room','Sala')}
-      <label class="ms-check"><input type="checkbox" data-bind="hidden" ${p.hidden?'checked':''}> Ukryj dokładny adres do czasu przyznania dostępu</label>`,'tag')}</div></div>
-      <hr class="ms-settings-divider">
-      <div class="ms-settings-grid">${panel('Wyposażenie sali',`<div class="ms-search"><input type="search" data-find aria-label="Szukaj wyposażenia" placeholder="Szukaj w słowniku"><div hidden></div></div>
-      <h3>Dodane elementy</h3>${p.items.map((it,i)=>`<div class="ms-item">${button('item',pic(it.photos[0])+`<span><strong>${h(it.name)}</strong>${h(info(it))}</span>`,'',`data-i="${i}" aria-pressed="${index===i}"`)}${button('remove','×','ms-x',`data-i="${i}" aria-label="Usuń ${a(it.name)}"`)}</div>`).join('')}`)}
-      ${item?panel(h(item.name),`<small>Szczegóły opcjonalne</small><div class="ms-pair">${field('qty','Ilość',item,'number','min="1" required')}${select('unit','Jednostka',['szt.','zest.','opak.','m'],item.unit)}</div>
+    const details=item?`<div class="ms-fields ms-item-edit"><div class="ms-pair">${field('qty','Ilość',item,'number','min="1" required')}${select('unit','Jednostka',['szt.','zest.','opak.','m'],item.unit)}</div>
       ${field('model','Model',item)}${label('Opis',`<textarea data-bind="itemDescription">${h(item.description)}</textarea>`)}
       <strong>Zdjęcia</strong>${photos(item.photos,false)}
       <strong>Parametry</strong>${item.params.map((v,i)=>`<div class="ms-pair"><input aria-label="Parametr" data-param="${i}" value="${a(v)}">${button('del-param','×','',`data-i="${i}" aria-label="Usuń parametr"`)}</div>`).join('')}
       ${button('param','＋ Dodaj parametr','ch-btn-secondary')}
       <strong>Instrukcje</strong>${item.pdf?button('del-pdf',h(item.pdf.name)+' ×','ch-btn-secondary'):'<input type="file" aria-label="Dodaj instrukcję PDF" data-upload="pdf" accept="application/pdf">'}
-      ${label('Powiązany zasób',`<select data-bind="link">${options([['','Brak'],...linked.map(x=>[x.id,x.displayName])],item.link)}</select>`)}`):''}</div>
-      <footer>${button('cancel','Anuluj','ch-btn-secondary')}<button type="submit" class="ch-btn-primary">Zapisz zmiany →</button></footer></form>`;
+      ${label('Powiązany zasób',`<select data-bind="link">${options([['','Brak'],...linked.map(x=>[x.id,x.displayName])],item.link)}</select>`)}</div>`:'';
+    return `<section class="ms-stack ms-edit-equipment"><h1>Wyposażenie</h1>
+      <div class="ms-search"><input type="search" data-find aria-label="Dodaj wyposażenie" placeholder="＋ Dodaj wyposażenie ze słownika"><div hidden></div></div>
+      ${p.items.map((it,i)=>`<div class="ms-item">
+        ${button('item',pic(it.photos[0])+`<span><strong>${h(it.name)}</strong>${h(info(it))}</span>`,'',`data-i="${i}" aria-expanded="${index===i}"`)}
+        ${button('remove','×','ms-x',`data-i="${i}" aria-label="Usuń ${a(it.name)}"`)}
+        ${index===i?details:''}</div>`).join('')}
+      ${editAmenities(p)}</section>`;
   }
   async function upload(file,pdf){
     if(pdf){
@@ -250,29 +300,73 @@ const meetingSpace=(()=>{
     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);image.close();
     return canvas.toDataURL('image/jpeg',.78);
   }
-  function bindSettings(host,r,s){
+  function bindInline(host,r,s,tab){
     const form=host.querySelector('.ms-settings'),d=s.draft,p=d.space,item=p.items[s.item];
-    const valid=()=>canEdit(r)&&rdRow()===r&&form.isConnected&&s.owner===MY_NAME;
-    const redraw=()=>{const pending=form.querySelector('[data-tag]');if(pending.value.trim())tag(pending);const y=window.scrollY;renderCatalogResourceDetail();window.scrollTo(0,y)};
-    const search=form.querySelector('[data-find]'),menu=search.nextElementSibling;
-    const choices=equipmentChoices();
-    function find(){
-      const q=search.value.trim();
-      menu.hidden=!q;
-      menu.innerHTML=choices.filter(t=>duNorm(t).includes(duNorm(q))).slice(0,7).map(t=>button('add',icon('tools')+h(t),'',`data-name="${a(t)}"`)).join('')+
-        (q&&!choices.some(t=>duNorm(t)===duNorm(q))?button('add','＋ Dodaj „'+h(q)+'” do sali','',`data-name="${a(q)}"`):'')+
-        button('propose','＋ Zaproponuj pojęcie');
+    const valid=()=>canEdit(r)&&rdRow()===r&&form.isConnected&&s.owner===MY_NAME&&s.draft===d;
+    const pending=form.querySelector('[data-tag]');
+    const redraw=()=>{
+      const y=window.scrollY,open=form.querySelector('.ms-edit-address details')?.open;
+      renderCatalogResourceDetail();
+      if(open)document.querySelector('#resource-page .ms-edit-address details')?.setAttribute('open','');
+      window.scrollTo(0,y);
+    };
+    const snapshot=()=>({draft:structuredClone(d),item:s.item,tab});
+    let last=null;
+    function remember(el=null){
+      if(el&&last===el)return;
+      last=el;
+      s.undo.push(snapshot());
+      if(s.undo.length>40)s.undo.shift();
+      s.redo=[];
+      form.querySelector('[data-ms=undo]').disabled=false;
+      form.querySelector('[data-ms=redo]').disabled=true;
     }
-    search.onfocus=find;
-    search.oninput=find;
-    search.onkeydown=e=>{if(e.key==='Escape')menu.hidden=true;if(e.key==='Enter'){e.preventDefault();menu.querySelector('button')?.click()}};
-    form.addEventListener('focusin',e=>{if(!e.target.closest('.ms-search'))menu.hidden=true});
-    function tag(input){const t=input.value.trim();if(t&&!d.tags.includes(t))d.tags.push(t);input.value=''}
-    form.querySelector('[data-tag]').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tag(e.target);redraw();host.querySelector('[data-tag]').focus()}};
+    function history(back){
+      const stack=back?s.undo:s.redo;
+      if(!stack.length)return;
+      (back?s.redo:s.undo).push(snapshot());
+      const state=stack.pop();
+      s.draft=state.draft;s.item=state.item;
+      if(state.tab!==tab)return rdTab(state.tab);
+      redraw();
+    }
+    function tag(){
+      const text=pending?.value.trim();
+      if(!text)return;
+      if(!d.tags.includes(text)){remember();d.tags.push(text);}
+      pending.value='';
+    }
+    if(pending)pending.onkeydown=e=>{
+      if(e.key==='Enter'){e.preventDefault();tag();redraw();document.querySelector('#resource-page [data-tag]')?.focus();}
+    };
+    const search=form.querySelector('[data-find]');
+    if(search){
+      const menu=search.nextElementSibling,choices=equipmentChoices();
+      function find(){
+        const q=search.value.trim();
+        menu.hidden=false;
+        menu.innerHTML=choices.filter(t=>duNorm(t).includes(duNorm(q))).map(t=>button('add',icon('tools')+h(t),'',`data-name="${a(t)}"`)).join('')+
+          (q&&!choices.some(t=>duNorm(t)===duNorm(q))?button('add','＋ Dodaj „'+h(q)+'” do sali','',`data-name="${a(q)}"`):'')+
+          button('propose','＋ Zaproponuj pojęcie');
+      }
+      search.onfocus=find;search.oninput=find;
+      search.onkeydown=e=>{if(e.key==='Escape')menu.hidden=true;if(e.key==='Enter'){e.preventDefault();menu.querySelector('button')?.click()}};
+      form.addEventListener('focusin',e=>{if(!e.target.closest('.ms-search'))menu.hidden=true});
+    }
+    form.onfocusout=()=>{last=null;};
+    form.onkeydown=e=>{
+      if(e.key==='Enter'&&e.target.matches('input:not([type=file])'))e.preventDefault();
+      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea')&&valid()){
+        e.preventDefault();history(!e.shiftKey);
+      }
+    };
     form.oninput=e=>{
       const el=e.target,k=el.dataset.bind;
-      if(el.hasAttribute('data-param'))item.params[Number(el.dataset.param)]=el.value;
-      if(!k)return;
+      if(!valid()||(!k&&!el.hasAttribute('data-param')))return;
+      remember(el.matches('select,[type=checkbox]')?null:el);
+      if(k==='displayTitle')host.querySelector('.ms-id strong').textContent=el.value;
+      if(k==='location')host.querySelector('.ms-id div span').innerHTML=dictionaryNavIcon('location')+h(el.value);
+      if(!k){item.params[Number(el.dataset.param)]=el.value;return;}
       const val=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
       if(['displayTitle','description','location'].includes(k))d[k]=val;
       else if(k==='itemDescription')item.description=val;
@@ -280,22 +374,34 @@ const meetingSpace=(()=>{
       else if(Object.hasOwn(p,k))p[k]=val;
     };
     form.onchange=async e=>{
+      if(!valid())return;
+      if(e.target.matches('[data-add-amenity]')&&e.target.value){
+        tag();remember();
+        p.amenities.push(amenities[Number(e.target.value)][0]);
+        return redraw();
+      }
       const kind=e.target.dataset.upload;
-      if(!kind||!e.target.files.length||!valid())return;
-      form.inert=true;
+      if(!kind||!e.target.files.length)return;
+      host.inert=true;
       try{
         const data=await Promise.all([...e.target.files].map(f=>upload(f,kind==='pdf')));
         if(!valid())return;
+        tag();remember();
         if(kind==='pdf')item.pdf=data[0];else (kind==='room'?p.images:item.photos).push(...data);
         redraw();
       }catch{toast('Nie udało się dodać pliku. Sprawdź jego format.','warn')}
-      finally{form.inert=false}
+      finally{host.inert=false}
     };
     form.onclick=e=>{
       const btn=e.target.closest('[data-ms]');if(!btn||!valid())return;
-      const i=Number(btn.dataset.i);
-      switch(btn.dataset.ms){
-        case 'cancel':s.draft=null;return rdTab('overview');
+      const i=Number(btn.dataset.i),action=btn.dataset.ms;
+      if(action==='cancel'){finishEdit(s);return redraw();}
+      if(action==='undo'||action==='redo')return history(action==='undo');
+      if(action==='edit-equipment'){tag();return rdTab('equipment');}
+      if(action!=='format')tag();
+      if(!['item','propose'].includes(action))remember();
+      switch(action){
+        case 'remove-amenity':p.amenities=p.amenities.filter(name=>name!==amenities[i][0]);break;
         case 'format':{
           const el=form.querySelector('#ms-description'),from=el.selectionStart,to=el.selectionEnd,text=el.value.slice(from,to);
           const mark=['**','_'][i];
@@ -307,7 +413,7 @@ const meetingSpace=(()=>{
         case 'remove-photo':p.images.splice(i,1);break;
         case 'remove-item-photo':item.photos.splice(i,1);break;
         case 'untag':d.tags.splice(i,1);break;
-        case 'item':s.item=i;break;
+        case 'item':s.item=s.item===i?-1:i;break;
         case 'remove':p.items.splice(i,1);s.item=Math.max(0,Math.min(s.item,p.items.length-1));break;
         case 'param':item.params.push('');break;
         case 'del-param':item.params.splice(i,1);break;
@@ -330,34 +436,47 @@ const meetingSpace=(()=>{
       e.preventDefault();if(!valid())return;
       if(p.items.some(it=>!Number.isInteger(it.qty)||it.qty<1))return toast('Sprawdź ilość każdego elementu wyposażenia.','warn');
       if(!d.displayTitle.trim()||!d.location.trim())return toast('Uzupełnij nazwę i miasto.','warn');
-      tag(form.querySelector('[data-tag]'));
+      if(!Number.isInteger(p.seats)||p.seats<1||!(p.size>0)||Math.abs(p.size*10-Math.round(p.size*10))>1e-6)return toast('Sprawdź powierzchnię i pojemność w Przeglądzie.','warn');
+      tag();
       const before=duClone(r);
       const city=duFind(d.location.trim(),'city');
       Object.assign(r,{space:p,displayTitle:d.displayTitle.trim(),location:d.location.trim(),locationTermId:city?.id||'',description:d.description,tags:d.tags,features:[p.size+' m²',p.seats+' osób'],updatedAt:new Date().toISOString()});
       rdLog(r,'parameters','Zaktualizowano dane przestrzeni i wyposażenie');
       if(!persistNow()){toast('Nie udało się zapisać ustawień. Sprawdź rozmiar załączników.','warn');for(const k of Object.keys(r))if(!Object.hasOwn(before,k))delete r[k];Object.assign(r,before);return}
-      s.draft=null;toast('Zapisano zmiany.','ok');rdTab('overview');
+      finishEdit(s);toast('Zapisano zmiany.','ok');redraw();
     };
+    return tag;
   }
 
   function render(host,r,requested){
     rdSample=null;
     const s=rdState(r);
     if(s.owner!==MY_NAME){
+      finishEdit(s);
       const initial=rcRange()?.[0]?.slice(0,10)||rcDay();
       Object.assign(s,{owner:MY_NAME,draft:null,edit:'',scope:'individual',note:'',target:'',linked:'',day:initial,from:'',to:'',repeatUntil:'',repeatOpen:false,quantity:1});
     }
     const tabs=[['overview','Przegląd',catalogResourceIcon('box')],['rules','Zasady korzystania',ruleGlyph('M12 21H4V3h15v9M8 8h7M8 12h4m2 5 3 3 5-6')],['reservations','Rezerwacje',icon('calendar')],['equipment','Wyposażenie',icon('tools')],['ideas','Powiązane pomysły',icon('idea')],['opinions','Opinie',catalogResourceIcon('opinion')],['history','Historia',icon('clock')]];
-    if(canEdit(r))tabs.push(['settings','Ustawienia',profileGearIcon()]);
+    if(!canEdit(r)&&s.draft)finishEdit(s);
+    if(requested==='settings'){
+      catalogResourceDetailTab='overview';
+      setAppHash(resourceHash(r.id),true);
+      if(canEdit(r)&&!s.draft)beginEdit(r,s);
+    }
     const [tab,caption]=tabs.find(([k])=>k===requested)||tabs[0];
-    if(tab==='settings'&&!s.draft){s.draft=duClone(r);s.item=0}
-    const contents={overview:()=>overview(r,s),rules:()=>rules(r),reservations:()=>reservation(r,s),equipment:()=>equipment(r),settings:()=>settings(s.draft,s.item),ideas:()=>reRelatedIdeas(r),opinions:()=>catalogResourceOpinionsViewV2(r,{showHeading:false}),history:()=>rdHistory(r)};
+    const editing=s.draft&&['overview','equipment'].includes(tab);
+    const view=editing?s.draft:r;
+    const contents={overview:()=>overview(r,s),rules:()=>rules(r),reservations:()=>reservation(r,s),equipment:()=>equipment(r),ideas:()=>reRelatedIdeas(r),opinions:()=>catalogResourceOpinionsViewV2(r,{showHeading:false}),history:()=>rdHistory(r)};
+    const editContent=()=>`<form class="ms-settings">${editBar(s)}
+      ${tab==='overview'?`<div class="ms-columns">${inlineFields(view,s.item,tab)}<div inert>${availability(r,s)}</div></div>`:inlineFields(view,s.item,tab)}
+    </form>`;
+    const heading=tab==='equipment'?`<div class="ms-line ms-equipment-title"><h1>Wyposażenie</h1>${canEdit(r)?gear():''}</div>`:['opinions','history'].includes(tab)?'<h1>'+h(caption)+'</h1>':'';
     host.innerHTML=`<div class="ms-layout"><aside class="ms-side">
-      <div class="ms-id">${pic(r.space.images[0],title(r))}<div><strong>${h(title(r))}</strong><span>${dictionaryNavIcon('location')}${h(r.location)}</span></div></div>
+      <div class="ms-id">${pic(view.space.images[0],title(view))}<div><strong>${h(title(view))}</strong><span>${dictionaryNavIcon('location')}${h(view.location)}</span></div></div>
       ${tabs.map(([k,text,svg])=>button('tab',svg+h(text),'',`data-key="${k}" aria-pressed="${tab===k}"`)).join('')}</aside>
-      <div class="ms-content" role="region" aria-label="${a(caption)}">${['equipment','opinions','history'].includes(tab)?'<h1>'+h(caption)+'</h1>':''}${contents[tab]()}</div></div>`;
+      <div class="ms-content" role="region" aria-label="${a(caption)}">${editing?editContent():heading+contents[tab]()}</div></div>`;
     const root=host.querySelector('.ms-layout');
-    if(tab==='settings')bindSettings(root,r,s);
+    const commitTag=editing?bindInline(root,r,s,tab):null;
     function choose(day){
       s.day=day;s.week=rdWeek(day);s.endDay=day;s.from='';s.to='';
       if(s.repeatOpen&&s.repeatUntil<day)s.repeatUntil=rdDayAdd(day,14);
@@ -374,7 +493,14 @@ const meetingSpace=(()=>{
       const btn=e.target.closest('button[data-ms]');if(!btn||btn.closest('.ms-settings'))return;
       const {ms,key,day,i,j}=btn.dataset;
       switch(ms){
-        case 'tab':return rdTab(key);
+        case 'edit-space':
+          if(!canEdit(r))return;
+          beginEdit(r,s);
+          return refresh();
+        case 'tab':{
+          commitTag?.();
+          return rdTab(key);
+        }
         case 'room-term':return openDictionaryEntry('resource-room');
         case 'profile':return openMember(Number(key));
         case 'zoom':return zoom(+i);
@@ -442,7 +568,7 @@ const meetingSpace=(()=>{
     };
   }
   const equipmentChoices=()=>[...new Set([...rcResourceTerms().filter(x=>x.resourceType==='item').map(x=>x.name),'Mikrofon bezprzewodowy','Mikrofon stołowy','Projektor','Krzesła konferencyjne','Tablica suchościeralna','Kamera konferencyjna','Ekran','Głośniki'])];
-  return {render,pic,seed,amenities,amenityPaths,equipmentChoices};
+  return {render,pic,seed,amenities,amenityPaths,amenityGroups,defaultAmenities};
 })();
 if(!catalogResources.some(row=>row.id==='meeting-space-001'))catalogResources.unshift(meetingSpace.seed());
 

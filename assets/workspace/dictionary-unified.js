@@ -592,13 +592,13 @@ function renderRoomTerm(host,item,breadcrumb){
   };
   const groups=[
     ['Rodzaje sal',types.map((name,i)=>make(name,icon(['competency','skill','qualification','room'][i]),r=>(r.space?.type||r.term?.name||r.name)===name))],
-    ['Udogodnienia',[0,1,2,4,3,5,6,7].map(amenity)],
+    ['Udogodnienia',meetingSpace.amenityGroups[0].map(amenity)],
     ['Wyposażenie',equipment.map(name=>{
       const entry=make(name,icon('item'),r=>(r.space?.items||[]).some(x=>equipmentName(x.name)===name));
       entry.art=equipmentIcons[entry.term?.id.replace('resource-','')]||entry.art;
       return entry;
     })],
-    ['Dostępność architektoniczna',[9,10,11,8].map(amenity)]
+    ['Dostępność architektoniczna',meetingSpace.amenityGroups[1].map(amenity)]
   ];
   const relations=groups.map(([label,rows],i)=>[['space','properties','skill','permission'][i],label,rows.map(r=>r.name)]);
   const tabs=['Przegląd','Pola formularza','Powiązania'];
@@ -737,7 +737,7 @@ function renderRoomTerm(host,item,breadcrumb){
 
 
 function duOffersAmenity(row,name){
-  const values=row.space?.amenities??row.amenities??(row.id==='meeting-space-001'?meetingSpace.amenities.map(a=>a[0]):row.features||[]);
+  const values=row.space?.amenities??row.amenities??(row.id==='meeting-space-001'?meetingSpace.defaultAmenities:row.features||[]);
   return Array.isArray(values)&&values.some(v=>duNorm(v?.name||v)===duNorm(name));
 }
 function renderClimateTerm(host,item,breadcrumb){
