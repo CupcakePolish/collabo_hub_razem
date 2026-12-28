@@ -29,8 +29,11 @@
 .dict-nav-row{width:100%;margin-block:2px}
 .dict-nav-row svg,.dict-location-toggle svg{width:20px;height:20px;flex:none}
 .dict-nav-row svg:last-child:not(:first-child){width:17px;height:17px;margin-left:auto}
-.dict-nav-row:enabled:hover,.dict-location-toggle:hover,.dict-extra-toggle:hover{background:var(--p50);color:var(--p700)}
-.dict-nav-row[aria-pressed=true],.dict-location-row.selected,.dict-location-row:has([aria-pressed=true]),.dict-extra-toggle[aria-expanded=true]{background:var(--p100);color:var(--p700);font-weight:750}
+.dict-nav-row:enabled:not([aria-pressed=true]):hover,.dict-location-toggle:hover,.dict-extra-toggle:hover{background:var(--p50);color:var(--p700)}
+.dict-nav-row[aria-pressed=true],.dict-location-row:has([aria-pressed=true]){background:var(--p100);color:var(--p700)}
+.dict-location-row:has([aria-pressed=mixed]):has([aria-expanded=false]){background:var(--p50);color:var(--p700)}
+.dict-location-row:has([aria-pressed=mixed]):has([aria-expanded=false]) .dict-nav-row{color:inherit}
+.dict-extra-toggle[aria-expanded=true]{background:var(--p100);color:var(--p700);font-weight:750}
 :is(.dict-nav-row,.dict-location-toggle,.dict-extra-toggle):focus-visible{outline:2px solid var(--p500);outline-offset:-2px}
 .dict-location-row{display:flex;align-items:center;border-radius:10px}
 .dict-location-row .dict-nav-row{flex:1;margin:0;background:transparent}
