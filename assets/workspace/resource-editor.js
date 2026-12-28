@@ -49,8 +49,8 @@ function reCreateDraft(){
   reOpenDraft(row.id);
   requestAnimationFrame(()=>document.getElementById('re-resource-name')?.focus());
 }
-function reDraftCards(){
-  const rows=reDrafts();
+function reDraftCards(types=[]){
+  const rows=reDrafts().filter(row=>!types.length||types.includes(rcType(row,duRecord(row.termId))));
   if(!rows.length)return '';
   return `<section class="re-draft-list"><h2>Szkice</h2><div class="rc-cards">${rows.map(row=>`<article class="rc-card"><div class="rc-thumb">${rcImage(row,duRecord(row.termId))}</div><div><h2><button class="rc-card-link" type="button" data-id="${escAttr(row.id)}" onclick="reOpenDraft(this.dataset.id)">${escHtml(reTitle(row))}</button></h2><p>Prywatny szkic</p><button class="rd-text rc-card-action" type="button" data-id="${escAttr(row.id)}" onclick="reAskDelete(this.dataset.id)">Usuń szkic</button></div></article>`).join('')}</div></section>`;
 }

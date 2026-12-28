@@ -1,4 +1,4 @@
-const rcFilters={type:'',query:'',sort:'recent',fields:{},parameters:{}};
+const rcFilters={types:[],query:'',sort:'recent',fields:{},parameters:{}};
 const rcSources={organization:'Organizacja',community:'Społeczność'};
 const rcTerms={free:'Bezpłatnie',cost:'Za zwrotem kosztów',paid:'Odpłatnie',negotiable:'Do uzgodnienia'};
 const rcTypes={...DU_RESOURCE_TYPES,space:'Przestrzeń'};
@@ -57,8 +57,8 @@ function catalogResourceBookingsByIdSafe(id){
   return row?.reservations||[];
 }
 function rcMatch(row,skipType=false,filters=rcFilters){
-  const {type,query,fields,parameters}=filters;
-  if(!skipType&&type&&row.resourceType!==type)return false;
+  const {types,query,fields,parameters}=filters;
+  if(!skipType&&types?.length&&!types.includes(row.resourceType))return false;
   if(query&&!duNorm([row.displayName,row.description,row.location,row.caretaker,row.term?.definition,...(row.term?.synonyms||[])].join(' ')).includes(duNorm(query)))return false;
   const now=new Date(),local=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
   const nextMinute=new Date(Date.parse(local+'Z')+60000).toISOString().slice(0,16);
@@ -80,11 +80,10 @@ function rcField(key,value){rcFilters.fields[key]=value;renderResourceCatalog();
 function rcParam(key,value){rcFilters.parameters[key]=value;renderResourceCatalog();}
 function rcSet(key,value){
   rcFilters[key]=value;
-  if(key==='type')rcFilters.parameters={};
   renderResourceCatalog();
   if(key==='query'){const field=document.getElementById('rc-search');field.focus();field.setSelectionRange(value.length,value.length);}
 }
-function rcReset(){rcFilterMonth='';Object.assign(rcFilters,{type:'',query:'',fields:{},parameters:{},sort:rcMode==='needed'?'deadline':'recent'});renderResourceCatalog();}
+function rcReset(clearLabels=false){if(clearLabels)rcMode='all';rcFilterMonth='';Object.assign(rcFilters,{types:[],query:'',fields:{},parameters:{},sort:rcMode.includes('needed')&&!rcMode.includes('shared')?'deadline':'recent'});renderResourceCatalog();}
 function rcImage(row,term){
   if(row.space?.images?.length&&typeof meetingSpace!=='undefined')return meetingSpace.pic(row.space.images[0],row.displayTitle||row.name);
   if(row.photo&&safeUserUrl(row.photo,'image'))return competencyFormattedIcon(row.photo,row.photoFormat);
@@ -187,7 +186,7 @@ function rcSetupRail(host,scroll,restoreFocus){
     }
   };
   const rail=host.querySelector('.rc-rail'),prev=rail.previousElementSibling,next=rail.nextElementSibling;
-  const active=rail.querySelector('[aria-pressed=true]');
+  const active=Array.from(rail.children).find(button=>button.dataset.filter===restoreFocus);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function update(){
     prev.disabled=rail.scrollLeft<1;
@@ -213,7 +212,7 @@ function rcSetupRail(host,scroll,restoreFocus){
   };
   rail.scrollLeft=scroll;
   reveal();update();
-  if(restoreFocus)active?.focus({preventScroll:true});
+  if(active)active.focus({preventScroll:true});
   rcRailObserver?.disconnect();
   rcRailObserver=new ResizeObserver(()=>{reveal();update()});
   rcRailObserver.observe(rail);
@@ -255,8 +254,19 @@ renderResourceCatalog=function(){
   duSyncReferences();
   rcMigrateCatalogTypes();
   const host=document.getElementById('resource-catalog-page');
-  const wanted=rcMode==='needed',all=wanted?rcNeeds():rcRows().filter(row=>rcMode==='mine'?rcOwn(row):!row.paused);
-  const base=all.filter(row=>rcBrowseMatch(row)),rows=base.filter(row=>!rcFilters.type||row.resourceType===rcFilters.type);
+  const modes=rcMode.split('+'),mine=modes.includes('mine');
+  const offers=modes.includes('shared')||!modes.includes('needed');
+  const needs=modes.includes('needed')||rcMode==='all';
+  const wanted=needs&&!offers;
+  const all=[
+    ...(offers?rcRows().filter(row=>mine?rcOwn(row):!row.paused):[]),
+    ...(needs?rcNeeds().filter(row=>!mine||canManageProjectMembers(row.idea)):[])
+  ];
+  const matchesType=row=>!rcFilters.types.length||rcFilters.types.includes(row.resourceType);
+  rcFacetBase=all.filter(matchesType);
+  const parameters=new Map(rcFacetBase.flatMap(row=>(row.term?.parameters||[]).map(parameter=>[parameter.id,parameter])));
+  for(const key of Object.keys(rcFilters.parameters))if(!parameters.has(key))delete rcFilters.parameters[key];
+  const base=all.filter(row=>rcBrowseMatch(row)),rows=base.filter(matchesType);
   const recent=row=>rcDate(row.need?.createdAt||row.need?.date||row.createdAt||row.updatedAt)?.getTime()||0;
   rows.sort((a,b)=>{
     if(rcFilters.sort==='name')return a.displayName.localeCompare(b.displayName,'pl');
@@ -265,37 +275,36 @@ renderResourceCatalog=function(){
     if(rcFilters.sort==='deadline')return (rcDate(a.need?.neededFrom)?.getTime()??Infinity)-(rcDate(b.need?.neededFrom)?.getTime()??Infinity)||recent(b)-recent(a);
     return recent(b)-recent(a);
   });
-  const parameters=new Map(all.filter(row=>!rcFilters.type||row.resourceType===rcFilters.type).flatMap(row=>(row.term?.parameters||[]).map(parameter=>[parameter.id,parameter])));
-  rcFacetBase=all.filter(row=>!rcFilters.type||row.resourceType===rcFilters.type);
   const sort=wanted?[['deadline','Najbliższy termin'],['recent','Data dodania'],['offers','Liczba ofert'],['match','Dopasowanie']]:[['recent','Ostatnia aktywność'],['name','Nazwa A–Z']];
   const rail=host.querySelector('.rc-rail'),scroll=rail?.scrollLeft||0;
-  const restoreFocus=rail?.contains(document.activeElement);
-  const modeFocus=host.querySelector('.rc-sections')?.contains(document.activeElement);
+  const restoreFocus=rail?.contains(document.activeElement)?document.activeElement.dataset.filter:null;
   const sideScroll=host.querySelector('.rc-sidebar')?.scrollTop||0;
   const favorites=rcFavoriteIds();
-  host.innerHTML=`<div class="rc-sections" role="group" aria-label="Widok katalogu">
-    ${[['shared','Udostępniane'],['needed','Poszukiwane'],['mine','Moje']].map(([key,text])=>`<button type="button" aria-pressed="${key===rcMode}" onclick="rcSetMode('${key}')">${text}</button>`).join('')}
-  </div>
-  <div class="rc-layout rc-market${rcDrawerOpen?' rc-expanded':''}"><aside id="rc-filters" aria-label="Filtry" class="rc-sidebar resource-filter-sidebar" ${rcDrawerOpen?'':'inert'}><div class="rc-side-title"><h1>Filtry</h1><button type="button" class="rc-close-filters" aria-label="Ukryj filtry" onclick="rcCloseDrawer()">${draftHeaderIcon('discard')}</button><button type="button" class="filter-reset-icon" aria-label="Wyczyść filtry" onclick="rcReset()"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>${rcSidebar(all,wanted,parameters)}</aside>
+  const labels=[['all','Wszystkie'],...rcModeLabels,...Object.entries(rcTypes)];
+  host.innerHTML=`<div class="rc-layout rc-market${rcDrawerOpen?' rc-expanded':''}"><aside id="rc-filters" aria-label="Filtry" class="rc-sidebar resource-filter-sidebar" ${rcDrawerOpen?'':'inert'}><div class="rc-side-title"><h1>Filtry</h1><button type="button" class="rc-close-filters" aria-label="Ukryj filtry" onclick="rcCloseDrawer()">${draftHeaderIcon('discard')}</button><button type="button" class="filter-reset-icon" aria-label="Wyczyść filtry" onclick="rcReset(true)"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>${rcSidebar(all,wanted,parameters)}</aside>
   <div class="rc-main">
     <div class="rc-actions">
       <button type="button" class="rc-drawer-toggle" aria-controls="rc-filters" aria-expanded="${rcDrawerOpen}" onclick="rcToggleDrawer(this)">${dictionaryNavIcon('properties')}<span>${rcDrawerOpen?'Ukryj filtry':'Pokaż filtry'}</span></button>
       <button type="button" class="catalog-add-button" aria-label="Dodaj zasób" onclick="openCatalogResourceForm()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
       <div class="rc-search-field">${catalogResourceIcon('search')}<input id="rc-search" type="search" autocomplete="off" spellcheck="false" aria-label="Szukaj w katalogu" placeholder="Szukaj" value="${escAttr(rcFilters.query)}" oninput="rcSet('query',this.value)"></div>
       <div class="rc-scrollbox">
-        <button type="button" class="rc-arrow" aria-label="Poprzednie rodzaje zasobów">${dictionaryNavIcon('arrow')}</button>
-        <div class="rc-rail" role="group" aria-label="Rodzaj zasobu">${[['','Wszystkie'],...Object.entries(rcTypes)].map(([key,label])=>`<button type="button" aria-pressed="${rcFilters.type===key}" onclick="rcSet('type','${key}')">${label} <small>${base.filter(row=>!key||row.resourceType===key).length}</small></button>`).join('')}</div>
-        <button type="button" class="rc-arrow" aria-label="Następne rodzaje zasobów">${dictionaryNavIcon('arrow')}</button>
+        <button type="button" class="rc-arrow" aria-label="Poprzednie filtry">${dictionaryNavIcon('arrow')}</button>
+        <div class="rc-rail" role="group" aria-label="Filtry katalogu">${labels.map(([key,label])=>{
+          const type=Object.hasOwn(rcTypes,key);
+          const selected=key==='all'?rcMode==='all'&&!rcFilters.types.length:type?rcFilters.types.includes(key):modes.includes(key);
+          const count=type?base.filter(row=>row.resourceType===key).length:null;
+          return `<button type="button" data-filter="${key}" aria-pressed="${selected}" onclick="this.focus({preventScroll:true});rcToggleLabel(this.dataset.filter)">${label}${type?` <small>${count}</small>`:''}</button>`;
+        }).join('')}</div>
+        <button type="button" class="rc-arrow" aria-label="Następne filtry">${dictionaryNavIcon('arrow')}</button>
       </div>
       <span class="rc-total" role="status">${rows.length} ${polishCountWord(rows.length,'wynik','wyniki','wyników')}</span>
       ${rcSortControl(sort)}
     </div>
-    ${rcMode==='mine'&&typeof reDraftCards==='function'?reDraftCards():''}
+    ${mine&&offers&&typeof reDraftCards==='function'?reDraftCards(rcFilters.types):''}
     <div class="rc-cards rc-results">${rows.map(row=>rcCard(row,false,favorites)).join('')||'<p>Brak wyników pasujących do filtrów.</p>'}</div>
   </div></div>`;
   host.querySelector('.rc-sidebar').scrollTop=sideScroll;
   rcSetupRail(host,scroll,restoreFocus);
-  if(modeFocus)host.querySelector('.rc-sections [aria-pressed=true]')?.focus({preventScroll:true});
 
   if(rcRestore){rcRestore=false;requestAnimationFrame(()=>{if(document.querySelector('#s-resources.on .rc-cards'))window.scrollTo(0,rcScroll);});}
 };
@@ -402,14 +411,32 @@ catalogHistoryView=function(row){
 rcMigrateCatalogTypes();
 
 
-let rcMode='shared',rcScroll=0,rcRestore=false;
-const rcSavedFilters={};
+const rcModeLabels=[['shared','Udostępniane'],['needed','Poszukiwane'],['mine','Moje']];
+let rcMode='all',rcScroll=0,rcRestore=false;
 function rcRememberScroll(){rcScroll=window.scrollY;rcRestore=true;}
 function rcSetMode(mode){
   if(mode===rcMode)return;
-  rcSavedFilters[rcMode]={...rcFilters};
-  rcMode=mode;rcFilterMonth='';
-  Object.assign(rcFilters,rcSavedFilters[mode]||{type:'',query:'',sort:mode==='needed'?'deadline':'recent',fields:{},parameters:{}});
+  const wanted=mode.includes('needed')&&!mode.includes('shared');
+  rcMode=mode;
+  if(wanted&&!['offers','deadline','match','recent'].includes(rcFilters.sort))rcFilters.sort='deadline';
+  if(!wanted&&!['name','recent'].includes(rcFilters.sort))rcFilters.sort='recent';
+  const fields=rcFilters.fields;
+  if(wanted)for(const key of ['sources','provider','remote','onlyAvailable','startTime','endTime','quantity'])delete fields[key];
+  if(mode!=='all'&&!mode.includes('needed'))for(const key of ['projects','matches','noOffers','minOffers'])delete fields[key];
+  renderResourceCatalog();
+}
+function rcToggleLabel(key){
+  if(key==='all'){
+    rcFilters.types=[];
+    if(rcMode!=='all')return rcSetMode('all');
+  }else if(Object.hasOwn(rcTypes,key)){
+    const selected=rcFilters.types;
+    rcFilters.types=selected.includes(key)?selected.filter(type=>type!==key):[...selected,key];
+  }else{
+    const selected=new Set(rcMode.split('+'));
+    if(selected.has(key))selected.delete(key);else selected.add(key);
+    return rcSetMode(rcModeLabels.map(([id])=>id).filter(id=>selected.has(id)).join('+')||'all');
+  }
   renderResourceCatalog();
 }
 function rcDate(value){
@@ -540,6 +567,7 @@ function rcBrowseMatch(row,filters=rcFilters){
   if(f.locations?.length&&!f.locations.some(id=>rcLocationMatches(row,id))&&!(f.remote&&row.remote))return false;
   if(f.remote&&!f.locations?.length&&!row.remote&&!row.need)return false;
   if(row.need){
+    if(f.provider?.length||f.sources?.length||f.onlyAvailable)return false;
     if(filters.query&&!duNorm([row.displayName,row.idea.title,row.location,row.need.why,row.need.requirements].join(' ')).includes(duNorm(filters.query)))return false;
     if(f.projects?.length&&!f.projects.some(id=>id===String(row.idea.id)||id===String(row.idea.teamId||row.idea.teamOriginId)))return false;
     const start=row.need.neededFrom?.slice(0,10),end=row.need.neededTo?.slice(0,10)||start;
@@ -547,6 +575,7 @@ function rcBrowseMatch(row,filters=rcFilters){
     if(f.noOffers&&row.offers||f.minOffers&&row.offers<Number(f.minOffers)||f.matches&&!rcMatchScore(row))return false;
     return Object.entries(filters.parameters).every(([key,value])=>!value||duNorm(rcParameterText(row.parameterValues[key])).includes(duNorm(value)));
   }
+  if(f.projects?.length||f.matches||f.noOffers||f.minOffers)return false;
   if(f.provider?.length&&!f.provider.includes(rcProvider(row).key))return false;
   if(f.onlyAvailable&&rcRange(f)&&!rcAvailable(row,...rcRange(f),Number(f.quantity)||1))return false;
   return rcMatch(row,true,filters);
@@ -568,7 +597,7 @@ function rcFacetRows(kind){
     const team=projectTeams.find(team=>team.id===(row.idea.teamId||row.idea.teamOriginId));
     return [[String(row.idea.id),row.idea.title],...(team?[[String(team.id),team.name]]:[])];
   });
-  return rcFacetBase.map(row=>{const provider=rcProvider(row);return [provider.key,provider.name];});
+  return rcFacetBase.filter(row=>!row.need).map(row=>{const provider=rcProvider(row);return [provider.key,provider.name];});
 }
 function rcPickFacet(kind,id,remove=false){
   const values=rcFilters.fields[kind]||[],selector=`[data-rc-facet-search="${kind}"]`;
@@ -643,18 +672,20 @@ function rcSidebar(all,wanted,parameters){
   const input=(key,label,type)=>`<label>${label}<input type="${type}" value="${escAttr(f[key]||'')}" onchange="rcField('${key}',this.value)" ${type==='number'?'min="0"':''}></label>`;
   const category=[...new Set(all.map(row=>row.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pl'));
   const features=[...parameters].map(([id,p])=>{
-    const values=[...new Set(rcFacetBase.flatMap(row=>wanted?[rcParameterText(row.parameterValues?.[id])]:[row.parameterValues?.[id]].flat()).filter(value=>value!==undefined&&value!==''))];
+    const values=[...new Set(rcFacetBase.flatMap(row=>row.need?[rcParameterText(row.parameterValues?.[id])]:[row.parameterValues?.[id]].flat()).filter(value=>value!==undefined&&value!==''))];
     return `<label>${escHtml(p.name)}<select data-param="${escAttr(id)}" onchange="rcParam(this.dataset.param,this.value)">${duSelectOptions([['','Dowolne'],...values.map(value=>[value,`${rcParameterText(value)} (${rcFacetCount(id,String(value),true)})`])],rcFilters.parameters[id]||'')}</select></label>`;
   }).join('');
-  const physical=!['documentation','digital'].includes(rcFilters.type);
+  const physical=!!f.fromDate||!!f.remote||!rcFilters.types.length||rcFilters.types.some(type=>!['documentation','digital'].includes(type));
+  const mixed=rcMode==='all'||rcMode.includes('shared')&&rcMode.includes('needed');
   return [
     wanted||physical?rcSection('availability',wanted?'Termin':'Dostępność',f.fromDate?1+(wanted?0:['startTime','endTime','quantity'].filter(key=>f[key]).length):0,`<select aria-label="Szybki termin" onchange="rcQuickRange(this.value)">${duSelectOptions([['none','Dowolny termin'],['today','Dzisiaj'],['tomorrow','Jutro'],['weekend','Ten weekend'],...(f.quick==='custom'?[['custom','Własny termin']]:[])],f.quick||'none')}</select>${rcFilterCalendar()}${!wanted&&f.fromDate?input('startTime','Od godziny','time')+input('endTime','Do godziny','time')+input('quantity','Potrzebna ilość','number')+check('onlyAvailable','Tylko dostępne w wybranym terminie'):''}`):'',
     rcSection('locations','Lokalizacja',(f.locations?.length||0)+Number(!!f.remote),rcFacet('locations','Lokalizacja')+(!wanted&&physical?check('remote','Uwzględnij dostępne zdalnie'):'')),
     wanted?'':rcSection('sources','Własność',f.sources?.length||0,choices('sources',[['organization','Organizacja'],['community','Prywatna']])),
     rcSection(wanted?'projects':'provider',wanted?'Pomysł lub zespół':'Udostępniający',f[wanted?'projects':'provider']?.length||0,rcFacet(wanted?'projects':'provider',wanted?'Pomysł lub zespół':'Udostępniający')),
+    mixed?rcSection('projects','Pomysł lub zespół',f.projects?.length||0,rcFacet('projects','Pomysł lub zespół')):'',
     rcSection('categories','Kategoria',f.categories?.length||0,choices('categories',category.map(name=>[name,name]))||'<small>Brak kategorii</small>'),
     rcSection('features','Cechy zasobu',Object.values(rcFilters.parameters).filter(Boolean).length,features||'<small>Brak parametrów w tej kategorii</small>'),
-    wanted?rcSection('offers','Oferty i dopasowanie',['noOffers','minOffers','matches'].filter(key=>f[key]).length,check('noOffers','Bez ofert')+input('minOffers','Minimalna liczba ofert','number')+check('matches','Pasuje do moich zasobów')):''
+    wanted||mixed?rcSection('offers','Oferty i dopasowanie',['noOffers','minOffers','matches'].filter(key=>f[key]).length,check('noOffers','Bez ofert')+input('minOffers','Minimalna liczba ofert','number')+check('matches','Pasuje do moich zasobów')):''
   ].join('');
 }
 function rcDetailsBlock(row){
@@ -666,7 +697,7 @@ function rcOpenNeed(ideaId,id){
   if(!row){rcBack();return;}
   if(document.querySelector('#resource-catalog-page .rc-cards')&&document.getElementById('s-resources')?.classList.contains('on'))rcRememberScroll();
   rcRestore=false;
-  if(rcMode!=='needed')rcSetMode('needed');
+  if(rcMode!=='all'&&!rcMode.includes('needed'))rcSetMode('needed');
   go('resources',null,'nl-resources',{fromRoute:true});
   const {need,idea}=row;
   const requirements=duValuesHTML(row.term,need.parameterRequirements||{},true);
@@ -676,7 +707,7 @@ function rcOpenNeed(ideaId,id){
   <section><h2>Realizacja</h2><progress max="${row.required}" value="${row.required-row.remaining}"></progress><p>${rcOfferCount(row.offers)}</p></section>
   <button class="inv-primary" onclick="rcOffer(${Number(idea.id)},'${escAttr(id)}')">Zaoferuj zasób</button></main>`;
 }
-function rcBack(){rcMode='needed';rcRestore=true;go('resources');}
+function rcBack(){rcRestore=true;go('resources');}
 function rcNeedChat(id,rid){
   const idea=ideas.find(row=>row.id===id);
   if(!idea||!isActiveProjectMember(idea))return toast('Rozmowa jest dostępna dla zespołu pomysłu.','warn');
