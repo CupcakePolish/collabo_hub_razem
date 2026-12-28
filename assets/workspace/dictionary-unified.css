@@ -177,3 +177,13 @@
 .du-climate .du-room-tile>span{display:grid;place-items:center;background:var(--surf2)}
 .du-climate .du-room-tile>span>.ms-photo{min-width:100%}
 .du-climate nav{scroll-margin-top:calc(var(--global-nav-height,72px) + 10px)}
+
+#dictionary-sidebar .dict-nav-row:is([data-category],[data-dict-filter]){gap:8px;min-width:0}
+#dictionary-sidebar .dict-nav-row .dictionary-count{
+  margin-inline-start:auto;flex:none;min-width:2ch;text-align:right;
+  font-variant-numeric:tabular-nums;color:var(--txs)
+}
+#dictionary-sidebar .dict-nav-row[aria-pressed=true] .dictionary-count{color:inherit}
+#dictionary-sidebar .dict-location-row>.dict-nav-row{padding-inline-end:0}
+#dictionary-sidebar .dict-location-toggle{flex-basis:32px}
+#dictionary-sidebar .dict-nav-row>span:first-of-type{min-width:0;white-space:normal;overflow-wrap:anywhere}

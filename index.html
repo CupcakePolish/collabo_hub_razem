@@ -19051,7 +19051,7 @@ const roomCompetencies=[
   {id:'room-rules',name:'Regulamin sali',competencyType:'confirmation',definition:'Potwierdzenie zapoznania się z regulaminem sali spotkań i akceptacji zasad korzystania z niej.'},
 
 ];
-let platformSkills=[...roomCompetencies,
+const defaultPlatformSkills=[...roomCompetencies,
   {id:'prawo',name:'Analiza prawna',cat:'Prawo',crit:{1:'Zna podstawy i czyta przepisy.',2:'Stosuje prawo w typowych sprawach.',3:'Tworzy analizy i opinie w trudniejszych sprawach.',4:'Przygotowuje ekspertyzy i prowadzi złożone sprawy prawne.'}},
   {id:'leg',name:'Pisanie ustaw',cat:'Prawo',crit:{1:'Czyta i streszcza akty prawne.',2:'Pisze proste poprawki i uzasadnienia.',3:'Redaguje projekty ustaw i analizuje skutki.',4:'Prowadzi proces legislacyjny od projektu do uchwalenia.'}},
   {id:'graf',name:'Grafika',cat:'Kreacja',crit:{1:'Proste materiały z szablonów.',2:'Samodzielne projekty, spójna identyfikacja.',3:'Pełna identyfikacja wizualna, ilustracja.',4:'Kierunek artystyczny, system wizualny marki.'}},
@@ -19065,6 +19065,15 @@ let platformSkills=[...roomCompetencies,
   {id:'komun',name:'Komunikacja',cat:'Organizacja',crit:{1:'Wspiera kontakt z ludźmi.',2:'Prowadzi komunikację zespołu.',3:'Strategia komunikacyjna, media.',4:'Odpowiada za komunikację całej inicjatywy.'}},
   {id:'analiza',name:'Analiza danych',cat:'Nauka',crit:{1:'Porządkuje i opisuje dane.',2:'Statystyka opisowa, wykresy.',3:'Modele, wnioskowanie, optymalizacja.',4:'Projektuje metody badawcze.'}}
 ];
+function restorePlatformSkills(saved=[]){
+  const skills=saved.map(row=>({...row,competencyType:competencyKind(row)}));
+  for(const entry of defaultPlatformSkills){
+    if(skills.some(row=>row.id===entry.id||row.name===entry.name))continue;
+    skills.push({...structuredClone(entry),competencyType:competencyKind(entry)});
+  }
+  return skills;
+}
+let platformSkills=restorePlatformSkills();
 // ROLE = funkcje w projekcie (kim ktoś jest). Posłanka, Radny, Koordynator, Wolontariusz — to nie umiejętności.
 let platformRoles=[
   {id:'coord',name:'Koordynator projektu',cat:'Organizacja',crit:{1:'Pomaga w organizacji zadań.',2:'Prowadzi harmonogram małego zespołu.',3:'Koordynuje wiele wątków i osób.',4:'Prowadzi duże, wieloosobowe projekty.'}},
@@ -20336,8 +20345,7 @@ function applyPersistentData(data){
   if(validObject(data.demoAccounts))demoAccounts=data.demoAccounts;
   if(typeof data.activeDemoAccountId==='string'||data.activeDemoAccountId===null)activeDemoAccountId=data.activeDemoAccountId;
   if(Array.isArray(data.platformSkills)){
-    platformSkills=data.platformSkills;
-    for(const entry of roomCompetencies)if(!platformSkills.some(row=>row.id===entry.id))platformSkills.push({...entry});
+    platformSkills=restorePlatformSkills(data.platformSkills);
   }
   if(Array.isArray(data.platformRoles))platformRoles=data.platformRoles;
   if(Array.isArray(data.platformDecisions))platformDecisions=data.platformDecisions;
@@ -20629,7 +20637,7 @@ let dictionaryBaseEntries=[
 
   {id:'resource-documentation',name:'Dokumentacja',category:'resource',resourceType:'documentation',unit:'szt.',definition:'Dokumenty i materiały referencyjne udostępniane przez odnośnik do źródła.',status:'active'},
   {id:'resource-conference-room',branch:'rooms',name:'Sala konferencyjna',category:'resource',resourceType:'space',unit:'szt.',definition:'Przestrzeń do konferencji, prezentacji i spotkań stacjonarnych lub hybrydowych.',synonyms:['Sala do spotkań','Sala do prezentacji'],status:'active'},
-  {id:'resource-room',name:'Sala',synonyms:['Sala spotkań'],category:'resource',resourceType:'space',resourceCategory:'Przestrzeń',unit:'sala',reusable:true,definition:'Pomieszczenie przeznaczone do spotkań, zajęć lub pracy w grupie.',people:12,teams:'4 zespoły',projects:'3 projekty',status:'active',added:'8 mar 2026',by:'Marek Nowak'}
+  {id:'resource-room',branch:'rooms',name:'Sala',synonyms:['Sala spotkań'],category:'resource',resourceType:'space',resourceCategory:'Przestrzeń',unit:'sala',reusable:true,definition:'Pomieszczenie przeznaczone do spotkań, zajęć lub pracy w grupie.',people:12,teams:'4 zespoły',projects:'3 projekty',status:'active',added:'8 mar 2026',by:'Marek Nowak'}
 ];
 const DICTIONARY_CATEGORY={competency:['Kompetencja','⌂'],city:['Miasto','⌖'],region:['Województwo','▱'],resource:['Zasób','◇'],concept:['Pojęcie','▤']};
 function dictionaryDefinition(cap){
@@ -20662,14 +20670,19 @@ function dictionaryIcon(category){
   const paths={competency:'<path d="M3 8l9-5 9 5-9 5-9-5Z"/><path d="M7 10.2V15c3 2.2 7 2.2 10 0v-4.8"/>',city:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',region:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15M15 6v15"/>',resource:'<path d="M4 7l8-4 8 4-8 4-8-4Z"/><path d="M4 7v10l8 4 8-4V7M12 11v10"/>'};
   return `<span class="dictionary-row-icon ${category}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[category]||paths.resource}</svg></span>`;
 }
+function dictionaryMatchesFilters(row,skip=''){
+  if(skip!=='category'&&!dictionaryCategoryMatches(row.category,row))return false;
+  if(skip!=='status'&&dictionaryStatus!=='all'&&row.status!==dictionaryStatus)return false;
+  if(skip!=='proposal'&&dictionaryProposalTypes.size&&!(row.proposalTypes||[row.proposalType]).some(type=>dictionaryProposalTypes.has(type)))return false;
+  const query=dictionarySearch.normalize('NFC').trim().toLocaleLowerCase('pl');
+  if(!query)return true;
+  const path=dictionaryPath(dictionaryLeaf(row.category,row)).map(key=>dictionaryAreas[key]?.[0]||dictionaryChildLabel(key));
+  const kinds=row.category==='competency'?competencyKinds[competencyKind(row)]:[];
+  return [row.name,row.definition,row.by,dictionaryLabel(row.category),...path,...kinds,...(row.synonyms||[])]
+    .join(' ').normalize('NFC').toLocaleLowerCase('pl').includes(query);
+}
 function dictionaryFilteredEntries(){
-  const query=dictionarySearch.trim().toLocaleLowerCase('pl-PL');
-  let items=dictionaryEntries().filter(item=>{
-    if(!dictionaryCategoryMatches(item.category,item))return false;
-    if(dictionaryStatus!=='all'&&item.status!==dictionaryStatus)return false;
-    if(dictionaryProposalTypes.size&&!(item.proposalTypes||[item.proposalType]).some(type=>dictionaryProposalTypes.has(type)))return false;
-    return !query||[item.name,item.definition,dictionaryLabel(item.category),item.by].join(' ').toLocaleLowerCase('pl-PL').includes(query);
-  });
+  const items=dictionaryEntries().filter(row=>dictionaryMatchesFilters(row));
   const totals=dictionarySort==='points'?new Map(items.filter(item=>item.category==='competency').map(item=>[item.id,dictionaryCompetencyData(item).total])):null;
   items.sort((a,b)=>dictionarySort==='points'?(totals.get(b.id)||0)-(totals.get(a.id)||0)||a.name.localeCompare(b.name,'pl'):dictionarySort==='za'?b.name.localeCompare(a.name,'pl'):a.name.localeCompare(b.name,'pl'));
   return items;
@@ -20680,9 +20693,9 @@ function dictionaryChoice(label,value,current,kind,count){
   return `<button data-dict-filter="${kind}-${value}" class="dict-nav-row" type="button" aria-pressed="${active}" onclick="${action}"><span>${escHtml(label)}</span>${count!==undefined?`<span class="dictionary-count">${count}</span>`:''}</button>`;
 }
 const DU_RESOURCE_TYPES={item:'Przedmioty',space:'Przestrzenie',service:'Usługi',digital:'Zasoby cyfrowe',documentation:'Dokumentacja',consumable:'Materiały zużywalne'};
-const dictionaryExpanded=new Set();
+const dictionaryExpanded=new Set(['competency']);
 const dictionaryChildren={
-  resource:Object.keys(DU_RESOURCE_TYPES),competency:Object.keys(competencyKinds),location:dictionaryLocationCategories,
+  resource:Object.keys(DU_RESOURCE_TYPES),competency:['skill',...Object.keys(competencyKinds).filter(key=>key!=='skill')],location:dictionaryLocationCategories,
   item:['devices'],devices:['airConditioners'],space:['rooms'],concept:Object.keys(additionalGeneralTerms)
 };
 function dictionaryChildLabel(key){
@@ -20763,9 +20776,21 @@ function renderDictionarySidebar(all){
   const side=document.getElementById('dictionary-sidebar');if(!side)return;
   const current=side.contains(document.activeElement)?document.activeElement.dataset:null;
   const focused=current?.category?`[data-category="${current.category}"]`:current?.dictFilter?`[data-dict-filter="${current.dictFilter}"]`:null;
-  const scount=status=>all.filter(x=>x.status===status).length;
+  const counts=new Map();
+  const add=key=>counts.set(key,(counts.get(key)||0)+1);
+  for(const row of all){
+    if(dictionaryMatchesFilters(row,'category')){
+      add('all');
+      for(const key of dictionaryPath(dictionaryLeaf(row.category,row)))add(key);
+    }
+    if(dictionaryMatchesFilters(row,'status'))add('status-'+row.status);
+    if(dictionaryMatchesFilters(row,'proposal')){
+      for(const type of row.proposalTypes||[row.proposalType])if(type)add('proposal-'+type);
+    }
+  }
+  const scount=status=>counts.get('status-'+status)||0;
   const icon=dictionaryNavIcon;
-  const entry=(key,label)=>`<button type="button" class="dict-nav-row" data-category="${key}" aria-pressed="${dictionaryCategoryState(key)}" onclick="setDictionaryCategory('${key}')">${icon(key)}${label}</button>`;
+  const entry=(key,label)=>`<button type="button" class="dict-nav-row" data-category="${key}" aria-pressed="${dictionaryCategoryState(key)}" onclick="setDictionaryCategory('${key}')">${icon(key)}<span>${label}</span><span class="dictionary-count">${counts.get(key)||0}</span></button>`;
   function branch(key){
     const label=dictionaryAreas[key]?.[0]||({city:'Miasto',region:'Województwo'})[key]||dictionaryChildLabel(key);
     const children=dictionaryChildren[key];
@@ -20792,7 +20817,7 @@ function renderDictionarySidebar(all){
     <section class="dictionary-filter-section" data-filter-count="${Number(dictionaryStatus!=='all')}"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Status <span>⌃</span></button><div class="dictionary-filter-options dict-nav">
       ${dictionaryChoice('Aktywne','active',dictionaryStatus,'status',scount('active'))}${dictionaryChoice('W głosowaniu','voting',dictionaryStatus,'status',scount('voting'))}${dictionaryChoice('Archiwalne','archived',dictionaryStatus,'status',scount('archived'))}</div></section>
     <section class="dictionary-filter-section" data-filter-count="${dictionaryProposalTypes.size}"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Typ propozycji <span>⌃</span></button><div class="dictionary-filter-options dict-nav">
-      ${dictionaryChoice('Nowe pojęcie','new',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('new')).length)}${dictionaryChoice('Zmiana nazwy','rename',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('rename')).length)}${dictionaryChoice('Zmiana definicji','definition',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('definition')).length)}${dictionaryChoice('Połączenie duplikatów','merge',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('merge')).length)}</div></section>
+      ${dictionaryChoice('Nowe pojęcie','new',null,'proposal',counts.get('proposal-new')||0)}${dictionaryChoice('Zmiana nazwy','rename',null,'proposal',counts.get('proposal-rename')||0)}${dictionaryChoice('Zmiana definicji','definition',null,'proposal',counts.get('proposal-definition')||0)}${dictionaryChoice('Połączenie duplikatów','merge',null,'proposal',counts.get('proposal-merge')||0)}</div></section>
     `;
   if(focused)side.querySelector(focused)?.focus({preventScroll:true});
 }
@@ -21163,7 +21188,7 @@ function setDictionaryCategory(value){
 }
 function setDictionaryStatus(value){dictionaryStatus=dictionaryStatus===value?'all':value;dictionaryPage=1;renderPlatform()}
 function toggleDictionaryProposalType(value){dictionaryProposalTypes.has(value)?dictionaryProposalTypes.delete(value):dictionaryProposalTypes.add(value);dictionaryPage=1;renderPlatform()}
-function clearDictionaryFilters(){dictionaryExpanded.clear();resetDictionaryCategories();dictionaryStatus='all';dictionaryProposalTypes.clear();dictionarySearch='';dictionarySort='az';dictionaryPage=1;renderPlatform()}
+function clearDictionaryFilters(){dictionaryExpanded.clear();dictionaryExpanded.add('competency');resetDictionaryCategories();dictionaryStatus='all';dictionaryProposalTypes.clear();dictionarySearch='';dictionarySort='az';dictionaryPage=1;renderPlatform()}
 function setDictionaryPage(page){dictionaryPage=page;renderPlatform();document.querySelector('.dictionary-main')?.scrollIntoView({behavior:'smooth',block:'start'})}
 function toggleDictionarySection(button){button.closest('.dictionary-filter-section')?.classList.toggle('collapsed')}
 function toggleDictionarySidebar(){document.getElementById('dictionary-sidebar')?.classList.toggle('open')}
@@ -28548,8 +28573,8 @@ mountResourceSharedChat=function(force=false){
 
 <link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
-<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=81fa567e9c21" integrity="sha256-gfpWfpwhs2KBD+SsBeuUCwjWhM3gBAIzIpuFzf5FOq4=">
-<script src="assets/workspace/dictionary-unified.js?v=be5f4c55fc9a" integrity="sha256-vl9MVfyaWnAM2lE3m0aTuSdQlJgCSEN4PEQjMkKBH7s="></script>
+<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=05afb0d9e5ca" integrity="sha256-Ba+w2eXKPNaDjxSOY3tpeaMTkL1p29r2fQL112xMQ90=">
+<script src="assets/workspace/dictionary-unified.js?v=95fa49ddf695" integrity="sha256-lfpJ3faVlyHJP/R9VmGgrlR3iRjWS7g+vommBRxLlEk="></script>
 <link rel="stylesheet" href="assets/workspace/category-editor.css?v=7d373111d6da" integrity="sha256-fTcxEdbakajdWyzcVD+aLd/uZwCE6GptmFje1Wais5U=">
 <script src="assets/workspace/category-editor.js?v=daf9b1984b2d" integrity="sha256-2vmxmEstLZO6HYdzEbzi8qtyNXxSGLgxigi7cN0zBsQ="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">

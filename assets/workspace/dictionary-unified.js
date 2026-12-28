@@ -214,12 +214,20 @@ function duConceptLinks(item,index){
   if(!related.length)return '';
   return `<div class="concept-links"><strong>Powiązane pojęcia</strong>${related.map(row=>`<span aria-hidden="true">·</span><a href="#dictionary/${encodeURIComponent(row.id)}">${escHtml(row.name)}</a>`).join('')}</div>`;
 }
+function duTermPath(item){
+  const path=dictionaryPath(dictionaryLeaf(item.category,item));
+  // Sala is both the parent term and the filter for all room types.
+  if(item.id==='resource-room'&&path.at(-1)==='rooms')path.pop();
+  return path;
+}
 function duRenderEntry(item){
   if(!item)return;duEntryId=item.id;const host=document.getElementById('platform-body');if(!host)return;
   document.getElementById('s-platform')?.classList.add('competency-open','du-entry-open');
   const d=competencyChangeDraft?.id===item.id?competencyChangeDraft:null,meta=DU_CATEGORIES[d?.category||item.category];
-  const path=dictionaryPath(dictionaryLeaf(item.category,item));
-  const crumbs=path.map(key=>`<button onclick="duBackToDictionary('${key}')">${dictionaryAreas[key]?.[0]||dictionaryChildLabel(key)}</button><span>›</span>`).join('');
+  const path=duTermPath(item);
+  const crumbs=path.map(key=>key==='rooms'
+    ?`<button onclick="openDictionaryEntry('resource-room')">Sala</button><span>›</span>`
+    :`<button onclick="duBackToDictionary('${key}')">${dictionaryAreas[key]?.[0]||dictionaryChildLabel(key)}</button><span>›</span>`).join('');
   const breadcrumb=`<nav class="competency-breadcrumb"><button onclick="duBackToDictionary()">Słownik</button><span>›</span>${crumbs}${d?`<button onclick="cancelCompetencyChange('${escAttr(item.id)}')">${escHtml(item.name)}</button><span>›</span><b>Edycja ${meta.name}</b>`:`<b>${escHtml(item.name)}</b>`}</nav>`;
   if(item.id==='concept-air-conditioning'&&item.category==='concept'&&!d){
     renderClimateTerm(host,item,breadcrumb);
@@ -270,12 +278,13 @@ function duListing(rows=dictionaryEntries(),votes=platformVoteRows()){
 }
 dictionaryFilteredEntries=function(all=duListing()){
   const query=duNorm(dictionarySearch);
-  const items=all.filter(row=>dictionaryCategoryMatches(row.category,row)
-    &&(dictionaryStatus==='all'||row.status===dictionaryStatus)
-    &&(!dictionaryProposalTypes.size||row.proposalTypes.some(type=>dictionaryProposalTypes.has(type)))
-    &&(!query||duNorm([row.name,row.definition,row.by,DU_CATEGORIES[row.category]?.label,...dictionaryPath(dictionaryLeaf(row.category,row)).map(key=>dictionaryAreas[key]?.[0]||dictionaryChildLabel(key)),...(row.category==='competency'?competencyKinds[competencyKind(row)]:[]),...(row.synonyms||[])].join(' ')).includes(query)));
+  const items=all.filter(row=>dictionaryMatchesFilters(row));
   const points=dictionarySort==='points'?new Map(items.filter(row=>row.category==='competency'&&!row.pendingVoteId).map(row=>[row.id,dictionaryCompetencyData(row).total])):null;
-  return items.sort((a,b)=>(points?(points.get(b.id)||0)-(points.get(a.id)||0):0)||(dictionarySort==='za'?-1:1)*a.name.localeCompare(b.name,'pl'));
+  const exact=row=>query&&(duNorm(row.name)===query||(row.synonyms||[]).some(name=>duNorm(name)===query));
+  return items.sort((a,b)=>Number(exact(b))-Number(exact(a))||
+    (points?(points.get(b.id)||0)-(points.get(a.id)||0):0)||
+    (dictionarySort==='za'?-1:1)*a.name.localeCompare(b.name,'pl'));
+
 };
 renderNewDictionaryMatches=function(query){const host=document.getElementById('dictionary-new-matches'),d=competencyChangeDraft;if(!host||!d)return;host.innerHTML=dictionaryEntries().filter(row=>row.category===d.category&&duNorm([row.name,...(row.synonyms||[])].join(' ')).includes(duNorm(query))).map(row=>`<article>${duEntryIcon(row)}<b>${escHtml(row.name)}</b></article>`).join('')||'<p>Nie znaleziono podobnych wpisów.</p>';};
 openDictionaryRowMenu=function(event,id){event.stopPropagation();openDictionaryEntry(id);};
@@ -829,7 +838,7 @@ function renderClimateTerm(host,item,breadcrumb){
       return;
     }
     const {name,key,t,group,rows,description,links}=selected;
-    const path=t?dictionaryPath(dictionaryLeaf(t.category,t)).map(k=>dictionaryAreas[k]?.[0]||dictionaryChildLabel(k)).join(' · '):selected.type;
+    const path=t?duTermPath(t).map(k=>dictionaryAreas[k]?.[0]||dictionaryChildLabel(k)).join(' · '):selected.type;
     const checks=['Moc chłodnicza i powierzchnia sali',key==='portable'?'Możliwość odprowadzenia ciepłego powietrza':'Warunki montażu i dostępne miejsce','Poziom hałasu'];
     side.innerHTML=`<section class="du-preview">
       <div class="du-preview-head"><span>${icon(key)}</span><div><h2>${h(name)}</h2><p>${h(path)}</p>
