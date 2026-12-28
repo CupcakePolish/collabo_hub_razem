@@ -67,8 +67,15 @@ const meetingSpace=(()=>{
     const liked=(r.spaceLikes||[]).includes(MY_NAME);
     return `<div class="ms-columns"><section class="ms-overview">
       <div class="ms-line"><h1>${h(title(r))}</h1>${button('like',liked?'♥':'♡','ms-square',`aria-label="Ulubione" aria-pressed="${liked}"`)}${button('share','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.5 10.5l7-4m-7 7 7 4"/></svg>','ms-square','aria-label="Udostępnij"')}</div>
-      <div class="ms-meta">${dictionaryNavIcon('concept')}${h(p.type)} · ${h(place)} <a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query=${encodeURIComponent(place+(address?' '+p.street:''))}">Pokaż na mapie</a></div>
-      ${address?'<small>'+h(exact)+'</small>':''}
+      <div class="ms-meta">
+        <span>${dictionaryNavIcon('concept')}Zasób · Przestrzeń${/^Sala\b/.test(p.type)?' · Sala':''}</span>
+        <strong>${h(p.type)}</strong>
+      </div>
+      <div class="ms-place">${dictionaryNavIcon('location')}
+        <div><div class="ms-place-line"><strong>${h(place)}</strong> <a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query=${encodeURIComponent(place+(address?' '+p.street:''))}">Pokaż na mapie</a></div>
+          ${address&&exact?'<small>'+h(exact)+'</small>':''}
+        </div>
+      </div>
       <div class="ms-gallery count-${Math.min(3,p.images.length)}">${p.images.slice(0,3).map((src,i)=>button('zoom',pic(src,title(r))+(i===Math.min(p.images.length,3)-1?`<span>Wszystkie zdjęcia (${p.images.length})</span>`:''),'',`data-i="${i}"`)).join('')}</div>
       <div class="ms-facts"><div>${icon('tools')}<strong>${+p.size} m²</strong><small>Powierzchnia</small></div><div>${icon('team')}<strong>${+p.seats} ${polishCountWord(p.seats,'osoba','osoby','osób')}</strong><small>Pojemność</small></div><div>${icon('tag')}<strong>Bezpłatnie</strong></div></div>
       <h2>O przestrzeni</h2><div class="ms-copy">${formatDescription(r.description)}</div>
