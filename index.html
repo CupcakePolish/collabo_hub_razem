@@ -20477,7 +20477,7 @@ let dictionaryBaseEntries=[
   {id:'resource-conference-room',name:'Sala konferencyjna',category:'resource',resourceType:'space',unit:'szt.',definition:'Przestrzeń do konferencji, prezentacji i spotkań stacjonarnych lub hybrydowych.',synonyms:['Sala do spotkań','Sala do prezentacji'],status:'active'},
   {id:'resource-room',name:'Sala spotkań',category:'resource',definition:'Przestrzeń dostępna do spotkań zespołów i konsultacji.',people:12,teams:'4 zespoły',projects:'3 projekty',status:'archived',added:'8 mar 2026',by:'Marek Nowak'}
 ];
-const DICTIONARY_CATEGORY={competency:['Kompetencja','⌂'],city:['Miasto','⌖'],region:['Region','▱'],resource:['Zasób','◇'],concept:['Pojęcie','▤']};
+const DICTIONARY_CATEGORY={competency:['Kompetencja','⌂'],city:['Miasto','⌖'],region:['Województwo','▱'],resource:['Zasób','◇'],concept:['Pojęcie','▤']};
 function dictionaryDefinition(cap){
   const known={
     'Analiza danych':'Systematyczne przetwarzanie, interpretacja i wizualizacja danych w celu wyciągania wniosków i wspierania podejmowania decyzji. Obejmuje pracę z danymi liczbowymi i jakościowymi oraz stosowanie odpowiednich narzędzi i metod analitycznych.',
@@ -20511,7 +20511,7 @@ function dictionaryIcon(category){
 function dictionaryFilteredEntries(){
   const query=dictionarySearch.trim().toLocaleLowerCase('pl-PL');
   let items=dictionaryEntries().filter(item=>{
-    if(dictionaryCategory!=='all'&&item.category!==dictionaryCategory)return false;
+    if(!dictionaryCategoryMatches(item.category))return false;
     if(dictionaryStatus!=='all'&&item.status!==dictionaryStatus)return false;
     if(dictionaryProposalTypes.size&&!(item.proposalTypes||[item.proposalType]).some(type=>dictionaryProposalTypes.has(type)))return false;
     return !query||[item.name,item.definition,dictionaryLabel(item.category),item.by].join(' ').toLocaleLowerCase('pl-PL').includes(query);
@@ -20525,18 +20525,75 @@ function dictionaryChoice(label,value,current,kind,count){
   const action=kind==='category'?`setDictionaryCategory('${value}')`:kind==='status'?`setDictionaryStatus('${value}')`:`toggleDictionaryProposalType('${value}')`;
   return `<button class="dictionary-choice${active?' active':''}" type="button" aria-pressed="${active}" onclick="${action}"><span class="dict-check">${active?'✓':''}</span><span>${escHtml(label)}</span>${count!==undefined?`<span class="dictionary-count">${count}</span>`:''}</button>`;
 }
-function renderDictionarySidebar(all){
+let dictionaryLocationsOpen=false;
+function dictionaryCategoryMatches(category){
+  return dictionaryCategory==='all'||dictionaryCategory===category||
+    (dictionaryCategory==='location'&&(category==='city'||category==='region'));
+}
+function dictionaryNavIcon(key){
+  const paths={
+    all:'M2 8l10-5 10 5-10 5z M5 10v7l7 4 7-4v-7 M12 13v8',
+    resource:'M2 6q0-2 2-2h6l2 3h8q2 0 2 2v10q0 1-2 1H4q-2 0-2-2z M2 10h20',
+    competency:'M12 5a4 4 0 0 0-7 2 5 5 0 0 0 0 10 4 4 0 0 0 7 2 4 4 0 0 0 7-2 5 5 0 0 0 0-10 4 4 0 0 0-7-2v14 M5 7l2 2m12-2-2 2M8 15q0-3 4-3m4 3q0-3-4-3',
+    location:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    region:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3z M9 3v15m6-12v15',
+    city:'M2 21h20M4 21V9h7v12m0-16h9v16M7 13h1m-1 4h1m7-8h1m-1 4h1m-1 4h1',
+    concept:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+    properties:'M2 7h3m5 0h12M2 17h12m5 0h3M10 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+    symbols:'M3 3h7v7H3z M14 14h7v7h-7z M21 6.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M3 21l4-7 4 7z',
+    changes:'M6 7v10m0-2c0-6 12 0 12-8M8 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M20 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M8 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    history:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',
+    external:'M14 4h6v6m0-6-9 9M9 5H4v15h15v-5',arrow:'M9 6l6 6-6 6'
+  };
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
+}
+function toggleDictionaryLocations(button){
+  dictionaryLocationsOpen=!dictionaryLocationsOpen;
+  button.setAttribute('aria-expanded',String(dictionaryLocationsOpen));
+  document.getElementById('dict-locations').hidden=!dictionaryLocationsOpen;
+  button.parentElement.classList.toggle('selected',!dictionaryLocationsOpen&&['city','region'].includes(dictionaryCategory));
+}
+function renderDictionarySidebar(){
   const side=document.getElementById('dictionary-sidebar');if(!side)return;
-  const count=category=>all.filter(x=>category==='all'||x.category===category).length;
-  const scount=status=>all.filter(x=>x.status===status).length;
+  const focused=side.contains(document.activeElement)?document.activeElement.dataset.category:null;
+  const icon=dictionaryNavIcon;
+  const entry=(key,label)=>`<button type="button" class="dict-nav-row" data-category="${key}" aria-pressed="${dictionaryCategory===key}" onclick="setDictionaryCategory('${key}')">${icon(key)}${label}</button>`;
+  const tool=(key,label,external=false)=>`<button type="button" disabled class="dict-nav-row" title="W przygotowaniu">${icon(key)}${label}${external?icon('external'):''}</button>`;
   side.innerHTML=`<div class="dictionary-sidebar-heading"><h1 class="catalog-side-title">Słownik</h1><button type="button" class="filter-reset-icon" onclick="clearDictionaryFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>
-    <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Kategorie <span>⌃</span></button><div class="dictionary-filter-options">
-      ${dictionaryChoice('Kompetencje','competency',dictionaryCategory,'category',count('competency'))}${dictionaryChoice('Miasta','city',dictionaryCategory,'category',count('city'))}${dictionaryChoice('Regiony','region',dictionaryCategory,'category',count('region'))}${dictionaryChoice('Zasoby','resource',dictionaryCategory,'category',count('resource'))}${dictionaryChoice('Pojęcia','concept',dictionaryCategory,'category',count('concept'))}</div></section>
-    <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Status <span>⌃</span></button><div class="dictionary-filter-options">
+    <div class="dict-nav-all">${entry('all','Wszystkie pojęcia')}</div>
+    <section class="dictionary-filter-section"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Kategorie <span>⌃</span></button>
+      <div class="dictionary-filter-options dict-nav">
+        ${entry('resource','Zasoby')}
+        ${entry('competency','Kompetencje')}
+        <div class="dict-location-row${!dictionaryLocationsOpen&&['city','region'].includes(dictionaryCategory)?' selected':''}">
+          ${entry('location','Lokalizacje')}
+          <button type="button" class="dict-location-toggle" aria-label="Podkategorie lokalizacji" aria-controls="dict-locations" aria-expanded="${dictionaryLocationsOpen}" onclick="toggleDictionaryLocations(this)">${icon('arrow')}</button>
+        </div>
+        <div id="dict-locations" ${dictionaryLocationsOpen?'':'hidden'}>${entry('region','Województwo')}${entry('city','Miasto')}</div>
+        ${entry('concept','Pojęcia ogólne')}
+      </div>
+    </section>
+    <section class="dict-tools"><h2>Narzędzia słownika</h2>
+      ${tool('properties','Właściwości')}${tool('symbols','Centrum symboli',true)}
+      ${tool('changes','Propozycje zmian')}${tool('history','Historia zmian')}
+      <button type="button" disabled class="dict-nav-row dict-development" title="W przygotowaniu">${icon('concept')}<span>Rozwój słownika<small>Wspólny projekt społeczności</small></span>${icon('external')}</button>
+    </section>`;
+  if(focused)side.querySelector(`[data-category="${focused}"]`)?.focus({preventScroll:true});
+}
+let dictionaryExtraFiltersOpen=false;
+function dictionaryExtraFilters(all){
+  const scount=status=>all.filter(x=>x.status===status).length;
+  return `<div id="dict-extra" ${dictionaryExtraFiltersOpen?'':'hidden'}>
+    <section><strong>Status</strong><div class="dictionary-filter-options">
       ${dictionaryChoice('Aktywne','active',dictionaryStatus,'status',scount('active'))}${dictionaryChoice('W głosowaniu','voting',dictionaryStatus,'status',scount('voting'))}${dictionaryChoice('Archiwalne','archived',dictionaryStatus,'status',scount('archived'))}</div></section>
-    <section class="dictionary-filter-section"><button class="dictionary-section-title" onclick="toggleDictionarySection(this)">Typ propozycji <span>⌃</span></button><div class="dictionary-filter-options">
+    <section><strong>Typ propozycji</strong><div class="dictionary-filter-options">
       ${dictionaryChoice('Nowe pojęcie','new',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('new')).length)}${dictionaryChoice('Zmiana nazwy','rename',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('rename')).length)}${dictionaryChoice('Zmiana definicji','definition',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('definition')).length)}${dictionaryChoice('Połączenie duplikatów','merge',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('merge')).length)}</div></section>
-    `;
+  </div>`;
+}
+function toggleDictionaryExtraFilters(button){
+  dictionaryExtraFiltersOpen=!dictionaryExtraFiltersOpen;
+  button.setAttribute('aria-expanded',String(dictionaryExtraFiltersOpen));
+  document.getElementById('dict-extra').hidden=!dictionaryExtraFiltersOpen;
 }
 function dictionaryStatusMarkup(item){
   const text=item.status==='voting'?'W głosowaniu':item.status==='archived'?'Archiwalne':'Aktywne';
@@ -20662,14 +20719,15 @@ function renderPlatform(){
   const controls=document.getElementById('dictionary-inline-controls');
   if(controls)controls.innerHTML=`<div class="dictionary-sort-wrap"><button class="dictionary-sort-button" onclick="toggleDictionarySort(event)">Sortuj: ${dictionarySort==='points'?'Najwięcej punktów':dictionarySort==='az'?'A–Z':'Z–A'} ⌄</button><div id="dictionary-sort-menu" class="dictionary-sort-menu"><button onclick="setDictionarySort('points')">${dictionarySort==='points'?'✓ ':''}Najwięcej punktów</button><button onclick="setDictionarySort('az')">${dictionarySort==='az'?'✓ ':''}A–Z</button><button onclick="setDictionarySort('za')">${dictionarySort==='za'?'✓ ':''}Z–A</button></div></div>`;
   const all=typeof duListing==='function'?duListing():dictionaryEntries(),filtered=dictionaryFilteredEntries(all);
-  renderDictionarySidebar(all);
+  renderDictionarySidebar();
   const pages=Math.max(1,Math.ceil(filtered.length/dictionaryPageSize));dictionaryPage=Math.min(dictionaryPage,pages);
   const rows=filtered.slice((dictionaryPage-1)*dictionaryPageSize,dictionaryPage*dictionaryPageSize);
   const pageButtons=Array.from({length:Math.min(5,pages)},(_,i)=>Math.max(1,Math.min(dictionaryPage-2,pages-4))+i).map(p=>`<button class="dictionary-page${p===dictionaryPage?' active':''}" onclick="setDictionaryPage(${p})">${p}</button>`).join('');
   dictionaryTargets.clear();
   dictionaryConceptIndex=new Map(all.filter(r=>!r.pendingVoteId).map(r=>[r.id,r]));
   dictionaryVisibleResources=null;dictionaryActiveNeeds=null;
-  body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong>${dictionarySizePicker()}</div>
+  body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong><button type="button" class="dict-extra-toggle" aria-controls="dict-extra" aria-expanded="${dictionaryExtraFiltersOpen}" onclick="toggleDictionaryExtraFilters(this)">Filtry${dictionaryStatus!=='all'||dictionaryProposalTypes.size?' ('+(Number(dictionaryStatus!=='all')+dictionaryProposalTypes.size)+')':''}</button>${dictionarySizePicker()}</div>
+    ${dictionaryExtraFilters(all)}
     <div class="dictionary-table">
     <div class="dictionary-rows">${rows.length?rows.map(dictionaryListTile).join(''):'<div class="dictionary-empty"><strong>Brak pojęć pasujących do filtrów</strong><span>Zmień filtry albo wyszukiwaną frazę.</span></div>'}</div></div>
     ${pages>1?`<nav class="dictionary-pagination" aria-label="Strony słownika">
@@ -20777,10 +20835,10 @@ function setDictionarySearch(value){dictionarySearch=value;dictionaryPage=1;rend
   window.addEventListener('scroll',e=>{if(!menu.hidden&&!menu.contains(e.target))close();},true);
   window.addEventListener('pagehide',finish);
 })();
-function setDictionaryCategory(value){dictionaryCategory=dictionaryCategory===value?'all':value;dictionaryPage=1;renderPlatform()}
+function setDictionaryCategory(value){dictionaryCategory=value;if(value==='location')dictionaryLocationsOpen=true;dictionaryPage=1;renderPlatform()}
 function setDictionaryStatus(value){dictionaryStatus=dictionaryStatus===value?'all':value;dictionaryPage=1;renderPlatform()}
 function toggleDictionaryProposalType(value){dictionaryProposalTypes.has(value)?dictionaryProposalTypes.delete(value):dictionaryProposalTypes.add(value);dictionaryPage=1;renderPlatform()}
-function clearDictionaryFilters(){dictionaryCategory='all';dictionaryStatus='all';dictionaryProposalTypes.clear();dictionarySearch='';dictionarySort='az';dictionaryPage=1;renderPlatform()}
+function clearDictionaryFilters(){dictionaryLocationsOpen=false;dictionaryCategory='all';dictionaryStatus='all';dictionaryProposalTypes.clear();dictionarySearch='';dictionarySort='az';dictionaryPage=1;renderPlatform()}
 function setDictionaryPage(page){dictionaryPage=page;renderPlatform();document.querySelector('.dictionary-main')?.scrollIntoView({behavior:'smooth',block:'start'})}
 function toggleDictionarySection(button){button.closest('.dictionary-filter-section')?.classList.toggle('collapsed')}
 function toggleDictionarySidebar(){document.getElementById('dictionary-sidebar')?.classList.toggle('open')}
@@ -28165,8 +28223,8 @@ mountResourceSharedChat=function(force=false){
 
 <link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
-<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=999f4142383f" integrity="sha256-mZ9BQjg/yQakx8AbrOjp2/ztOIhua9kSiPOunloTXFg=">
-<script src="assets/workspace/dictionary-unified.js?v=396a14d7c356" integrity="sha256-OWoU18NW5mNq9OL3OYrktjl7YZlXwnslfvzqKuREELs="></script>
+<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=f684d84fab04" integrity="sha256-9oTYT6sEe6WEUa67y5TLmqXwyGuebB20j+kDJEmdbe4=">
+<script src="assets/workspace/dictionary-unified.js?v=3bc373871cac" integrity="sha256-O8Nzhxys/N6gKVYSBWJPZbDm3eLLNJkQb8HRy4wxAyw="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=1c52704eb319" integrity="sha256-HFJwTrMZGM3DHCG1eUA3rMpW1xzm6fSQBA/Diu8Jfu8=">

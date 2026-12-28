@@ -13,3 +13,43 @@
 .du-ordered-options li{margin-bottom:5px}
 .du-ordered-options li input{width:calc(100% - 105px)!important;margin-right:5px}
 .du-ordered-options li button{margin-left:3px;min-width:28px}
+
+/* Nawigacja słownika */
+#s-platform .dictionary-sidebar .dictionary-sidebar-heading .filter-reset-icon{background:var(--p50)}
+#s-platform .dictionary-sidebar .dictionary-sidebar-heading .filter-reset-icon:hover{background:var(--p100)}
+.dict-nav-all,.dict-tools{border-top:1px solid var(--bdr)}
+.dict-nav-all{padding:8px 0}
+.dict-nav-all,.dict-nav,.dict-tools{--nav-inset:10px}
+.dict-nav-all,.dict-nav{margin-inline:-10px}
+.dict-nav-row,.dict-location-toggle,.dict-extra-toggle{
+  display:flex;align-items:center;gap:12px;min-height:39px;border:0;border-radius:10px;
+  padding:8px 12px;background:transparent;color:var(--p800);text-align:left;
+  font:600 var(--filter-text-size,15px)/1.35 'DM Sans',sans-serif;cursor:pointer
+}
+.dict-nav-row{width:100%;margin-block:2px}
+.dict-nav-row svg,.dict-location-toggle svg{width:20px;height:20px;flex:none}
+.dict-nav-row svg:last-child:not(:first-child){width:17px;height:17px;margin-left:auto}
+.dict-nav-row:enabled:hover,.dict-location-toggle:hover,.dict-extra-toggle:hover{background:var(--p50);color:var(--p700)}
+.dict-nav-row[aria-pressed=true],.dict-location-row.selected,.dict-location-row:has([aria-pressed=true]),.dict-extra-toggle[aria-expanded=true]{background:var(--p100);color:var(--p700);font-weight:750}
+:is(.dict-nav-row,.dict-location-toggle,.dict-extra-toggle):focus-visible{outline:2px solid var(--p500);outline-offset:-2px}
+.dict-location-row{display:flex;align-items:center;border-radius:10px}
+.dict-location-row .dict-nav-row{flex:1;margin:0;background:transparent}
+.dict-location-toggle{padding:8px;min-height:34px}
+.dict-location-toggle svg{width:17px;height:17px;stroke-width:2.5}
+.dict-location-toggle[aria-expanded=true] svg{transform:rotate(90deg)}
+#dict-locations{padding-left:24px}
+.dict-tools{padding-top:18px}
+.dict-tools h2{margin:0 0 9px;color:var(--txt);font:750 var(--filter-text-size,15px)/1.4 'DM Sans',sans-serif}
+.dict-tools .dict-nav-row{margin-inline:calc(-1 * var(--nav-inset));width:calc(100% + 2 * var(--nav-inset));cursor:default;opacity:1}
+.dict-tools .dict-development{margin-top:16px;background:var(--p50);border-radius:14px;padding:14px 10px;gap:10px;font-weight:750}
+.dict-development svg:first-child{width:25px;height:25px;color:var(--p700)}
+.dict-development small{display:block;font-size:12px;font-weight:500;margin-top:3px}
+.dict-extra-toggle{margin-left:auto;font-size:14px;min-height:32px;padding:5px 12px;border:1px solid var(--bdr)}
+#dict-extra:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px;margin:0 clamp(16px,2vw,28px) 16px;padding:16px;border:1px solid var(--bdr);border-radius:12px;background:var(--surf);color:var(--txt);font-size:14px}
+#dict-extra .dictionary-count{margin-left:auto}
+#dict-extra .dictionary-choice{color:var(--txt)}
+#dict-extra .dictionary-choice:is(:hover,.active){background:var(--p50);color:var(--p700)}
+@media(prefers-reduced-motion:no-preference){
+  .dict-nav-row:enabled,.dict-location-toggle,.dict-extra-toggle{transition:background-color .15s,color .15s}
+  .dict-location-toggle svg{transition:transform .15s}
+}
