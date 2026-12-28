@@ -20538,7 +20538,7 @@ function dictionaryFilteredEntries(){
 function dictionaryChoice(label,value,current,kind,count){
   const active=kind==='proposal'?dictionaryProposalTypes.has(value):current===value;
   const action=kind==='category'?`setDictionaryCategory('${value}')`:kind==='status'?`setDictionaryStatus('${value}')`:`toggleDictionaryProposalType('${value}')`;
-  return `<button data-dict-filter="${kind}-${value}" class="dictionary-choice${active?' active':''}" type="button" aria-pressed="${active}" onclick="${action}"><span class="dict-check">${active?'✓':''}</span><span>${escHtml(label)}</span>${count!==undefined?`<span class="dictionary-count">${count}</span>`:''}</button>`;
+  return `<button data-dict-filter="${kind}-${value}" class="dict-nav-row" type="button" aria-pressed="${active}" onclick="${action}"><span>${escHtml(label)}</span>${count!==undefined?`<span class="dictionary-count">${count}</span>`:''}</button>`;
 }
 let dictionaryLocationsOpen=false;
 function dictionaryCategoryMatches(category){
@@ -20604,9 +20604,9 @@ function renderDictionarySidebar(all){
       ${tool('changes','Propozycje zmian')}${tool('history','Historia zmian')}
       <button type="button" disabled class="dict-nav-row dict-development" title="W przygotowaniu">${icon('concept')}<span>Rozwój słownika<small>Wspólny projekt społeczności</small></span>${icon('external')}</button>
     </section>
-    <section class="dictionary-filter-section" data-filter-count="${Number(dictionaryStatus!=='all')}"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Status <span>⌃</span></button><div class="dictionary-filter-options">
+    <section class="dictionary-filter-section" data-filter-count="${Number(dictionaryStatus!=='all')}"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Status <span>⌃</span></button><div class="dictionary-filter-options dict-nav">
       ${dictionaryChoice('Aktywne','active',dictionaryStatus,'status',scount('active'))}${dictionaryChoice('W głosowaniu','voting',dictionaryStatus,'status',scount('voting'))}${dictionaryChoice('Archiwalne','archived',dictionaryStatus,'status',scount('archived'))}</div></section>
-    <section class="dictionary-filter-section" data-filter-count="${dictionaryProposalTypes.size}"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Typ propozycji <span>⌃</span></button><div class="dictionary-filter-options">
+    <section class="dictionary-filter-section" data-filter-count="${dictionaryProposalTypes.size}"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Typ propozycji <span>⌃</span></button><div class="dictionary-filter-options dict-nav">
       ${dictionaryChoice('Nowe pojęcie','new',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('new')).length)}${dictionaryChoice('Zmiana nazwy','rename',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('rename')).length)}${dictionaryChoice('Zmiana definicji','definition',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('definition')).length)}${dictionaryChoice('Połączenie duplikatów','merge',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('merge')).length)}</div></section>
     `;
   if(focused)side.querySelector(focused)?.focus({preventScroll:true});
