@@ -7546,11 +7546,19 @@ function projectParticipantActivityLabel(idea,name){
   const today=new Date(),same=value.toDateString()===today.toDateString(),time=value.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
   return same?`dzisiaj, ${time}`:`${String(value.getDate()).padStart(2,'0')}.${String(value.getMonth()+1).padStart(2,'0')}, ${time}`;
 }
+function participantRightsIcons(row,quorum){
+  const hammer=row.workRevoked?'':`<span class="participant-work-hammer" role="img" tabindex="0" data-tip-above ${ideaTeamHint('Ma prawo do pracy w pomyśle.')}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m13 10-10 10a1.5 1.5 0 0 0 2 2l10-10M9 6l4-4 3 1 4 4 1 3-3 3-2-2-1 1-3-3 1-1z"/>
+    </svg></span>`;
+  return hammer+`<span class="idea-participant-quorum ${quorum.counts?'in':'out'}" role="img" tabindex="0" data-tip-above ${ideaTeamHint(quorum.reason)}>${projectQuorumGavelIcon()}</span>`;
+}
 function projectQuorumPolicy(idea){
   const team=(projectTeams||[]).find(row=>String(row.id)===String(idea?.teamOriginId)||(row.projectIds||[]).some(id=>String(id)===String(idea?.id)));
   return idea?.quorumPolicy||(team?teamGovernance(team):null)||projectActiveMode(idea)||{};
 }
 function projectMemberQuorumInfo(idea,row){
+  if(row?.workRevoked)return {counts:false,reason:'Po odebraniu prawa do pracy ta osoba nie liczy się do kworum.'};
   if(!row||row.status!=='active')return {counts:false,reason:'Osoba nie jest aktywnym uczestnikiem pomysłu.'};
   const explicit=row.quorumReason||row.inactiveReason||'';
   if(row.quorumEligible===false||row.countsForQuorum===false||row.quorumStatus==='out'||row.inactive===true)return {counts:false,reason:explicit||'Osoba nie spełnia obecnych zasad kworum tego zespołu.'};
@@ -7571,7 +7579,15 @@ function toggleProjectParticipantMenu(event,ideaId,name){
   const expanded=button.getAttribute('aria-expanded')==='true';
   closeParticipantMenus();
   if(expanded||!tile)return;
-  const markup=`<div class="idea-participant-menu" onclick="event.stopPropagation();closeParticipantMenus()">${name===MY_NAME?`<button type="button" onclick="openHeaderLeaveProject(${ideaId})">Opuść pomysł</button>`:`<button type="button" onclick="openProjectRemovalProposal(${ideaId},'${escAttr(row.name)}')">Zaproponuj usunięcie z pomysłu</button>`}</div>`;
+  const idea=ideas.find(i=>i.id===ideaId);
+  if(!idea||!canManageProjectMembers(idea))return;
+  const mine=name===MY_NAME;
+  if(!mine&&!isActiveProjectMember(idea,name))return;
+  const pending=projectWorkVote(idea,name);
+  const markup=`<div class="idea-participant-menu" onclick="event.stopPropagation();closeParticipantMenus()">
+    ${mine?`<button type="button" onclick="openHeaderLeaveProject(${ideaId})">Opuść pomysł</button>`:
+      `<button type="button" data-person="${escAttr(name)}" onclick="openWorkRevocation(${ideaId},this.dataset.person)" ${pending?'disabled':''}>${pending?'Głosowanie w toku':'Zabierz możliwość dalszej pracy'}</button>`}
+  </div>`;
   tile.querySelector('header').insertAdjacentHTML('beforeend',markup);
   button.setAttribute('aria-expanded','true');
   const menu=tile.querySelector('.idea-participant-menu');
@@ -7681,7 +7697,7 @@ function renderIdeaParticipantsCard(idea,ideaId){
   const rows=active.map(row=>{
     const member=members.find(person=>person.name===row.name),context=projectParticipantContext(idea,row.name),votes=projectVoteParticipation(idea,row),quorum=projectMemberQuorumInfo(idea,row);
     const chat=member&&row.name!==MY_NAME?`<button type="button" class="idea-participant-chat" ${ideaTeamHint('Napisz do '+row.name)} onclick="event.stopPropagation();toggleDiscoverChat('person:${member.id}')">${chatPersonActionIcon('message')}</button>`:'';
-    const menuButton=isActiveProjectMember(idea)?`<button type="button" class="idea-participant-more" aria-expanded="false" aria-label="Więcej opcji: ${escAttr(row.name)}" data-name="${escAttr(row.name)}" onclick="toggleProjectParticipantMenu(event,${ideaId},this.dataset.name)">${ideaTeamMoreIcon()}</button>`:'';
+    const menuButton=canManageProjectMembers(idea)&&!row.workRevoked&&(row.name===MY_NAME||!isPrivateIdeaDraft(idea))?`<button type="button" class="idea-participant-more" aria-expanded="false" aria-label="Więcej opcji: ${escAttr(row.name)}" data-name="${escAttr(row.name)}" onclick="toggleProjectParticipantMenu(event,${ideaId},this.dataset.name)">${ideaTeamMoreIcon()}</button>`:'';
 
     const joined=ideaDateTime(projectMemberJoinedText(idea,row));
     const activity=projectParticipantLastActivity(idea,row.name);
@@ -7692,7 +7708,7 @@ function renderIdeaParticipantsCard(idea,ideaId){
     const relative=date=>date?polishRelative(date).replace(/\s+temu$/,'').replace(/(\d+) min$/,'$1 min.'):'—';
     const work=(icon,label,value,tab,tooltip='')=>`<button type="button" class="idea-participant-fact participant-work" data-person="${escAttr(row.name)}" ${tooltip?ideaTeamHint(tooltip):''} aria-description="${escAttr(label+' · '+value+' · '+row.name)}" onclick="event.stopPropagation();hideBoardDateTooltip();openParticipantWork(${ideaId},this.dataset.person,'${tab}')">${icon}<span><small>${label}</small><b>${escHtml(String(value))}</b></span></button>`;
     const hover=personProfileByName(row.name);
-    return `<article class="idea-participant-tile" data-directory-name="${escAttr(row.name)}" data-search="${escAttr([role,...skills.values()].join(' '))}" data-tasks="${tasks}" data-votes="${votes.participated}" data-activity="${activity?.getTime()||0}" data-joined="${joined?.getTime()||0}" role="button" tabindex="0" aria-label="Otwórz profil ${escAttr(row.name)} w tym pomyśle" onclick="openProjectParticipantProfile(${ideaId},'${escAttr(row.name)}')" onkeydown="if(event.target!==this)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openProjectParticipantProfile(${ideaId},'${escAttr(row.name)}')}"><header><span class="idea-participant-avatar">${memberAvatarContent(row.name,member?.ini||memberInitials(row.name))}</span><div class="idea-participant-main"><div class="participant-identity"><span class="participant-name-target board-person-hover-target board-author-name-target" onclick="event.stopPropagation()"><button type="button" class="idea-participant-name" onclick="event.stopPropagation();openMember(${Number(member?.id??hover?.id)||0})">${escHtml(row.name)}</button>${hover&&(!member||String(hover.id)===String(member.id))?boardPersonHoverCardHTML(row.name):''}</span>${row.name!==MY_NAME?`<button type="button" class="idea-participant-follow ${followedMemberProfiles.has(Number(member?.id))?'on':''}" aria-label="Obserwuj profil ${escAttr(row.name)}" aria-pressed="${followedMemberProfiles.has(Number(member?.id))}" title="${followedMemberProfiles.has(Number(member?.id))?'Przestań obserwować':'Obserwuj'}" onclick="toggleIdeaParticipantFollow(this,'${escAttr(row.name)}',event)">${profileStarIcon()}</button>`:''}</div><div class="participant-skills">${escHtml([role,...skills.values()].filter(Boolean).join(', '))}</div></div><div class="idea-participant-actions"><span class="idea-participant-quorum ${quorum.counts?'in':'out'}" role="img" tabindex="0" aria-label="${escAttr(quorum.reason)}" data-tooltip="${escAttr(quorum.reason)}">${projectQuorumGavelIcon()}</span>${chat}${menuButton}</div></header><div class="idea-participant-facts">
+    return `<article class="idea-participant-tile" data-directory-name="${escAttr(row.name)}" data-search="${escAttr([role,...skills.values()].join(' '))}" data-tasks="${tasks}" data-votes="${votes.participated}" data-activity="${activity?.getTime()||0}" data-joined="${joined?.getTime()||0}" role="button" tabindex="0" aria-label="Otwórz profil ${escAttr(row.name)} w tym pomyśle" onclick="openProjectParticipantProfile(${ideaId},'${escAttr(row.name)}')" onkeydown="if(event.target!==this)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openProjectParticipantProfile(${ideaId},'${escAttr(row.name)}')}"><header><span class="idea-participant-avatar">${memberAvatarContent(row.name,member?.ini||memberInitials(row.name))}</span><div class="idea-participant-main"><div class="participant-identity"><span class="participant-name-target board-person-hover-target board-author-name-target" onclick="event.stopPropagation()"><button type="button" class="idea-participant-name" onclick="event.stopPropagation();openMember(${Number(member?.id??hover?.id)||0})">${escHtml(row.name)}</button>${hover&&(!member||String(hover.id)===String(member.id))?boardPersonHoverCardHTML(row.name):''}</span>${row.name!==MY_NAME?`<button type="button" class="idea-participant-follow ${followedMemberProfiles.has(Number(member?.id))?'on':''}" aria-label="Obserwuj profil ${escAttr(row.name)}" aria-pressed="${followedMemberProfiles.has(Number(member?.id))}" title="${followedMemberProfiles.has(Number(member?.id))?'Przestań obserwować':'Obserwuj'}" onclick="toggleIdeaParticipantFollow(this,'${escAttr(row.name)}',event)">${profileStarIcon()}</button>`:''}</div><div class="participant-skills">${escHtml([role,...skills.values()].filter(Boolean).join(', '))}</div></div><div class="idea-participant-actions">${participantRightsIcons(row,quorum)}${chat}${menuButton}</div></header><div class="idea-participant-facts">
       ${work(IC.users,'W zespole',relative(joined),'all',joined?'Data dołączenia: '+createdLabel(projectMemberJoinedText(idea,row)):'Brak daty dołączenia')}
       ${work(IC.check,'Zadania',tasks,'zadania')}
       ${work(projectVoteGavelIcon(),'Głosowania',votes.participated+' / '+votes.total,'glosowania')}
@@ -7768,8 +7784,8 @@ function openProjectParticipantProfile(ideaId,name){return openProjectParticipan
 let projectParticipantProfileEdit=null;
 function openProjectParticipantProfilePage(ideaId,personRef,opts={}){
   const idea=ideas.find(row=>row.id===Number(ideaId)),person=typeof personRef==='number'?members.find(row=>row.id===personRef):members.find(row=>row.name===personRef),name=person?.name||String(personRef||''),projectMember=ensureProjectMembers(idea||{}).find(row=>row.name===name);if(!idea||!person||!projectMember||projectMember.status!=='active')return;
-  const context=projectParticipantContext(idea,name),editing=!projectWorkLocked(idea)&&name===MY_NAME&&Number(projectParticipantProfileEdit?.ideaId)===Number(idea.id),view=editing?projectParticipantProfileEdit:context,votes=projectVoteParticipation(idea,projectMember),meetings=projectMeetingParticipation(idea,projectMember),quorum=projectMemberQuorumInfo(idea,projectMember),hours=view.availabilityHours?`~${escHtml(view.availabilityHours)} h / tydzień`:'Nie określono',alreadyOpen=document.getElementById('s-idea-person')?.classList.contains('on'),scrollY=alreadyOpen?window.scrollY:0;
-  const profileAction=!projectWorkLocked(idea)&&name===MY_NAME?(editing?`<button type="button" class="project-person-edit-action cancel" onclick="cancelProjectParticipantProfileEdit(${idea.id})">Anuluj</button><button type="button" class="project-person-edit-action save" onclick="saveProjectParticipantProfileEdit(${idea.id})">Zapisz</button>`:`<button type="button" class="project-person-icon-button" aria-label="Edytuj profil w pomyśle" title="Edytuj profil w pomyśle" onclick="beginProjectParticipantProfileEdit(${idea.id})">${projectPersonProfileIcon('settings')}</button>`):`<button type="button" class="project-person-icon-button" aria-label="Napisz do ${escAttr(name)}" title="Napisz do ${escAttr(name)}" onclick="toggleDiscoverChat('person:${person.id}')">${chatPersonActionIcon('message')}</button>`;
+  const context=projectParticipantContext(idea,name),editing=canManageProjectMembers(idea)&&name===MY_NAME&&Number(projectParticipantProfileEdit?.ideaId)===Number(idea.id),view=editing?projectParticipantProfileEdit:context,votes=projectVoteParticipation(idea,projectMember),meetings=projectMeetingParticipation(idea,projectMember),quorum=projectMemberQuorumInfo(idea,projectMember),hours=view.availabilityHours?`~${escHtml(view.availabilityHours)} h / tydzień`:'Nie określono',alreadyOpen=document.getElementById('s-idea-person')?.classList.contains('on'),scrollY=alreadyOpen?window.scrollY:0;
+  const profileAction=canManageProjectMembers(idea)&&name===MY_NAME?(editing?`<button type="button" class="project-person-edit-action cancel" onclick="cancelProjectParticipantProfileEdit(${idea.id})">Anuluj</button><button type="button" class="project-person-edit-action save" onclick="saveProjectParticipantProfileEdit(${idea.id})">Zapisz</button>`:`<button type="button" class="project-person-icon-button" aria-label="Edytuj profil w pomyśle" title="Edytuj profil w pomyśle" onclick="beginProjectParticipantProfileEdit(${idea.id})">${projectPersonProfileIcon('settings')}</button>`):`<button type="button" class="project-person-icon-button" aria-label="Napisz do ${escAttr(name)}" title="Napisz do ${escAttr(name)}" onclick="toggleDiscoverChat('person:${person.id}')">${chatPersonActionIcon('message')}</button>`;
   const competencies=view.competencies||[],availableCompetencies=projectCapabilityCatalog().filter(row=>!competencies.includes(row.name));
   const profileTags=editing?`${competencies.map(tag=>`<button type="button" class="project-person-competency-pill" onclick="removeProjectParticipantCompetency(${idea.id},'${escAttr(tag)}')" aria-label="Usuń kompetencję ${escAttr(tag)}">${escHtml(tag)} <span aria-hidden="true">×</span></button>`).join('')}<select class="project-person-competency-add" aria-label="Dodaj kompetencję w tym pomyśle" onchange="addProjectParticipantCompetency(${idea.id},this.value);this.value=''" ><option value="">+ Dodaj kompetencję</option>${availableCompetencies.map(row=>`<option value="${escAttr(row.name)}">${escHtml(row.name)}</option>`).join('')}</select>`:(competencies.map(tag=>`<span>${escHtml(tag)}</span>`).join('')||'<span class="empty">Brak przypisanych kompetencji</span>');
   const descriptionContent=editing?`<textarea class="project-person-inline-description" maxlength="240" aria-label="Opis pracy w tym pomyśle" placeholder="Opisz swoją pracę w tym pomyśle" oninput="updateProjectParticipantProfileDraft('roleDescription',this.value)">${escHtml(view.roleDescription||'')}</textarea>`:`<b>${escHtml(view.roleDescription||'Brak opisu')}</b>`;
@@ -7777,7 +7793,7 @@ function openProjectParticipantProfilePage(ideaId,personRef,opts={}){
   const tabs=[['overview','Przegląd'],['contribution','Wkład'],['discussion','Dyskusje'],['files','Pliki'],['votes','Głosowania'],['meetings','Spotkania']].map(([icon,label],index)=>`<button type="button" class="${index===0?'on':''}" aria-label="${label}" title="${label}" ${index===0?'aria-current="page"':'aria-disabled="true" tabindex="-1"'}>${projectPersonProfileIcon(icon)}</button>`).join('');
   const breadcrumb=`<nav class="project-person-breadcrumb doc-breadcrumb" aria-label="Ścieżka"><button type="button" onclick="go('ideas')">Pomysły</button><span class="sep">›</span><button type="button" onclick="returnToIdea(${idea.id},'przeglad')">${escHtml(idea.title||'Pomysł')}</button><span class="sep">›</span><button type="button" onclick="returnToIdea(${idea.id},'zespol')">Zespół</button><span class="sep">›</span><span class="current">${escHtml(name)}</span></nav>`;
   const host=document.getElementById('project-person-page');if(!host)return;
-  host.innerHTML=`${breadcrumb}<article class="project-person-profile project-person-profile-page${editing?' is-editing':''}"><header class="project-person-profile-head"><div class="project-person-profile-avatar">${memberAvatarContent(name,person.ini||memberInitials(name))}</div><div class="project-person-profile-identity"><span>Profil w pomyśle</span><h1><button type="button" class="project-person-profile-name" onclick="openMember(${person.id})" title="Otwórz pełny profil ${escAttr(name)}">${escHtml(name)}</button></h1><p>${escHtml(idea.title||'Pomysł')}</p><div class="project-person-profile-tags${editing?' is-editing':''}">${profileTags}</div></div><div class="project-person-profile-actions${editing?' is-editing':''}"><span class="idea-participant-quorum ${quorum.counts?'in':'out'}" role="img" aria-label="${escAttr(quorum.reason)}" data-tooltip="${escAttr(quorum.reason)}">${projectQuorumGavelIcon()}</span>${profileAction}</div></header><nav class="project-person-tabs" aria-label="Sekcje profilu w pomyśle">${tabs}</nav><div class="project-person-profile-facts${editing?' is-editing':''}"><div class="project-person-description">${IC.pencil}<span><small>Opis</small>${descriptionContent}</span></div><div class="project-person-availability">${IC.clock}<span><small>Dostępność</small>${availabilityContent}</span></div><div>${projectVoteGavelIcon()}<span><small>Głosowania</small><b>${votes.participated} / ${votes.total}</b><em>uprawnione od dołączenia</em></span></div><div>${IC.users}<span><small>Spotkania</small><b>${meetings.participated} / ${meetings.total}</b><em>potwierdzona obecność</em></span></div><div>${IC.clock}<span><small>Ostatnia aktywność</small><b>${escHtml(projectParticipantActivityLabel(idea,name))}</b><em>w tym pomyśle</em></span></div></div>${renderProjectParticipantBoard(idea,name)}</article>`;
+  host.innerHTML=`${breadcrumb}<article class="project-person-profile project-person-profile-page${editing?' is-editing':''}"><header class="project-person-profile-head"><div class="project-person-profile-avatar">${memberAvatarContent(name,person.ini||memberInitials(name))}</div><div class="project-person-profile-identity"><span>Profil w pomyśle</span><h1><button type="button" class="project-person-profile-name" onclick="openMember(${person.id})" title="Otwórz pełny profil ${escAttr(name)}">${escHtml(name)}</button></h1><p>${escHtml(idea.title||'Pomysł')}</p><div class="project-person-profile-tags${editing?' is-editing':''}">${profileTags}</div></div><div class="project-person-profile-actions${editing?' is-editing':''}">${participantRightsIcons(projectMember,quorum)}${profileAction}</div></header><nav class="project-person-tabs" aria-label="Sekcje profilu w pomyśle">${tabs}</nav><div class="project-person-profile-facts${editing?' is-editing':''}"><div class="project-person-description">${IC.pencil}<span><small>Opis</small>${descriptionContent}</span></div><div class="project-person-availability">${IC.clock}<span><small>Dostępność</small>${availabilityContent}</span></div><div>${projectVoteGavelIcon()}<span><small>Głosowania</small><b>${votes.participated} / ${votes.total}</b><em>uprawnione od dołączenia</em></span></div><div>${IC.users}<span><small>Spotkania</small><b>${meetings.participated} / ${meetings.total}</b><em>potwierdzona obecność</em></span></div><div>${IC.clock}<span><small>Ostatnia aktywność</small><b>${escHtml(projectParticipantActivityLabel(idea,name))}</b><em>w tym pomyśle</em></span></div></div>${renderProjectParticipantBoard(idea,name)}</article>`;
   if(!opts.fromRoute)setAppHash(projectParticipantHash(idea.id,person.id),false);
   go('idea-person',null,null,{fromRoute:true,preserveScroll:alreadyOpen});
   if(alreadyOpen)requestAnimationFrame(()=>window.scrollTo(0,scrollY));
@@ -7814,18 +7830,70 @@ function toggleProjectFeedbackPublic(ideaId,feedbackId){
 function publicProjectReferences(name){
   return ideas.flatMap(idea=>(idea.participantFeedback||[]).filter(row=>row.target===name&&row.sharedToProfile===true).map(row=>({...row,projectTitle:idea.title||'Pomysł'})));
 }
-function openProjectRemovalProposal(ideaId,name){
-  const idea=ideas.find(row=>row.id===ideaId);if(!idea||!requireProjectMemberPermission(idea,'proponować usunięcia uczestnika'))return;closeParticipantMenus();
-  if(name===MY_NAME||!isActiveProjectMember(idea,name))return toast('Tą ścieżką można zgłosić tylko inną aktywną osobę.','warn');
-  if((idea.votes||[]).some(vote=>vote.open&&vote.kind==='recall'&&vote.person===name))return toast('Głosowanie o usunięcie tej osoby już trwa.','warn');
-  appModal(`<div class="project-removal-proposal"><h3>Zaproponuj usunięcie z pomysłu</h3><p><b>${escHtml(name)}</b> nie zostanie usunięta/y od razu. Ta propozycja rozpocznie głosowanie zespołu.</p><label>Uzasadnienie<textarea id="project-removal-reason-${ideaId}" maxlength="1000" placeholder="Dlaczego zespół powinien rozważyć usunięcie tej osoby?"></textarea></label><div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Anuluj</button><button class="vbtn voted-no" onclick="submitProjectRemovalProposal(${ideaId},'${escAttr(name)}')">Rozpocznij głosowanie</button></div></div>`);
+function projectWorkVote(idea,name){
+  return (idea.votes||[]).find(v=>v.open&&['work-revoke','recall'].includes(v.kind)&&v.person===name);
 }
-function submitProjectRemovalProposal(ideaId,name){
-  const idea=ideas.find(row=>row.id===ideaId),why=(document.getElementById('project-removal-reason-'+ideaId)?.value||'').trim();if(!idea||!requireProjectMemberPermission(idea,'proponować usunięcia uczestnika'))return;if(!why)return toast('Propozycja wymaga uzasadnienia.','warn');if(name===MY_NAME||!isActiveProjectMember(idea,name))return toast('Ta osoba nie może zostać objęta tym głosowaniem.','warn');if((idea.votes||[]).some(vote=>vote.open&&vote.kind==='recall'&&vote.person===name))return toast('Głosowanie o usunięcie tej osoby już trwa.','warn');
-  const voteId='v'+Date.now();idea.votes=idea.votes||[];idea.votes.push({id:voteId,kind:'recall',person:name,prop:`Usunąć ${name} z pomysłu`,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(7),noticeDays:7,reasons:[{rid:'r'+Date.now(),stance:'za',author:MY_NAME,text:why,date:TODAY,supporters:[],debunks:[]}]});idea.log=idea.log||[];idea.log.push({text:`Pod głosowanie: propozycja usunięcia ${name}`,date:TODAY,time:NOW_TIME(),type:'głosowanie',voteId,detail:'<b>Powód:</b> „'+escHtml(why)+'"'});notify('Ktoś zgłosił głosowanie o Twoje usunięcie z pomysłu — masz 7 dni na reakcję: '+name,idea.id);maybeNotify(idea,'Głosowanie o usunięcie osoby z pomysłu: '+name);notifyVote(idea);queuePersistence();closeAppModal();openIdea(ideaId,true);toast('Propozycja trafiła pod głosowanie zespołu.','ok');
+function canProposeWorkRevocation(idea,name){
+  return idea&&!isPrivateIdeaDraft(idea)&&canManageProjectMembers(idea)&&name!==MY_NAME&&isActiveProjectMember(idea,name)&&!projectWorkVote(idea,name);
+}
+function openWorkRevocation(id,name){
+  const idea=ideas.find(i=>i.id===id);
+  if(!canProposeWorkRevocation(idea,name))return toast('Nie można teraz rozpocząć tego głosowania.','warn');
+  appModal(`<div class="project-removal-proposal"><h3>Zabierz możliwość dalszej pracy</h3>
+    <p>Jeśli zespół przyjmie wniosek, <b>${escHtml(name)}</b> straci możliwość edycji i głosowania w tym pomyśle. Osoba ta przestanie liczyć się do kworum. Pozostanie na liście uczestników, a jej dotychczasowy wkład będzie można ocenić.</p>
+    <label>Uzasadnienie<textarea id="work-revoke-reason" maxlength="1000" placeholder="Dlaczego proponujesz odebranie uprawnień?"></textarea></label>
+    <div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Anuluj</button>
+    <button class="vbtn voted-no" data-person="${escAttr(name)}" onclick="submitWorkRevocation(${id},this.dataset.person)">Rozpocznij głosowanie</button></div></div>`);
+}
+function submitWorkRevocation(id,name){
+  const idea=ideas.find(i=>i.id===id),why=document.getElementById('work-revoke-reason')?.value.trim();
+  if(!canProposeWorkRevocation(idea,name))return toast('Nie można teraz rozpocząć tego głosowania.','warn');
+  if(!why)return toast('Podaj uzasadnienie wniosku.','warn');
+  const vote={id:'v'+Date.now(),kind:'work-revoke',person:name,prop:`Czy odebrać możliwość dalszej pracy w pomyśle osobie ${name}?`,
+    proposedBy:MY_NAME,yes:0,no:0,abstain:0,myVote:null,open:true,date:TODAY,createdAt:Date.now(),electorate:participantsOf(idea),
+    reasons:[{rid:'r'+Date.now(),stance:'za',author:MY_NAME,text:why,date:TODAY,supporters:[],debunks:[]}]};
+  ensureVoteModeSnapshot(idea,vote);
+  vote.deadline=DEADLINE(Math.max(1,Math.ceil((vote.voteHours||168)/24)));
+  (idea.votes||=[]).push(vote);
+  (idea.log||=[]).push({text:`Wniosek o odebranie możliwości dalszej pracy · ${name}`,date:TODAY,time:NOW_TIME(),type:'głosowanie',voteId:vote.id,detail:escHtml(why)});
+  maybeNotify(idea,vote.prop,'glosowania','decisions',{voteId:vote.id});
+  queuePersistence();closeAppModal();openIdea(id,true);notifyVote(idea);
+}
+function revokeProjectWork(idea,vote){
+  const name=vote.person;
+  if(!isActiveProjectMember(idea,name))return;
+  // Freeze completed results before changing the electorate, including this decision.
+  for(const other of idea.votes||[]){
+    if(!other.open){
+      const eligible=voteParticipants(idea,other);
+      if(eligible.includes(name))other.finalElectorate=eligible;
+    }else ensureVoteBallots(idea,other);
+  }
+  const row=ensureProjectMembers(idea).find(m=>m.name===name);
+  row.workRevoked=true;
+  membershipEvent(row,'work-revoked',vote.id);
+  for(const other of idea.votes||[]){
+    if(!other.open)continue;
+    const stance=other.ballots?.[name];
+    if(isVoteStance(stance)){
+      other[stance]=Math.max(0,(other[stance]||0)-1);
+      delete other.ballots[name];
+      if(name===MY_NAME)other.myVote=null;
+    }
+    normalizeVoteTotals(idea,other);
+  }
+  for(const doc of idea.docs||[])for(const section of doc.sections||[]){
+    if(Array.isArray(section.penHolders))section.penHolders=section.penHolders.filter(person=>person!==name);
+    if(section.penLease?.owner===name)section.penLease=null;
+    if(section.penRequests)section.penRequests=section.penRequests.filter(person=>person!==name);
+    for(const field of ['penBookings','paragraphLeases'])if(Array.isArray(section[field]))section[field]=section[field].filter(item=>item.owner!==name);
+    if(section.penHolder===name){section.penHolder=section.penHolders?.[0]||'';if(!section.penHolder)section.editing=false;}
+  }
+  idea.log.push({text:`Odebrano możliwość dalszej pracy · ${name}`,date:TODAY,time:NOW_TIME(),type:'głosowanie',voteId:vote.id,
+    detail:'Zachowano profil i historię wkładu. Osoba nie uczestniczy już w głosowaniach ani w kworum.'});
 }
 function renderIdeaContributionIntro(idea,ideaId){
-  if(isActiveProjectMember(idea))return '';
+  if(projectWorkRevoked(idea)||isActiveProjectMember(idea))return '';
   return `<section class="idea-team-intro"><div><h2>Wnieś swoje kompetencje</h2><p>Zobacz, czego potrzeba przy tym pomyśle, i zgłoś, w czym możesz pomóc jako osoba.</p></div><button type="button" onclick="openJoinProjectModal(${ideaId})">Dołącz</button></section>`;
 }
 function renderProjectInviteAction(ideaId,compact=false){
@@ -10648,7 +10716,7 @@ function startEvaluationSuccessor(ideaId){closeAppModal();saveAsTemplate(ideaId)
 function openEvaluationRepairTask(ideaId){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;closeAppModal();const conclusion=ensureProjectEvaluation(idea).conclusion.text||'';appModal(`<h3>Dodaj zadanie naprawcze</h3><p>Zadanie zostanie powiązane z wnioskiem z oceny projektu.</p><div class="evaluation-form-grid"><label class="wide">Nazwa zadania<input id="evaluation-repair-title" placeholder="np. Przygotować węższy wariant reformy"></label><label class="wide">Opis<textarea id="evaluation-repair-detail">${escHtml(conclusion)}</textarea></label><label>Termin<input id="evaluation-repair-deadline" type="date"></label></div><div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Anuluj</button><button class="vbtn voted-yes" onclick="saveEvaluationRepairTask(${ideaId})">Dodaj zadanie</button></div>`);}
 function saveEvaluationRepairTask(ideaId){const idea=ideas.find(row=>row.id===ideaId);if(!idea)return;const title=(document.getElementById('evaluation-repair-title')?.value||'').trim(),desc=(document.getElementById('evaluation-repair-detail')?.value||'').trim(),deadline=document.getElementById('evaluation-repair-deadline')?.value||'';if(!title)return toast('Podaj nazwę zadania.','warn');idea.tasks=idea.tasks||[];const id='t-eval-'+Date.now();idea.tasks.push({id,title,tytul:title,desc,opis:desc,deadline,status:'otwarte',date:TODAY,createdBy:MY_NAME,assignedTo:'',evaluationFollowUp:true,history:[{text:'Zadanie utworzone na podstawie wniosku z oceny projektu',date:TODAY}]});idea.log.push({text:`Dodano zadanie naprawcze: ${title}`,date:TODAY,time:NOW_TIME(),type:'zadanie',taskId:id});closeAppModal();queuePersistence();openIdea(ideaId,true);toast('Zadanie naprawcze zostało dodane.','ok');}
 function projectWorkPointContributors(idea){
-  const names=[...new Set([...participantsOf(idea),...(idea.tasks||[]).flatMap(task=>[task.assignedTo,...(task.fazy||[]).flatMap(phase=>phase.wlasciciele||[])])].filter(Boolean))];
+  const names=[...new Set([...participantsOf(idea),...idea.memberHistory.filter(row=>row.workRevoked).map(row=>row.name),...(idea.tasks||[]).flatMap(task=>[task.assignedTo,...(task.fazy||[]).flatMap(phase=>phase.wlasciciele||[])])].filter(Boolean))];
   return names.map(name=>{const tasks=(idea.tasks||[]).filter(task=>task.assignedTo===name||(task.fazy||[]).some(phase=>(phase.wlasciciele||[]).includes(name))),done=tasks.filter(task=>taskComputedStatus(task)==='zrobione'||['zrobione','gotowe','done','completed'].includes(String(task.status||'').toLowerCase())),roles=(idea.roleRequirements||[]).filter(role=>(role.filledBy||[]).includes(name)),evidence=[...done.map(task=>task.tytul||task.title),...roles.map(role=>role.role)].filter(Boolean);return {name,evidence:evidence.slice(0,2).join(' · ')||'Udział w pracach zespołu',weight:Math.max(1,done.length*3+(tasks.length-done.length)+roles.length),former:!participantsOf(idea).includes(name)};});
 }
 function suggestedWorkPointAllocation(idea,pool){
@@ -13832,6 +13900,9 @@ function installProjectMemberGuards(){
     if(typeof original!=='function'||original.__projectMemberGuard)return;
     const guarded=function(...args){
       const idea=protectedProjectFor(action,args);
+      if(projectWorkRevoked(idea)&&!membersOnly&&!['openResourceWorkspaceDetailOptions','declineInvite','declineMyInvite','declineReceivedProjectInvitation','declineTaskPhaseInvite'].includes(action)){
+        toast('Nie masz już możliwości pracy w tym pomyśle.','warn');return false;
+      }
       if(idea&&!(membersOnly?requireProjectMemberPermission(idea,'wykonywać tej operacji'):requireProjectWorkOpen(idea)))return false;
       return original.apply(this,args);
     };
@@ -13847,7 +13918,7 @@ function applyProjectAccessPolicy(idea,root){
   if(!root||isActiveProjectMember(idea))return;
   root.querySelectorAll('[onclick],[onchange],[oninput]').forEach(el=>{
     const code=['onclick','onchange','oninput'].map(attr=>el.getAttribute(attr)||'').join(';');
-    if(!projectHandlerNeedsMembership(code))return;
+    if(!projectHandlerNeedsMembership(code)&&!(projectWorkRevoked(idea)&&/\b(openJoinProjectModal|projectHeaderJoin|joinAbandonedProject|submitProjectJoin)\s*\(/.test(code)))return;
     if('disabled' in el)el.disabled=true;
     el.hidden=true;
     el.setAttribute('aria-hidden','true');
@@ -15809,6 +15880,8 @@ function checkQuorum(idea,v){
     } else if(v.kind==='element-dispute'&&v.field){
       if(idea.approvals&&idea.approvals[v.field]) delete idea.approvals[v.field];
       idea.log.push({text:`Sprzeciw wobec „${FIELD_LABELS[v.field]}" przyjęty (${v.yes} za) — element traci zatwierdzenie`,date:TODAY,time:NOW_TIME(),type:'głosowanie',detail:'Treść wraca do dyskusji. Zespół może zaproponować nową wersję.'});
+    } else if(v.kind==='work-revoke'&&v.person){
+      revokeProjectWork(idea,v);
     } else if(v.kind==='recall'&&v.person){
       (idea.tasks||[]).forEach(t=>{if(t.assignedTo===v.person&&t.status!=='zrobione'){t.assignedTo=null;t.status='otwarte';t.history.push({text:`${v.person} ${personForm(v.person,{ona:'usunięta',on:'usunięty',ono:'usunięte'})} z idei — zadanie wraca do puli`,date:TODAY});}});
       (idea.skillsNeeded||[]).forEach(sk=>{if(sk.person===v.person){sk.filled=false;sk.person=null;}});
@@ -17597,8 +17670,11 @@ function removeProjectMember(idea,name,reason='odwołanie'){
   syncLegacyRemovedMembers(idea);
   return true;
 }
+function projectWorkRevoked(idea,name=MY_NAME){
+  return !!idea?.memberHistory?.some(row=>row.name===name&&row.workRevoked);
+}
 function participantsOf(idea){
-  return ensureProjectMembers(idea).filter(x=>x.status==='active').map(x=>x.name);
+  return ensureProjectMembers(idea).filter(x=>x.status==='active'&&!x.workRevoked).map(x=>x.name);
 }
 function pointParticipantsOf(idea){
   return ensureProjectMembers(idea).filter(x=>x.joined&&x.status!=='pending').map(x=>x.name);
@@ -19253,6 +19329,7 @@ function submitProjectModeEdit(ideaId,modeId){
   closeAppModal();notifyVote(idea);toast('Zmiana trybu trafiła pod głosowanie.','ok');openIdea(ideaId,true);
 }
 function projectJoinSplitButton(idea,ideaId){
+  if(projectWorkRevoked(idea))return '';
   return `<button type="button" class="hero-btn join-project" onclick="openJoinProjectModal(${ideaId})">Dołącz do projektu</button>`;
 }
 function toggleJoinMenu(ideaId){document.querySelectorAll('.join-split.open').forEach(x=>{if(x.id!=='join-split-'+ideaId)x.classList.remove('open');});document.getElementById('join-split-'+ideaId)?.classList.toggle('open');}
@@ -19872,7 +19949,7 @@ if(anchor.hasAttribute('data-term-name')){
   tip.addEventListener('mouseenter',()=>clearTimeout(termCloseTimer));
   tip.addEventListener('mouseleave',()=>leaveTermPreview(anchor));
 }
-tip.setAttribute('role','tooltip');document.body.append(tip);const a=anchor.getBoundingClientRect(),r=tip.getBoundingClientRect(),pad=12,gap=7,left=Math.max(pad,Math.min(window.innerWidth-r.width-pad,a.left+(a.width-r.width)/2)),below=a.bottom+gap,above=a.top-r.height-gap,top=below+r.height<=window.innerHeight-pad?below:Math.max(pad,above);tip.style.left=`${left}px`;tip.style.top=`${top}px`;tip.classList.toggle('above-anchor',top<a.top);tip.classList.add('on');},300);}
+tip.setAttribute('role','tooltip');document.body.append(tip);const a=anchor.getBoundingClientRect(),r=tip.getBoundingClientRect(),pad=12,gap=7,left=Math.max(pad,Math.min(window.innerWidth-r.width-pad,a.left+(a.width-r.width)/2)),below=a.bottom+gap,above=a.top-r.height-gap,top=anchor.hasAttribute('data-tip-above')&&above>=pad?above:below+r.height<=window.innerHeight-pad?below:Math.max(pad,above);tip.style.left=`${left}px`;tip.style.top=`${top}px`;tip.classList.toggle('above-anchor',top<a.top);tip.classList.add('on');},300);}
 function boardRelativeTimeHTML(label,title,className='board-relative-time'){return `<time class="${className}"${title?` aria-label="${escAttr(title)}" data-date-tooltip="${escAttr(title)}" onmouseenter="showBoardDateTooltip(this)" onmouseleave="hideBoardDateTooltip()" onfocus="showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()" tabindex="0"`:''}>${escHtml(label||'Teraz')}</time>`;}
 function boardPostDateLabel(post,index=0,referenceNow=Date.now()){const stamp=discoverPostTime(post,index,referenceNow);return Number.isFinite(stamp)?boardRelativeDateLabel(new Date(stamp),'',referenceNow):String(post?.date||'Teraz');}
 function boardPostDateTitle(post,index=0,referenceNow=Date.now()){const stamp=discoverPostTime(post,index,referenceNow);return Number.isFinite(stamp)?boardExactDateLabel(new Date(stamp)):'';}
@@ -24188,7 +24265,7 @@ platformVotingMembers=function(v){const names=platformVotingMembersBeforeRights(
 const projectMemberQuorumBeforeAreaRights=projectMemberQuorumInfo;
 projectMemberQuorumInfo=function(idea,row){const original=projectMemberQuorumBeforeAreaRights(idea,row);if(original.counts&&!ideaVotingRightStatus(idea,row.name).counts)return {counts:false,reason:'Zawieszone liczenie do kworum w obszarze pomysłów: przekroczono czas bez głosu i liczbę pominiętych głosowań.'};return original;};
 const voteParticipantsBeforeAreaRights=voteParticipants;
-voteParticipants=function(idea,v){return voteParticipantsBeforeAreaRights(idea,v).filter(n=>projectPersonVoted(v||{},n)||ideaVotingRightStatus(idea,n).counts);};
+voteParticipants=function(idea,v){if(v&&!v.open&&Array.isArray(v.finalElectorate))return v.finalElectorate.slice();return voteParticipantsBeforeAreaRights(idea,v).filter(n=>projectPersonVoted(v||{},n)||ideaVotingRightStatus(idea,n).counts);};
 function renderVotingRightsProfile(person){const rows=VOTING_RIGHT_AREAS.map(([key,label])=>({key,label,...votingRightStatus(person.name,key)})),active=rows.filter(r=>r.counts).length;return `<div class="profile-voting-rights"><div class="rights-grid">${rows.map(r=>`<article><header><h3>${r.label}</h3><span class="${r.counts?'active':'suspended'}">${r.counts?'Aktywne':'Zawieszone'}</span></header><button class="rights-active-votes" onclick="openRightsActiveVotes('${escAttr(person.name)}','${r.key}')">${r.active} aktywnych głosowań bez głosu</button><p>${r.counts?'Osoba jest uwzględniana przy liczeniu kworum w tym obszarze.':'Osoba może oddać głos, ale nie zwiększa wymaganego kworum do czasu powrotu do aktywności.'}</p><dl><div><dt>Ostatni głos</dt><dd>${r.last?`<button class="rights-last-vote" onmouseenter="showRightsVotePreview(this,'${escAttr(person.name)}','${r.key}')" onmouseleave="hideRightsVotePreview()" onfocus="showRightsVotePreview(this,'${escAttr(person.name)}','${r.key}')" onblur="hideRightsVotePreview()" onclick="openVotingRightsLastVote('${escAttr(person.name)}','${r.key}')">${new Date(r.last).toLocaleDateString('pl-PL')}</button>`:'Brak zarejestrowanego głosu'}</dd></div><div><dt>Czas bez głosu</dt><dd>${r.days} / ${r.rules.inactiveDays} dni</dd></div><div><dt>Pominięte głosowania</dt><dd>${r.missed} / ${r.rules.inactiveVotes}</dd></div></dl></article>`).join('')}</div></div>`;}
 </script>
 <style>
@@ -24284,7 +24361,7 @@ renderVotingRightsProfile=function(person){let html=renderVotingRightsBeforeVisu
 
 <script>
 function ideaVotingRightStatus(idea,name,now=Date.now()){
- const policy=projectQuorumPolicy(idea),defaults=platformRules().ideas,rules={inactiveDays:Number(policy.inactiveDays)||defaults.inactiveDays,inactiveVotes:Number(policy.inactiveVotes)||defaults.inactiveVotes},votes=idea.votes||[],voted=votes.filter(v=>projectPersonVoted(v,name)),last=Math.max(0,...voted.map(v=>votingRightsDate(v.ballotTimes?.[name]||v.date))),baseline=Number(localStorage.getItem('collabohub-rights-tracking-start'))||now,since=last||baseline,days=Math.max(0,Math.floor((now-since)/86400000)),missed=votes.filter(v=>v.open===false&&!projectPersonVoted(v,name)&&votingRightsDate(v.createdAt||v.date)>since).length,counts=!(days>=rules.inactiveDays&&missed>=rules.inactiveVotes);return {last,days,missed,counts,rules,active:votes.filter(v=>v.open===true).length};
+ const policy=projectQuorumPolicy(idea),defaults=platformRules().ideas,rules={inactiveDays:Number(policy.inactiveDays)||defaults.inactiveDays,inactiveVotes:Number(policy.inactiveVotes)||defaults.inactiveVotes},votes=idea.votes||[],voted=votes.filter(v=>projectPersonVoted(v,name)),last=Math.max(0,...voted.map(v=>votingRightsDate(v.ballotTimes?.[name]||v.date))),baseline=Number(localStorage.getItem('collabohub-rights-tracking-start'))||now,since=last||baseline,days=Math.max(0,Math.floor((now-since)/86400000)),missed=votes.filter(v=>v.open===false&&!projectPersonVoted(v,name)&&votingRightsDate(v.createdAt||v.date)>since).length,counts=!projectWorkRevoked(idea,name)&&!(days>=rules.inactiveDays&&missed>=rules.inactiveVotes);return {last,days,missed,counts,rules,active:votes.filter(v=>v.open===true).length};
 }
 function personVotingRightIdeas(name){return ideas.filter(i=>!isPrivateIdeaDraft(i)&&(participantsOf(i).includes(name)||authorOf(i).name===name||(i.projectMembers||i.membership||[]).some?.(r=>r.name===name&&r.status==='active')));}
 function openIdeaRightsLastVote(id,name){const idea=ideas.find(i=>String(i.id)===String(id));if(!idea)return;const vote=(idea.votes||[]).filter(v=>projectPersonVoted(v,name)).sort((a,b)=>votingRightsDate(b.ballotTimes?.[name]||b.date)-votingRightsDate(a.ballotTimes?.[name]||a.date))[0];if(vote){closeAppModal();openVote(idea.id,vote.id);}}
@@ -27667,6 +27744,10 @@ document.addEventListener('click',event=>{
 #s-idea .idea-participant-tile .participant-work:is(:hover,:focus-visible){background:var(--p100)}
 #s-idea .idea-participant-tile:has(:is(.participant-date,.idea-participant-quorum):is(:hover,:focus-visible)){z-index:12}
 #s-idea .participant-date:is(:hover,:focus-visible)::after{bottom:calc(100% + 16px)}
+.idea-participant-quorum[data-tip-above]::after{display:none!important}
+.participant-work-hammer{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;color:var(--p700)}
+.participant-work-hammer svg{width:21px;height:21px}
+.idea-participant-menu button:disabled{color:var(--txs);cursor:default}
 #s-idea .idea-participant-quorum::after{
   right:auto;left:50%;text-align:center;white-space:normal;transform:translate(-50%,4px)
 }
