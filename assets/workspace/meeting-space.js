@@ -92,13 +92,13 @@ const meetingSpace=(()=>{
     const columns=days.map((day,i)=>{
       const list=blocks(r,day,s.edit);
       return `<div class="ms-col">${button('day',weekdays[i]+' '+Number(day.slice(8)),'ms-day',`data-day="${day}" aria-pressed="${day===s.day}"`)}
-        <div class="ms-track">${slots.slice(0,-1).map((t,j)=>button('slot','','',`data-day="${day}" data-j="${j}" aria-label="${dayName(day)} ${t}" ${list.some(b=>b.kind!=='free'&&b.start<=480+j*30&&480+j*30<b.end)?'disabled':''}`)).join('')}
+        <div class="ms-track">${slots.slice(0,-1).map((t,j)=>button('slot','','',`data-day="${day}" data-j="${j}" aria-pressed="${!!selected&&day===s.day&&day+'T'+t>=s.from&&day+'T'+t<s.to}" aria-label="${dayName(day)} ${t}" ${list.some(b=>b.kind!=='free'&&b.start<=480+j*30&&480+j*30<b.end)?'disabled':''}`)).join('')}
         ${list.filter(b=>b.kind!=='free').map(b=>`<span class="${b.kind}" style="${rect(b.start,b.end)}">${b.kind==='taken'?'Zajęte':'Niedostępne'}</span>`).join('')}
         ${day===s.day&&selected?`<span class="ms-chosen" style="${rect(minutes(s.from),minutes(s.to))}">${rdClock(s.from)}–${rdClock(s.to)}</span>`:''}</div></div>`;
     }).join('');
     const invalid=selected&&(!rdCapacity(r,s.from,s.to,s.edit)||Date.parse(s.from)<Date.now());
-    return `<div class="ms-columns ms-book"><section><h1>Rezerwacje</h1><div class="ms-meta">${dictionaryNavIcon('concept')}${h(title(r))} · ${h(r.location)}</div>
-      <div class="ms-line">${button('prev','‹','ms-square','aria-label="Poprzedni tydzień"')}<h3>${rdFormat(first)} – ${dayName(days.at(-1))}</h3>${button('next','›','ms-square','aria-label="Następny tydzień"')}${button('today','Dzisiaj','ch-btn-secondary')}</div>
+    return `<div class="ms-columns ms-book"><section aria-label="Kalendarz rezerwacji">
+      <div class="ms-week-head"><div class="ms-line">${button('prev','‹','ms-square','aria-label="Poprzedni tydzień"')}<h3>${rdFormat(first)} – ${dayName(days.at(-1))}</h3>${button('next','›','ms-square','aria-label="Następny tydzień"')}</div>${button('today','Dzisiaj','ch-btn-secondary')}</div>
       <div class="ms-week"><div class="ms-times">${slots.filter((_,i)=>!(i%2)).map(v=>'<span>'+v+'</span>').join('')}</div>${columns}</div>
       <div class="ms-legend"><span><i class="selected"></i>Wybrane</span><span><i class="taken"></i>Zajęte</span><span><i class="closed"></i>Niedostępne</span><span><i class="open"></i>Dostępne</span></div>
       </section><aside class="ms-request"><h2>Szczegóły rezerwacji</h2>
@@ -354,7 +354,8 @@ const meetingSpace=(()=>{
         case 'slot':{
           const start=480+Number(j)*30;
           const from=day+'T'+time(start),to=day+'T'+time(start+30);
-          if(s.day===day&&s.from&&from>=s.from&&rdCapacity(r,s.from,to,s.edit))s.to=to;
+          if(btn.getAttribute('aria-pressed')==='true'){s.from='';s.to=''}
+          else if(s.day===day&&s.from&&from>=s.from&&rdCapacity(r,s.from,to,s.edit))s.to=to;
           else {choose(day);s.from=from;s.to=to}
           break;
         }
