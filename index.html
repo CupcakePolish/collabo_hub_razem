@@ -20539,7 +20539,7 @@ function dictionaryFilteredEntries(){
 function dictionaryChoice(label,value,current,kind,count){
   const active=kind==='proposal'?dictionaryProposalTypes.has(value):current===value;
   const action=kind==='category'?`setDictionaryCategory('${value}')`:kind==='status'?`setDictionaryStatus('${value}')`:`toggleDictionaryProposalType('${value}')`;
-  return `<button class="dictionary-choice${active?' active':''}" type="button" aria-pressed="${active}" onclick="${action}"><span class="dict-check">${active?'✓':''}</span><span>${escHtml(label)}</span>${count!==undefined?`<span class="dictionary-count">${count}</span>`:''}</button>`;
+  return `<button data-dict-filter="${kind}-${value}" class="dictionary-choice${active?' active':''}" type="button" aria-pressed="${active}" onclick="${action}"><span class="dict-check">${active?'✓':''}</span><span>${escHtml(label)}</span>${count!==undefined?`<span class="dictionary-count">${count}</span>`:''}</button>`;
 }
 let dictionaryLocationsOpen=false;
 function dictionaryCategoryMatches(category){
@@ -20578,9 +20578,11 @@ function toggleDictionaryLocations(button){
   button.setAttribute('aria-expanded',String(dictionaryLocationsOpen));
   document.getElementById('dict-locations').hidden=!dictionaryLocationsOpen;
 }
-function renderDictionarySidebar(){
+function renderDictionarySidebar(all){
   const side=document.getElementById('dictionary-sidebar');if(!side)return;
-  const focused=side.contains(document.activeElement)?document.activeElement.dataset.category:null;
+  const current=side.contains(document.activeElement)?document.activeElement.dataset:null;
+  const focused=current?.category?`[data-category="${current.category}"]`:current?.dictFilter?`[data-dict-filter="${current.dictFilter}"]`:null;
+  const scount=status=>all.filter(x=>x.status===status).length;
   const icon=dictionaryNavIcon;
   const entry=(key,label)=>`<button type="button" class="dict-nav-row" data-category="${key}" aria-pressed="${dictionaryCategoryState(key)}" onclick="setDictionaryCategory('${key}')">${icon(key)}${label}</button>`;
   const tool=(key,label,external=false)=>`<button type="button" disabled class="dict-nav-row" title="W przygotowaniu">${icon(key)}${label}${external?icon('external'):''}</button>`;
@@ -20602,23 +20604,13 @@ function renderDictionarySidebar(){
       ${tool('properties','Właściwości')}${tool('symbols','Centrum symboli',true)}
       ${tool('changes','Propozycje zmian')}${tool('history','Historia zmian')}
       <button type="button" disabled class="dict-nav-row dict-development" title="W przygotowaniu">${icon('concept')}<span>Rozwój słownika<small>Wspólny projekt społeczności</small></span>${icon('external')}</button>
-    </section>`;
-  if(focused)side.querySelector(`[data-category="${focused}"]`)?.focus({preventScroll:true});
-}
-let dictionaryExtraFiltersOpen=false;
-function dictionaryExtraFilters(all){
-  const scount=status=>all.filter(x=>x.status===status).length;
-  return `<div id="dict-extra" ${dictionaryExtraFiltersOpen?'':'hidden'}>
-    <section><strong>Status</strong><div class="dictionary-filter-options">
+    </section>
+    <section class="dictionary-filter-section" data-filter-count="${Number(dictionaryStatus!=='all')}"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Status <span>⌃</span></button><div class="dictionary-filter-options">
       ${dictionaryChoice('Aktywne','active',dictionaryStatus,'status',scount('active'))}${dictionaryChoice('W głosowaniu','voting',dictionaryStatus,'status',scount('voting'))}${dictionaryChoice('Archiwalne','archived',dictionaryStatus,'status',scount('archived'))}</div></section>
-    <section><strong>Typ propozycji</strong><div class="dictionary-filter-options">
+    <section class="dictionary-filter-section" data-filter-count="${dictionaryProposalTypes.size}"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Typ propozycji <span>⌃</span></button><div class="dictionary-filter-options">
       ${dictionaryChoice('Nowe pojęcie','new',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('new')).length)}${dictionaryChoice('Zmiana nazwy','rename',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('rename')).length)}${dictionaryChoice('Zmiana definicji','definition',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('definition')).length)}${dictionaryChoice('Połączenie duplikatów','merge',null,'proposal',all.filter(x=>(x.proposalTypes||[x.proposalType]).includes('merge')).length)}</div></section>
-  </div>`;
-}
-function toggleDictionaryExtraFilters(button){
-  dictionaryExtraFiltersOpen=!dictionaryExtraFiltersOpen;
-  button.setAttribute('aria-expanded',String(dictionaryExtraFiltersOpen));
-  document.getElementById('dict-extra').hidden=!dictionaryExtraFiltersOpen;
+    `;
+  if(focused)side.querySelector(focused)?.focus({preventScroll:true});
 }
 function dictionaryStatusMarkup(item){
   const text=item.status==='voting'?'W głosowaniu':item.status==='archived'?'Archiwalne':'Aktywne';
@@ -20744,15 +20736,14 @@ function renderPlatform(){
   const controls=document.getElementById('dictionary-inline-controls');
   if(controls)controls.innerHTML=`<div class="dictionary-sort-wrap"><button class="dictionary-sort-button" onclick="toggleDictionarySort(event)">Sortuj: ${dictionarySort==='points'?'Najwięcej punktów':dictionarySort==='az'?'A–Z':'Z–A'} ⌄</button><div id="dictionary-sort-menu" class="dictionary-sort-menu"><button onclick="setDictionarySort('points')">${dictionarySort==='points'?'✓ ':''}Najwięcej punktów</button><button onclick="setDictionarySort('az')">${dictionarySort==='az'?'✓ ':''}A–Z</button><button onclick="setDictionarySort('za')">${dictionarySort==='za'?'✓ ':''}Z–A</button></div></div>`;
   const all=typeof duListing==='function'?duListing():dictionaryEntries(),filtered=dictionaryFilteredEntries(all);
-  renderDictionarySidebar();
+  renderDictionarySidebar(all);
   const pages=Math.max(1,Math.ceil(filtered.length/dictionaryPageSize));dictionaryPage=Math.min(dictionaryPage,pages);
   const rows=filtered.slice((dictionaryPage-1)*dictionaryPageSize,dictionaryPage*dictionaryPageSize);
   const pageButtons=Array.from({length:Math.min(5,pages)},(_,i)=>Math.max(1,Math.min(dictionaryPage-2,pages-4))+i).map(p=>`<button class="dictionary-page${p===dictionaryPage?' active':''}" onclick="setDictionaryPage(${p})">${p}</button>`).join('');
   dictionaryTargets.clear();
   dictionaryConceptIndex=new Map(all.filter(r=>!r.pendingVoteId).map(r=>[r.id,r]));
   dictionaryVisibleResources=null;dictionaryActiveNeeds=null;
-  body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong><button type="button" class="dict-extra-toggle" aria-controls="dict-extra" aria-expanded="${dictionaryExtraFiltersOpen}" onclick="toggleDictionaryExtraFilters(this)">Filtry${dictionaryStatus!=='all'||dictionaryProposalTypes.size?' ('+(Number(dictionaryStatus!=='all')+dictionaryProposalTypes.size)+')':''}</button>${dictionarySizePicker()}</div>
-    ${dictionaryExtraFilters(all)}
+  body.innerHTML=`<div class="dictionary-list-toolbar"><strong>Łącznie ${filtered.length} ${polishCountWord(filtered.length,'pojęcie','pojęcia','pojęć')}</strong>${dictionarySizePicker()}</div>
     <div class="dictionary-table">
     <div class="dictionary-rows">${rows.length?rows.map(dictionaryListTile).join(''):'<div class="dictionary-empty"><strong>Brak pojęć pasujących do filtrów</strong><span>Zmień filtry albo wyszukiwaną frazę.</span></div>'}</div></div>
     ${pages>1?`<nav class="dictionary-pagination" aria-label="Strony słownika">
@@ -28281,7 +28272,7 @@ mountResourceSharedChat=function(force=false){
 
 <link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
-<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=c6dfb8007711" integrity="sha256-xt+4AHcR+hJuizwZm4/M/hxPIYdwca65xKSYY7aRF90=">
+<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=1374e13d4286" integrity="sha256-E3ThPUKGG2YYP0c3Kv3QVXi/IF7yjAgm/7F1o23hRC4=">
 <script src="assets/workspace/dictionary-unified.js?v=5bed8d8b1b79" integrity="sha256-W+2Nixt5D5yaZwteXinqW0CoATOjWisYYe/2gkiy0aU="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
