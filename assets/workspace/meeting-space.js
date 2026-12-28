@@ -117,6 +117,33 @@ const meetingSpace=(()=>{
   }
   const amenities=[['Wi-Fi','Sieć dla gości. Dane do logowania udostępnia opiekun.'],['Klimatyzacja','Pilot przy wejściu.'],['Ogrzewanie','Indywidualna regulacja temperatury na termostacie przy drzwiach.'],['Światło dzienne','Duże okna z roletami.'],['Dostęp do kuchni','Kuchnia obok sali.'],['Toaleta','Na tym samym piętrze.'],['Parking','Miejsca dla gości od strony dziedzińca.'],['Gniazdka elektryczne','Pod stołem i przy ekranie.'],['Dostęp dla osób na wózkach','Przejazd od wejścia do sali.'],['Winda','Z parteru na piętro sali.'],['Wejście bez schodów','Wejście główne z poziomu chodnika.'],['Dostosowana toaleta','Przy windzie na piętrze sali.']];
   const amenityPaths=['M2 8Q12-1 22 8M5 12q7-7 14 0M9 16q3-3 6 0M12 20v-1','M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3','M4 5h16v14H4zM8 3v18m4-18v18m4-18v18','M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2','M3 6h14v8a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 7h3a3 3 0 0 1 0 6h-3M2 22h19','M7 3v2m-4 9V8h8v6M7 9v12M17 3v2m-4 10 3-7h2l3 7zM17 15v6','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 17V7h4a3 3 0 0 1 0 6H9','M14 2 4 14h7l-1 8 10-12h-7z','M9 5a2 2 0 1 1 0-4 2 2 0 1 1 0 4v9h7l4 7 2-1M9 9h6M6 11a6 6 0 1 0 8 7','M3 2h18v20H3zM8 16V8l-2 2m2-2 2 2m6-2v8l-2-2m2 2 2-2','M2 19h20V5z','M4 4h16v8H4zM5 12q0 6 5 6v3h4v-3q5 0 5-6'];
+  const ruleGlyph=path=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+  function rules(r){
+    const access=[['Dostęp do budynku','Aktywne uprawnienie'],['Kurs BHP','Ukończony'],['Regulamin sali','Potwierdzony']];
+    const terms=[['tag','Bezpłatnie'],['clock','Maksymalnie 4 godziny dziennie'],['team','Rezerwację zatwierdza opiekun'],['calendar','Odwołaj rezerwację co najmniej 2 godziny przed spotkaniem']];
+    const step=(title,summary,body,open=false)=>`<details ${open?'open':''}><summary><span>${title}<small>${summary}</small></span>${dictionaryNavIcon('arrow')}</summary><div>${body}</div></details>`;
+    return `<section class="ms-rules">
+      <div class="ms-trail"><a href="${a(resourceHash(r.id))}">${h(title(r))}</a> / Zasady korzystania</div>
+      <h1>Zasady korzystania</h1>
+      <div class="ms-rules-grid"><div>
+        <h2>Warunki dostępu <span class="ms-count">3 z 4</span></h2>
+        <div class="ms-progress" role="progressbar" aria-label="Spełnione warunki" aria-valuenow="3" aria-valuemin="0" aria-valuemax="4"><i></i><i></i><i></i><i></i></div>
+        ${access.map(([name,value])=>`<div class="ms-access"><span>${ruleGlyph('M5 12l5 5L19 7')}</span><strong>${name}</strong><small>${value}</small></div>`).join('')}
+        <div class="ms-missing">${ruleGlyph('M10 4a2.25 2.25 0 0 1 4 0l8 14a2 2 0 0 1-2 3H4a2 2 0 0 1-2-3z M12 9v5m0 3v.1')}
+          <strong>Obsługa sprzętu multimedialnego</strong><div>15 z 20 punktów pracy
+          <progress max="20" value="15" aria-label="Punkty pracy za obsługę sprzętu"></progress>
+          ${button('points','Jak zdobyć brakujące 5 punktów? →')}</div></div>
+        <small class="ms-demo">Przykładowe uprawnienia i punkty</small>
+        <h2 class="ms-terms">Warunki udostępniania</h2>
+        ${terms.map(([key,text])=>`<div class="ms-term">${icon(key)}${text}</div>`).join('')}
+      </div>
+      <aside class="ms-instructions"><h2>Instrukcje</h2>
+        ${step('Przed spotkaniem','Odbiór kluczy i wejście do sali',`<img src="assets/meeting-reception.png" alt="Recepcja z drewnianą ladą obok strefy wypoczynkowej"><h3>Odbiór kluczy</h3><p>Pokaż potwierdzenie rezerwacji w recepcji ${r.space.hidden?'budynku':h(r.space.building||'budynku')}.</p><div class="ms-lock">${ruleGlyph('M4 10h16v12H4z M8 10V6a4 4 0 1 1 8 0v4M12 15v2')}Po zatwierdzeniu rezerwacji zapytaj w recepcji o kod wejścia.</div>`,true)}
+        ${step('Podczas spotkania','Zasady zachowania i obsługa sprzętu',`<p>W sali może przebywać maksymalnie ${+r.space.seats} ${polishCountWord(r.space.seats,'osoba','osoby','osób')}. Zadbaj o ciszę na korytarzu i zgłoś opiekunowi ewentualne usterki.</p><p>Przed użyciem sprzętu sprawdź instrukcje w zakładce <a href="${a(resourceHash(r.id))}/equipment">Wyposażenie</a>.</p>`)}
+        ${step('Po spotkaniu','Porządkowanie sali i zwrot kluczy','<p>Wyłącz sprzęt, zetrzyj tablicę i ustaw krzesła na miejscu. Zabierz swoje rzeczy, zamknij salę i oddaj klucze w recepcji.</p>')}
+        <div class="ms-rules-file">${ruleGlyph('M5 2h10l5 5v15H5z M14 2v6h6M9 13h7m-7 4h5')}<a href="assets/meeting-rules.pdf" download="Regulamin sali.pdf">Regulamin sali.pdf</a></div>
+      </aside></div></section>`;
+  }
   function equipment(r){
     const features=(from,to)=>`<div class="ms-amenities">${amenities.slice(from,to).map(([name,desc],i)=>`<details><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${amenityPaths[from+i]}"/></svg>${name}${dictionaryNavIcon('arrow')}</summary><p>${desc}</p></details>`).join('')}</div>`;
     return `<section class="ms-equipment"><h1>Wyposażenie</h1>${r.space.items.map((item,i)=>{
@@ -276,11 +303,11 @@ const meetingSpace=(()=>{
       const initial=rcRange()?.[0]?.slice(0,10)||rcDay();
       Object.assign(s,{owner:MY_NAME,draft:null,edit:'',scope:'individual',note:'',target:'',linked:'',day:initial,from:'',to:'',repeatUntil:'',repeatOpen:false,quantity:1});
     }
-    const tabs=[['overview','Przegląd',catalogResourceIcon('box')],['reservations','Rezerwacje',icon('calendar')],['equipment','Wyposażenie',icon('tools')],['ideas','Powiązane pomysły',icon('idea')],['opinions','Opinie',catalogResourceIcon('opinion')],['history','Historia',icon('clock')]];
+    const tabs=[['overview','Przegląd',catalogResourceIcon('box')],['rules','Zasady korzystania',ruleGlyph('M12 21H4V3h15v9M8 8h7M8 12h4m2 5 3 3 5-6')],['reservations','Rezerwacje',icon('calendar')],['equipment','Wyposażenie',icon('tools')],['ideas','Powiązane pomysły',icon('idea')],['opinions','Opinie',catalogResourceIcon('opinion')],['history','Historia',icon('clock')]];
     if(canEdit(r))tabs.push(['settings','Ustawienia',profileGearIcon()]);
     const [tab,caption]=tabs.find(([k])=>k===requested)||tabs[0];
     if(tab==='settings'&&!s.draft){s.draft=duClone(r);s.item=0}
-    const contents={overview:()=>overview(r,s),reservations:()=>reservation(r,s),equipment:()=>equipment(r),settings:()=>settings(s.draft,s.item),ideas:()=>reRelatedIdeas(r),opinions:()=>catalogResourceOpinionsViewV2(r,{showHeading:false}),history:()=>rdHistory(r)};
+    const contents={overview:()=>overview(r,s),rules:()=>rules(r),reservations:()=>reservation(r,s),equipment:()=>equipment(r),settings:()=>settings(s.draft,s.item),ideas:()=>reRelatedIdeas(r),opinions:()=>catalogResourceOpinionsViewV2(r,{showHeading:false}),history:()=>rdHistory(r)};
     host.innerHTML=`<div class="ms-layout"><aside class="ms-side">
       <div class="ms-id">${pic(r.space.images[0],title(r))}<div><strong>${h(title(r))}</strong><span>${dictionaryNavIcon('location')}${h(r.location)}</span></div></div>
       ${tabs.map(([k,text,svg])=>button('tab',svg+h(text),'',`data-key="${k}" aria-pressed="${tab===k}"`)).join('')}</aside>
@@ -305,6 +332,10 @@ const meetingSpace=(()=>{
       switch(ms){
         case 'tab':return rdTab(key);
         case 'zoom':return zoom(+i);
+        case 'points':return appModal(`<h3>Jak zdobyć brakujące 5 punktów?</h3>
+          <p>W tym przykładzie masz 15 z 20 punktów za obsługę sprzętu multimedialnego. Zapytaj opiekuna o zadania związane z przygotowaniem projektora, nagłośnienia lub kamery do spotkania.</p>
+          <p>Ustal przed spotkaniem, które zadania pozwolą Ci zdobyć brakujące punkty i kto potwierdzi ich wykonanie.</p>
+          <div class="app-modal-actions"><button type="button" class="ch-btn-secondary" onclick="closeAppModal()">Zamknij</button><button type="button" class="ch-btn-primary" onclick="closeAppModal();rdChat()">Otwórz rozmowę o sali</button></div>`);
         case 'share':return shareCatalogResource(r.id);
         case 'like':{
           const before=r.spaceLikes||[];
