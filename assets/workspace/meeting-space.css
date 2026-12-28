@@ -26,6 +26,7 @@
 .ms-columns{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(340px,1fr);align-items:start;gap:clamp(18px,2.6vw,46px)}
 .ms-columns>section,.ms-columns>aside{min-width:0}
 .ms-line{margin:16px 0}
+.ms-overview>.ms-line{margin-top:0}
 .ms-line h1{margin-right:auto}
 .ms-square{border:1px solid var(--bdr);background:var(--paper);color:var(--p600);font:500 26px/1 var(--ch-work-font);height:40px;min-width:40px;display:grid;place-items:center;border-radius:10px}
 .ms-meta{flex-wrap:wrap;color:var(--txm);margin:10px 0}
@@ -107,8 +108,8 @@
 .ms-layout .ms-scopes button[aria-pressed=true] svg{color:white}
 .ms-check input{width:19px;height:19px;accent-color:var(--p600)}
 .ms-equipment{max-width:1050px}
-.ms-equipment h2,.ms-settings>h2{border-top:1px solid var(--line);margin:22px 0 15px;padding-top:20px}
-.ms-equipment h1,.ms-settings h1,.ms-content>h1{margin-bottom:22px}
+.ms-settings-divider{margin:22px 0;border:0;border-top:1px solid var(--line)}
+.ms-equipment h2{border-top:1px solid var(--line);margin:22px 0 15px;padding-top:20px}
 .ms-equipment details{margin-bottom:9px;border-radius:10px}
 .ms-equipment summary{display:flex;align-items:center;gap:16px;padding:9px 14px;cursor:pointer;list-style:none}
 .ms-equipment summary::-webkit-details-marker{display:none}
@@ -124,8 +125,6 @@
 .ms-spec a{margin-right:18px}
 .ms-amenities{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-items:start}
 .ms-amenities p{padding:0 18px 10px 50px}
-.ms-settings h1{font-size:30px}
-.ms-settings h1 span{color:var(--txf);font-weight:500}
 .ms-settings-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);gap:20px;align-items:start}
 .ms-box>h2{padding:15px 19px;font-size:20px;background:var(--p100);border-radius:14px 14px 0 0}
 .ms-fields{padding:20px;min-width:0}
@@ -155,8 +154,7 @@
 
 
 /* Zasady korzystania */
-.ms-trail{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.ms-rules-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:clamp(24px,3vw,54px);margin-top:28px}
+.ms-rules-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:clamp(24px,3vw,54px)}
 .ms-rules-grid>div{padding-top:12px}
 .ms-count{font-size:16px;padding:5px 12px;border-radius:20px;letter-spacing:0;background:var(--amber);color:var(--ambertx)}
 .ms-progress{display:flex;gap:6px;margin:18px 0}

@@ -65,7 +65,7 @@ const meetingSpace=(()=>{
     const place=[r.location,p.country].filter(Boolean).join(', ');
     const exact=[p.street,p.building,p.floor&&'Piętro '+p.floor,p.room&&'Sala '+p.room].filter(Boolean).join(', ');
     const liked=(r.spaceLikes||[]).includes(MY_NAME);
-    return `<div class="ms-columns"><section class="ms-overview"><a href="#resources">Zasoby</a> / Przestrzeń
+    return `<div class="ms-columns"><section class="ms-overview">
       <div class="ms-line"><h1>${h(title(r))}</h1>${button('like',liked?'♥':'♡','ms-square',`aria-label="Ulubione" aria-pressed="${liked}"`)}${button('share','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.5 10.5l7-4m-7 7 7 4"/></svg>','ms-square','aria-label="Udostępnij"')}</div>
       <div class="ms-meta">${dictionaryNavIcon('concept')}${h(p.type)} · ${h(place)} <a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query=${encodeURIComponent(place+(address?' '+p.street:''))}">Pokaż na mapie</a></div>
       ${address?'<small>'+h(exact)+'</small>':''}
@@ -123,8 +123,6 @@ const meetingSpace=(()=>{
     const terms=[['tag','Bezpłatnie'],['clock','Maksymalnie 4 godziny dziennie'],['team','Rezerwację zatwierdza opiekun'],['calendar','Odwołaj rezerwację co najmniej 2 godziny przed spotkaniem']];
     const step=(title,summary,body,open=false)=>`<details ${open?'open':''}><summary><span>${title}<small>${summary}</small></span>${dictionaryNavIcon('arrow')}</summary><div>${body}</div></details>`;
     return `<section class="ms-rules">
-      <div class="ms-trail"><a href="${a(resourceHash(r.id))}">${h(title(r))}</a> / Zasady korzystania</div>
-      <h1>Zasady korzystania</h1>
       <div class="ms-rules-grid"><div>
         <h2>Warunki dostępu <span class="ms-count">3 z 4</span></h2>
         <div class="ms-progress" role="progressbar" aria-label="Spełnione warunki" aria-valuenow="3" aria-valuemin="0" aria-valuemax="4"><i></i><i></i><i></i><i></i></div>
@@ -146,7 +144,7 @@ const meetingSpace=(()=>{
   }
   function equipment(r){
     const features=(from,to)=>`<div class="ms-amenities">${amenities.slice(from,to).map(([name,desc],i)=>`<details><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${amenityPaths[from+i]}"/></svg>${name}${dictionaryNavIcon('arrow')}</summary><p>${desc}</p></details>`).join('')}</div>`;
-    return `<section class="ms-equipment"><h1>Wyposażenie</h1>${r.space.items.map((item,i)=>{
+    return `<section class="ms-equipment">${r.space.items.map((item,i)=>{
       const linked=catalogResources.find(x=>x.id===item.link&&rcVisible(x)&&(!x.sourceDocument||rcDocument(x))&&(!x.paused||rcOwn(x)));
       return `<details ${i===0?'open':''}><summary>${pic(item.photos[0],item.name)}<span><strong>${h(item.name)}</strong>${h(info(item))}</span>${dictionaryNavIcon('arrow')}</summary>
       <div class="ms-spec">${h(item.params.join(' · '))}<p>${h(item.description)}</p>
@@ -164,7 +162,7 @@ const meetingSpace=(()=>{
     const select=(key,text,list,val)=>label(text,`<select data-bind="${key}">${options(list.map(v=>[v,v]),val)}</select>`);
     const panel=(name,body,ico='tools')=>`<section class="ms-box"><h2>${icon(ico)}${name}</h2><div class="ms-fields">${body}</div></section>`;
     const linked=rcRows().filter(x=>x.id!==d.id&&!x.sourceDocument&&!x.paused&&catalogResources.some(y=>y.id===x.id));
-    return `<form class="ms-settings"><h1>Ustawienia <span>/ Dane przestrzeni</span></h1>
+    return `<form class="ms-settings">
       <div class="ms-settings-grid">
       ${panel('Informacje podstawowe',
         field('displayTitle','Nazwa',d,'text','required')+
@@ -177,7 +175,7 @@ const meetingSpace=(()=>{
       ${panel('Lokalizacja',`<div class="ms-pair">${field('country','Kraj')}${field('region','Województwo')}${field('location','Miasto',d,'text','required')}</div>
       ${field('street','Ulica i numer')}<div class="ms-pair">${field('building','Budynek')}${field('floor','Piętro')}</div>${field('room','Sala')}
       <label class="ms-check"><input type="checkbox" data-bind="hidden" ${p.hidden?'checked':''}> Ukryj dokładny adres do czasu przyznania dostępu</label>`,'tag')}</div></div>
-      <h2>Ustawienia / Wyposażenie</h2>
+      <hr class="ms-settings-divider">
       <div class="ms-settings-grid">${panel('Wyposażenie sali',`<div class="ms-search"><input type="search" data-find aria-label="Szukaj wyposażenia" placeholder="Szukaj w słowniku"><div hidden></div></div>
       <h3>Dodane elementy</h3>${p.items.map((it,i)=>`<div class="ms-item">${button('item',pic(it.photos[0])+`<span><strong>${h(it.name)}</strong>${h(info(it))}</span>`,'',`data-i="${i}" aria-pressed="${index===i}"`)}${button('remove','×','ms-x',`data-i="${i}" aria-label="Usuń ${a(it.name)}"`)}</div>`).join('')}`)}
       ${item?panel(h(item.name),`<small>Szczegóły opcjonalne</small><div class="ms-pair">${field('qty','Ilość',item,'number','min="1" required')}${select('unit','Jednostka',['szt.','zest.','opak.','m'],item.unit)}</div>
@@ -311,7 +309,7 @@ const meetingSpace=(()=>{
     host.innerHTML=`<div class="ms-layout"><aside class="ms-side">
       <div class="ms-id">${pic(r.space.images[0],title(r))}<div><strong>${h(title(r))}</strong><span>${dictionaryNavIcon('location')}${h(r.location)}</span></div></div>
       ${tabs.map(([k,text,svg])=>button('tab',svg+h(text),'',`data-key="${k}" aria-pressed="${tab===k}"`)).join('')}</aside>
-      <div class="ms-content">${['history','opinions','ideas'].includes(tab)?'<h1>'+caption+'</h1>':''}${contents[tab]()}</div></div>`;
+      <div class="ms-content" role="region" aria-label="${a(caption)}">${contents[tab]()}</div></div>`;
     const root=host.querySelector('.ms-layout');
     if(tab==='settings')bindSettings(root,r,s);
     function choose(day){
