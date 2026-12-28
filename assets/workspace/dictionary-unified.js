@@ -532,14 +532,28 @@ function renderRoomTerm(host,item,breadcrumb){
   const h=escHtml,icon=dictionaryNavIcon;
   const rooms=rcRows().filter(r=>r.resourceType==='space'&&(!r.paused||rcOwn(r))&&
     (r.termId===item.id||r.termId==='resource-conference-room'||r.id==='room-011'));
-  const {amenities,amenityPaths}=meetingSpace;
-  const offers=(room,name)=> (room.space?.amenities??room.features??[]).includes(name)||
-    (room.id==='meeting-space-001'&&!room.space?.amenities);
-  const relations=[
-    ['space','Rodzaje sal',['Sala konferencyjna','Sala szkoleniowa','Sala wykładowa','Sala warsztatowa']],
-    ['skill','Wyposażenie',duUnique(rooms.flatMap(r=>(r.space?.items||[]).map(x=>x.name)))],
-    ['permission','Dostępność architektoniczna',amenities.slice(8).map(([name])=>name)]
+  const {amenities,amenityPaths,equipmentChoices}=meetingSpace;
+  const terms=rcResourceTerms();
+  const svg=path=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  const projector=svg('M3 9h18v11H3zM6 20v2m12-2v2M5 5l2 2m5-5v4m7-1-2 2M6 13h2m10 1.5a3 3 0 1 1-6 0 3 3 0 1 1 6 0');
+  const equipmentIcons=[projector,svg('M5 13V6q0-3 3-3h8q3 0 3 3v7M3 13h18v4H3zM6 17l-2 5m14-5 2 5'),svg('M2 4h20v13H2zM7 17l-3 5m13-5 3 5'),svg('M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4')];
+  const types=['Sala konferencyjna','Sala szkoleniowa','Sala wykładowa','Sala warsztatowa'];
+  const equipmentName=name=>/^mikrofon\b/i.test(name)?'Mikrofon':/^krzesła\b/i.test(name)?'Krzesła':name;
+  const equipment=[...new Set(['Projektor','Krzesła','Tablica suchościeralna','Mikrofon',...equipmentChoices().map(equipmentName),...rooms.flatMap(r=>(r.space?.items||[]).map(x=>equipmentName(x.name)))])];
+  const make=(name,art,match)=>({
+    name,art,term:duFind(name,'resource',terms),rows:rooms.filter(match)
+  });
+  const amenity=i=>{
+    const [name]=amenities[i];
+    return make(name,svg(amenityPaths[i]),r=>(r.space?.amenities??(r.id==='meeting-space-001'?amenities.map(a=>a[0]):r.features||[])).includes(name));
+  };
+  const groups=[
+    ['Rodzaje sal',types.map((name,i)=>make(name,icon(['competency','skill','qualification','room'][i]),r=>(r.space?.type||r.term?.name||r.name)===name))],
+    ['Udogodnienia',[0,1,2,4,3,5,6,7].map(amenity)],
+    ['Wyposażenie',equipment.map((name,i)=>make(name,equipmentIcons[i]||icon('item'),r=>(r.space?.items||[]).some(x=>equipmentName(x.name)===name)))],
+    ['Dostępność architektoniczna',[9,10,11,8].map(amenity)]
   ];
+  const relations=groups.map(([label,rows],i)=>[['space','properties','skill','permission'][i],label,rows.map(r=>r.name)]);
   const tabs=['Przegląd','Pola formularza','Powiązania'];
   host.innerHTML=breadcrumb+`<div class="du-room">
     <header><span>${icon('room')}</span><div><h1>${h(item.name)} <small>Typ zasobu</small></h1><p>${h(item.definition)}</p></div>
@@ -550,37 +564,59 @@ function renderRoomTerm(host,item,breadcrumb){
     <section class="du-room-help">${icon('concept')}<div><b>Jak dodać salę?</b><button data-tab="1">Sprawdź wymagane pola →</button></div></section></aside></div>
   </div>`;
   const root=host.querySelector('.du-room'),main=root.querySelector('.du-room-grid>section'),panel=root.querySelector('aside section');
-  let selected='',expanded=false,all=false;
+  let selected=null,all=false,query='';
+  const expanded=new Set();
   function showRooms(){
-    const rows=rooms.filter(r=>!selected||offers(r,selected));
+    const rows=selected?.rows||rooms;
     const cities=new Set(rows.map(r=>r.location?.split(' — ')[0]).filter(Boolean)).size;
-    panel.innerHTML=`<h2>Sale w katalogu</h2><p>${rows.length} ${polishCountWord(rows.length,'sala','sale','sal')}${cities?' · '+cities+' '+polishCountWord(cities,'miasto','miasta','miast'):''}</p>
-      ${selected?`<button data-clear>${h(selected)} ×</button>`:''}
-      ${rows.slice(0,all?rows.length:3).map(r=>{
-        const info=[r.location?.split(' — ')[0],r.space?.size&&r.space.size+' m²',r.space?.seats?r.space.seats+' '+polishCountWord(r.space.seats,'osoba','osoby','osób'):r.features?.find(x=>/osób/.test(x))];
-        return `<button class="du-room-tile" data-room="${escAttr(r.id)}"><span>${rcTilePhoto(r)}</span><div><b>${h(r.displayTitle||r.name)}</b><p>${h(info.filter(Boolean).join(' · '))}</p></div></button>`;
-      }).join('')||'<p>Brak sal z tym udogodnieniem.</p>'}
-      ${rows.length>3?`<button data-more>${all?'Pokaż mniej':'Zobacz wszystkie sale →'}</button>`:''}`;
+    const count=rows.length,limit=selected?2:3;
+    root.querySelector('.du-room-help').hidden=!!selected;
+    const percent=rooms.length?Math.round(count*100/rooms.length):0;
+    let heading=`<h2>Sale w katalogu</h2><p>${count} ${polishCountWord(count,'sala','sale','sal')}${cities?' · '+cities+' '+polishCountWord(cities,'miasto','miasta','miast'):''}</p>`;
+    if(selected){
+      const {name,art,term,group}=selected;
+      const isProjector=name==='Projektor';
+      const fields=isProjector?['Liczba sztuk','Model','Rozdzielczość','Jasność','Złącza','Instrukcja obsługi']:['Liczba sztuk','Model','Opis','Zdjęcia','Parametry','Instrukcja obsługi'];
+      heading=`<div class="du-preview">
+        <div class="du-preview-head"><span>${art}</span><div><h2>${h(name)}</h2>
+          <p>${isProjector?'Przedmiot · Sprzęt multimedialny':groups[group][0]}</p>
+          ${term?`<button data-term="${escAttr(term.id)}">Pełna strona pojęcia ↗</button>`:''}</div>
+          <button data-clear aria-label="Zamknij podgląd">×</button></div>
+        ${term?.definition?`<p>${h(term.definition)}</p>`:''}
+        <h3>${group===2?h(name)+' jako wyposażenie sali':'Występowanie w salach'}</h3>
+        <p>${group===2?'Opcjonalnie · ':''}W ${count} z ${rooms.length} ${rooms.length===1?'sali':'sal'}</p>
+        <div class="du-share"><progress max="100" value="${percent}" aria-label="Udział sal"></progress>${percent}%</div>
+        ${group===2?`<h3>Co można podać przy dodawaniu?</h3><div class="du-params">${fields.map((field,i)=>`<span>${icon(['consumable','item','skill','properties','resource','documentation'][i])}${field}</span>`).join('')}</div>`:''}
+        <h3>${isProjector?'Sale z projektorem':'Pasujące sale'}</h3>
+      </div>`;
+    }
+    panel.innerHTML=heading+rows.slice(0,all?count:limit).map(r=>{
+      const info=[r.location?.split(' — ')[0],!selected&&r.space?.size&&r.space.size+' m²',r.space?.seats?r.space.seats+' '+polishCountWord(r.space.seats,'osoba','osoby','osób'):r.features?.find(x=>/osób/.test(x))];
+      return `<button class="du-room-tile" data-room="${escAttr(r.id)}"><span>${rcTilePhoto(r)}</span><div><b>${h(r.displayTitle||r.name)}</b><p>${h(info.filter(Boolean).join(' · '))}</p></div>${icon('arrow')}</button>`;
+    }).join('')+(count>limit?`<button data-more>${all?'Pokaż mniej':'Zobacz wszystkie sale ('+count+') →'}</button>`:count?'':'<p>Brak pasujących sal.</p>');
   }
   function features(){
-    const query=duNorm(main.querySelector('input').value);
-    const list=amenities.map(([name],i)=>({name,i})).filter(({name,i})=>(expanded||query||i<8)&&duNorm(name).includes(query));
-    main.querySelector('.du-room-features').innerHTML=list.map(({name,i})=>`<button data-feature="${i}" aria-pressed="${selected===name}">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="${amenityPaths[i]}"/></svg>
-      ${h(name)}<small>${rooms.filter(r=>offers(r,name)).length}</small></button>`).join('')||'<p>Nie znaleziono udogodnienia.</p>';
-    const more=main.querySelector('[data-expand]');
-    more.hidden=!!query;
-    more.textContent=expanded?'Pokaż mniej':`Wszystkie udogodnienia (${amenities.length}) →`;
+    main.querySelector('.du-groups').innerHTML=groups.map(([label,entries],group)=>{
+      const matches=entries.filter(x=>duNorm(label+' '+x.name).includes(duNorm(query)));
+      if(!matches.length)return '';
+      const full=expanded.has(group)||!!query;
+      return `<div class="du-group"><div><h2>${label}</h2>
+        ${!query&&matches.length>4?`<button data-expand="${group}" aria-expanded="${full}">${full?'Pokaż mniej':'Pokaż wszystkie ('+matches.length+') →'}</button>`:''}</div>
+        <div class="du-room-features${full?'':' compact'}">${matches.slice(0,full?matches.length:4).map(x=>`<button data-group="${group}" data-feature="${entries.indexOf(x)}" aria-pressed="${selected?.entry===x}">
+          ${x.art}<span>${h(x.name)}</span><small>${x.rows.length}</small></button>`).join('')}</div></div>`;
+    }).join('')||'<p>Nie znaleziono powiązań.</p>';
   }
   function tab(i){
     root.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.tab===i));
     main.innerHTML=i===1?`<h2>Pola formularza</h2><p>Wymagane przy dodawaniu sali</p>
       <ul>${['Nazwa zasobu','Pojęcie słownikowe – Sala','Właściciel','Udostępniający','Warunki finansowe','Dostępna ilość'].map(x=>`<li>${x}</li>`).join('')}</ul>
       <p>Przy odpłatnym udostępnianiu podaj też kwotę, walutę i jednostkę rozliczenia.</p>`:
-      (i===0?`<h2>Możliwe udogodnienia</h2><p>Wybierz udogodnienie, żeby zobaczyć sale, które je oferują.</p>
-      <input type="search" aria-label="Szukaj udogodnienia" placeholder="Szukaj udogodnienia"><div class="du-room-features"></div><button data-expand></button>`:'')+
-      `<h2>${i===0?'Pozostałe powiązania':'Powiązania'}</h2>`+relations.map(([key,label,values])=>`<details><summary>${icon(key)}<div><b>${label}</b><p>${h(values.slice(0,3).join(', '))}</p></div></summary><ul>${values.map(v=>`<li>${h(v)}</li>`).join('')||'<li>Brak wpisów</li>'}</ul></details>`).join('')+(i===2?duRelatedHTML(item):'');
-    if(i===0){main.querySelector('input').oninput=features;features();}
+      i===0?`<label class="du-room-search">${svg('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6')}<input type="search" aria-label="Szukaj we wszystkich powiązaniach" placeholder="Szukaj we wszystkich powiązaniach" value="${escAttr(query)}"></label><div class="du-groups"></div>`:
+      '<h2>Powiązania</h2>'+relations.map(([key,label,values])=>`<details><summary>${icon(key)}<div><b>${label}</b><p>${h(values.slice(0,3).join(', '))}</p></div></summary><ul>${values.map(v=>`<li>${h(v)}</li>`).join('')||'<li>Brak wpisów</li>'}</ul></details>`).join('')+(i===2?duRelatedHTML(item):'');
+    if(i===0){
+      main.querySelector('input').oninput=e=>{query=e.target.value;features();};
+      features();
+    }else if(selected){selected=null;all=false;showRooms();}
   }
   root.addEventListener('click',e=>{
     const button=e.target.closest('button');
@@ -588,14 +624,25 @@ function renderRoomTerm(host,item,breadcrumb){
     const d=button.dataset;
     if('tab' in d)return tab(+d.tab);
     if('room' in d)return openCatalogResource(d.room);
-    if('expand' in d){expanded=!expanded;return features();}
+    if('term' in d)return openDictionaryEntry(d.term);
+    if('expand' in d){
+      const k=+d.expand;
+      if(expanded.has(k))expanded.delete(k);else expanded.add(k);
+      features();
+      main.querySelector(`[data-expand="${k}"]`)?.focus({preventScroll:true});
+      return;
+    }
     if('more' in d){all=!all;return showRooms();}
     if('feature' in d||'clear' in d){
-      const name=amenities[d.feature]?.[0]||'';
-      selected=selected===name?'':name;
+      const previous=main.querySelector('[data-feature][aria-pressed=true]');
+      const entry=groups[d.group]?.[1][d.feature];
+      selected=entry&&selected?.entry!==entry?{...entry,entry,group:+d.group}:null;
+      previous?.setAttribute('aria-pressed','false');
+      if(selected)button.setAttribute('aria-pressed','true');
       all=false;
-      if(main.querySelector('.du-room-features'))features();
       showRooms();
+      if('clear' in d)previous?.focus({preventScroll:true});
+      if(selected&&panel.getBoundingClientRect().top<0)panel.scrollIntoView({block:'start'});
     }
   });
   tab(0);showRooms();

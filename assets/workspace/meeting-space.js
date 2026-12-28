@@ -255,7 +255,7 @@ const meetingSpace=(()=>{
     const valid=()=>canEdit(r)&&rdRow()===r&&form.isConnected&&s.owner===MY_NAME;
     const redraw=()=>{const pending=form.querySelector('[data-tag]');if(pending.value.trim())tag(pending);const y=window.scrollY;renderCatalogResourceDetail();window.scrollTo(0,y)};
     const search=form.querySelector('[data-find]'),menu=search.nextElementSibling;
-    const choices=[...new Set([...rcResourceTerms().filter(x=>x.resourceType==='item').map(x=>x.name),'Mikrofon bezprzewodowy','Mikrofon stołowy','Projektor','Krzesła konferencyjne','Tablica suchościeralna','Kamera konferencyjna','Ekran','Głośniki'])];
+    const choices=equipmentChoices();
     function find(){
       const q=search.value.trim();
       menu.hidden=!q;
@@ -441,7 +441,8 @@ const meetingSpace=(()=>{
       refresh();
     };
   }
-  return {render,pic,seed,amenities,amenityPaths};
+  const equipmentChoices=()=>[...new Set([...rcResourceTerms().filter(x=>x.resourceType==='item').map(x=>x.name),'Mikrofon bezprzewodowy','Mikrofon stołowy','Projektor','Krzesła konferencyjne','Tablica suchościeralna','Kamera konferencyjna','Ekran','Głośniki'])];
+  return {render,pic,seed,amenities,amenityPaths,equipmentChoices};
 })();
 if(!catalogResources.some(row=>row.id==='meeting-space-001'))catalogResources.unshift(meetingSpace.seed());
 
