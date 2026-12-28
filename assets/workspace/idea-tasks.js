@@ -648,7 +648,7 @@ function twWorkRevision(task){
   const data=twWorkDraftData(task);
   const checklist=rows=>(rows||[]).map(({id,title,person})=>({id,title,person}));
   data.checklist=checklist(data.checklist);
-  data.workElements=data.workElements.map(({votes,voteStarted,resolved,rows,...row})=>({...row,rows:checklist(rows)}));
+  data.workElements=data.workElements.map(({votes,voteTimes,voteStarted,resolved,rows,...row})=>({...row,rows:checklist(rows)}));
   return JSON.stringify(data);
 }
 function twActiveWorkDraft(id,tid){
@@ -769,7 +769,7 @@ function twSaveWorkSection(id,tid,silent=false){
       if(twPollLocked(live)){
         lockedWhileEditing ||= next.name!==(live.name||'')||next.text!==live.text||
           (row.optionText!==undefined&&row.optionText!==(live.options||[]).join('\n'));
-        Object.assign(next,{name:live.name,text:live.text,options:live.options,votes:live.votes,voteStarted:true});
+        Object.assign(next,{name:live.name,text:live.text,options:live.options,votes:live.votes,voteTimes:live.voteTimes,voteStarted:true});
         for(const k of ['multiple','anonymous','allowChange','allowOwn','visibility'])next[k]=live[k];
       }else{
         const options=twPollOptions(row.optionText??(row.options||[]).join('\n'));
@@ -1087,12 +1087,13 @@ function twWorkCreator(task,row){
   });
   return matches.length===1?{by:matches[0].by,actorId:matches[0].actorId}:null;
 }
-function twWorkTime(at,person,label=''){
+function twWorkTime(at,person,label='',plain=false){
   const exact=at&&boardExactDateLabel(at);
   if(!exact)return '';
   const relative=boardRelativeDateLabel(at),day=workspaceDeadline(new Date(at));
   const when=day?.delta===-1?'wczoraj':day?.delta<=-2&&day.delta>=-6?twCreated(day):
     relative==='teraz'?'przed chwilą':relative.startsWith('za ')?relative:relative+' temu';
+  if(plain)return escHtml(label+when);
   return boardRelativeTimeHTML(label+when,[person,exact].filter(Boolean).join(' · '));
 }
 function twWorkCreatedMarkup(task,row={}){
@@ -1283,7 +1284,7 @@ function twTaskWorkArea(idea,task,{editable=false,historical=false,materials='',
       aria-keyshortcuts="Alt+PageUp Alt+PageDown" onkeydown="twWorkStep(event,this,${args})"`:'';
     const noteRow=canvas&&twWorkRow(data||task,key);
     const photo=noteRow?.boardImage;
-    const caption=noteRow?.type==='poll'?`<div class="tb-note-heading tp-heading"><strong>${escHtml(titles.get(key))}</strong></div>`:tbNumberedNote(noteRow)?tbNoteHeading(titles.get(key),noteRow,canEdit(key)&&!preview,editing(key),twArgs(idea.id,task.id,key)):'';
+    const caption=noteRow?.type==='poll'?tpHeading(noteRow,titles.get(key),canEdit(key)&&!preview&&!canvas.present&&(!draft||editing(key)),twArgs(idea.id,task.id,key)):tbNumberedNote(noteRow)?tbNoteHeading(titles.get(key),noteRow,canEdit(key)&&!preview,editing(key),twArgs(idea.id,task.id,key)):'';
     return `<div class="tw-work-unit${photo?' tb-photo-unit':''}${note?' is-pair':''}" data-work-unit="${escAttr(key)}" data-work-note="${escAttr(note||'')}"
       data-work-type="${types.get(key)}" ${canEdit(key)?'':'data-readonly="true"'} data-work-title="${escAttr(titles.get(key))}" ${keyboard}>
       ${caption}<div class="tw-work-unit-content">${items.get(key)}${note?items.get(note):''}${controls}</div>${canvas&&!canvas.focus&&canEdit(key)?tbHandles(true):''}</div>`;
@@ -3850,8 +3851,7 @@ function tbCellToken(ref){
   const {kind,id}=ref;
   const status=kind==='status'&&tbCellStatuses.find(item=>item.id===id);
   const title=status?status.title:kind==='date'?new Date(id+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:'short',year:'numeric'}):ref.title;
-  const icon=status?status.icon:({doc:'document',date:'deadline',resource:'resources',material:'resources',task:'task',file:'clip'})[kind]||'connect';
-  const face=kind==='person'?`<span class="tb-cell-face">${memberAvatarContent(id,memberInitials(id))}</span>`:tbIcon(icon);
+  const face=kind==='person'?`<span class="tb-cell-face">${memberAvatarContent(id,memberInitials(id))}</span>`:status?tbIcon(status.icon):kind==='date'?tbIcon('deadline'):'';
   return `<button type="button" class="tb-cell-ref" contenteditable="false" aria-haspopup="dialog"
     data-kind="${escAttr(kind)}" data-id="${escAttr(id)}" data-label="${escAttr(title)}" title="${escAttr(title)}">
     ${face}<span>${escHtml(title)}</span>${status?'<i aria-hidden="true"></i>':''}</button>`;
@@ -4445,7 +4445,7 @@ function tbProjectRefs(v){
         items.at(-1).sheetKey=local?'module:'+row.id:null;
         continue;
       }
-      const title=row.type==='poll'?'Sondaż '+row.pollNumber+(row.text?' · '+row.text:''):tbNumberedNote(row)?tbNoteLabel(task,row):row.name||row.text?.slice(0,70)||twWorkModuleTypes[row.type]?.[0];
+      const title=row.type==='poll'?'Sondaż '+row.pollNumber+(row.pollCaption?' · '+row.pollCaption:'')+(row.text?' · '+row.text:''):tbNumberedNote(row)?tbNoteLabel(task,row):row.name||row.text?.slice(0,70)||twWorkModuleTypes[row.type]?.[0];
       if(title&&task.id===v.tid&&v.grid){
         const key='module:'+row.id;
         add('element',task.id+':'+row.id,title,twWorkModuleTypes[row.type]?.[0]||'Element',row.type,twTitle(task),()=>tbGoToSheet(v,key));
@@ -4490,7 +4490,7 @@ function tbRenderRef(v,link,items){
   link.dataset.tbRef=mode;
   link.dataset.refLabel=item.title;
   link.setAttribute('aria-haspopup','dialog');
-  link.innerHTML=tbIcon(item.icon)+`<span>${escHtml(item.title)}</span>`;
+  link.innerHTML=(mode==='link'?'':tbIcon(item.icon))+`<span>${escHtml(item.title)}</span>`;
   if(mode!=='link'&&item.kind==='person'&&item.open){
     const {idea}=twFindTask(v.id,v.tid),name=item.id;
     const active=participantsOf(idea).includes(name);
@@ -4839,19 +4839,35 @@ function tbToggleInline(v,li){
     return;
   }
   const index=[...input.querySelectorAll('li[data-tb-step]')].indexOf(li);
-  tbChange(v,task=>{
-    const rich=key==='materials'?task.workTileMetadata?.materials?.richNote:twWorkRow(task,key)?.richNote;
-    const part=input.hasAttribute('data-after')?rich?.parts?.find(p=>p.ref===input.dataset.after):rich;
-    if(!part?.html)return;
-    const template=document.createElement('template');
-    template.innerHTML=part.html;
-    const step=template.content.querySelectorAll('li[data-tb-step]')[index];
-    if(!step)return;
-    step.dataset.tbStep=next;
-    part.html=template.innerHTML;
-    const row=key==='materials'?task.workTileMetadata.materials:twWorkRow(task,key);
-    row.edited={by:MY_NAME,actorId:twWorkActorId(MY_NAME),at:new Date().toISOString()};
-  },next==='done'?'Ukończono krok w notatce':'Ponownie otwarto krok w notatce');
+  // Keep the board mounted so toggling a step preserves hover, focus and reference cards.
+  const after=input.getAttribute('data-after');
+  if(!tbFinish(v))return;
+  const {idea,t:task}=twFindTask(v.id,v.tid);
+  if(!twCanLiveWork(idea,task)||!tbOwn(v,key))return;
+  const row=key==='materials'?task.workTileMetadata?.materials:twWorkRow(task,key);
+  const rich=row?.richNote;
+  const part=after===null?rich:rich?.parts?.find(p=>p.ref===after);
+  if(!part?.html)return;
+  const template=document.createElement('template');
+  template.innerHTML=part.html;
+  const step=template.content.querySelectorAll('li[data-tb-step]')[index];
+  if(!step)return;
+  const entry=tbSnapshot(v,true);
+  step.dataset.tbStep=next;
+  part.html=template.innerHTML;
+  row.edited={by:MY_NAME,actorId:twWorkActorId(MY_NAME),at:new Date().toISOString()};
+  tbRemember(v,entry);
+  taskActivity(task,next==='done'?'Ukończono krok w notatce':'Ponownie otwarto krok w notatce');
+  queuePersistence();
+
+  // Finishing an edit in another tile can replace the original DOM nodes.
+  const current=li.isConnected?unit:twWorkUnits(v.grid).find(u=>u.dataset.workUnit===key);
+  const copy=li.isConnected?input:[...(current?.querySelectorAll('.tb-copy')||[])].find(el=>el.getAttribute('data-after')===after);
+  const target=li.isConnected?li:copy?.querySelectorAll('li[data-tb-step]')[index];
+  if(!target)return twRefresh(v.id);
+  target.dataset.tbStep=next;
+  const footer=target.closest('.tw-work-tile')?.querySelector('.tw-work-created');
+  if(footer)footer.outerHTML=twWorkCreatedMarkup(task,row);
 }
 function tbBindReferences(v,grid){
   grid.addEventListener('pointerdown',e=>{
@@ -5037,7 +5053,7 @@ function tbNoteBlocks(idea,task,work,loose=[],args='',canvas=twCanvasState(idea.
       const trigger=canvas?'data-tb="docMenu" aria-haspopup="dialog"':action?`onclick="${action}"`:'';
       card=`<div class="tb-document${mode==='link'?' compact':''}" data-ref="${escAttr(ref)}" data-mode="${escAttr(mode)}" data-due="${due}" ${canvas?'data-tb="docMenu"':''}>
         <button type="button" class="tb-doc-open" ${trigger} title="${canvas?'Opcje dokumentu':file?'Pobierz plik':'Otwórz dokument'}">
-          ${tbIcon(mode==='link'?'connect':'document')}<span>${escHtml(title)}${mode==='link'?'':`<small>${escHtml(info)}</small>`}
+          ${mode==='link'?'':tbIcon('document')}<span>${escHtml(title)}${mode==='link'?'':`<small>${escHtml(info)}</small>`}
           ${date?`<time datetime="${due}">Termin · ${escHtml(date)}</time>`:''}</span>
         </button>
         ${mode==='preview'?`<div class="tb-doc-preview" tabindex="0" aria-label="Podgląd dokumentu">${tbDocumentPreview(doc,file)}</div>`:''}
@@ -5594,7 +5610,7 @@ function tbTileMenu(v,key,button,menu){
     edit&&row&&!['checklist','poll'].includes(row.type)&&['Duplikuj',()=>tbChange(v,task=>{
       const copy=structuredClone(row);copy.id=crypto.randomUUID();copy.name=(row.name||twWorkModuleTypes[row.type][0])+' (kopia)';
       Object.assign(copy,{createdAt:new Date().toISOString(),createdBy:MY_NAME,createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME)});
-      for(const field of ['edited','answers','review','resolved','resolution','votes','voteStarted','taskIds','closed','teamNeed','reservationId'])delete copy[field];
+      for(const field of ['edited','answers','review','resolved','resolution','votes','voteTimes','voteStarted','taskIds','closed','teamNeed','reservationId'])delete copy[field];
       for(const step of copy.rows||[]){step.id=crypto.randomUUID();step.done=false;}
       for(const f of copy.pliki||[])f.id=crypto.randomUUID();
       if(tbNumberedNote(copy))copy.noteNumber=tbNextNote(task);
@@ -7848,6 +7864,31 @@ function tgCoverEditor(id,tid){
 }
 
 // Task polls are advisory. A ballot is an array of option indexes; older ballots used a single index.
+function tpHeading(row,label,editable,args){
+  const title=row.pollCaption||'';
+  const field=editable?`<input aria-label="Tytuł sondażu" maxlength="100" placeholder="Dodaj tytuł…" value="${escAttr(title)}"
+    onchange="tpCaption(this,${args})" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();this.blur()}">`:`<span>${escHtml(title)}</span>`;
+  const stamp=row.closed?row.completion?.at:row.endsAt;
+  const tip=['Głosowanie zakończone',stamp&&boardExactDateLabel(stamp)].filter(Boolean).join(' · ');
+  const status=tpClosed(row)&&!row.incomplete?`<small tabindex="0" ${twHint(tip)}>${tbIcon('check')}${stamp?twWorkTime(stamp,'','',true):'Zakończone'}</small>`:'';
+  return `<div class="tb-note-heading tp-heading"><strong>${escHtml(label)}</strong>${field}${status}</div>`;
+}
+function tpCaption(input,id,tid,key){
+  const v=twCanvasState(id,tid),{idea,t}=twFindTask(id,tid),draft=twActiveWorkDraft(id,tid);
+  if(!v||v.present||!twCanLiveWork(idea,t)||!twOwnTile(t,key,draft?.data)||draft&&draft.single!==key)return;
+  const row=twWorkRow(draft?.data||t,key),title=input.value.trim();
+  if(row?.type!=='poll'||title===(row.pollCaption||''))return;
+  if(draft){
+    twRememberWorkEdit(id,draft,key+':pollCaption');
+    row.pollCaption=title;
+    return;
+  }
+  const entry=tbSnapshot(v,true);
+  row.pollCaption=title;
+  tbRemember(v,entry);
+  taskActivity(t,'Zmieniono tytuł sondażu');
+  queuePersistence();
+}
 function tpExpired(row){return !!row.endsAt&&Date.parse(row.endsAt)<=Date.now();}
 function tpClosed(row){return !!(row.archived||row.closed||tpExpired(row));}
 function tpStatus(row){return row.archived?'Archiwum':row.incomplete?'Szkic':tpClosed(row)?'Zakończony':'Aktywny';}
@@ -7983,11 +8024,46 @@ function tpVoter(id,row,create=false){
   }
   return token;
 }
-function tpNames(row,option){
+function tpNames(row,option){return tpPeople(row,option).map(p=>p.name);}
+function tpPeople(row,option){
   if(row.anonymous)return [];
   const accounts=Object.values(demoAccounts);
   return Object.entries(row.votes||{}).filter(([,v])=>option==null||[v].flat().includes(option))
-    .map(([subject])=>accounts.find(a=>a.subject===subject)?.profile?.name||(subject===currentUserSubject()?MY_NAME:'Uczestnik'));
+    .map(([subject])=>({
+      name:accounts.find(a=>a.subject===subject)?.profile?.name||(subject===currentUserSubject()?MY_NAME:'Uczestnik'),
+      at:row.voteTimes?.[subject]
+    }));
+}
+function tpShowVotes(row,index){
+  if(row.anonymous||!tpClosed(row)||row.incomplete||!row.options?.[index])return;
+  const dialog=document.createElement('dialog');
+  dialog.className='tw-popup tp-vote-list';
+  dialog.setAttribute('aria-label','Głosujący');
+  dialog.innerHTML=`<form class="ch-fields" method="dialog">
+    <header><strong>Głosujący</strong>${twAction('Zamknij','close',"this.closest('dialog').close()")}</header>
+    <strong>${escHtml(row.text)}</strong>
+    <label>Odpowiedź<select>${row.options.map((text,i)=>`<option value="${i}">${escHtml(text)} (${tpPeople(row,i).length})</option>`).join('')}</select></label>
+    <input type="search" aria-label="Szukaj głosujących" placeholder="Szukaj osoby…" autofocus>
+    <div class="tp-people" aria-live="polite"></div></form>`;
+  const select=dialog.querySelector('select'),search=dialog.querySelector('input'),list=dialog.querySelector('.tp-people');
+  select.value=String(index);
+  const render=()=>{
+    const query=search.value.trim().toLocaleLowerCase('pl');
+    const people=tpPeople(row,+select.value).filter(p=>p.name.toLocaleLowerCase('pl').includes(query))
+      .sort((a,b)=>(b.at||'').localeCompare(a.at||''));
+    list.innerHTML=people.map(({name,at})=>`<div><span class="tp-faces"><span>${memberAvatarContent(name,memberInitials(name))}</span></span>
+      <strong>${escHtml(name)}</strong><small>${escHtml(at?boardExactDateLabel(at):'Brak daty głosu')}</small></div>`).join('')||
+      (query?'Nie znaleziono osoby.':'Nikt nie wybrał tej odpowiedzi.');
+    list.scrollTop=0;
+  };
+  select.onchange=search.oninput=render;
+  dialog.onkeydown=e=>e.stopPropagation();
+  dialog.querySelector('form').onsubmit=e=>e.preventDefault();
+  dialog.onclose=()=>dialog.remove();
+  dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
+  render();
+  document.body.append(dialog);
+  dialog.showModal();
 }
 function tpView(idea,t,row,active,owner,changing=false){
   const args=twArgs(idea.id,t.id,row.id),closed=tpClosed(row);
@@ -8002,10 +8078,16 @@ function tpView(idea,t,row,active,owner,changing=false){
   const choice=(text,i,asVote)=>{
     const selected=mine.includes(i);
     const count=ballots.filter(v=>v.includes(i)).length,pct=total?Math.round(count*100/total):0;
-    const people=!asVote&&results&&!row.anonymous?tpNames(row,i):[];
+    const people=!closed&&!asVote&&results&&!row.anonymous?tpNames(row,i):[];
     const label=`<span class="tp-text">${escHtml(text)}</span>`;
     const mark=`<i aria-hidden="true">${selected?tbIcon('check'):''}</i>`;
     if(asVote)return `<button type="button" class="tp-option" data-choice="${i}" aria-pressed="${selected}">${mark}${label}</button>`;
+    if(closed){
+      const tag=row.anonymous?'div':'button';
+      return `<${tag} class="tp-final-option ${selected?'mine':''}" ${row.anonymous?'':`type="button" aria-haspopup="dialog" data-voters="${i}"`}>
+        <span class="tp-line">${selected?tbIcon('check'):''}${label}<span>${count} (${pct}%)</span></span>
+        <span class="tp-track"><i style="width:${pct}%"></i></span></${tag}>`;
+    }
     return `<div class="tp-result ${selected?'mine':''}"><div>${selected?mark:''}${label}${results?`<span>${count} (${pct}%)</span>`:''}</div>
       ${results?`<div class="tp-track"><i style="width:${pct}%"></i></div>`:''}
       ${people.length?`<details class="tp-voters"><summary>Głosujący (${count})</summary>${people.map(n=>`<span>${escHtml(n)}</span>`).join('')}</details>`:''}</div>`;
@@ -8015,6 +8097,12 @@ function tpView(idea,t,row,active,owner,changing=false){
   const setup=`<div class="tp-head"><small class="${closed?'closed':''}">${closed?'✓':'•'} ${tpStatus(row)}</small>
     ${active?`<button class="tp-control" type="button" aria-label="Opcje sondażu" onclick="tpMenu(this,${args})">${tbIcon('more')}</button>`:''}</div>`;
   const summary=`<div class="tp-foot">${names.length?`<span class="tp-faces">${names.slice(0,3).map(n=>`<span title="${escAttr(n)}">${memberAvatarContent(n,memberInitials(n))}</span>`).join('')}${total>3?`<span>+${total-3}</span>`:''}</span>`:''}${tpCount(row)}<small>Niewiążący</small></div>`;
+  if(closed&&!row.incomplete&&!row.archived)return `<section class="tp-ballot tp-final" onclick="tpBallot(event,this,${args})">
+    <div class="tp-line"><strong class="tp-title">${escHtml(row.text)}</strong>
+      ${active?`<button class="tp-control" type="button" aria-label="Opcje sondażu" onclick="tpMenu(this,${args})">${tbIcon('more')}</button>`:''}</div>
+    <small>${details}</small>
+    <div class="tp-choices">${options.map((text,i)=>choice(text,i,false)).join('')}</div>
+  </section>`;
   return `<section class="tp-ballot" onclick="tpBallot(event,this,${args})">
     ${setup}<strong class="tp-title">${escHtml(row.text||'Brak pytania')}</strong>
     ${row.incomplete?`<small>Sondaż nie został opublikowany.</small>`:row.archived?summary:`
@@ -8038,6 +8126,10 @@ function tpBallot(e,el,id,tid,rid){
   if(!button||button.matches('.tp-control'))return;
   e.stopPropagation();
   const {idea,t}=twFindTask(id,tid),row=twWorkRow(t,'module:'+rid);
+  if(button.hasAttribute('data-voters')){
+    if(row?.type==='poll'&&canAccessTw(idea))tpShowVotes(row,+button.dataset.voters);
+    return;
+  }
   if(!tpCanVote(idea,t,row))return;
   const v=twCanvasState(id,tid);
   if(v?.present||v?.suppress)return;
@@ -8082,6 +8174,7 @@ function tpBallot(e,el,id,tid,rid){
   if(!token)return toast('Nie można zapisać głosu w tej przeglądarce.','warn');
   if(row.allowChange===false&&Object.hasOwn(row.votes||{},token))return;
   (row.votes||={})[token]=picks;
+  if(!row.anonymous)(row.voteTimes||={})[token]=new Date().toISOString();
   row.voteStarted=true;
   queuePersistence();render(false);
 }
@@ -8112,7 +8205,7 @@ function tpMenu(button,id,tid,rid){
     owner&&!row.archived&&!row.incomplete&&[tpClosed(row)?'Wznów głosowanie':'Zakończ głosowanie',()=>tbToggleDiscussion(id,tid,rid),'check'],
     owner&&['Duplikuj',()=>tbChange(v,task=>{
       const copy=structuredClone(row),box=v.layout[key]||{x:0,y:0,w:tbWidth('poll')};
-      Object.assign(copy,{id:crypto.randomUUID(),pollNumber:tpNextNumber(task),votes:{},voteStarted:false,archived:false,closed:false,createdBy:MY_NAME,createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME),createdAt:new Date().toISOString()});
+      Object.assign(copy,{id:crypto.randomUUID(),pollNumber:tpNextNumber(task),votes:{},voteTimes:{},voteStarted:false,archived:false,closed:false,createdBy:MY_NAME,createdSubject:currentUserSubject(),createdById:twWorkActorId(MY_NAME),createdAt:new Date().toISOString()});
       delete copy.edited;delete copy.completion;delete copy.endsAt;
       task.workElements.push(copy);
       v.layout['module:'+copy.id]={x:(box.x||0)+box.w+38,y:box.y||0,w:box.w};
