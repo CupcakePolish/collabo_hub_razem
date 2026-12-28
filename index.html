@@ -20492,7 +20492,7 @@ let dictionaryBaseEntries=[
   {id:'resource-projector',name:'Projektor',category:'resource',definition:'Urządzenie do wyświetlania obrazu na ekranie lub ścianie.',people:7,teams:'1 zespół',projects:'1 projekt',status:'active',added:'25 kwi 2026',by:'Anna Wiśniewska'},
   {id:'resource-documentation',name:'Dokumentacja',category:'resource',resourceType:'documentation',unit:'szt.',definition:'Dokumenty i materiały referencyjne udostępniane przez odnośnik do źródła.',status:'active'},
   {id:'resource-conference-room',name:'Sala konferencyjna',category:'resource',resourceType:'space',unit:'szt.',definition:'Przestrzeń do konferencji, prezentacji i spotkań stacjonarnych lub hybrydowych.',synonyms:['Sala do spotkań','Sala do prezentacji'],status:'active'},
-  {id:'resource-room',name:'Sala spotkań',category:'resource',definition:'Przestrzeń dostępna do spotkań zespołów i konsultacji.',people:12,teams:'4 zespoły',projects:'3 projekty',status:'archived',added:'8 mar 2026',by:'Marek Nowak'}
+  {id:'resource-room',name:'Sala spotkań',category:'resource',resourceType:'space',resourceCategory:'Przestrzeń',unit:'sala',reusable:true,definition:'Przestrzeń dostępna do spotkań zespołów i konsultacji.',people:12,teams:'4 zespoły',projects:'3 projekty',status:'active',added:'8 mar 2026',by:'Marek Nowak'}
 ];
 const DICTIONARY_CATEGORY={competency:['Kompetencja','⌂'],city:['Miasto','⌖'],region:['Województwo','▱'],resource:['Zasób','◇'],concept:['Pojęcie','▤']};
 function dictionaryDefinition(cap){
@@ -28372,11 +28372,13 @@ mountResourceSharedChat=function(force=false){
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=1c52704eb319" integrity="sha256-HFJwTrMZGM3DHCG1eUA3rMpW1xzm6fSQBA/Diu8Jfu8=">
-<script src="assets/workspace/resource-catalog.js?v=a92fb38ff93f" integrity="sha256-qS+zj/k/3JPRj1aNc44H9+tal3h1OV1DqRrzqYle+XE="></script>
+<script src="assets/workspace/resource-catalog.js?v=302d7f484603" integrity="sha256-MC1/SEYDjdVfunvMH21KrMGkOxUWIhXHBEMRk5QX4aE="></script>
 <link rel="stylesheet" href="assets/workspace/resource-details.css?v=951fcbbe2002" integrity="sha256-lR/LviAC1ZsHj/j1ewPMkrYwR/n20s0yvW+LH/GYqZc=">
-<script src="assets/workspace/resource-details.js?v=dc0a6b7fb12e" integrity="sha256-3Aprf7EuOtX2/6iKnOQ2sJl717Ju6Mn3kxv1S60eRtE="></script>
+<script src="assets/workspace/resource-details.js?v=4628fa187f6a" integrity="sha256-Rij6GH9q6sfhN66abn18/Je233jQEgzXr/kJVEngJgo="></script>
+<link rel="stylesheet" href="assets/workspace/meeting-space.css?v=3e600d7824c4" integrity="sha256-PmANeCTEodBnNPkq25eMTIEWTzP6C6Y5XK4IPuX6E6Y=">
+<script src="assets/workspace/meeting-space.js?v=866e33bb74c5" integrity="sha256-hm4zu3TFJPPO5vdaLs1ogjXFuUG7FjZ3nS+9LApdeOI="></script>
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=7812b2d9998a" integrity="sha256-eBKy2ZmKpZv9RQYkqVWg0V5aPhQSlgcDMcjecDxV6Hw=">
-<script src="assets/workspace/resource-editor.js?v=7dba230341b5" integrity="sha256-fbojA0G1QKDkuo8tURIrSRk4yse4r33+SbIxyVyiyiQ="></script>
+<script src="assets/workspace/resource-editor.js?v=ba30bc0c61a7" integrity="sha256-ujC8DGGnYvMwKuzfhzOm0QhdkJkJ3lPJv0HwlaIxars="></script>
 <link rel="stylesheet" href="assets/workspace/project-needs.css?v=6c8d65586c79" integrity="sha256-bI1lWGx5Yhxw88aZBxCjiwqQ/5KJ3r31X6BI0rS3CKM=">
 <script src="assets/workspace/project-needs.js?v=5c9b2369877b" integrity="sha256-XJsjaYd7Rl9j4Pxp89ff8ts4pvDb1QBGKzrahi7QIJs="></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898" integrity="sha256-NfSR3YiY8Spq3IfSpcuR9leofpFdZmohC5WwB74o38k="></script>

@@ -18,7 +18,7 @@ function rdState(row=rdBookingRow()){
   }
   return rdStates.get(key);
 }
-function rdEditor(row){return [row.owner,row.caretaker,row.addedBy].includes(MY_NAME);}
+function rdEditor(row){return (row.space?.items?[row.owner,row.caretaker]:[row.owner,row.caretaker,row.addedBy]).includes(MY_NAME);}
 function rdMayApprove(row,booking){
   if(booking.approval==='owner')return row.owner===MY_NAME||(row.owner==='Organizacja'&&rdEditor(row));
   if(booking.approval==='team'){const team=projectTeams.find(team=>team.id===booking.approvalTeamId);return !!team&&teamAcceptedMembers(team).includes(MY_NAME);}
@@ -464,7 +464,7 @@ function rdOperate(id,action){
   if(action==='edit'&&own&&['pending','confirmed'].includes(item.status)){
     const first=item.from.slice(0,10),last=item.to.slice(0,10);
     const fullDay=rdClock(item.from)==='00:00'&&rdClock(item.to)==='00:00'&&last>first;
-    Object.assign(rdState(row),{...item,rangeStart:first,rangeEnd:fullDay?rdDayAdd(last,-1):first,rangeAnchor:'',fullDay,overviewMonth:first.slice(0,7),edit:item.id,day:item.from.slice(0,10),endDay:item.to.slice(0,10),scrollToSelection:true,repeatOpen:!!item.repeatUntil,week:rdWeek(item.from.slice(0,10))});return rdTab('overview');
+    Object.assign(rdState(row),{...item,rangeStart:first,rangeEnd:fullDay?rdDayAdd(last,-1):first,rangeAnchor:'',fullDay,overviewMonth:first.slice(0,7),edit:item.id,day:item.from.slice(0,10),endDay:item.to.slice(0,10),scrollToSelection:true,repeatOpen:!!item.repeatUntil,week:rdWeek(item.from.slice(0,10))});return rdTab(row.space?.items?'reservations':'overview');
   }
   const next=action==='approve'&&editor&&item.status==='pending'?'confirmed':action==='cancel'&&(editor||own)&&['pending','confirmed'].includes(item.status)?'cancelled':action==='issue'&&editor&&item.status==='confirmed'?(rcType(row,duRecord(row.termId))==='consumable'?'consumed':'issued'):action==='return'&&editor&&item.status==='issued'?'returned':'';
   if(!next)return;
@@ -501,9 +501,9 @@ function rdHistory(row,bookingsOnly=false){
     <ol class="rd-event-list re-timeline">${events.filter(event=>!state.history||event.kind===state.history).sort((a,b)=>(rcDate(b.at)?.getTime()||0)-(rcDate(a.at)?.getTime()||0)).map(event=>`<li><span class="re-event-icon ${escAttr(event.kind)}">${rdIcon(eventIcons[event.kind]||'clock')}</span><div><b>${escHtml(event.text)}</b><small>${escHtml(rdWhen(event.at,{relative:true}))}</small></div></li>`).join('')||'<li>Brak zdarzeń.</li>'}</ol></section>`}
   ${ownRecords.length?`<section aria-label="Lista rezerwacji i zgłoszeń">${ownRecords.map(item=>{
     const approve=rdMayApprove(row,item),own=item.by===MY_NAME;
-    const actions=[['approve','Potwierdź',approve&&item.status==='pending'],['edit','Zmień termin',own&&['pending','confirmed'].includes(item.status)],['cancel','Anuluj',(own||approve)&&['pending','confirmed'].includes(item.status)],['issue',rcType(row,duRecord(row.termId))==='consumable'?'Potwierdź pobranie':'Wydaj zasób',approve&&item.status==='confirmed'],['return','Potwierdź zwrot',approve&&item.status==='issued']];
+    const actions=[['approve','Potwierdź',approve&&item.status==='pending'],['edit','Zmień termin',own&&['pending','confirmed'].includes(item.status)],['cancel','Anuluj',(own||approve)&&['pending','confirmed'].includes(item.status)],['issue',rcType(row,duRecord(row.termId))==='consumable'?'Potwierdź pobranie':'Wydaj zasób',!row.space?.items&&approve&&item.status==='confirmed'],['return','Potwierdź zwrot',approve&&item.status==='issued']];
     return `<article class="rd-booking-entry"><b>${escHtml(rdLabels[item.status]||item.status||'Rezerwacja')}</b><p>${[item.from,item.to].filter(Boolean).map(date=>escHtml(rdWhen(date))).join(' – ')} · ${Number(item.quantity)||1} ${escHtml(row.unit||'szt.')}</p>${item.note?`<p>${escHtml(item.note)}</p>`:''}<div class="rd-actions">${actions.filter(([, ,show])=>show&&row.reservations?.includes(item)).map(([action,label])=>`<button class="inv-secondary" onclick="rdOperate('${escAttr(item.id)}','${action}')">${label}</button>`).join('')}<button class="inv-secondary" onclick="rdChat('${escAttr(item.id)}')">Prywatne ustalenia</button></div></article>`;
-  }).join('')}</section>` :bookingsOnly?rdEmpty('calendar','Brak rezerwacji','Twoje rezerwacje i prośby pojawią się w tym miejscu.',rdBookable(row)?'Sprawdź dostępność':'Zapytaj o zasób',rdBookable(row)?"rdTab('overview')":"rdChat()"):''}`;
+  }).join('')}</section>` :bookingsOnly?rdEmpty('calendar','Brak rezerwacji','Twoje rezerwacje i prośby pojawią się w tym miejscu.',rdBookable(row)?'Sprawdź dostępność':'Zapytaj o zasób',rdBookable(row)?(row.space?.items?"rdTab('reservations')":"rdTab('overview')"):"rdChat()"):''}`;
 }
 function rdSettings(){
   const row=rdRow();if(!row||!rdEditor(row))return;
@@ -561,5 +561,5 @@ openResourceReservation=function(id){
   if(!row||!rdBookable(row))return rdOpenReservationBefore(id);
   if(!rcVisible(row)||row.paused)return;
   if(catalogResourceDetailId!==id||!document.getElementById('s-resource')?.classList.contains('on'))openCatalogResource(id);
-  if(catalogResourceDetailId===id)rdTab('overview');
+  if(catalogResourceDetailId===id)rdTab(row.space?.items?'reservations':'overview');
 };

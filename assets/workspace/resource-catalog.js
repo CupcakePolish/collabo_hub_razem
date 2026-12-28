@@ -1,7 +1,7 @@
 const rcFilters={type:'',query:'',sort:'recent',fields:{},parameters:{}};
 const rcSources={organization:'Organizacja',community:'Społeczność'};
 const rcTerms={free:'Bezpłatnie',cost:'Za zwrotem kosztów',paid:'Odpłatnie',negotiable:'Do uzgodnienia'};
-const rcTypes={...DU_RESOURCE_TYPES};
+const rcTypes={...DU_RESOURCE_TYPES,space:'Przestrzeń'};
 const rcTypeIcons={item:'media',space:'space',service:'service',digital:'media',documentation:'box',consumable:'garden'};
 function rcType(row,term){
   const key=term?.resourceType||row.resourceType||row.typeKey;
@@ -86,6 +86,7 @@ function rcSet(key,value){
 }
 function rcReset(){rcFilterMonth='';Object.assign(rcFilters,{type:'',query:'',fields:{},parameters:{},sort:rcMode==='needed'?'deadline':'recent'});renderResourceCatalog();}
 function rcImage(row,term){
+  if(row.space?.images?.length&&typeof meetingSpace!=='undefined')return meetingSpace.pic(row.space.images[0],row.displayTitle||row.name);
   if(row.photo&&safeUserUrl(row.photo,'image'))return competencyFormattedIcon(row.photo,row.photoFormat);
   return term?resourceReferencePicture(term,term.name):catalogResourceIcon(rcTypeIcons[rcType(row,term)]||'box');
 }

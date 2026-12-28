@@ -553,6 +553,7 @@ function reRelatedIdeas(row){
   return (ideas.filter(idea=>!isPrivateIdeaDraft(idea)&&!projectIsArchived(idea)&&(ids.has(String(idea.id))||(idea.resourceReservations||[]).some(item=>item.catalogId===row.id&&rdMayRead(row,item)))).map(idea=>`<p><a href="#idea/${encodeURIComponent(idea.id)}">${escHtml(idea.title)}</a></p>`).join(''))||rdEmpty('idea','Brak powiązanych pomysłów','Powiąż zasób z pomysłem podczas rezerwacji.',rdBookable(row)?'Powiąż z pomysłem':'Porozmawiaj o zasobie',rdBookable(row)?'reLinkIdea()':'rdChat()');
 }
 function reLinkIdea(){
+  if(rdRow()?.space?.items){rdState().scope='idea';return rdTab('reservations')}
   if(rdTargets('idea').length)rdChange('scope','idea');
   rdTab('overview');
 }
@@ -927,6 +928,7 @@ renderCatalogResourceDetail=function(){
   const original=rdRow(),host=document.getElementById('resource-page');
   if(!original||!host)return;
   if(!rcVisible(original)||original.paused&&!rcOwn(original)||original.sourceDocument&&!rcDocument(original))return go('resources');
+  if(original.space?.items)return meetingSpace.render(host,original,catalogResourceDetailTab);
   const hasEdit=reEdit?.row.id===original.id&&rdEditor(original);
   const preview=!!(hasEdit&&reEdit.preview);
   reRenderLayout(host,hasEdit?reEdit.row:original,{editing:hasEdit&&!preview,preview,tab:catalogResourceDetailTab});
