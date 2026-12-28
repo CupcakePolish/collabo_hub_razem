@@ -8068,10 +8068,13 @@ function tpShowVotes(row,index){
   dialog.className='tw-popup tp-vote-list';
   dialog.setAttribute('aria-label','Głosujący');
   dialog.innerHTML=`<form class="ch-fields" method="dialog">
-    <header><strong>Głosujący</strong>${twAction('Zamknij','close',"this.closest('dialog').close()")}</header>
-    <strong>${escHtml(row.text)}</strong>
+    <header><div><strong>Głosujący</strong><p>${escHtml(row.text)}</p></div>
+      <button class="tp-dismiss" type="button" aria-label="Zamknij" onclick="this.closest('dialog').close()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
     <label>Odpowiedź<select>${row.options.map((text,i)=>`<option value="${i}">${escHtml(text)} (${tpPeople(row,i).length})</option>`).join('')}</select></label>
-    <input type="search" aria-label="Szukaj głosujących" placeholder="Szukaj osoby…" autofocus>
+    <div class="tp-search">${twIcon('search')}<input type="search" aria-label="Szukaj głosujących" placeholder="Szukaj osoby…" autofocus></div>
     <div class="tp-people" aria-live="polite"></div></form>`;
   const select=dialog.querySelector('select'),search=dialog.querySelector('input'),list=dialog.querySelector('.tp-people');
   select.value=String(index);
@@ -8081,7 +8084,7 @@ function tpShowVotes(row,index){
       .sort((a,b)=>(b.at||'').localeCompare(a.at||''));
     list.innerHTML=people.map(({name,at})=>`<div><span class="tp-faces"><span>${memberAvatarContent(name,memberInitials(name))}</span></span>
       <strong>${escHtml(name)}</strong><small>${escHtml(at?boardExactDateLabel(at):'Brak daty głosu')}</small></div>`).join('')||
-      (query?'Nie znaleziono osoby.':'Nikt nie wybrał tej odpowiedzi.');
+      (query?'<p>Nie znaleziono osoby.</p>':'<p>Nikt nie wybrał tej odpowiedzi.</p>');
     list.scrollTop=0;
   };
   select.onchange=search.oninput=render;
