@@ -309,7 +309,7 @@ const meetingSpace=(()=>{
     host.innerHTML=`<div class="ms-layout"><aside class="ms-side">
       <div class="ms-id">${pic(r.space.images[0],title(r))}<div><strong>${h(title(r))}</strong><span>${dictionaryNavIcon('location')}${h(r.location)}</span></div></div>
       ${tabs.map(([k,text,svg])=>button('tab',svg+h(text),'',`data-key="${k}" aria-pressed="${tab===k}"`)).join('')}</aside>
-      <div class="ms-content" role="region" aria-label="${a(caption)}">${contents[tab]()}</div></div>`;
+      <div class="ms-content" role="region" aria-label="${a(caption)}">${['equipment','opinions','history'].includes(tab)?'<h1>'+h(caption)+'</h1>':''}${contents[tab]()}</div></div>`;
     const root=host.querySelector('.ms-layout');
     if(tab==='settings')bindSettings(root,r,s);
     function choose(day){

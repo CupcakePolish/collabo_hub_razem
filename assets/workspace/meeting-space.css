@@ -22,6 +22,7 @@
 .ms-layout .ms-side>button[data-ms][aria-pressed=true]{background:var(--p100);color:var(--p700);border-color:var(--p600);font-weight:700}
 .ms-side [data-key=settings]{margin-top:30px;position:relative}
 .ms-side [data-key=settings]:before{content:'';position:absolute;inset:-15px 8px auto;border-top:1px solid var(--line)}
+.ms-content>h1{margin-bottom:22px}
 .ms-content{min-width:0;padding:clamp(18px,2vw,34px)}
 .ms-columns{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(340px,1fr);align-items:start;gap:clamp(18px,2.6vw,46px)}
 .ms-columns>section,.ms-columns>aside{min-width:0}
