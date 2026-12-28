@@ -4475,6 +4475,10 @@ function tbReadRef(v,link,items){
     const file=tbNoteWork(data,key)?.pliki?.find(f=>String(f.id)===id&&f.inlineNote);
     if(file)item={kind,id,title:file.nazwa,group:'Plik',icon:tbPicture(file)?'picture':'clip',file,open:()=>twDownloadWorkFile(v.id,v.tid,'',id)};
   }
+  if(kind==='gif'&&id.startsWith('gif:')){
+    const gif=gifReactionMeta(id);
+    if(gif.src)item={kind,id,title:gif.label,group:'GIF',icon:'picture',animation:gif.src};
+  }
   if(kind==='date'&&/^\d{4}-\d\d-\d\d$/.test(id))item={kind,id,title:new Date(id+'T12:00:00').toLocaleDateString('pl-PL',{dateStyle:'long'}),group:'Termin',icon:'deadline'};
   if(!item&&kind==='person'&&personProfileByName(id))item={kind,id,title:id,icon:'person',group:'Osoba',open:()=>openProjectParticipantProfile(v.id,id)};
   if(!item)item={kind,id,title:link.dataset.refLabel||link.textContent,group:'Element niedostępny',icon:'connect'};
@@ -4490,6 +4494,15 @@ function tbRenderRef(v,link,items){
   link.dataset.tbRef=mode;
   link.dataset.refLabel=item.title;
   link.setAttribute('aria-haspopup','dialog');
+  const animation=item.animation||(/^data:image\/gif;/i.test(item.file?.dane||'')&&item.file.dane);
+  link.classList.toggle('tb-animation',!!animation&&mode==='preview');
+  if(animation&&mode==='preview'){
+    const img=document.createElement('img');
+    img.src=animation;img.alt=item.title;img.draggable=false;
+    link.replaceChildren(img);
+    if(due)link.insertAdjacentHTML('beforeend',`<small>Termin · ${escHtml(tpDate(due))}</small>`);
+    return;
+  }
   link.innerHTML=(mode==='link'?'':tbIcon(item.icon))+`<span>${escHtml(item.title)}</span>`;
   if(mode!=='link'&&item.kind==='person'&&item.open){
     const {idea}=twFindTask(v.id,v.tid),name=item.id;
@@ -6403,7 +6416,7 @@ function tbBind(v,grid){
   const root=grid.closest('.tw-canvas-scroll'),frame=grid.closest('.tb-frame');
   const unitOf=el=>el.closest('[data-work-unit]'),keyOf=el=>unitOf(el)?.dataset.workUnit;
   v.grid=grid;grid.tbBound=true;
-  root.addEventListener('keydown',tbEmojiShortcut,true);
+  root.addEventListener('keydown',e=>tbEmojiShortcut(v,e),true);
   grid.onfocusin=()=>tbPositionActions(v);
   root.querySelectorAll('textarea').forEach(tbGrow);
   root.querySelectorAll('[data-work-card] label > textarea').forEach(field=>{
@@ -6534,6 +6547,14 @@ function tbBind(v,grid){
     if(!e.clipboardData.files.length||v.present)return;
     e.preventDefault();e.stopPropagation();
     const key=twActiveWorkDraft(v.id,v.tid)?.single||v.focus||'';
+    const field=e.target.closest('.tb-note-text'),sel=getSelection();
+    const [file]=e.clipboardData.files;
+    if(field&&file.type==='image/gif'&&e.clipboardData.files.length===1&&sel.rangeCount&&field.contains(sel.getRangeAt(0).commonAncestorContainer)){
+      const range=sel.getRangeAt(0).cloneRange();
+      if(file.size>2000000)return toast('Maksymalny rozmiar pliku to 2 MB.','warn');
+      fileAsData(file).then(src=>tbInsertAnimation(v,field,range,src,file.name));
+      return;
+    }
     tbFiles(v,key,e.clipboardData.files);
   };
   root.onkeydown=e=>tbKeys(v,e);
@@ -8236,7 +8257,34 @@ function tbFieldCaret(field,offset){
   mirror.remove();
   return {x,y,h};
 }
-function tbEmojiShortcut(e){
+// Use a normal inline file for local animations. Built-in GIFs use their catalogue key.
+function tbInsertAnimation(v,field,range,src,name,assetId){
+  const key=field.closest('[data-work-unit]')?.dataset.workUnit;
+  const draft=twActiveWorkDraft(v.id,v.tid);
+  if(!field.isConnected||!field.contains(range.commonAncestorContainer)||!draft||draft.single!==key||!tbOwn(v,key))return;
+  const work=tbNoteWork(draft.data,key);
+  const local=tbPicture({dane:src});
+  const builtin=assetId?.startsWith('gif:')&&src&&src===gifReactionMeta(assetId).src;
+  if(!work||!local&&!builtin)return toast('Nie udało się odczytać animacji.','warn');
+  if(local&&src.length>2666700)return toast('Maksymalny rozmiar pliku to 2 MB.','warn');
+  const title=name||'GIF';
+  const file=local&&{id:crypto.randomUUID(),nazwa:title,dane:src,inlineNote:true,kto:MY_NAME,kiedy:TODAY};
+  const item=file?{kind:'file',id:file.id}:{kind:'gif',id:assetId};
+  const link=document.createElement('a');
+  link.href=tbRefHref(item,tbStepAt(range.startContainer)?'link':'preview');
+  link.textContent=title;
+  twRememberWorkEdit(v.id,draft);
+  if(file)(work.pliki||=[]).push(file);
+  range.deleteContents();range.insertNode(link);
+  tbRenderRef(v,link,[]);
+  const tail=document.createTextNode('\u00a0');
+  link.after(tail);
+  field.focus({preventScroll:true});
+  getSelection().collapse(tail,1);
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+  if(file&&!field.contains(link))work.pliki=work.pliki.filter(f=>f!==file);
+}
+function tbEmojiShortcut(v,e){
   if(e.isComposing||e.altKey||e.shiftKey||!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='e')return;
   const field=e.target.closest('textarea,input[type=text],input:not([type]),[contenteditable=true],[contenteditable=plaintext-only]');
   if(!field||field.readOnly||field.disabled||!field.closest('[data-work-unit]')||field.closest('[inert],.tb-present,[data-readonly]'))return;
@@ -8280,6 +8328,11 @@ function tbEmojiShortcut(e){
       sel.removeAllRanges();sel.addRange(range);
     }
     if(!emoji)return;
+    const media=typedChatMedia(emoji);
+    if(media){
+      const asset=chatMediaAsset(media);
+      return tbInsertAnimation(v,field,range,asset.src,asset.name,media.assetId);
+    }
     if(!document.execCommand('insertText',false,emoji)){
       if(plain)field.setRangeText(emoji,start,end,'end');
       else{
@@ -8291,15 +8344,15 @@ function tbEmojiShortcut(e){
   }
   messageReactionCallbacks.set(key,restore);
   renderEmojiPanel(key);
-  panel.querySelector('[data-reaction-page=gif]')?.remove();
+  if(!field.matches('.tb-note-text'))panel.querySelector('.rm-type-tabs')?.remove();
   const search=panel.querySelector('input');
   search.placeholder='Szukaj emoji…';
   panel.onkeydown=ev=>{
     ev.stopPropagation();
     if(ev.key==='Escape'||((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='e')){
       ev.preventDefault();closeEmojiPanel(panel);restore();
-    }else if(ev.key==='Enter'&&ev.target===search&&!ev.isComposing){
-      ev.preventDefault();panel.querySelector('.reaction-pop-item:not(.hidden)')?.click();
+    }else if(ev.key==='Enter'&&ev.target.matches('input')&&!ev.isComposing){
+      ev.preventDefault();panel.querySelector('[data-menu-search]:not([hidden]),.reaction-pop-item:not(.hidden)')?.click();
     }
   };
   positionSharedEmojiMenu(panel,anchor);
