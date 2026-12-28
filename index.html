@@ -19041,6 +19041,8 @@ function competencyKind(row){
   return Object.hasOwn(competencyKinds,row.competencyType)?row.competencyType:row.source==='role'&&row.binary?'mandate':'skill';
 }
 const roomCompetencies=[
+  {id:'ac-installation',name:'Montaż klimatyzacji',competencyType:'skill',cat:'Klimatyzacja',definition:'Umiejętność instalowania i uruchamiania urządzeń klimatyzacyjnych.'},
+  {id:'ac-operation',name:'Obsługa klimatyzacji',competencyType:'skill',cat:'Klimatyzacja',definition:'Umiejętność dobierania trybu pracy i ustawień klimatyzacji.'},
   {id:'building-access',name:'Dostęp do budynku',competencyType:'permission',definition:'Uprawnienie do wejścia do budynku, w którym znajduje się sala spotkań.'},
   {id:'safety-course',name:'Kurs BHP',competencyType:'qualification',definition:'Kwalifikacja potwierdzająca ukończenie szkolenia z bezpieczeństwa i higieny pracy.'},
   {id:'multimedia',name:'Obsługa sprzętu multimedialnego',competencyType:'skill',definition:'Przygotowanie projektora, nagłośnienia i kamery do spotkań oraz prezentacji.'},
@@ -20554,7 +20556,63 @@ const roomEquipmentTerms=Object.entries(roomEquipmentGroups).flatMap(([resourceC
     id:'resource-'+slug,name,definition,synonyms,resourceCategory,category:'resource',resourceType:'item',unit:'szt.',status:'active',
     ...(slug==='projector'?{people:7,teams:'1 zespół',projects:'1 projekt',status:'active',added:'25 kwi 2026',by:'Anna Wiśniewska'}:{})
   })));
+const dictionaryBranches={
+  devices:'Urządzenia',airConditioners:'Urządzenia klimatyzacyjne',rooms:'Sala',
+  amenities:'Udogodnienia',accessibility:'Dostępność architektoniczna',
+  quantities:'Wielkości fizyczne',units:'Jednostki miary',purposes:'Przeznaczenie',controls:'Sposoby sterowania'
+};
+const additionalResourceTerms=[
+  ['ac-wall','Klimatyzator ścienny','item','airConditioners','Klimatyzator z jednostką wewnętrzną montowaną na ścianie.'],
+  ['ac-portable','Klimatyzator przenośny','item','airConditioners','Klimatyzator, który można przemieszczać między pomieszczeniami.'],
+  ['training-room','Sala szkoleniowa','space','rooms','Sala przeznaczona do prowadzenia szkoleń i zajęć grupowych.'],
+  ['warehouse','Magazyn','space','space','Przestrzeń przeznaczona do przechowywania materiałów, produktów lub sprzętu.'],
+  ['laboratory','Laboratorium','space','space','Przestrzeń przystosowana do badań, pomiarów lub doświadczeń.'],
+  ['ac-installation','Montaż klimatyzacji','service','service','Usługa instalacji i uruchomienia systemu klimatyzacji.'],
+  ['ac-maintenance','Serwis klimatyzacji','service','service','Usługa przeglądu, konserwacji lub naprawy systemu klimatyzacji.']
+].map(([slug,name,resourceType,branch,definition])=>({
+  id:'resource-'+slug,name,category:'resource',resourceType,branch,definition,status:'active',
+  resourceCategory:dictionaryBranches[branch]||(resourceType==='space'?'Przestrzeń':'Usługi'),
+  unit:resourceType==='service'?'usł.':branch==='rooms'?'sala':'szt.'
+}));
+const additionalGeneralTerms={
+  amenities:[
+    ['air-conditioning','Klimatyzacja','Udogodnienie umożliwiające regulację temperatury powietrza w pomieszczeniu.'],
+    ['heating','Ogrzewanie','Możliwość ogrzania pomieszczenia.'],
+    ['wifi','Wi-Fi','Dostęp do bezprzewodowej sieci lokalnej.'],
+    ['kitchen','Dostęp do kuchni','Możliwość korzystania z kuchni podczas użytkowania przestrzeni.']
+  ],
+  accessibility:[
+    ['step-free','Wejście bez schodów','Wejście, do którego można dotrzeć bez pokonywania stopni.'],
+    ['wheelchair','Dostęp dla osób na wózkach','Możliwość dotarcia do przestrzeni i korzystania z niej przez osoby poruszające się na wózkach.']
+  ],
+  quantities:[
+    ['area','Powierzchnia','Miara wielkości obszaru, na przykład podłogi sali.',['square-metre']],
+    ['temperature','Temperatura','Wielkość fizyczna opisująca stan cieplny ciała lub otoczenia.',['celsius']],
+    ['length','Długość','Wielkość fizyczna określająca odległość między punktami.'],
+    ['mass','Masa','Wielkość fizyczna wyrażana między innymi w kilogramach.',['kilogram']]
+  ],
+  units:[
+    ['square-metre','m²','Metr kwadratowy, jednostka pola powierzchni.',['area'],['metr kwadratowy','m2']],
+    ['celsius','°C','Stopień Celsjusza, jednostka temperatury.',['temperature'],['stopień Celsjusza']],
+    ['kilogram','kg','Kilogram, podstawowa jednostka masy w układzie SI.',['mass'],['kilogram']]
+  ],
+  purposes:[
+    ['workshops','Warsztaty','Zajęcia oparte na wspólnych ćwiczeniach i pracy praktycznej.'],
+    ['consultations','Konsultacje','Rozmowy służące uzyskaniu opinii lub porady.'],
+    ['meetings','Spotkania','Wspólna praca lub rozmowa uczestników w ustalonym czasie.']
+  ],
+  controls:[
+    ['manual-control','Sterowanie ręczne','Bezpośrednia obsługa urządzenia przez użytkownika.'],
+    ['remote-control','Sterowanie zdalne','Obsługa urządzenia na odległość, na przykład pilotem.'],
+    ['automatic-control','Sterowanie automatyczne','Regulacja działania urządzenia na podstawie ustawień lub odczytów czujników.']
+  ]
+};
+const groupedConcepts=Object.entries(additionalGeneralTerms).flatMap(([branch,rows])=>
+  rows.map(([slug,name,definition,links=[],synonyms=[]])=>({
+    id:'concept-'+slug,category:'concept',branch,name,definition,synonyms,status:'active',relatedIds:links.map(key=>'concept-'+key)
+  })));
 let dictionaryBaseEntries=[
+  ...additionalResourceTerms,...groupedConcepts,
   ...roomEquipmentTerms,
   ...dictionaryConcepts,
   {id:'city-wroclaw',name:'Wrocław',category:'city',definition:'Miasto na prawach powiatu w województwie dolnośląskim.',people:17,teams:'2 zespoły lokalne',projects:'',status:'active',added:'12 maj 2026',by:'Katarzyna Zielińska'},
@@ -20564,7 +20622,7 @@ let dictionaryBaseEntries=[
   {id:'resource-mower',name:'Kosiarka',category:'resource',definition:'Sprzęt do koszenia trawy i terenów zielonych.',people:9,teams:'3 zespoły',projects:'2 projekty',status:'active',added:'30 kwi 2026',by:'Tomasz Górski'},
 
   {id:'resource-documentation',name:'Dokumentacja',category:'resource',resourceType:'documentation',unit:'szt.',definition:'Dokumenty i materiały referencyjne udostępniane przez odnośnik do źródła.',status:'active'},
-  {id:'resource-conference-room',name:'Sala konferencyjna',category:'resource',resourceType:'space',unit:'szt.',definition:'Przestrzeń do konferencji, prezentacji i spotkań stacjonarnych lub hybrydowych.',synonyms:['Sala do spotkań','Sala do prezentacji'],status:'active'},
+  {id:'resource-conference-room',branch:'rooms',name:'Sala konferencyjna',category:'resource',resourceType:'space',unit:'szt.',definition:'Przestrzeń do konferencji, prezentacji i spotkań stacjonarnych lub hybrydowych.',synonyms:['Sala do spotkań','Sala do prezentacji'],status:'active'},
   {id:'resource-room',name:'Sala',synonyms:['Sala spotkań'],category:'resource',resourceType:'space',resourceCategory:'Przestrzeń',unit:'sala',reusable:true,definition:'Pomieszczenie przeznaczone do spotkań, zajęć lub pracy w grupie.',people:12,teams:'4 zespoły',projects:'3 projekty',status:'active',added:'8 mar 2026',by:'Marek Nowak'}
 ];
 const DICTIONARY_CATEGORY={competency:['Kompetencja','⌂'],city:['Miasto','⌖'],region:['Województwo','▱'],resource:['Zasób','◇'],concept:['Pojęcie','▤']};
@@ -20616,12 +20674,34 @@ function dictionaryChoice(label,value,current,kind,count){
   return `<button data-dict-filter="${kind}-${value}" class="dict-nav-row" type="button" aria-pressed="${active}" onclick="${action}"><span>${escHtml(label)}</span>${count!==undefined?`<span class="dictionary-count">${count}</span>`:''}</button>`;
 }
 const DU_RESOURCE_TYPES={item:'Przedmioty',space:'Przestrzenie',service:'Usługi',digital:'Zasoby cyfrowe',documentation:'Dokumentacja',consumable:'Materiały zużywalne'};
-let dictionaryResourcesOpen=false,dictionaryLocationsOpen=false,dictionaryCompetenciesOpen=false;
-const dictionaryChildren={resource:Object.keys(DU_RESOURCE_TYPES),competency:Object.keys(competencyKinds),location:dictionaryLocationCategories};
-function dictionaryChildLabel(key){return key==="space"?"Przestrzeń":DU_RESOURCE_TYPES[key]||competencyKinds[key]?.[1]||DU_CATEGORIES[key].plural}
-
+const dictionaryExpanded=new Set();
+const dictionaryChildren={
+  resource:Object.keys(DU_RESOURCE_TYPES),competency:Object.keys(competencyKinds),location:dictionaryLocationCategories,
+  item:['devices'],devices:['airConditioners'],space:['rooms'],concept:Object.keys(additionalGeneralTerms)
+};
+function dictionaryChildLabel(key){
+  return key==='space'?'Przestrzeń':dictionaryBranches[key]||DU_RESOURCE_TYPES[key]||competencyKinds[key]?.[1]||DU_CATEGORIES[key].plural;
+}
+function dictionaryPath(key){
+  const parent=Object.keys(dictionaryChildren).find(k=>dictionaryChildren[k].includes(key));
+  return parent?[...dictionaryPath(parent),key]:[key];
+}
+function dictionaryDescendants(key){
+  return (dictionaryChildren[key]||[]).flatMap(child=>[child,...dictionaryDescendants(child)]);
+}
+function dictionaryFilterKeys(key){
+  const children=dictionaryChildren[key];
+  if(!children)return [key];
+  const direct=['resource','competency','location','devices'].includes(key)?[]:[key];
+  return direct.concat(children.flatMap(dictionaryFilterKeys));
+}
 function dictionaryLeaf(category,row){
-  if(category==='resource')return row?.resourceType||'item';
+  if(category==='resource'){
+    const type=row?.resourceType||'item';
+    if(row?.branch&&dictionaryDescendants(type).includes(row.branch))return row.branch;
+    return type;
+  }
+  if(category==='concept'&&Object.hasOwn(additionalGeneralTerms,row?.branch))return row.branch;
   return category==='competency'?competencyKind(row):category;
 }
 function dictionaryCategoryMatches(category,row){
@@ -20629,15 +20709,20 @@ function dictionaryCategoryMatches(category,row){
 }
 function dictionaryCategoryState(key){
   if(key==='all')return !dictionaryCategories.size;
-  const children=dictionaryChildren[key];
-  if(!children)return dictionaryCategories.has(key);
-  const selected=children.filter(category=>dictionaryCategories.has(category));
-  return selected.length===children.length?true:selected.length?'mixed':false;
+  const keys=dictionaryFilterKeys(key);
+  const selected=keys.filter(category=>dictionaryCategories.has(category));
+  return selected.length===keys.length?true:selected.length?'mixed':false;
 }
 function resetDictionaryCategories(category='all'){
   dictionaryCategories.clear();
-  if(category!=='all')for(const key of dictionaryChildren[category]||[category])dictionaryCategories.add(key);
+  if(category!=='all')for(const key of dictionaryFilterKeys(category))dictionaryCategories.add(key);
   dictionaryPage=1;
+}
+function toggleDictionaryBranch(button,key){
+  const open=!dictionaryExpanded.has(key);
+  if(open)dictionaryExpanded.add(key);else dictionaryExpanded.delete(key);
+  button.setAttribute('aria-expanded',String(open));
+  document.getElementById('dict-'+key).hidden=!open;
 }
 function dictionaryNavIcon(key){
   const paths={
@@ -20666,12 +20751,7 @@ function dictionaryNavIcon(key){
     history:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',
     external:'M14 4h6v6m0-6-9 9M9 5H4v15h15v-5',arrow:'M9 6l6 6-6 6'
   };
-  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
-}
-function toggleDictionaryLocations(button){
-  dictionaryLocationsOpen=!dictionaryLocationsOpen;
-  button.setAttribute('aria-expanded',String(dictionaryLocationsOpen));
-  document.getElementById('dict-locations').hidden=!dictionaryLocationsOpen;
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]||paths.resource}"/></svg>`;
 }
 function renderDictionarySidebar(all){
   const side=document.getElementById('dictionary-sidebar');if(!side)return;
@@ -20680,27 +20760,22 @@ function renderDictionarySidebar(all){
   const scount=status=>all.filter(x=>x.status===status).length;
   const icon=dictionaryNavIcon;
   const entry=(key,label)=>`<button type="button" class="dict-nav-row" data-category="${key}" aria-pressed="${dictionaryCategoryState(key)}" onclick="setDictionaryCategory('${key}')">${icon(key)}${label}</button>`;
+  function branch(key){
+    const label=dictionaryAreas[key]?.[0]||({city:'Miasto',region:'Województwo'})[key]||dictionaryChildLabel(key);
+    const children=dictionaryChildren[key];
+    if(!children)return entry(key,label);
+    const open=dictionaryExpanded.has(key);
+    return `<div class="dict-location-row">
+      ${entry(key,label)}
+      <button type="button" class="dict-location-toggle" aria-label="Podkategorie – ${label}" aria-controls="dict-${key}" aria-expanded="${open}" onclick="toggleDictionaryBranch(this,'${key}')">${icon('arrow')}</button>
+      </div><div class="dict-children" id="dict-${key}" ${open?'':'hidden'}>${children.map(branch).join('')}</div>`;
+  }
   const tool=(key,label,external=false)=>`<button type="button" disabled class="dict-nav-row" title="W przygotowaniu">${icon(key)}${label}${external?icon('external'):''}</button>`;
   side.innerHTML=`<div class="dictionary-sidebar-heading"><h1 class="catalog-side-title">Słownik</h1><button type="button" class="filter-reset-icon" onclick="clearDictionaryFilters()" aria-label="Wyczyść filtry"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>
     <div class="dict-nav-all">${entry('all','Wszystkie pojęcia')}</div>
     <section class="dictionary-filter-section"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Kategorie <span>⌃</span></button>
       <div class="dictionary-filter-options dict-nav">
-        <div class="dict-location-row">
-          ${entry('resource','Zasoby')}
-          <button type="button" class="dict-location-toggle" aria-label="Podkategorie zasobów" aria-controls="dict-resources" aria-expanded="${dictionaryResourcesOpen}" onclick="dictionaryResourcesOpen=!dictionaryResourcesOpen;this.setAttribute('aria-expanded',String(dictionaryResourcesOpen));document.getElementById('dict-resources').hidden=!dictionaryResourcesOpen">${icon('arrow')}</button>
-        </div>
-        <div class="dict-children" id="dict-resources" ${dictionaryResourcesOpen?'':'hidden'}>${dictionaryChildren.resource.map(key=>entry(key,dictionaryChildLabel(key))).join('')}</div>
-        <div class="dict-location-row">
-          ${entry('competency','Kompetencje')}
-          <button type="button" class="dict-location-toggle" aria-label="Podkategorie kompetencji" aria-controls="dict-competencies" aria-expanded="${dictionaryCompetenciesOpen}" onclick="dictionaryCompetenciesOpen=!dictionaryCompetenciesOpen;this.setAttribute('aria-expanded',String(dictionaryCompetenciesOpen));document.getElementById('dict-competencies').hidden=!dictionaryCompetenciesOpen">${icon('arrow')}</button>
-        </div>
-        <div class="dict-children" id="dict-competencies" ${dictionaryCompetenciesOpen?'':'hidden'}>${dictionaryChildren.competency.map(key=>entry(key,dictionaryChildLabel(key))).join('')}</div>
-        <div class="dict-location-row">
-          ${entry('location','Lokalizacje')}
-          <button type="button" class="dict-location-toggle" aria-label="Podkategorie lokalizacji" aria-controls="dict-locations" aria-expanded="${dictionaryLocationsOpen}" onclick="toggleDictionaryLocations(this)">${icon('arrow')}</button>
-        </div>
-        <div class="dict-children" id="dict-locations" ${dictionaryLocationsOpen?'':'hidden'}>${entry('region','Województwo')}${entry('city','Miasto')}</div>
-        ${entry('concept','Pojęcia ogólne')}
+        ${Object.keys(dictionaryAreas).map(branch).join('')}
       </div>
     </section>
     <section class="dict-tools"><h2>Narzędzia słownika</h2>
@@ -20943,8 +21018,8 @@ function startCategoryEditor(draft){
       const [title,,example]=areas[key];
       parent.replaceChildren(new Option('Bezpośrednio w: '+title,title));
       if(dictionaryChildren[key]){
-        for(const child of dictionaryChildren[key]){
-          const path=title+' › '+dictionaryChildLabel(child);
+        for(const child of dictionaryDescendants(key)){
+          const path=[title,...dictionaryPath(child).slice(1).map(dictionaryChildLabel)].join(' › ');
           const option=new Option(path,path);option.dataset.key=child;parent.add(option);
         }
       }
@@ -21070,7 +21145,7 @@ function startCategoryEditor(draft){
 function setDictionaryCategory(value){
   if(value==='all')resetDictionaryCategories();
   else{
-    const keys=dictionaryChildren[value]||[value];
+    const keys=dictionaryFilterKeys(value);
     const remove=dictionaryCategoryState(value)===true;
     for(const key of keys){
       if(remove)dictionaryCategories.delete(key);
@@ -21082,7 +21157,7 @@ function setDictionaryCategory(value){
 }
 function setDictionaryStatus(value){dictionaryStatus=dictionaryStatus===value?'all':value;dictionaryPage=1;renderPlatform()}
 function toggleDictionaryProposalType(value){dictionaryProposalTypes.has(value)?dictionaryProposalTypes.delete(value):dictionaryProposalTypes.add(value);dictionaryPage=1;renderPlatform()}
-function clearDictionaryFilters(){dictionaryCompetenciesOpen=false;dictionaryLocationsOpen=false;resetDictionaryCategories();dictionaryStatus='all';dictionaryProposalTypes.clear();dictionarySearch='';dictionarySort='az';dictionaryPage=1;renderPlatform()}
+function clearDictionaryFilters(){dictionaryExpanded.clear();resetDictionaryCategories();dictionaryStatus='all';dictionaryProposalTypes.clear();dictionarySearch='';dictionarySort='az';dictionaryPage=1;renderPlatform()}
 function setDictionaryPage(page){dictionaryPage=page;renderPlatform();document.querySelector('.dictionary-main')?.scrollIntoView({behavior:'smooth',block:'start'})}
 function toggleDictionarySection(button){button.closest('.dictionary-filter-section')?.classList.toggle('collapsed')}
 function toggleDictionarySidebar(){document.getElementById('dictionary-sidebar')?.classList.toggle('open')}
@@ -28467,10 +28542,10 @@ mountResourceSharedChat=function(force=false){
 
 <link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
-<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=3eff22a437dd" integrity="sha256-Pv8ipDfdswYpZY2sEXNi1zF/RooYhof242Iw2Izu2ck=">
-<script src="assets/workspace/dictionary-unified.js?v=8961d19a2906" integrity="sha256-iWHRmikGOEjH44A+8fO1ltzRZ2joOKwrhkhMfNP9dd0="></script>
+<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=ef222aec5229" integrity="sha256-7yIq7FIpDz3EIZGmyAqgnnZfLAsl86jKbi6YljxzOcs=">
+<script src="assets/workspace/dictionary-unified.js?v=44f2e4c0b024" integrity="sha256-RPLkwLAkjDDuHWhcRDuCmVqJQXB86T1MmjQHa1HaQT0="></script>
 <link rel="stylesheet" href="assets/workspace/category-editor.css?v=7d373111d6da" integrity="sha256-fTcxEdbakajdWyzcVD+aLd/uZwCE6GptmFje1Wais5U=">
-<script src="assets/workspace/category-editor.js?v=221676d4983e" integrity="sha256-IhZ21Jg+iE1U7YtpkukrnsAXjUGPXm+RWcZo1OxrnuU="></script>
+<script src="assets/workspace/category-editor.js?v=daf9b1984b2d" integrity="sha256-2vmxmEstLZO6HYdzEbzi8qtyNXxSGLgxigi7cN0zBsQ="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=4f4fee74fbac" integrity="sha256-T0/udPusMXmm5uddoyiA1dbgBzioDOvt4DiMHzoxpCo=">

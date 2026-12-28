@@ -218,7 +218,9 @@ function duRenderEntry(item){
   if(!item)return;duEntryId=item.id;const host=document.getElementById('platform-body');if(!host)return;
   document.getElementById('s-platform')?.classList.add('competency-open','du-entry-open');
   const d=competencyChangeDraft?.id===item.id?competencyChangeDraft:null,meta=DU_CATEGORIES[d?.category||item.category];
-  const breadcrumb=`<nav class="competency-breadcrumb"><button onclick="duBackToDictionary()">Słownik</button><span>›</span><button onclick="duBackToDictionary('${item.category}')">${DU_CATEGORIES[item.category].plural}</button><span>›</span>${item.category==='resource'&&item.resourceType==='space'?`<button onclick="dictionaryResourcesOpen=true;duBackToDictionary('space')">Przestrzeń</button><span>›</span>`:''}${d?`<button onclick="cancelCompetencyChange('${escAttr(item.id)}')">${escHtml(item.name)}</button><span>›</span><b>Edycja ${meta.name}</b>`:`<b>${escHtml(item.name)}</b>`}</nav>`;
+  const path=dictionaryPath(dictionaryLeaf(item.category,item));
+  const crumbs=path.map(key=>`<button onclick="duBackToDictionary('${key}')">${dictionaryAreas[key]?.[0]||dictionaryChildLabel(key)}</button><span>›</span>`).join('');
+  const breadcrumb=`<nav class="competency-breadcrumb"><button onclick="duBackToDictionary()">Słownik</button><span>›</span>${crumbs}${d?`<button onclick="cancelCompetencyChange('${escAttr(item.id)}')">${escHtml(item.name)}</button><span>›</span><b>Edycja ${meta.name}</b>`:`<b>${escHtml(item.name)}</b>`}</nav>`;
   if(item.id==='resource-room'&&item.category==='resource'&&item.resourceType==='space'&&!d){
     renderRoomTerm(host,item,breadcrumb);
     return;
@@ -236,7 +238,7 @@ function duRenderEntry(item){
   const data=duUsageData(item),labels=item.category==='resource'?{catalog:'Pozycje w katalogu',needs:'Aktywne potrzeby',projects:'Powiązane pomysły',usages:'Zrealizowane udostępnienia'}:{people:'Powiązane osoby',teams:'Powiązane zespoły',projects:'Powiązane pomysły',resources:'Powiązane zasoby'};
   host.innerHTML=breadcrumb+`<div class="competency-columns"><div>${renderCompetencyEditableHero(item)}${d?'':`<div class="competency-stats">${Object.entries(labels).map(([kind,label])=>`<button class="competency-stat" onclick="duShowUsage('${escAttr(item.id)}','${kind}')"><div><i>${competencyGlyph(kind==='people'||kind==='teams'?'people':'folder')}</i><b>${data[kind].length}</b></div><p>${label}</p></button>`).join('')}</div>${item.category==='resource'?`<section class="competency-panel"><h2>Informacje o zasobie</h2><p>${escHtml(DU_RESOURCE_TYPES[item.resourceType||'item'])} · Jednostka: ${escHtml(item.unit||'szt.')} · ${item.reusable===true?'Wielokrotnego użytku':item.reusable===false?'Zużywalny':'Sposób użycia: nie dotyczy'}</p><h2>Parametry</h2>${duParametersTable(item.parameters||[])}</section>`:''}<section class="competency-panel"><h2>Synonimy</h2><p>${escHtml((item.synonyms||[]).join(', ')||'Nie dodano synonimów.')}</p></section>${duUsageKind?`<section class="competency-panel" id="du-usage-results"><h2>${labels[duUsageKind]||'Powiązane pozycje'}</h2>${(data[duUsageKind]||[]).map(row=>duUsageButton(row,duUsageKind)).join('')||'<p>Brak powiązanych pozycji.</p>'}</section>`:''}${duHistoryHTML(item)}`}</div><aside>${duRelatedHTML(item)}<section class="competency-panel"><h2>Informacje o wpisie</h2><p>${item.status==='active'?'Aktywny':item.status==='voting'?'W głosowaniu':'Archiwalny'}</p><p>${escHtml(item.added||'')} ${escHtml(item.by||'')}</p><button class="inv-secondary" onclick="startCompetencyChange('${escAttr(item.id)}')">Zaproponuj zmianę ${DU_CATEGORIES[item.category].name}</button></section></aside></div>`;
 }
-function duBackToDictionary(category='all'){competencyChangeDraft=null;duEntryId='';duUsageKind='';resetDictionaryCategories(category);dictionaryLocationsOpen=dictionaryLocationCategories.includes(category);setAppHash('#platform');renderPlatform();}
+function duBackToDictionary(category='all'){competencyChangeDraft=null;duEntryId='';duUsageKind='';resetDictionaryCategories(category);for(const key of dictionaryPath(category))if(dictionaryChildren[key])dictionaryExpanded.add(key);setAppHash('#platform');renderPlatform();}
 openDictionaryEntry=function(id,options={}){
   const item=duRecord(id);if(!item)return;const editing=!!options.fromRoute&&location.hash.endsWith('/edit');
   if(!document.getElementById('s-platform')?.classList.contains('on'))go('platform',null,'nl-platform',{fromRoute:true});
@@ -267,7 +269,7 @@ dictionaryFilteredEntries=function(all=duListing()){
   const items=all.filter(row=>dictionaryCategoryMatches(row.category,row)
     &&(dictionaryStatus==='all'||row.status===dictionaryStatus)
     &&(!dictionaryProposalTypes.size||row.proposalTypes.some(type=>dictionaryProposalTypes.has(type)))
-    &&(!query||duNorm([row.name,row.definition,row.by,DU_CATEGORIES[row.category]?.label,...(row.category==='competency'?competencyKinds[competencyKind(row)]:[]),...(row.synonyms||[])].join(' ')).includes(query)));
+    &&(!query||duNorm([row.name,row.definition,row.by,DU_CATEGORIES[row.category]?.label,...dictionaryPath(dictionaryLeaf(row.category,row)).map(key=>dictionaryAreas[key]?.[0]||dictionaryChildLabel(key)),...(row.category==='competency'?competencyKinds[competencyKind(row)]:[]),...(row.synonyms||[])].join(' ')).includes(query)));
   const points=dictionarySort==='points'?new Map(items.filter(row=>row.category==='competency'&&!row.pendingVoteId).map(row=>[row.id,dictionaryCompetencyData(row).total])):null;
   return items.sort((a,b)=>(points?(points.get(b.id)||0)-(points.get(a.id)||0):0)||(dictionarySort==='za'?-1:1)*a.name.localeCompare(b.name,'pl'));
 };
@@ -531,7 +533,7 @@ function renderRoomTerm(host,item,breadcrumb){
   }
   const h=escHtml,icon=dictionaryNavIcon;
   const rooms=rcRows().filter(r=>r.resourceType==='space'&&(!r.paused||rcOwn(r))&&
-    (r.termId===item.id||r.termId==='resource-conference-room'||r.id==='room-011'));
+    (r.termId===item.id||r.term?.branch==='rooms'||r.id==='room-011'));
   const {amenities,amenityPaths}=meetingSpace;
   const terms=rcResourceTerms();
   const svg=path=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -568,9 +570,12 @@ function renderRoomTerm(host,item,breadcrumb){
   const make=(name,art,match)=>({
     name,art,term:duFind(name,'resource',terms),rows:rooms.filter(match)
   });
+  const generalTerms=dictionaryEntries().filter(t=>t.category==="concept"&&t.status==="active");
   const amenity=i=>{
     const [name]=amenities[i];
-    return make(name,svg(amenityPaths[i]),r=>(r.space?.amenities??(r.id==='meeting-space-001'?amenities.map(a=>a[0]):r.features||[])).includes(name));
+    const entry=make(name,svg(amenityPaths[i]),r=>(r.space?.amenities??(r.id==='meeting-space-001'?amenities.map(a=>a[0]):r.features||[])).includes(name));
+    entry.term=duFind(name,'concept',generalTerms)||entry.term;
+    return entry;
   };
   const groups=[
     ['Rodzaje sal',types.map((name,i)=>make(name,icon(['competency','skill','qualification','room'][i]),r=>(r.space?.type||r.term?.name||r.name)===name))],

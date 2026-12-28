@@ -24,7 +24,7 @@ function renderCategoryEditor(){
   const group=(items,title='')=>`<section>${title?`<h2>${icon('eye')}${title}</h2>`:''}${items.map(([id,text])=>`<button type="button" data-tab="${id}" aria-pressed="${id==='info'}">${icon(id)}${text}</button>`).join('')}</section>`;
   const name=()=>d.name.trim()||'Nowa kategoria';
   const area=()=>dictionaryAreas[d.area][0];
-  const parent=()=>d.parent?dictionaryChildLabel(d.parent):area();
+  const parent=()=>d.parent?dictionaryPath(d.parent).slice(1).map(dictionaryChildLabel).join(' › '):area();
   const path=()=>[area(),d.parent?parent():'',name()].filter(Boolean).join(' › ');
   const card=()=>`<div class="ce-card"><div class="ce-symbol">${icon(d.icon)}</div><div><strong>${escHtml(name())}</strong><span>Kategoria słownika</span></div>${d.description.trim()?`<p>${escHtml(d.description)}</p>`:''}</div>`;
   host.innerHTML=`<div class="ce-shell">
@@ -59,7 +59,7 @@ function renderCategoryEditor(){
   title.value=d.name;description.value=d.description;
   for(const [key,[label]] of Object.entries(dictionaryAreas)){
     placement.add(new Option(label,key));
-    for(const child of dictionaryChildren[key]||[])placement.add(new Option(label+' › '+dictionaryChildLabel(child),child));
+    for(const child of dictionaryDescendants(key))placement.add(new Option([label,...dictionaryPath(child).slice(1).map(dictionaryChildLabel)].join(' › '),child));
   }
   placement.value=d.parent||d.area;
   const counts={};
@@ -71,16 +71,17 @@ function renderCategoryEditor(){
     $('.ce-identity button').innerHTML=icon(d.icon)+'<span>'+icon('edit')+'</span>';
     $('.ce-placement span').textContent=path();
     $('.ce-live').innerHTML=card();
-    const children=dictionaryChildren[d.area];
-    const total=children?children.reduce((n,k)=>n+(counts[k]||0),0):counts[d.area]||0;
+    const children=dictionaryDescendants(d.area);
+    const totalFor=key=>dictionaryFilterKeys(key).reduce((n,k)=>n+(counts[k]||0),0);
+    const total=totalFor(d.area);
     const leaf=`<div class="ce-current${d.parent?' ce-nested':''}">${icon(d.icon)}<span>${escHtml(name())} (0)</span></div>`;
     nested.innerHTML=`<summary>${icon('arrow')}${icon('resource')}${area()} (${total})</summary>${d.parent?'':leaf}`+
-      (children?children.map(k=>`<div>${icon(k)}${dictionaryChildLabel(k)} (${counts[k]||0})</div>${d.parent===k?leaf:''}`).join(''):'');
+      (children?children.map(k=>`<div style="padding-inline-start:${(dictionaryPath(k).length-2)*14}px">${icon(k)}${dictionaryChildLabel(k)} (${totalFor(k)})</div>${d.parent===k?leaf:''}`).join(''):'');
   }
   function change(){
     $('.ce-state').textContent='Szkic';
     d.name=title.value;d.description=description.value;
-    const groupKey=Object.keys(dictionaryChildren).find(key=>dictionaryChildren[key].includes(placement.value));
+    const groupKey=Object.hasOwn(dictionaryAreas,placement.value)?null:dictionaryPath(placement.value)[0];
     d.parent=groupKey?placement.value:'';
     d.area=groupKey||placement.value;
     title.setCustomValidity('');
