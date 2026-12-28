@@ -951,7 +951,13 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tf-summary{white-space:nowrap}
 .tw .tf-summary:hover,.tw .tf-wait:hover{background:var(--p050);border-color:var(--p300)}
 .tf-summary b{font-variant-numeric:tabular-nums;color:var(--p700)}
-.tf-status{flex-wrap:wrap;justify-content:space-between;margin-top:4px;font-size:12px}
+.tf-status{font-size:12px}
+.tb-world .tw-work-unit .tw-work-tile>.tw-work-created:has(.tf-status){min-width:0}
+.tw-work-created .tf-status{margin-left:auto;min-width:0;flex:0 1 auto}
+.tw-work-created .tf-status .tf-wait{
+  min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-size:inherit;line-height:1.45;padding:3px 8px
+}
 .tw .tf-finish:disabled{opacity:.55;cursor:default}
 .tw .tf-finish svg,.tf-summary svg{width:15px;height:15px}
 .tf-done,.tw .tf-wait{padding:4px 8px;border-radius:7px;font-weight:600}

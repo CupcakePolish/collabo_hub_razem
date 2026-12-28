@@ -1107,6 +1107,11 @@ function twWorkCreatedMarkup(task,row={}){
   const edited=twWorkTime(row.edited?.at,row.edited?.by,'Edytowano ');
   return `<footer class="tw-work-created">${author}<span class="tf-times">${date}${edited}</span></footer>`;
 }
+function tbRefreshWorkTimes(footer,task,row){
+  const template=document.createElement('template');
+  template.innerHTML=twWorkCreatedMarkup(task,row);
+  footer.querySelector('.tf-times')?.replaceWith(template.content.querySelector('.tf-times'));
+}
 function twEditableWorkTile(idea,task,draft,key,type,label,body='',looseDocs=[]){
   const data=draft.data,row=twWorkRow(data,key),args=twArgs(idea.id,task.id,key);
   if(type==='poll'&&draft.single)return twWorkTile('poll','',tpEditor(row,args,twWorkRow(task,key))+twWorkCreatedMarkup(task,row),'',`data-work-card="${escAttr(key)}"`,true,true);
@@ -3654,7 +3659,7 @@ function tbCard(v,markup,key,edges,editable,editing,layout){
   const palette=actions?`<div class="tb-card-actions tw-work-tile-head" role="group" aria-label="Opcje kafelka">${actions}</div>`:'';
 
   return markup.slice(0,end).replace('</header>',()=>'</header>'+stamp+palette+'<div class="tf-content">')+
-    extraImages+badge+'</div>'+markup.slice(end);
+    extraImages+(split<0?badge:'')+'</div>'+markup.slice(end).replace('</footer>',()=>badge+'</footer>');
 }
 function tbHandles(editable){
   const corners={nw:'lewy górny',ne:'prawy górny',sw:'lewy dolny',se:'prawy dolny'};
@@ -4880,7 +4885,7 @@ function tbToggleInline(v,li){
   if(!target)return twRefresh(v.id);
   target.dataset.tbStep=next;
   const footer=target.closest('.tw-work-tile')?.querySelector('.tw-work-created');
-  if(footer)footer.outerHTML=twWorkCreatedMarkup(task,row);
+  if(footer)tbRefreshWorkTimes(footer,task,row);
 }
 function tbBindReferences(v,grid){
   grid.addEventListener('pointerdown',e=>{
@@ -5314,7 +5319,7 @@ function tbStepAction(el,id,tid,key,action,value){
   if(!draft){taskActivity(t,'Zmieniono checklistę');queuePersistence();}
   if(action==='rename'||action==='toggle'&&!v){
     const footer=el.closest('.tw-work-tile')?.querySelector('.tw-work-created');
-    if(footer)footer.outerHTML=twWorkCreatedMarkup(t,meta);
+    if(footer)tbRefreshWorkTimes(footer,t,meta);
     const progress=el.closest('.tw-work-tile')?.querySelector('progress');
     if(progress)progress.value=rows.filter(r=>r.done).length;
     return;
@@ -6385,7 +6390,7 @@ function tbDirectEdit(v,event,target=null){
     }
     if(!cancel&&changed){
       const footer=unit.querySelector('.tw-work-created');
-      if(footer)footer.outerHTML=twWorkCreatedMarkup(t,twWorkRow(t,key)||t.workTileMetadata?.[key]);
+      if(footer)tbRefreshWorkTimes(footer,t,twWorkRow(t,key)||t.workTileMetadata?.[key]);
     }
     twCanvasPlace(v.grid);
     return true;
@@ -6770,9 +6775,10 @@ function tbMinWidth(unit){
   const tile=getComputedStyle(footer.parentElement),style=getComputedStyle(footer);
   const inset=[tile.paddingLeft,tile.paddingRight,tile.borderLeftWidth,tile.borderRightWidth,style.paddingRight,style.paddingLeft]
     .reduce((sum,length)=>sum+parseFloat(length),0);
-  const content=[...footer.children].reduce((sum,node)=>sum+node.offsetWidth,0);
+  const content=[...footer.children].reduce((sum,node)=>sum+(node.matches('.tf-status')?88:node.offsetWidth),0);
+  const gaps=(parseFloat(style.columnGap)||0)*Math.max(0,footer.childElementCount-1);
   const sheet=unit.querySelector('.tb-sheet');
-  return Math.max(sheet?Number(sheet.dataset.cols)*78+2:0,unit.classList.contains('tb-photo-unit')?144:320,Math.ceil(inset+content+(parseFloat(style.columnGap)||0)+2));
+  return Math.max(sheet?Number(sheet.dataset.cols)*78+2:0,unit.classList.contains('tb-photo-unit')?144:320,Math.ceil(inset+content+gaps+2));
 }
 function twCanvasPlace(grid){
   const id=twRootIdeaId(grid),tid=twWorkTaskId(id,grid.closest('[data-work-task]').dataset.workTask),v=twCanvasState(id,tid);
@@ -7043,7 +7049,7 @@ function tbPointer(v,e){
   if(v.focus||!e.isPrimary||e.button>1||v.cancelMarquee)return;
   const el=e.target,frame=v.grid.closest('.tb-frame'),unit=el.closest('[data-work-unit]'),section=el.closest('[data-section]');
   const key=unit?.dataset.workUnit||section?.dataset.section;
-  if(el.closest('.tb-rail,.tb-head,.tb-nav,.board-person-hover-card,.tb-card-actions,.tw-work-created a'))return;
+  if(el.closest('.tb-rail,.tb-head,.tb-nav,.board-person-hover-card,.tb-card-actions,.tw-work-created a,.tw-work-created .tf-wait'))return;
   const middle=e.button===1;
   if(middle)e.preventDefault();
   else if(el.closest('[data-edge],.tb-steps button'))return;
@@ -7318,7 +7324,7 @@ function tbFlowBadge(v,key,editable,editing,layout,row){
   const state=v.flow.get(key);
   if(!state)return {badge:'',action:''};
   const waiting=state.wait.map(n=>v.flow.get(n).title).join(', ');
-  const info=waiting?`<button class="tf-wait" data-tb="requirements">Czeka na ${escHtml(waiting)}</button>`:'';
+  const info=waiting?`<button type="button" class="tf-wait" data-tb="requirements" ${twHint('Czeka na '+waiting)}>Czeka na ${escHtml(waiting)}</button>`:'';
   const label=state.done?'Otwórz ponownie':'Oznacz jako gotowe';
   const action=editable&&state.manual&&(!editing||state.done)?`<button type="button" class="tf-finish" data-tb="finishStep" aria-pressed="${!!state.done}" ${twHint(label)} ${state.wait.length&&!state.done?'disabled':''}>${tbIcon('check')}</button>`:'';
   const actor=state.manual?layout.completed?.[key]:row?.review?.state==='accepted'?row.review:row?.completion;
@@ -7327,7 +7333,7 @@ function tbFlowBadge(v,key,editable,editing,layout,row){
   const date=actor?.at&&new Date(actor.at);
   const detail=[by,date&&Number.isFinite(+date)&&date.toLocaleDateString('pl-PL',{day:'numeric',month:'short'})].filter(Boolean).join(' · ');
   const stamp=state.done&&state.type!=='poll'?`<div class="tb-completed">${tbIcon('check')} Zakończone${detail?`<small>${escHtml(detail)}</small>`:''}</div>`:'';
-  return {action,stamp,badge:!editing&&info?`<div class="tf-status">${info}</div>`:''};
+  return {action,stamp,badge:info?`<div class="tf-status">${info}</div>`:''};
 }
 function tbFlowSummary(v){
   const states=[...v.flow.values()].filter(s=>s.tracked);
