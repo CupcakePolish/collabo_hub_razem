@@ -21,7 +21,7 @@
 .dict-nav-all{padding:8px 0}
 .dict-nav-all,.dict-nav,.dict-tools{--nav-inset:10px}
 .dict-nav-all,.dict-nav{margin-inline:calc(-1 * var(--nav-inset))}
-.dict-nav,#dict-locations:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.dict-nav,.dict-children:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .dict-nav-row,.dict-location-row{
   display:flex;align-items:center;box-sizing:border-box;width:100%;min-height:39px;
   margin:0;border:0;border-radius:9px;background:transparent;color:var(--p800)
@@ -32,13 +32,13 @@
 }
 .dict-nav-row svg{width:20px;height:20px;flex:none}
 .dict-nav-row svg:last-child:not(:first-child){width:17px;height:17px;margin-left:auto}
-:is(.dict-nav-all,.dict-nav,#dict-locations)>.dict-nav-row:hover,
+:is(.dict-nav-all,.dict-nav,.dict-children)>.dict-nav-row:hover,
 .dict-location-row:hover,.dict-location-row:has([aria-pressed=mixed]):has([aria-expanded=false]){
   background:var(--p50);color:var(--p700)
 }
-:is(.dict-nav-all,.dict-nav,#dict-locations)>.dict-nav-row[aria-pressed=true],
+:is(.dict-nav-all,.dict-nav,.dict-children)>.dict-nav-row[aria-pressed=true],
 .dict-location-row:has([aria-pressed=true]){background:var(--p100);color:var(--p700)}
-#dict-locations>.dict-nav-row{padding-inline-start:36px}
+.dict-children>.dict-nav-row{padding-inline-start:36px}
 .dict-location-row>.dict-nav-row{flex:1;min-width:0;color:inherit;background:transparent}
 .dict-location-toggle{
   display:grid;place-items:center;align-self:stretch;flex:0 0 42px;

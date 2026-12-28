@@ -156,30 +156,46 @@
 
 /* Zasady korzystania */
 .ms-rules-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:clamp(24px,3vw,54px)}
-.ms-rules-grid>div{padding-top:12px}
-.ms-count{font-size:16px;padding:5px 12px;border-radius:20px;letter-spacing:0;background:var(--amber);color:var(--ambertx)}
-.ms-progress{display:flex;gap:6px;margin:18px 0}
-.ms-progress i{flex:1;height:9px;border-radius:8px;background:#1aaa65}
-.ms-progress i:last-child{background:var(--bdr)}
-.ms-access,.ms-term,.ms-rules-file,.ms-lock{display:flex;gap:16px;align-items:center}
-.ms-access,.ms-term{border-top:1px solid var(--line);padding:16px 10px;font-size:16px}
-.ms-access small{margin-left:auto;text-align:right;color:var(--txm)}
-.ms-access>span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#15a65c;flex:none}
-.ms-layout .ms-access>span svg{width:18px;height:18px;color:white;stroke-width:3}
-.ms-missing{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:14px;border-radius:12px;padding:17px 14px;background:color-mix(in srgb,var(--amber) 55%,var(--paper))}
-.ms-missing strong{font-size:17px;overflow-wrap:anywhere}
-.ms-layout .ms-missing>svg{width:28px;height:28px;color:#dc8100}
-.ms-missing progress{appearance:none;display:block;width:100%;height:9px;border:0;border-radius:10px;background:var(--bdr);margin:10px 0;overflow:hidden}
-.ms-missing progress::-webkit-progress-bar{background:var(--bdr)}
-.ms-missing progress::-webkit-progress-value{background:#ec9300;border-radius:10px}
-.ms-missing progress::-moz-progress-bar{background:#ec9300}
-.ms-layout .ms-missing button[data-ms]{color:var(--p700);padding:0;text-align:left;text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.ms-rules-grid{margin-top:30px}
+.ms-access-head,.ms-access-head h2,.ms-access-head button,.ms-access-wrap th div,.ms-status,.ms-score>div{display:flex;align-items:center;gap:12px}
+.ms-access-head,.ms-access-head h2{flex-wrap:wrap}
+.ms-access-head{justify-content:space-between;margin-bottom:20px}
+.ms-layout .ms-access-head h2{font-size:clamp(25px,2.1vw,34px);gap:18px}
+.ms-count{font-size:15px;padding:6px 15px;border-radius:20px;letter-spacing:0;background:var(--amber);color:var(--ambertx)}
+.ms-count.ms-complete{background:var(--green);color:var(--greentx)}
+.ms-layout .ms-access-head button{font-weight:700;color:var(--p700);padding:6px 0}
+.ms-access-head button,.ms-access-wrap a{text-decoration:underline;text-underline-offset:3px}
+.ms-access-wrap{overflow-x:auto}
+.ms-access-wrap table{border-spacing:0;width:100%;min-width:755px;text-align:left;color:var(--txt);font-size:15px}
+.ms-access-wrap :is(th,td){padding:13px 14px;vertical-align:middle;text-align:left}
+.ms-access-wrap thead th{background:var(--surf2);font-weight:700;color:var(--txm)}
+.ms-access-wrap thead th:first-child{width:36%;border-radius:10px 0 0 10px}
+.ms-access-wrap thead th:nth-child(2){width:16%}
+.ms-access-wrap thead th:nth-child(3){width:26%}
+.ms-access-wrap thead th:last-child{border-radius:0 10px 10px 0}
+.ms-access-wrap tbody :is(th,td){border-bottom:1px solid var(--line)}
+.ms-access-wrap th div>span{display:grid;place-items:center;flex:none;width:46px;height:40px;border-radius:10px;background:var(--p100)}
+.ms-access-wrap th a{overflow-wrap:anywhere}
+.ms-access-wrap a:hover,.ms-access-head button:hover{color:var(--p500)}
+.ms-access-wrap .ch-btn-secondary{border-color:var(--p500);min-width:145px}
+.ms-status{font-weight:700}
+.ms-met .ms-status,.ms-met .ms-score>div{color:var(--greentx)}
+.ms-unmet .ms-status,.ms-unmet .ms-score>div{color:var(--ambertx)}
+.ms-layout .ms-met .ms-status svg{background:#129555;color:white;border-radius:50%;padding:3px;stroke-width:3}
+.ms-layout .ms-unmet .ms-status svg{color:#d48000}
+.ms-score>div{margin-top:4px;font-size:14px;font-weight:700}
+.ms-score progress{appearance:none;flex:1;min-width:70px;width:100%;height:8px;border:0;border-radius:10px;background:var(--bdr);overflow:hidden;--fill:#ed9800}
+.ms-met progress{--fill:#129555}
+.ms-score progress::-webkit-progress-bar{background:var(--bdr)}
+.ms-score progress::-webkit-progress-value{background:var(--fill);border-radius:10px}
+.ms-score progress::-moz-progress-bar{background:var(--fill)}
 .ms-layout .ms-demo{margin:8px 0 0;font-size:12px}
-.ms-layout .ms-terms{margin:20px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+.ms-term,.ms-rules-file,.ms-lock{display:flex;gap:16px;align-items:center}
+.ms-term{border-top:1px solid var(--line);padding:12px 8px;font-size:16px}
+.ms-layout .ms-terms{margin-bottom:18px}
 .ms-terms+.ms-term{border-top:0}
-.ms-term{padding-block:12px}
-.ms-instructions{padding:18px;border:1px solid var(--line);border-radius:14px}
-.ms-instructions h2{margin:0 6px 18px}
+.ms-instructions{min-width:0}
+.ms-instructions h2{margin:0 0 18px}
 .ms-instructions details{border:1px solid var(--line);border-radius:11px;overflow:hidden;margin-top:12px}
 .ms-instructions summary{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18px;font-weight:700;list-style:none;padding:11px 15px;outline-offset:-3px}
 .ms-instructions summary::-webkit-details-marker{display:none}
@@ -195,7 +211,5 @@
 .ms-lock{align-items:flex-start;margin-top:12px;gap:10px;font-size:14px}
 .ms-rules-file{border-top:1px solid var(--line);margin:22px 4px 0;padding:16px 5px 4px}
 .ms-layout .ms-rules-file svg,.ms-layout .ms-term svg{width:25px;height:25px}
-@media(min-width:1101px) and (max-width:1280px){.ms-missing{grid-template-columns:auto 1fr}.ms-missing>div{grid-column:2}}
 @media(max-width:1100px){.ms-rules-grid{grid-template-columns:1fr}}
-@media(max-width:600px){.ms-missing{grid-template-columns:auto 1fr}.ms-missing>div{grid-column:2}.ms-access{flex-wrap:wrap;gap:8px}}
 @media(prefers-reduced-motion:no-preference){.ms-instructions summary svg{transition:transform .15s ease}}

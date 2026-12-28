@@ -101,7 +101,7 @@ function duValidateDraft(d,rows=dictionaryEntries()){
   if(d.category==='city'&&d.regionId&&!rows.some(row=>row.id===d.regionId&&row.category==='region'))throw Error('Wybierz region ze słownika.');
   return true;
 }
-function duDraftSnapshot(d){return {id:d.id,name:d.name.trim(),definition:duClean(d.definition),category:d.category,synonyms:duSynonyms(d.synonyms),icon:d.icon||'',iconKind:d.removeIcon?'none':'chart',iconFormat:{...(d.iconFormat||{})},resourceType:d.resourceType||'item',unit:duUnit(d.unit)||'szt.',reusable:d.reusable??null,parameters:d.category==='resource'?duValidateParameters(d.parameters||[]):duClone(d.parameters||[]),relatedIds:duUnique(d.relatedIds||[]),regionId:d.regionId||''};}
+function duDraftSnapshot(d){return {id:d.id,name:d.name.trim(),definition:duClean(d.definition),category:d.category,competencyType:d.category==='competency'?competencyKind(d):undefined,synonyms:duSynonyms(d.synonyms),icon:d.icon||'',iconKind:d.removeIcon?'none':'chart',iconFormat:{...(d.iconFormat||{})},resourceType:d.resourceType||'item',unit:duUnit(d.unit)||'szt.',reusable:d.reusable??null,parameters:d.category==='resource'?duValidateParameters(d.parameters||[]):duClone(d.parameters||[]),relatedIds:duUnique(d.relatedIds||[]),regionId:d.regionId||''};}
 const duSaveVotesBefore=savePlatformVoteRows;
 let duAppliedVoteIds=new Set(platformVoteRows().filter(v=>v.appliedAt).map(v=>v.id));
 savePlatformVoteRows=function(rows){
@@ -130,6 +130,7 @@ function duRemoveParameter(id){competencyChangeDraft.parameters=competencyChange
 function duSelectOptions(rows,value){return rows.map(([key,label])=>`<option value="${escAttr(key)}"${String(key)===String(value)?' selected':''}>${escHtml(label)}</option>`).join('');}
 function duExtrasEditor(d){
   const rows=dictionaryEntries();return `<section class="du-editor-extra">${duUnitList()}<label>Synonimy <small>Oddziel przecinkiem lub nową linią</small><textarea oninput="duDraftSet('synonyms',this.value)">${escHtml(Array.isArray(d.synonyms)?d.synonyms.join(', '):d.synonyms||'')}</textarea></label>
+    ${d.category==='competency'?`<label>Rodzaj kompetencji<select onchange="duDraftSet('competencyType',this.value)">${duSelectOptions(Object.entries(competencyKinds).map(([key,[label]])=>[key,label]),competencyKind(d))}</select></label>`:''}
     ${d.category==='concept'?duRelatedPicker(d,rows):''}
     ${d.category==='city'?`<label>Województwo<select onchange="duDraftSet('regionId',this.value)">${duSelectOptions([['','Nie przypisano województwa'],...rows.filter(row=>row.category==='region').map(row=>[row.id,row.name])],d.regionId)}</select></label>`:''}
     ${d.category==='resource'?`<div class="du-editor-grid"><label>Typ zasobu<select onchange="duDraftSet('resourceType',this.value)">${duSelectOptions(Object.entries(DU_RESOURCE_TYPES),d.resourceType||'item')}</select></label><label>Jednostka miary<input list="du-units" value="${escAttr(d.unit||'szt.')}" placeholder="np. szt., godz., m², kg" oninput="duDraftSet('unit',this.value)"></label><label>Sposób użycia<select onchange="duDraftSet('reusable',this.value===''?null:this.value==='true')">${duSelectOptions([['','Nie dotyczy'],['true','Wielokrotnego użytku'],['false','Zużywalny']],d.reusable===null||d.reusable===undefined?'':String(d.reusable))}</select></label></div>
@@ -259,10 +260,10 @@ function duListing(rows=dictionaryEntries(),votes=platformVoteRows()){
 }
 dictionaryFilteredEntries=function(all=duListing()){
   const query=duNorm(dictionarySearch);
-  const items=all.filter(row=>dictionaryCategoryMatches(row.category)
+  const items=all.filter(row=>dictionaryCategoryMatches(row.category,row)
     &&(dictionaryStatus==='all'||row.status===dictionaryStatus)
     &&(!dictionaryProposalTypes.size||row.proposalTypes.some(type=>dictionaryProposalTypes.has(type)))
-    &&(!query||duNorm([row.name,row.definition,row.by,DU_CATEGORIES[row.category]?.label,...(row.synonyms||[])].join(' ')).includes(query)));
+    &&(!query||duNorm([row.name,row.definition,row.by,DU_CATEGORIES[row.category]?.label,...(row.category==='competency'?competencyKinds[competencyKind(row)]:[]),...(row.synonyms||[])].join(' ')).includes(query)));
   const points=dictionarySort==='points'?new Map(items.filter(row=>row.category==='competency'&&!row.pendingVoteId).map(row=>[row.id,dictionaryCompetencyData(row).total])):null;
   return items.sort((a,b)=>(points?(points.get(b.id)||0)-(points.get(a.id)||0):0)||(dictionarySort==='za'?-1:1)*a.name.localeCompare(b.name,'pl'));
 };

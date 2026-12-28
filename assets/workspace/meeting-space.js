@@ -118,21 +118,59 @@ const meetingSpace=(()=>{
   const amenities=[['Wi-Fi','Sieć dla gości. Dane do logowania udostępnia opiekun.'],['Klimatyzacja','Pilot przy wejściu.'],['Ogrzewanie','Indywidualna regulacja temperatury na termostacie przy drzwiach.'],['Światło dzienne','Duże okna z roletami.'],['Dostęp do kuchni','Kuchnia obok sali.'],['Toaleta','Na tym samym piętrze.'],['Parking','Miejsca dla gości od strony dziedzińca.'],['Gniazdka elektryczne','Pod stołem i przy ekranie.'],['Dostęp dla osób na wózkach','Przejazd od wejścia do sali.'],['Winda','Z parteru na piętro sali.'],['Wejście bez schodów','Wejście główne z poziomu chodnika.'],['Dostosowana toaleta','Przy windzie na piętrze sali.']];
   const amenityPaths=['M2 8Q12-1 22 8M5 12q7-7 14 0M9 16q3-3 6 0M12 20v-1','M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3','M4 5h16v14H4zM8 3v18m4-18v18m4-18v18','M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2','M3 6h14v8a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 7h3a3 3 0 0 1 0 6h-3M2 22h19','M7 3v2m-4 9V8h8v6M7 9v12M17 3v2m-4 10 3-7h2l3 7zM17 15v6','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 17V7h4a3 3 0 0 1 0 6H9','M14 2 4 14h7l-1 8 10-12h-7z','M9 5a2 2 0 1 1 0-4 2 2 0 1 1 0 4v9h7l4 7 2-1M9 9h6M6 11a6 6 0 1 0 8 7','M3 2h18v20H3zM8 16V8l-2 2m2-2 2 2m6-2v8l-2-2m2 2 2-2','M2 19h20V5z','M4 4h16v8H4zM5 12q0 6 5 6v3h4v-3q5 0 5-6'];
   const ruleGlyph=path=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+  const roomConditions=[
+    ['building-access','Aktywne','Nieaktywne','Zobacz uprawnienie'],
+    ['safety-course','Ukończony','Nieukończony','Otwórz kurs'],
+    ['multimedia','','','Zobacz zadania',20],
+    ['organization-representative','Posiadany','Nieposiadany','Poproś o mandat'],
+    ['room-rules','Zaakceptowany','Niezaakceptowany','Otwórz regulamin']
+  ];
+  function accessRows(){
+    const catalog=duCatalog();
+    return roomConditions.map(([key,yes,no,action,limit])=>{
+      const id='cap-skill-'+key;
+      const term=catalog.rows.find(row=>row.id===duResolveId(id,catalog));
+      const original=roomCompetencies.find(row=>row.id===key);
+      const kind=competencyKind(term||original);
+      const name=term?.name||original.name;
+      const valid=term?.category==='competency'&&term.status!=='archived';
+      const evidence=myProfile.competencyRecords?.[term?.id]??myProfile.competencyRecords?.[id];
+      const points=limit?profileCompetencyEvidence(myProfile,name).points+Number(evidence?.points??0):0;
+      const done=valid&&(limit?points>=limit:(evidence?.active??false));
+      const status=!valid?'Wpis niedostępny':done?yes:no;
+      return {id:term?.id,key,kind,name,valid,points,limit,done,status,action,demo:evidence?.demo};
+    });
+  }
+  function accessRow(row){
+    const {id,key,kind,name,valid,points,limit,done,status,action}=row;
+    const url='#dictionary/'+encodeURIComponent(id);
+    const percent=limit?Math.min(100,Math.round(points*100/limit)):0;
+    const mark=done?ruleGlyph('M5 12l5 5L19 7'):ruleGlyph('M10 4a2.25 2.25 0 0 1 4 0l8 14a2 2 0 0 1-2 3H4a2 2 0 0 1-2-3z M12 9v5m0 3v.1');
+    const state=limit&&valid?`<div class="ms-score">${points}/${limit} punktów pracy<div><progress aria-label="Punkty pracy" value="${percent}" max="100"></progress>${percent}%</div></div>`:`<span class="ms-status">${mark}${status}</span>`;
+    let control=`<a href="${url}">${action}</a>`;
+    if(key==='room-rules')control='<a href="assets/meeting-rules.pdf" target="_blank" rel="noopener">Otwórz regulamin</a>';
+    if(limit)control=button('tasks',action,'ch-btn-secondary',`data-key="${a(id)}"`);
+    if(kind==='mandate')control=done?`<a href="${url}">Zobacz mandat</a>`:button('mandate',action,'ch-btn-secondary');
+    return `<tr class="${done?'ms-met':'ms-unmet'}">
+      <th scope="row"><div><span>${dictionaryNavIcon(kind)}</span>${valid?`<a href="${url}">${h(name)}</a>`:h(name)}</div></th>
+      <td>${competencyKinds[kind][0]}</td><td>${state}</td><td>${valid?control:'—'}</td></tr>`;
+  }
   function rules(r){
-    const access=[['Dostęp do budynku','Aktywne uprawnienie'],['Kurs BHP','Ukończony'],['Regulamin sali','Potwierdzony']];
+    const access=accessRows(),met=access.filter(row=>row.done).length;
     const terms=[['tag','Bezpłatnie'],['clock','Maksymalnie 4 godziny dziennie'],['team','Rezerwację zatwierdza opiekun'],['calendar','Odwołaj rezerwację co najmniej 2 godziny przed spotkaniem']];
     const step=(title,summary,body,open=false)=>`<details ${open?'open':''}><summary><span>${title}<small>${summary}</small></span>${dictionaryNavIcon('arrow')}</summary><div>${body}</div></details>`;
     return `<section class="ms-rules">
+      <div class="ms-access-head">
+        <h2 id="ms-conditions">Warunki dostępu <span class="ms-count ${met===access.length?'ms-complete':''}">Spełniasz ${met} z ${access.length}</span></h2>
+        ${button('competencies',dictionaryNavIcon('concept')+'Moje kompetencje')}
+      </div>
+      <div class="ms-access-wrap"><table aria-labelledby="ms-conditions">
+        <thead><tr><th scope="col">Warunek</th><th scope="col">Rodzaj</th><th scope="col">Twój status</th><th scope="col">Działanie</th></tr></thead>
+        <tbody>${access.map(accessRow).join('')}</tbody></table>
+      </div>
+      ${access.some(row=>row.demo)?'<small class="ms-demo">Statusy i początkowe 15 punktów pochodzą z profilu demonstracyjnego.</small>':''}
       <div class="ms-rules-grid"><div>
-        <h2>Warunki dostępu <span class="ms-count">3 z 4</span></h2>
-        <div class="ms-progress" role="progressbar" aria-label="Spełnione warunki" aria-valuenow="3" aria-valuemin="0" aria-valuemax="4"><i></i><i></i><i></i><i></i></div>
-        ${access.map(([name,value])=>`<div class="ms-access"><span>${ruleGlyph('M5 12l5 5L19 7')}</span><strong>${name}</strong><small>${value}</small></div>`).join('')}
-        <div class="ms-missing">${ruleGlyph('M10 4a2.25 2.25 0 0 1 4 0l8 14a2 2 0 0 1-2 3H4a2 2 0 0 1-2-3z M12 9v5m0 3v.1')}
-          <strong>Obsługa sprzętu multimedialnego</strong><div>15 z 20 punktów pracy
-          <progress max="20" value="15" aria-label="Punkty pracy za obsługę sprzętu"></progress>
-          ${button('points','Jak zdobyć brakujące 5 punktów? →')}</div></div>
-        <small class="ms-demo">Przykładowe uprawnienia i punkty</small>
-        <h2 class="ms-terms">Warunki udostępniania</h2>
+        <h2 class="ms-terms">Zasady korzystania</h2>
         ${terms.map(([key,text])=>`<div class="ms-term">${icon(key)}${text}</div>`).join('')}
       </div>
       <aside class="ms-instructions"><h2>Instrukcje</h2>
@@ -330,10 +368,21 @@ const meetingSpace=(()=>{
       switch(ms){
         case 'tab':return rdTab(key);
         case 'zoom':return zoom(+i);
-        case 'points':return appModal(`<h3>Jak zdobyć brakujące 5 punktów?</h3>
-          <p>W tym przykładzie masz 15 z 20 punktów za obsługę sprzętu multimedialnego. Zapytaj opiekuna o zadania związane z przygotowaniem projektora, nagłośnienia lub kamery do spotkania.</p>
-          <p>Ustal przed spotkaniem, które zadania pozwolą Ci zdobyć brakujące punkty i kto potwierdzi ich wykonanie.</p>
-          <div class="app-modal-actions"><button type="button" class="ch-btn-secondary" onclick="closeAppModal()">Zamknij</button><button type="button" class="ch-btn-primary" onclick="closeAppModal();rdChat()">Otwórz rozmowę o sali</button></div>`);
+        case 'competencies':return openProfileCompetencyManager();
+        case 'tasks':return showDictionaryCompetencyUsage(key,'tasks');
+        case 'mandate':{
+          appModal(`<h3>Poproś o mandat</h3><p>Skopiuj prośbę i przekaż ją osobie upoważnionej do nadania mandatu w organizacji.</p>
+            <textarea rows="4" aria-label="Treść prośby">Proszę o przyznanie mandatu reprezentanta organizacji w celu korzystania z przestrzeni „${h(title(r))}”.</textarea>
+            <div class="app-modal-actions"><button type="button" class="ch-btn-secondary" onclick="closeAppModal()">Anuluj</button>
+            <button type="button" class="ch-btn-primary" data-copy-request>Kopiuj prośbę</button></div>`);
+          const modal=document.getElementById('app-modal');
+          modal.querySelector('[data-copy-request]').onclick=async()=>{
+            const field=modal.querySelector('textarea');
+            try{await navigator.clipboard.writeText(field.value);toast('Skopiowano prośbę.','ok')}
+            catch{field.select();toast('Skopiuj zaznaczoną treść.','warn')}
+          };
+          return;
+        }
         case 'share':return shareCatalogResource(r.id);
         case 'like':{
           const before=r.spaceLikes||[];

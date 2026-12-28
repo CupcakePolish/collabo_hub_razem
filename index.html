@@ -8657,6 +8657,14 @@ function syncViewerReactionFlags(){
 function loadDemoAccountState(id){
   ensureDemoAccounts();normalizePeoplePronouns();const account=demoAccounts[id];if(!account)return false;
   activeDemoAccountId=id;myProfile=cloneDemoValue(account.profile);MY_NAME=myProfile.name;myPoints=Number(account.points||0);
+  if(id==='patrycja'&&!myProfile.competencyRecords){
+    myProfile.competencyRecords={
+      'cap-skill-building-access':{active:true,demo:true},
+      'cap-skill-safety-course':{active:true,demo:true},
+      'cap-skill-multimedia':{points:15,demo:true},
+      'cap-skill-room-rules':{active:true,demo:true}
+    };
+  }
   if(!myProfile.city)myProfile.city=members.find(row=>row.name===MY_NAME)?.city||'';
   followedIdeas=new Set(account.followedIdeas||[]);followedComments=new Set(account.followedComments||[]);
   notifications=cloneDemoValue(account.notifications||[]);wizardDraft=normalizeWizardDraft(account.wizardDraft||{});ideaDrafts=normalizeIdeaDrafts(account.ideaDrafts||[]);activeWizardDraftId=account.activeWizardDraftId||null;
@@ -19022,7 +19030,25 @@ document.addEventListener('pointerdown',event=>{if(!event.target.closest('.globa
 // ===== PLATFORM-WIDE REGISTRY (skills & roles) + platform decisions =====
 const SKILL_TIERS=[{n:1,label:'Podstawowy'},{n:2,label:'Średniozaawansowany'},{n:3,label:'Zaawansowany'},{n:4,label:'Ekspert'}];
 // UMIEJĘTNOŚCI = kompetencje (co ktoś potrafi). Jeden słownik, jedna nazwa.
-let platformSkills=[
+const competencyKinds={
+  permission:['Uprawnienie','Uprawnienia'],
+  qualification:['Kwalifikacja','Kwalifikacje'],
+  skill:['Umiejętność','Umiejętności'],
+  mandate:['Mandat','Mandaty'],
+  confirmation:['Potwierdzenie','Potwierdzenia']
+};
+function competencyKind(row){
+  return Object.hasOwn(competencyKinds,row.competencyType)?row.competencyType:row.source==='role'&&row.binary?'mandate':'skill';
+}
+const roomCompetencies=[
+  {id:'building-access',name:'Dostęp do budynku',competencyType:'permission',definition:'Uprawnienie do wejścia do budynku, w którym znajduje się sala spotkań.'},
+  {id:'safety-course',name:'Kurs BHP',competencyType:'qualification',definition:'Kwalifikacja potwierdzająca ukończenie szkolenia z bezpieczeństwa i higieny pracy.'},
+  {id:'multimedia',name:'Obsługa sprzętu multimedialnego',competencyType:'skill',definition:'Przygotowanie projektora, nagłośnienia i kamery do spotkań oraz prezentacji.'},
+  {id:'organization-representative',name:'Reprezentant organizacji',competencyType:'mandate',definition:'Mandat do reprezentowania organizacji w zakresie uzgodnionym z osobami, które go przyznały.'},
+  {id:'room-rules',name:'Regulamin sali',competencyType:'confirmation',definition:'Potwierdzenie zapoznania się z regulaminem sali spotkań i akceptacji zasad korzystania z niej.'},
+
+];
+let platformSkills=[...roomCompetencies,
   {id:'prawo',name:'Analiza prawna',cat:'Prawo',crit:{1:'Zna podstawy i czyta przepisy.',2:'Stosuje prawo w typowych sprawach.',3:'Tworzy analizy i opinie w trudniejszych sprawach.',4:'Przygotowuje ekspertyzy i prowadzi złożone sprawy prawne.'}},
   {id:'leg',name:'Pisanie ustaw',cat:'Prawo',crit:{1:'Czyta i streszcza akty prawne.',2:'Pisze proste poprawki i uzasadnienia.',3:'Redaguje projekty ustaw i analizuje skutki.',4:'Prowadzi proces legislacyjny od projektu do uchwalenia.'}},
   {id:'graf',name:'Grafika',cat:'Kreacja',crit:{1:'Proste materiały z szablonów.',2:'Samodzielne projekty, spójna identyfikacja.',3:'Pełna identyfikacja wizualna, ilustracja.',4:'Kierunek artystyczny, system wizualny marki.'}},
@@ -19078,7 +19104,7 @@ function capabilityRoleName(r){
   return names[r.id]||r.name;
 }
 function platformCapabilities(){
-  const skills=platformSkills.map(s=>({...s,source:'skill',kind:'Kompetencja',binary:false}));
+  const skills=platformSkills.map(s=>({...s,source:'skill',kind:'Kompetencja',binary:competencyKind(s)!=='skill',cat:s.cat||competencyKinds[competencyKind(s)][1]}));
   const formerRoles=platformRoles.map(r=>({...r,name:capabilityRoleName(r),cat:['posel','councilor'].includes(r.id)?'Możliwości publiczne':r.cat,source:'role',kind:'Kompetencja',binary:['posel','councilor'].includes(r.id)}));
   return applyApprovedCompetencyCatalog([...skills,...formerRoles]).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
 }
@@ -20306,7 +20332,10 @@ function applyPersistentData(data){
   if(Number.isFinite(Number(data.myPoints)))myPoints=Number(data.myPoints);
   if(validObject(data.demoAccounts))demoAccounts=data.demoAccounts;
   if(typeof data.activeDemoAccountId==='string'||data.activeDemoAccountId===null)activeDemoAccountId=data.activeDemoAccountId;
-  if(Array.isArray(data.platformSkills))platformSkills=data.platformSkills;
+  if(Array.isArray(data.platformSkills)){
+    platformSkills=data.platformSkills;
+    for(const entry of roomCompetencies)if(!platformSkills.some(row=>row.id===entry.id))platformSkills.push({...entry});
+  }
   if(Array.isArray(data.platformRoles))platformRoles=data.platformRoles;
   if(Array.isArray(data.platformDecisions))platformDecisions=data.platformDecisions;
   if(Array.isArray(data.notifications))notifications=data.notifications;
@@ -20528,7 +20557,7 @@ function dictionaryIcon(category){
 function dictionaryFilteredEntries(){
   const query=dictionarySearch.trim().toLocaleLowerCase('pl-PL');
   let items=dictionaryEntries().filter(item=>{
-    if(!dictionaryCategoryMatches(item.category))return false;
+    if(!dictionaryCategoryMatches(item.category,item))return false;
     if(dictionaryStatus!=='all'&&item.status!==dictionaryStatus)return false;
     if(dictionaryProposalTypes.size&&!(item.proposalTypes||[item.proposalType]).some(type=>dictionaryProposalTypes.has(type)))return false;
     return !query||[item.name,item.definition,dictionaryLabel(item.category),item.by].join(' ').toLocaleLowerCase('pl-PL').includes(query);
@@ -20542,19 +20571,23 @@ function dictionaryChoice(label,value,current,kind,count){
   const action=kind==='category'?`setDictionaryCategory('${value}')`:kind==='status'?`setDictionaryStatus('${value}')`:`toggleDictionaryProposalType('${value}')`;
   return `<button data-dict-filter="${kind}-${value}" class="dict-nav-row" type="button" aria-pressed="${active}" onclick="${action}"><span>${escHtml(label)}</span>${count!==undefined?`<span class="dictionary-count">${count}</span>`:''}</button>`;
 }
-let dictionaryLocationsOpen=false;
-function dictionaryCategoryMatches(category){
-  return !dictionaryCategories.size||dictionaryCategories.has(category);
+let dictionaryLocationsOpen=false,dictionaryCompetenciesOpen=false;
+const dictionaryChildren={competency:Object.keys(competencyKinds),location:dictionaryLocationCategories};
+function dictionaryChildLabel(key){return competencyKinds[key]?.[1]||DU_CATEGORIES[key].plural}
+
+function dictionaryCategoryMatches(category,row){
+  return !dictionaryCategories.size||dictionaryCategories.has(category==='competency'?competencyKind(row):category);
 }
 function dictionaryCategoryState(key){
   if(key==='all')return !dictionaryCategories.size;
-  if(key!=='location')return dictionaryCategories.has(key);
-  const selected=dictionaryLocationCategories.filter(category=>dictionaryCategories.has(category));
-  return selected.length===dictionaryLocationCategories.length?true:selected.length?'mixed':false;
+  const children=dictionaryChildren[key];
+  if(!children)return dictionaryCategories.has(key);
+  const selected=children.filter(category=>dictionaryCategories.has(category));
+  return selected.length===children.length?true:selected.length?'mixed':false;
 }
 function resetDictionaryCategories(category='all'){
   dictionaryCategories.clear();
-  if(category!=='all')dictionaryCategories.add(category);
+  if(category!=='all')for(const key of dictionaryChildren[category]||[category])dictionaryCategories.add(key);
   dictionaryPage=1;
 }
 function dictionaryNavIcon(key){
@@ -20566,6 +20599,11 @@ function dictionaryNavIcon(key){
     region:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3z M9 3v15m6-12v15',
     city:'M2 21h20M4 21V9h7v12m0-16h9v16M7 13h1m-1 4h1m7-8h1m-1 4h1m-1 4h1',
     concept:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+    permission:'M3 8V5l16-3v6M2 8h20v13H2zM6 13h4v4H6zM13 13h6m-6 4h3',
+    qualification:'M2 9l10-6 10 6-10 5zM6 12v5q6 5 12 0v-5M2 9v8',
+    skill:'M2 5h20v14H2zM5 11h2m2 0h2m8 1a3 3 0 1 1-6 0 3 3 0 1 1 6 0M6 19v2m12-2v2',
+    mandate:'M3 5h18v16H3zM8 3v4m8-4v4m-1 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M6 19q6-8 12 0',
+    confirmation:'M5 2h10l5 5v15H5z M14 2v6h6M8 11h8m-8 5 3 3 5-5',
     properties:'M2 7h3m5 0h12M2 17h12m5 0h3M10 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
     symbols:'M3 3h7v7H3z M14 14h7v7h-7z M21 6.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M3 21l4-7 4 7z',
     changes:'M6 7v10m0-2c0-6 12 0 12-8M8 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M20 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M8 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
@@ -20592,12 +20630,16 @@ function renderDictionarySidebar(all){
     <section class="dictionary-filter-section"><button type="button" class="dictionary-section-title" onclick="toggleDictionarySection(this)">Kategorie <span>⌃</span></button>
       <div class="dictionary-filter-options dict-nav">
         ${entry('resource','Zasoby')}
-        ${entry('competency','Kompetencje')}
+        <div class="dict-location-row">
+          ${entry('competency','Kompetencje')}
+          <button type="button" class="dict-location-toggle" aria-label="Podkategorie kompetencji" aria-controls="dict-competencies" aria-expanded="${dictionaryCompetenciesOpen}" onclick="dictionaryCompetenciesOpen=!dictionaryCompetenciesOpen;this.setAttribute('aria-expanded',String(dictionaryCompetenciesOpen));document.getElementById('dict-competencies').hidden=!dictionaryCompetenciesOpen">${icon('arrow')}</button>
+        </div>
+        <div class="dict-children" id="dict-competencies" ${dictionaryCompetenciesOpen?'':'hidden'}>${dictionaryChildren.competency.map(key=>entry(key,dictionaryChildLabel(key))).join('')}</div>
         <div class="dict-location-row">
           ${entry('location','Lokalizacje')}
           <button type="button" class="dict-location-toggle" aria-label="Podkategorie lokalizacji" aria-controls="dict-locations" aria-expanded="${dictionaryLocationsOpen}" onclick="toggleDictionaryLocations(this)">${icon('arrow')}</button>
         </div>
-        <div id="dict-locations" ${dictionaryLocationsOpen?'':'hidden'}>${entry('region','Województwo')}${entry('city','Miasto')}</div>
+        <div class="dict-children" id="dict-locations" ${dictionaryLocationsOpen?'':'hidden'}>${entry('region','Województwo')}${entry('city','Miasto')}</div>
         ${entry('concept','Pojęcia ogólne')}
       </div>
     </section>
@@ -20722,7 +20764,7 @@ function dictionaryListTile(item){
   }
   return `<article class="dict-tile">
     <span class="dict-art">${duEntryIcon(item)}</span>
-    <span class="dict-copy"><span class="dict-heading"><button type="button" class="dict-open" data-key="${escAttr(item.pendingVoteId||item.id)}" onclick="${pending?'duOpenVote':'openDictionaryEntry'}(this.dataset.key)">${escHtml(item.name)}</button><span class="dictionary-category ${escAttr(item.category)}">${escHtml(dictionaryLabel(item.category))}</span></span>
+    <span class="dict-copy"><span class="dict-heading"><button type="button" class="dict-open" data-key="${escAttr(item.pendingVoteId||item.id)}" onclick="${pending?'duOpenVote':'openDictionaryEntry'}(this.dataset.key)">${escHtml(item.name)}</button><span class="dictionary-category ${escAttr(item.category)}">${escHtml(item.category==='competency'?competencyKinds[competencyKind(item)][0]:dictionaryLabel(item.category))}</span></span>
     <span class="dict-description">${escHtml(item.definition||'')}</span></span>
     ${work?'<div class="dict-skill-stats">':''}
     ${usage?`<span class="dict-usage">${usage}</span>`:''}
@@ -20840,9 +20882,9 @@ function startCategoryEditor(draft){
       const key=box.querySelector('input[name="dc-area"]:checked').value;
       const [title,,example]=areas[key];
       parent.replaceChildren(new Option('Bezpośrednio w: '+title,title));
-      if(key==='location'){
-        for(const child of dictionaryLocationCategories.slice().reverse()){
-          const path=title+' › '+DU_CATEGORIES[child].plural;
+      if(dictionaryChildren[key]){
+        for(const child of dictionaryChildren[key]){
+          const path=title+' › '+dictionaryChildLabel(child);
           const option=new Option(path,path);option.dataset.key=child;parent.add(option);
         }
       }
@@ -20968,7 +21010,7 @@ function startCategoryEditor(draft){
 function setDictionaryCategory(value){
   if(value==='all')resetDictionaryCategories();
   else{
-    const keys=value==='location'?dictionaryLocationCategories:[value];
+    const keys=dictionaryChildren[value]||[value];
     const remove=dictionaryCategoryState(value)===true;
     for(const key of keys){
       if(remove)dictionaryCategories.delete(key);
@@ -20980,7 +21022,7 @@ function setDictionaryCategory(value){
 }
 function setDictionaryStatus(value){dictionaryStatus=dictionaryStatus===value?'all':value;dictionaryPage=1;renderPlatform()}
 function toggleDictionaryProposalType(value){dictionaryProposalTypes.has(value)?dictionaryProposalTypes.delete(value):dictionaryProposalTypes.add(value);dictionaryPage=1;renderPlatform()}
-function clearDictionaryFilters(){dictionaryLocationsOpen=false;resetDictionaryCategories();dictionaryStatus='all';dictionaryProposalTypes.clear();dictionarySearch='';dictionarySort='az';dictionaryPage=1;renderPlatform()}
+function clearDictionaryFilters(){dictionaryCompetenciesOpen=false;dictionaryLocationsOpen=false;resetDictionaryCategories();dictionaryStatus='all';dictionaryProposalTypes.clear();dictionarySearch='';dictionarySort='az';dictionaryPage=1;renderPlatform()}
 function setDictionaryPage(page){dictionaryPage=page;renderPlatform();document.querySelector('.dictionary-main')?.scrollIntoView({behavior:'smooth',block:'start'})}
 function toggleDictionarySection(button){button.closest('.dictionary-filter-section')?.classList.toggle('collapsed')}
 function toggleDictionarySidebar(){document.getElementById('dictionary-sidebar')?.classList.toggle('open')}
@@ -28365,18 +28407,18 @@ mountResourceSharedChat=function(force=false){
 
 <link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
-<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=5fb54e7bad01" integrity="sha256-X7VOe60BgK+62Ur37+J0JXQL5ezdzZsqnNGnYj0MUd8=">
-<script src="assets/workspace/dictionary-unified.js?v=5bed8d8b1b79" integrity="sha256-W+2Nixt5D5yaZwteXinqW0CoATOjWisYYe/2gkiy0aU="></script>
+<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=f6e5cf4dfb1f" integrity="sha256-9uXPTfsfqf85cA3JLaL6rfmN9MJIbRWCz2YgAxAuNBo=">
+<script src="assets/workspace/dictionary-unified.js?v=f0e7aed8ba22" integrity="sha256-8Oeu2Loin26Toy0ctHwv2uSqD3DmLNm5xN6Gr6ytZyI="></script>
 <link rel="stylesheet" href="assets/workspace/category-editor.css?v=7d373111d6da" integrity="sha256-fTcxEdbakajdWyzcVD+aLd/uZwCE6GptmFje1Wais5U=">
-<script src="assets/workspace/category-editor.js?v=81e9aca4876f" integrity="sha256-gemspIdvSROHRg7yzKEavlhijkFi+/xOdvkKD0lCp1c="></script>
+<script src="assets/workspace/category-editor.js?v=fca2efe4c9a4" integrity="sha256-/KLv5MmkD7QMhY4rOC9LUhAk0II96gYr3gkdBp8ohCY="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
 <script src="assets/about/seasonal-map.js?v=ad1dfc7d40c2" integrity="sha256-rR38fUDCYneM5pm5d3Hho2NPEs8RyKxowAslLIqMXz8="></script>
 <link rel="stylesheet" href="assets/workspace/resource-catalog.css?v=4f4fee74fbac" integrity="sha256-T0/udPusMXmm5uddoyiA1dbgBzioDOvt4DiMHzoxpCo=">
 <script src="assets/workspace/resource-catalog.js?v=03fc64ddd42f" integrity="sha256-A/xk3dQvhnKFb3Bw8rTKTOGzn9ZUKG/9zGzJAgftwwQ="></script>
 <link rel="stylesheet" href="assets/workspace/resource-details.css?v=951fcbbe2002" integrity="sha256-lR/LviAC1ZsHj/j1ewPMkrYwR/n20s0yvW+LH/GYqZc=">
 <script src="assets/workspace/resource-details.js?v=4628fa187f6a" integrity="sha256-Rij6GH9q6sfhN66abn18/Je233jQEgzXr/kJVEngJgo="></script>
-<link rel="stylesheet" href="assets/workspace/meeting-space.css?v=ddea5725edca" integrity="sha256-3epXJe3KRly+oLot7D4qnbXDmBuElfF/AIM1QWZiG8c=">
-<script src="assets/workspace/meeting-space.js?v=883861a16986" integrity="sha256-iDhhoWmGmYjvOLYAec2zk5/S/YNRC3KZNkl390S0Sm4="></script>
+<link rel="stylesheet" href="assets/workspace/meeting-space.css?v=fab5f23c4024" integrity="sha256-+rXyPEAkmBI818C+39AUbs0Vmb4Sv7io1fEX/1EmVYk=">
+<script src="assets/workspace/meeting-space.js?v=2479f8ffff1c" integrity="sha256-JHn4//8cJcuMcqFEHbv4nTtgoicaer8WcYXjIJ3nRpY="></script>
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=7812b2d9998a" integrity="sha256-eBKy2ZmKpZv9RQYkqVWg0V5aPhQSlgcDMcjecDxV6Hw=">
 <script src="assets/workspace/resource-editor.js?v=a78b7c22c8b4" integrity="sha256-p4t8Isi040+QIsgrOV2kIGCSExXjcxS16QMdtx2BDsA="></script>
 <link rel="stylesheet" href="assets/workspace/project-needs.css?v=6c8d65586c79" integrity="sha256-bI1lWGx5Yhxw88aZBxCjiwqQ/5KJ3r31X6BI0rS3CKM=">
