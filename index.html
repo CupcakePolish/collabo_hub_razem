@@ -26281,7 +26281,13 @@ function taskWorkspacePersonAvatar(name){return '<span class="itw-person-avatar"
 <script id="idea-resources-workspace-script">
 const ideaResourcesWorkspaceUI={};
 function resourceWorkspaceState(id){return ideaResourcesWorkspaceUI[id]||(ideaResourcesWorkspaceUI[id]={tab:'needs',query:'',status:'',type:'',catalogNeed:'',catalogOpen:false,catalogQuery:'',location:'',available:false,from:'',to:''});}
-function resourceWorkspaceSet(id,key,value){resourceWorkspaceState(id)[key]=value;openIdea(id,true);if(['query','catalogQuery'].includes(key))requestAnimationFrame(()=>{const input=document.getElementById('irw-'+key+'-'+id);input?.focus();input?.setSelectionRange(value.length,value.length);});}
+function resourceWorkspaceSet(id,key,value){
+  const state=resourceWorkspaceState(id);
+  if(['type','query','status','tab'].includes(key)){
+    state.listOnly=false;
+    if(key==='status'&&value){state.needGroup='all';state.tab='needs';}
+  }
+  state[key]=value;openIdea(id,true);if(['query','catalogQuery'].includes(key))requestAnimationFrame(()=>{const input=document.getElementById('irw-'+key+'-'+id);input?.focus();input?.setSelectionRange(value.length,value.length);});}
 function resourceWorkspaceOwn(idea){return [...(idea.sharedResources||[]).map(row=>({...row,kind:'resource'})),...(idea.docs||[]).map(doc=>({id:doc.did,name:doc.title||'Dokument',kind:'document',description:'Dokument utworzony w pomyśle'}))];}
 function resourceWorkspaceNeedStatus(idea,need){const accepted=(need.offers||[]).filter(o=>o.state==='accepted').reduce((sum,o)=>sum+Number(o.quantity||0),0),requests=(idea.resourceReservations||[]).filter(r=>r.needId===need.id&&r.status!=='cancelled');if(accepted>=Number(need.quantity||1))return {key:'ready',label:'Zapewnione'};if(requests.some(r=>r.status==='confirmed'))return {key:'ready',label:'Zarezerwowano'};if(requests.length)return {key:'waiting',label:'Oczekuje na potwierdzenie'};if((need.offers||[]).length)return {key:'offers',label:need.offers.length+' ofert'};return {key:'searching',label:'Szukamy'};}
 function resourceWorkspaceShowCatalog(id,needId=''){const idea=ideas.find(i=>i.id===id),need=idea?.materialResources?.find(r=>r.id===needId),state=resourceWorkspaceState(id);state.catalogOpen=true;state.catalogNeed=needId;state.catalogQuery=need?.name||'';state.from=need?.neededFrom||'';state.to=need?.neededTo||'';openIdea(id,true);}
@@ -26373,9 +26379,7 @@ function finishWorkspaceProject(id,pid){const idea=ideas.find(i=>i.id===id),proj
 function resourceWorkspaceIcon(kind){if(kind==='calendar')return IC.cal;if(kind==='needs')return IC.log;if(kind==='add')return IC.plus;const paths={ready:'<circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-8"/>',used:'<path d="m12 3 10 5-10 5L2 8Zm-9 9 9 5 9-5M3 17l9 5 9-5"/>',money:'<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 4 12 4 12 0V6M3 11v5c0 4 12 4 12 0v-5M15 8c4 0 6-1 6-3s-3-3-6-3m6 3v10c0 2-3 3-6 3"/>',offer:'<path d="M3 3h8l10 10-8 8L3 11Z"/><circle cx="7.5" cy="7.5" r="1"/>',waiting:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/>'};return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[kind]||paths.used)+'</svg>';}
 function resourceWorkspaceLifecycleRows(idea){const materials=(idea.materialResources||[]).map(need=>{const old=resourceWorkspaceNeedStatus(idea,need),used=(need.offers||[]).some(offer=>offer.state==='accepted'&&(offer.lifecycle?.used||offer.lifecycle?.returned));return {id:need.id,kind:'material',name:need.name,type:need.resourceType||'item',date:need.neededFrom||'',status:used?'used':old.key,label:used?'Wykorzystane':old.label,stage:used?'used':old.key==='ready'?'ready':'needs',source:need};});const money=(idea.budgetItems||[]).map(cost=>{const op=budgetOperationalState(cost),used=['settle','closed'].includes(op.key),funded=budgetMissing(cost)<=0;return {id:cost.bid,kind:'money',name:cost.name||cost.desc,type:'money',date:cost.neededFrom||cost.neededBy||'',status:used?'used':funded?'ready':'searching',label:used?'Wykorzystane':funded?'Zapewnione':'Szukamy finansowania',stage:used?'used':funded?'ready':'needs',source:cost};});const own=(idea.sharedResources||[]).map(row=>({id:row.id,kind:'resource',name:row.name,type:'own',date:row.deadline||'',status:row.usedAt?'used':'ready',label:row.usedAt?'Wykorzystane':'Zapewnione',stage:row.usedAt?'used':'ready',source:row}));return [...materials,...money,...own];}
 function resourceVisibleLifecycleRows(idea,state,rows=resourceWorkspaceLifecycleRows(idea)){
-  const query=(state.query||'').trim().toLocaleLowerCase('pl');
-  return rows.filter(row=>row.stage===state.tab&&(!query||row.name.toLocaleLowerCase('pl').includes(query))
-    &&(!state.type||row.type===state.type)&&(!state.status||row.status===state.status));
+  return pnRows(idea,state,rows);
 }
 function openResourceWorkspaceLifecycleRow(id,key,kind){if(kind==='material')return openMaterialResourceDetail(id,key);if(kind==='money')return openBudgetResourceDetail(id,key);return resourceWorkspaceOpenOwn(id,key,'resource');}
 const resourceWorkspaceBeforeLifecycle=renderResources;
@@ -26391,7 +26395,7 @@ renderResources=function(idea,id){migrateBudget(idea);ensureMaterialResources(id
 @media(max-width:1150px){.irw:has(.irw-detail){grid-template-columns:minmax(0,1.4fr) minmax(310px,1fr)}.irw:has(.irw-detail) .irw-need{grid-template-columns:minmax(140px,1fr) 140px}.irw:has(.irw-detail) .irw-date{display:none}.irw:has(.irw-detail) .irw-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.irw-detail-tabs button{font-size:11px}}@media(max-width:950px){.irw:has(.irw-detail){grid-template-columns:1fr}.irw-detail{position:static}}
 </style>
 <script id="resource-side-detail-script">
-function selectResourceWorkspaceDetail(id,key,tab='overview'){const idea=ideas.find(i=>i.id===id),state=resourceWorkspaceState(id);if(key&&!idea?.materialResources?.some(r=>r.id===key))return;state.detailNeed=key;state.detailTab=tab;state.catalogOpen=false;openIdea(id,true);}
+function selectResourceWorkspaceDetail(id,key,tab='overview'){const idea=ideas.find(i=>i.id===id),state=resourceWorkspaceState(id);if(key&&!idea?.materialResources?.some(r=>r.id===key))return;state.listOnly=false;state.detailNeed=key;state.detailTab=tab;state.catalogOpen=false;openIdea(id,true);}
 const openResourceLifecycleRowBeforePanel=openResourceWorkspaceLifecycleRow;
 openResourceWorkspaceLifecycleRow=function(id,key,kind){if(kind==='material')return selectResourceWorkspaceDetail(id,key);resourceWorkspaceState(id).detailNeed='';return openResourceLifecycleRowBeforePanel(id,key,kind);};
 const renderResourceWorkspaceBeforePanel=renderResources;
@@ -26462,7 +26466,7 @@ renderResourceWorkspaceDetail=function(idea,need){let html=resourceDetailBeforeF
 </style>
 <script id="resource-header-and-funding-panel-script">
 function resourceWorkspaceNeedRecord(idea,id){const need=idea?.materialResources?.find(r=>r.id===id);if(need)return need;const cost=idea?.budgetItems?.find(b=>b.bid===id);if(cost&&!cost.id)cost.id=cost.bid;return cost;}
-function selectResourceWorkspaceMoney(id,bid,tab='overview'){const idea=ideas.find(i=>i.id===id);if(!idea?.budgetItems?.some(b=>b.bid===bid))return;const state=resourceWorkspaceState(id);state.detailBudget=bid;state.detailBudgetTab=tab;state.detailNeed='';state.catalogOpen=false;openIdea(id,true);}
+function selectResourceWorkspaceMoney(id,bid,tab='overview'){const idea=ideas.find(i=>i.id===id);if(!idea?.budgetItems?.some(b=>b.bid===bid))return;const state=resourceWorkspaceState(id);state.listOnly=false;state.detailBudget=bid;state.detailBudgetTab=tab;state.detailNeed='';state.catalogOpen=false;openIdea(id,true);}
 const resourceSelectionBeforeFunding=selectResourceWorkspaceDetail;
 selectResourceWorkspaceDetail=function(id,key,tab='overview'){const idea=ideas.find(i=>i.id===id);if(key&&idea?.budgetItems?.some(b=>b.bid===key))return selectResourceWorkspaceMoney(id,key,tab);resourceWorkspaceState(id).detailBudget='';return resourceSelectionBeforeFunding(id,key,tab);};
 const resourceRowBeforeFunding=openResourceWorkspaceLifecycleRow;
@@ -28102,11 +28106,7 @@ function resourceReferenceRestoreScroll(root,state,id){
 const resourceReferenceRenderBefore=renderResources;
 renderResources=function(idea,id){
   const state=resourceWorkspaceState(id);
-  if(!state.referenceInitialized&&!state.detailNeed&&!state.detailBudget&&!state.createNeedOpen&&!state.catalogOpen&&['needs','ready','used'].includes(state.tab)){
-    state.referenceInitialized=true;
-    const first=resourceWorkspaceLifecycleRows(idea).find(row=>row.kind==='material'&&row.stage===state.tab&&(!state.query||row.name.toLocaleLowerCase('pl').includes(state.query.toLocaleLowerCase('pl')))&&(!state.type||row.type===state.type)&&(!state.status||row.status===state.status));
-    if(first){state.detailNeed=first.id;state.detailTab='overview';}
-  }
+  pnPrepare(idea,state);
   const html=resourceReferenceRenderBefore(idea,id);
   if(!['needs','ready','used'].includes(state.tab))return html;
   const template=document.createElement('template');template.innerHTML=html;
@@ -28144,6 +28144,8 @@ renderResources=function(idea,id){
     const summary=moneyPanel.querySelector('.irw-financial-panel-summary');if(summary)summary.insertAdjacentHTML('afterbegin',resourceReferenceProgress(cost));
     summary?.querySelectorAll(':scope > progress,:scope > strong,:scope > span').forEach(element=>element.remove());
   }
+  pnList(root,idea,state,all);
+  pnDetail(root,idea,state,all);
   resourceReferenceRestoreScroll(root,state,id);
   return template.innerHTML;
 };
@@ -28173,6 +28175,8 @@ mountResourceSharedChat=function(force=false){
 <script src="assets/workspace/resource-details.js?v=dc0a6b7fb12e" integrity="sha256-3Aprf7EuOtX2/6iKnOQ2sJl717Ju6Mn3kxv1S60eRtE="></script>
 <link rel="stylesheet" href="assets/workspace/resource-editor.css?v=7812b2d9998a" integrity="sha256-eBKy2ZmKpZv9RQYkqVWg0V5aPhQSlgcDMcjecDxV6Hw=">
 <script src="assets/workspace/resource-editor.js?v=7dba230341b5" integrity="sha256-fbojA0G1QKDkuo8tURIrSRk4yse4r33+SbIxyVyiyiQ="></script>
+<link rel="stylesheet" href="assets/workspace/project-needs.css?v=6c8d65586c79" integrity="sha256-bI1lWGx5Yhxw88aZBxCjiwqQ/5KJ3r31X6BI0rS3CKM=">
+<script src="assets/workspace/project-needs.js?v=5c9b2369877b" integrity="sha256-XJsjaYd7Rl9j4Pxp89ff8ts4pvDb1QBGKzrahi7QIJs="></script>
 <script src="assets/workspace/task-deadline.js?v=35f491dd8898" integrity="sha256-NfSR3YiY8Spq3IfSpcuR9leofpFdZmohC5WwB74o38k="></script>
 <link rel="stylesheet" href="assets/workspace/idea-discussion.css?v=cde8582c2314" integrity="sha256-zehYLCMUwCfK5C4PFTyRGzSsLUmFdYxf5Gm7fGBE4mA=">
 <link rel="stylesheet" href="assets/workspace/idea-decisions.css?v=3f0d431bda96" integrity="sha256-Pw1DG9qW9wfrb3vFWcUZNpfEZg6EGGpl/N05VKkxfzU=">
