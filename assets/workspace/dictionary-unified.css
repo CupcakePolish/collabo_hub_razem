@@ -152,3 +152,28 @@
 .dict-children .dict-children .dict-nav-row{padding-inline-start:50px}
 .dict-children .dict-children .dict-children .dict-nav-row{padding-inline-start:64px}
 .du-entry-open .competency-breadcrumb{flex-wrap:wrap;row-gap:6px}
+.du-climate header button.ch-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;font-size:16px;font-weight:600;color:var(--p700)}
+.du-climate header [data-follow][aria-pressed=true]{background:var(--p100)}
+.du-climate header>span svg{width:53px;height:53px}
+.du-climate .du-group h2{margin-bottom:10px}
+.du-climate .du-group:first-child{padding-top:0}
+.du-climate .du-room-search{margin-bottom:22px}
+.du-climate .du-room-features.ac-props{grid-template-columns:1fr}
+.du-climate .ac-props button em{font-weight:500;font-style:normal;color:var(--txm);margin-left:auto;width:43%;flex:none}
+.du-climate .du-room-features button span{font-size:16px}
+.du-climate .du-preview-head button[data-clear]{flex:none}
+.du-climate .du-preview-head>span{width:clamp(54px,6.6vw,92px)}
+.du-climate .du-preview-head>div{min-width:0}
+.du-climate section button.ac-all:not([hidden]){display:block;text-align:center;width:100%;margin-top:5px;padding-bottom:4px}
+.du-climate .ac-empty{margin:10px 0 0;color:var(--txs)}
+.du-climate .ac-need,.du-climate .ac-check,.du-climate section button.ac-link:not([hidden]){display:flex;align-items:center;gap:12px;padding:7px 0}
+.du-climate .ac-link{text-decoration:underline;text-underline-offset:3px}
+.du-climate .ac-need svg:last-child{margin-left:auto}
+.du-climate .du-room-grid:has(aside[hidden]){display:block}
+.du-climate .du-room-grid:has(aside[hidden])>section{max-width:920px}
+.du-climate .du-room-grid>section>section{margin-bottom:24px;scroll-margin-top:calc(var(--global-nav-height,72px) + 10px)}
+.du-climate .du-room-grid>section .du-room-tile:not([hidden]){color:var(--txt);width:100%;border-bottom:1px solid var(--bdr)}
+.du-climate .du-room-grid>section .du-room-tile>span{max-width:200px}
+.du-climate .du-room-tile>span{display:grid;place-items:center;background:var(--surf2)}
+.du-climate .du-room-tile>span>.ms-photo{min-width:100%}
+.du-climate nav{scroll-margin-top:calc(var(--global-nav-height,72px) + 10px)}

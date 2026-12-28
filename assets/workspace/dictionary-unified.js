@@ -221,6 +221,10 @@ function duRenderEntry(item){
   const path=dictionaryPath(dictionaryLeaf(item.category,item));
   const crumbs=path.map(key=>`<button onclick="duBackToDictionary('${key}')">${dictionaryAreas[key]?.[0]||dictionaryChildLabel(key)}</button><span>›</span>`).join('');
   const breadcrumb=`<nav class="competency-breadcrumb"><button onclick="duBackToDictionary()">Słownik</button><span>›</span>${crumbs}${d?`<button onclick="cancelCompetencyChange('${escAttr(item.id)}')">${escHtml(item.name)}</button><span>›</span><b>Edycja ${meta.name}</b>`:`<b>${escHtml(item.name)}</b>`}</nav>`;
+  if(item.id==='concept-air-conditioning'&&item.category==='concept'&&!d){
+    renderClimateTerm(host,item,breadcrumb);
+    return;
+  }
   if(item.id==='resource-room'&&item.category==='resource'&&item.resourceType==='space'&&!d){
     renderRoomTerm(host,item,breadcrumb);
     return;
@@ -573,7 +577,7 @@ function renderRoomTerm(host,item,breadcrumb){
   const generalTerms=dictionaryEntries().filter(t=>t.category==="concept"&&t.status==="active");
   const amenity=i=>{
     const [name]=amenities[i];
-    const entry=make(name,svg(amenityPaths[i]),r=>(r.space?.amenities??(r.id==='meeting-space-001'?amenities.map(a=>a[0]):r.features||[])).includes(name));
+    const entry=make(name,svg(amenityPaths[i]),r=>duOffersAmenity(r,name));
     entry.term=duFind(name,'concept',generalTerms)||entry.term;
     return entry;
   };
@@ -722,3 +726,165 @@ function renderRoomTerm(host,item,breadcrumb){
   tab(0);showRooms();
 }
 
+
+function duOffersAmenity(row,name){
+  const values=row.space?.amenities??row.amenities??(row.id==='meeting-space-001'?meetingSpace.amenities.map(a=>a[0]):row.features||[]);
+  return Array.isArray(values)&&values.some(v=>duNorm(v?.name||v)===duNorm(name));
+}
+function renderClimateTerm(host,item,breadcrumb){
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',()=>{
+      if(duEntryId===item.id&&!competencyChangeDraft)renderClimateTerm(host,item,breadcrumb);
+    },{once:true});
+    return;
+  }
+  const h=escHtml,a=escAttr;
+  const paths={
+    snow:'M12 2v20M8 4l4 3 4-3M8 20l4-3 4 3M3 7l18 10M3 17 21 7M3 11l4-2-1-5M18 20l-1-5 4-2M3 13l4 2-1 5M18 4l-1 5 4 2',
+    search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+    bell:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0M12 1v2',
+    settings:'M9 4l1-2h4l1 2 3 1 2 3-1 3 2 2-2 4-3 1-2 4h-4l-1-3-4-1-2-4 2-3-1-3 2-3zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+    office:'M5 13V6q0-3 3-3h8q3 0 3 3v7M3 13h18v4H3zM6 17l-2 5m14-5 2 5',
+    lab:'M8 2h8m-6 0v7L3 20q0 2 2 2h14q2 0 2-2L14 9V2M7 14h10',
+    car:'M3 11l3-7h12l3 7v8H3zM3 11h18M6 15h2m8 0h2M5 19v2m14-2v2',
+    camper:'M2 18V5h14v5h4l2 4v4h-2M8 18h8M2 18h2M5 8h7v4H5zM8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0M20 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    wall:'M2 4h20v10H2zM5 11h14M7 17l-1 4m6-4v4m5-4 1 4',
+    portable:'M7 2h10q2 0 2 2v16H5V4q0-2 2-2M8 5h8M8 8h8M7 20v2m10-2v2',
+    cassette:'M2 11l10-6 10 6v3l-10 5-10-5zM2 11l10 5 10-5M8 11l4-2 4 2-4 2z',
+    central:'M2 5h14v14H2zM16 9h6v9h-6M13 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M9 8v8m-4-4h8',
+    temp:'M10 14V4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0M12 9v9',
+    sound:'M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q6 7 0 14',
+    wrench:'M14 4a5 5 0 0 0-4 7l-7 7 3 3 7-7a5 5 0 0 0 7-6l-4 3-3-3 3-4z'
+  };
+  const icon=k=>paths[k]?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`:dictionaryNavIcon(k);
+  const catalog=duCatalog();
+  const term=id=>catalog.rows.find(x=>x.id===duResolveId(id,catalog)&&x.status==='active');
+  const offers=rcRows().filter(r=>!r.paused);
+  const devices=offers.filter(r=>r.term?.branch==='airConditioners');
+  const cooled=offers.filter(r=>!devices.includes(r)&&duOffersAmenity(r,'Klimatyzacja'));
+  const needs=rcNeeds().filter(r=>r.term.branch==='airConditioners'||/^resource-ac-/.test(r.term.id)||
+    /klimatyzac|klimatyzator|chłodzeni/i.test([r.need.name,r.need.why,r.need.requirements].join(' ')));
+  const entries=[];
+  function link(group,key,id,extra={}){
+    const t=term(id);
+    if(t)entries.push({group,key,t,name:t.name,id:entries.length,...extra});
+  }
+  for(const [key,slug] of [['room','room'],['office','office'],['lab','laboratory'],['car','car'],['camper','camper']]){
+    const id='resource-'+slug;
+    link(0,key,id,{rows:cooled.filter(r=>r.termId===id||(key==='room'&&r.term?.branch==='rooms')||duNorm(r.space?.type)===duNorm(term(id)?.name))});
+  }
+  for(const key of ['wall','portable','cassette','central']){
+    const id='resource-ac-'+key;
+    link(1,key,id,{rows:devices.filter(r=>r.termId===id)});
+  }
+  for(const [key,name,type,description,links] of [
+    ['properties','Indywidualna regulacja','Tak / Nie','Czy użytkownik może samodzielnie zmienić ustawienia klimatyzacji?',[]],
+    ['temp','Zakres temperatur','Od – do · °C','Minimalna i maksymalna temperatura dostępna na sterowniku.',['temperature','celsius']],
+    ['skill','Sposób sterowania','Pojęcie słownikowe','Dostępne sposoby sterowania klimatyzacją.',['manual-control','remote-control','automatic-control']],
+    ['documentation','Instrukcja obsługi','Dokument','Dokument opisujący obsługę urządzenia udostępniony przez opiekuna zasobu.',[]]
+  ])entries.push({group:2,key,name,type,description,links,id:entries.length});
+  link(3,'wrench','cap-skill-ac-installation');
+  link(3,'settings','cap-skill-ac-servicing');
+  link(4,'properties','cap-skill-ac-operation');
+  link(4,'wrench','resource-ac-installation');
+  link(4,'settings','resource-ac-maintenance');
+  const labels=['Gdzie może występować?','Co może zapewniać klimatyzację?','Właściwości udogodnienia','Powiązane kompetencje','Obsługa i usługi'];
+  const tabs=['Przegląd','Właściwości','Powiązania',`Zasoby (${cooled.length+devices.length})`,`Potrzeby (${needs.length})`];
+  host.innerHTML=breadcrumb+`<div class="du-room du-climate">
+    <header><span>${icon('snow')}</span><div><h1>${h(item.name)} <small>Udogodnienie</small></h1><p>${h(item.definition)}</p></div>
+    <button class="ch-btn-secondary" data-edit aria-label="Edytuj pojęcie" title="Edytuj pojęcie">${icon('settings')}</button>
+    <button class="ch-btn-secondary" data-follow></button></header>
+    <nav>${tabs.map((name,i)=>`<button data-tab="${i}">${name}</button>`).join('')}</nav>
+    <div class="du-room-grid"><section></section><aside aria-live="polite"></aside></div></div>`;
+  const root=host.querySelector('.du-climate'),main=root.querySelector('.du-room-grid>section'),side=root.querySelector('aside');
+  const follow=root.querySelector('[data-follow]'),storage='collabohub.follow.'+(activeDemoAccountId||MY_NAME)+'.'+item.id;
+  let following=false,tab=0,selected=null,query='',subset=null;
+  try{following=localStorage.getItem(storage)==='1';}catch{}
+  function updateFollow(){
+    follow.setAttribute('aria-pressed',String(following));
+    follow.innerHTML=icon('bell')+(following?'Obserwujesz':'Obserwuj');
+  }
+  follow.onclick=()=>{
+    try{localStorage.setItem(storage,following?'0':'1');following=!following;updateFollow();}
+    catch{toast('Nie udało się zapisać ustawienia obserwacji.','warn');}
+  };
+  updateFollow();
+  function tiles(rows,limit=rows.length){
+    return rows.slice(0,limit).map(r=>{
+      const info=[r.location?.split(' — ')[0],r.space?.seats?r.space.seats+' '+polishCountWord(r.space.seats,'osoba','osoby','osób'):r.power||r.features?.[0]];
+      if(r.need)return `<a class="ac-need" href="${a(rcNeedHash(r.idea.id,r.need.id))}">${icon('location')}<div><b>${h(r.need.name||r.displayName)}</b><p>${h(r.location)} · ${rcNeedDate(r.need)}</p></div>${icon('arrow')}</a>`;
+      return `<button class="du-room-tile" data-room="${a(r.id)}"><span>${rcTilePhoto(r)}</span><div><b>${h(r.displayTitle||r.name)}</b><p>${h(info.filter(Boolean).join(' · '))}</p></div>${icon('arrow')}</button>`;
+    }).join('')||'<p class="ac-empty">Brak pasujących wpisów w katalogu.</p>';
+  }
+  const sets=[cooled,devices,needs],titles=['Zasoby z klimatyzacją','Urządzenia do udostępnienia','Otwarte potrzeby'];
+  function list(i,short=false){
+    const rows=sets[i],count=rows.length;
+    return `<section><h2>${titles[i]} (${count})</h2>${tiles(rows,short?(i?1:3):count)}
+      ${short&&count?`<button class="ac-all" data-list="${i}">${['Zobacz wszystkie zasoby','Zobacz urządzenia','Zobacz potrzeby'][i]} (${count}) →</button>`:''}</section>`;
+  }
+  function preview(){
+    side.scrollTop=0;
+    if(!selected){
+      side.innerHTML=[0,1,2].map(i=>list(i,true)).join('');
+      return;
+    }
+    const {name,key,t,group,rows,description,links}=selected;
+    const path=t?dictionaryPath(dictionaryLeaf(t.category,t)).map(k=>dictionaryAreas[k]?.[0]||dictionaryChildLabel(k)).join(' · '):selected.type;
+    const checks=['Moc chłodnicza i powierzchnia sali',key==='portable'?'Możliwość odprowadzenia ciepłego powietrza':'Warunki montażu i dostępne miejsce','Poziom hałasu'];
+    side.innerHTML=`<section class="du-preview">
+      <div class="du-preview-head"><span>${icon(key)}</span><div><h2>${h(name)}</h2><p>${h(path)}</p>
+      ${t?`<button data-term="${a(t.id)}">Pełna strona pojęcia ↗</button>`:''}</div>
+      <button data-clear aria-label="Zamknij podgląd">×</button></div>
+      ${group===1?`<h3>Co zapewnia?</h3><button class="ac-link" data-clear>${icon('snow')} Klimatyzacja</button>
+        <p>${key==='portable'?'Może zapewnić chłodzenie w sali bez stałej instalacji.':h(t.definition)}</p>
+        <h3>Co sprawdzić przed wyborem?</h3>${checks.map((v,i)=>`<div class="ac-check">${icon(['snow','properties','sound'][i])}${v}</div>`).join('')}`:
+        `<p>${h(description||t?.definition||'')}</p>${(links||[]).map(id=>term('concept-'+id)).filter(Boolean).map(x=>`<button class="ac-link" data-term="${a(x.id)}">${h(x.name)}</button>`).join('')}`}
+      ${rows?`<h3>${group===1?'Urządzenia w katalogu':'Zasoby z klimatyzacją'} (${rows.length})</h3>${tiles(rows,2)}
+        ${rows.length>2?`<button data-more>Zobacz wszystkie (${rows.length}) →</button>`:''}`:''}
+      </section>`;
+  }
+  function relations(){
+    const groups=tab===1?[2]:tab===2?[0,1,3,4]:[0,1,2,3];
+    main.querySelector('.du-groups').innerHTML=groups.map(i=>{
+      const matches=entries.filter(x=>x.group===i&&duNorm([x.name,x.type,labels[i],...(x.t?.synonyms||[])].join(' ')).includes(duNorm(query)));
+      if(!matches.length)return '';
+      return `<div class="du-group"><h2>${labels[i]}</h2><div class="du-room-features${i===2?' ac-props':''}">
+      ${matches.map(x=>`<button data-entry="${x.id}" aria-pressed="${selected===x}">${icon(x.key)}<span>${h(x.name)}</span>${i===0?`<small>${x.rows.length}</small>`:x.type?`<em>${x.type}</em>`:''}</button>`).join('')}</div></div>`;
+    }).join('')||'<p>Nie znaleziono powiązań.</p>';
+  }
+  function render(){
+    root.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.tab===tab)));
+    side.hidden=tab>=3;
+    if(tab>=3){
+      main.innerHTML=subset?`<button data-tab="3">‹ Wszystkie zasoby</button><h2>${h(subset.name)}</h2>${tiles(subset.rows)}`:tab===3?list(0)+list(1):list(2);
+      return;
+    }
+    main.innerHTML=`<label class="du-room-search">${icon('search')}<input type="search" aria-label="Szukaj w powiązaniach" placeholder="Szukaj w powiązaniach"></label><div class="du-groups"></div>`;
+    main.querySelector('input').oninput=e=>{query=e.target.value;relations();};
+    relations();preview();
+  }
+  root.addEventListener('click',e=>{
+    const button=e.target.closest('button');
+    if(!button)return;
+    const d=button.dataset;
+    if('edit' in d)return startCompetencyChange(item.id);
+    if(d.term)return openDictionaryEntry(d.term);
+    if(d.room)return openCatalogResource(d.room);
+    if('entry' in d||'clear' in d){
+      const previous=main.querySelector('[data-entry][aria-pressed=true]');
+      previous?.setAttribute('aria-pressed','false');
+      selected=entries[d.entry]||null;
+      if(selected)button.setAttribute('aria-pressed','true');
+      else previous?.focus({preventScroll:true});
+      preview();
+      if(selected&&window.matchMedia('(max-width:900px)').matches)side.scrollIntoView({block:'start'});
+    }else if('tab' in d||'list' in d||'more' in d){
+      subset='more' in d?selected:null;
+      tab='tab' in d?+d.tab:d.list==='2'?4:3;
+      selected=null;query='';render();
+      const target=d.list==='1'?main.querySelector('section:nth-child(2)'):root.querySelector('nav');
+      target?.scrollIntoView({block:'nearest'});
+    }
+  });
+  render();
+}

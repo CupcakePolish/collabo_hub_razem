@@ -19042,6 +19042,7 @@ function competencyKind(row){
 }
 const roomCompetencies=[
   {id:'ac-installation',name:'Montaż klimatyzacji',competencyType:'skill',cat:'Klimatyzacja',definition:'Umiejętność instalowania i uruchamiania urządzeń klimatyzacyjnych.'},
+  {id:'ac-servicing',name:'Serwisowanie klimatyzacji',competencyType:'skill',cat:'Klimatyzacja',definition:'Umiejętność oceny stanu i konserwacji urządzeń klimatyzacyjnych.'},
   {id:'ac-operation',name:'Obsługa klimatyzacji',competencyType:'skill',cat:'Klimatyzacja',definition:'Umiejętność dobierania trybu pracy i ustawień klimatyzacji.'},
   {id:'building-access',name:'Dostęp do budynku',competencyType:'permission',definition:'Uprawnienie do wejścia do budynku, w którym znajduje się sala spotkań.'},
   {id:'safety-course',name:'Kurs BHP',competencyType:'qualification',definition:'Kwalifikacja potwierdzająca ukończenie szkolenia z bezpieczeństwa i higieny pracy.'},
@@ -20562,6 +20563,11 @@ const dictionaryBranches={
   quantities:'Wielkości fizyczne',units:'Jednostki miary',purposes:'Przeznaczenie',controls:'Sposoby sterowania'
 };
 const additionalResourceTerms=[
+  ['office','Biuro','space','space','Przestrzeń przeznaczona do pracy biurowej.'],
+  ['car','Samochód','item','item','Pojazd służący do przewozu osób lub ładunków.'],
+  ['camper','Kamper','item','item','Pojazd z przestrzenią mieszkalną przystosowaną do podróżowania.'],
+  ['ac-cassette','Klimatyzator kasetonowy','item','airConditioners','Klimatyzator z jednostką wewnętrzną wbudowaną w sufit.'],
+  ['ac-central','Instalacja centralna','item','airConditioners','System klimatyzacji obsługujący wiele pomieszczeń lub stref budynku.'],
   ['ac-wall','Klimatyzator ścienny','item','airConditioners','Klimatyzator z jednostką wewnętrzną montowaną na ścianie.'],
   ['ac-portable','Klimatyzator przenośny','item','airConditioners','Klimatyzator, który można przemieszczać między pomieszczeniami.'],
   ['training-room','Sala szkoleniowa','space','rooms','Sala przeznaczona do prowadzenia szkoleń i zajęć grupowych.'],
@@ -20571,12 +20577,12 @@ const additionalResourceTerms=[
   ['ac-maintenance','Serwis klimatyzacji','service','service','Usługa przeglądu, konserwacji lub naprawy systemu klimatyzacji.']
 ].map(([slug,name,resourceType,branch,definition])=>({
   id:'resource-'+slug,name,category:'resource',resourceType,branch,definition,status:'active',
-  resourceCategory:dictionaryBranches[branch]||(resourceType==='space'?'Przestrzeń':'Usługi'),
+  resourceCategory:dictionaryBranches[branch]||(resourceType==='space'?'Przestrzeń':resourceType==='item'?'Pojazdy':'Usługi'),
   unit:resourceType==='service'?'usł.':branch==='rooms'?'sala':'szt.'
 }));
 const additionalGeneralTerms={
   amenities:[
-    ['air-conditioning','Klimatyzacja','Udogodnienie umożliwiające regulację temperatury powietrza w pomieszczeniu.'],
+    ['air-conditioning','Klimatyzacja','Możliwość chłodzenia powietrza w pomieszczeniu lub pojeździe.'],
     ['heating','Ogrzewanie','Możliwość ogrzania pomieszczenia.'],
     ['wifi','Wi-Fi','Dostęp do bezprzewodowej sieci lokalnej.'],
     ['kitchen','Dostęp do kuchni','Możliwość korzystania z kuchni podczas użytkowania przestrzeni.']
@@ -28542,8 +28548,8 @@ mountResourceSharedChat=function(force=false){
 
 <link rel="stylesheet" href="assets/workspace/organization-balance.css?v=e28d2db724ba" integrity="sha256-4o0ttyS68JGIoBSdStG+xOzXDJKtMX9pZccdiVPdX5E=">
 <script src="assets/workspace/organization-balance.js?v=bde7772ee4d5" integrity="sha256-ved3LuTVRKakDpjHuAp/FnUK1rbePzs5Fe998ch1K50="></script>
-<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=ef222aec5229" integrity="sha256-7yIq7FIpDz3EIZGmyAqgnnZfLAsl86jKbi6YljxzOcs=">
-<script src="assets/workspace/dictionary-unified.js?v=44f2e4c0b024" integrity="sha256-RPLkwLAkjDDuHWhcRDuCmVqJQXB86T1MmjQHa1HaQT0="></script>
+<link rel="stylesheet" href="assets/workspace/dictionary-unified.css?v=81fa567e9c21" integrity="sha256-gfpWfpwhs2KBD+SsBeuUCwjWhM3gBAIzIpuFzf5FOq4=">
+<script src="assets/workspace/dictionary-unified.js?v=be5f4c55fc9a" integrity="sha256-vl9MVfyaWnAM2lE3m0aTuSdQlJgCSEN4PEQjMkKBH7s="></script>
 <link rel="stylesheet" href="assets/workspace/category-editor.css?v=7d373111d6da" integrity="sha256-fTcxEdbakajdWyzcVD+aLd/uZwCE6GptmFje1Wais5U=">
 <script src="assets/workspace/category-editor.js?v=daf9b1984b2d" integrity="sha256-2vmxmEstLZO6HYdzEbzi8qtyNXxSGLgxigi7cN0zBsQ="></script>
 <link rel="stylesheet" href="assets/about/seasonal-map.css?v=af7b7c36b800" integrity="sha256-r3t8NrgAqvVHa44XE3taSQ9fFt2DEVsjokLkDetP/uE=">
