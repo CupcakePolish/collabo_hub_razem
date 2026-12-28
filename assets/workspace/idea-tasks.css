@@ -841,6 +841,7 @@ body:has(#s-idea.on .tb-present) #discover-chats{visibility:hidden}
 .tb-step-grip svg{width:13px}
 .tb-world .tw-module-check-edit [type=checkbox]:checked+input{text-decoration:line-through;color:var(--txs)}
 .tb-formats{gap:2px}
+.tw-work-tile{-webkit-text-decoration-skip: none;text-decoration-skip-ink:none}
 .tb-copy{line-height:1.5;min-height:18px}
 .tb-copy :is(ul,ol){padding-left:22px;margin:5px 0}
 .tb-copy a{color:var(--p700)}
@@ -1809,11 +1810,15 @@ tg-board-preview .tb-image>div:has(button),tg-board-preview .tb-card-actions{dis
 /* Closed poll and public ballot details */
 .tb-world .tp-heading>small{
   display:inline-flex;align-items:center;gap:5px;margin-left:auto;flex:none;
-  font:500 13px/1.4 'DM Sans',sans-serif;color:var(--txs);cursor:help
+  font:500 13px/1.4 'DM Sans',sans-serif;color:var(--txs);cursor:default
 }
 .tp-heading>small svg{color:#21925a;width:17px;height:17px;stroke-width:2.5}
 .tb-world .tp-heading input:not(:focus)::placeholder{opacity:0}
-.tb-world .tw-work-unit:is(:hover,.selected,:focus-within) .tp-heading input::placeholder{opacity:1}
+.tb-world .tw-work-unit:is(:hover,.selected,:focus-within):not(:has(.tp-heading>small:is(:hover,:focus-visible))) .tp-heading input::placeholder{opacity:1}
+.tb-world .tw-work-unit:has(.tp-heading>small:is(:hover,:focus-visible)) :is(.tb-port,.tb-resize,.tb-read){
+  opacity:0;pointer-events:none;transition:none
+}
+.tb-world .tw-work-unit[data-readonly]:not(.selected):has(.tp-heading>small:focus-visible) .tw-work-tile>.tb-card-actions{display:none}
 .tp-final>.tp-line{align-items:flex-start;justify-content:space-between}
 .tp-final .tp-title{font-size:19px;line-height:1.35}
 .tp-final>small{font-size:14px;margin-top:-5px}
