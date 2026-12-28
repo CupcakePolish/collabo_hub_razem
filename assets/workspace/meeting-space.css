@@ -222,3 +222,34 @@
 @media(prefers-reduced-motion:no-preference){.ms-instructions summary svg{transition:transform .15s ease}}
 .ms-meta button[data-ms=room-term]{padding:0}
 .ms-meta button[data-ms=room-term]:hover{text-decoration:underline}
+
+.ms-editbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;position:sticky;top:var(--global-nav-height,64px);background:var(--paper);border-bottom:1px solid var(--line);z-index:8;padding:12px 0;margin:-12px 0 22px}
+.ms-editbar strong{margin-right:auto;font-size:17px}
+.ms-editbar button{padding:9px 14px}
+.ms-layout .ms-editbar :is([data-ms=undo],[data-ms=redo]){font-weight:600;color:var(--p700);border-radius:8px}
+.ms-editbar button:disabled{opacity:.42;cursor:default}
+.ms-layout .ms-editbar :is([data-ms=undo],[data-ms=redo]):enabled:hover{background:var(--p100)}
+.ms-edit-overview{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.ms-layout .ms-settings input.ms-edit-title{font-size:clamp(28px,2.6vw,42px);line-height:1.2;font-weight:750;letter-spacing:-.025em}
+.ms-edit-overview .ms-meta{margin:0;justify-content:space-between}
+.ms-edit-overview .ms-meta label{font-size:13px}
+.ms-edit-address details{margin-top:10px}
+.ms-edit-address summary{display:flex;align-items:center;gap:8px;list-style:none;padding:6px 0;color:var(--p700);font-weight:600}
+.ms-edit-address details[open] summary svg:last-child{transform:rotate(90deg)}
+.ms-edit-address .ms-stack{padding:12px 0}
+.ms-settings .ms-tags [data-tag]{width:auto;flex:1;min-width:145px}
+.ms-settings .ms-tags select[data-add-amenity]{width:auto;max-width:100%;font-size:14px;color:var(--p700);padding:6px 12px;cursor:pointer;border-radius:20px}
+.ms-settings .ms-tags button:hover{background:var(--p200)}
+.ms-edit-amenities{padding-top:16px;border-top:1px solid var(--line)}
+.ms-layout .ms-edit-amenities h2{font-size:19px}
+.ms-settings .ms-photos{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+.ms-settings .ms-photos label{background:var(--p50)}
+.ms-settings .ms-format{margin-top:10px}
+.ms-settings #ms-description{border-radius:0 0 10px 10px}
+.ms-edit-equipment,.ms-equipment-title{max-width:1050px;margin-top:0}
+.ms-edit-equipment .ms-search>div{max-height:300px;overflow:auto}
+.ms-layout .ms-item [data-ms=item][aria-expanded=true]{border-color:var(--p400);background:var(--p100);border-radius:10px 10px 0 0}
+.ms-item-edit{border:1px solid var(--p300);border-top:0;border-radius:0 0 10px 10px}
+.ms-item-edit .ms-photos .ms-photo{width:100%;height:100%}
+.ms-layout .ms-settings [inert]{opacity:.66;min-width:0}
+.ms-settings :is(input,textarea,select,button){scroll-margin-top:calc(var(--global-nav-height,64px) + 85px)}
