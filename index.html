@@ -5923,7 +5923,21 @@ html.theme-dark #s-profile .member-profile-hero{background:#2a2538}
           <button type="button" class="dict-reset" hidden aria-label="Wyczyść wyszukiwanie">×</button>
 
         </div>
-        <button type="button" class="catalog-add-button" aria-label="Zaproponuj pojęcie" onclick="openDictionaryProposal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button><div class="resource-inline-controls" id="dictionary-inline-controls"></div>
+        <div class="dict-add">
+          <button type="button" class="catalog-add-button" aria-label="Dodaj do słownika" aria-expanded="false" aria-controls="dict-add-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+          <div id="dict-add-panel" role="group" aria-labelledby="dict-add-title" hidden>
+            <h2 id="dict-add-title">Dodaj do słownika</h2>
+            <button type="button" class="dict-add-option">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>
+              <span><strong>Nowe pojęcie</strong>Dodaj nazwę i definicję elementu wspólnego słownika.<span>Np. mikroskop, PCR, powierzchnia.</span></span>
+            </button>
+            <button type="button" class="dict-add-option">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h5l3 3h6a3 3 0 0 1 3 3v2H2m16 4v7m-3.5-3.5h7"/></svg>
+              <span><strong>Nowa kategoria</strong>Grupuj pojęcia i określ ich wspólne właściwości oraz sposób prezentacji.<span>Np. przestrzenie, sprzęt laboratoryjny.</span></span>
+            </button>
+          </div>
+        </div>
+        <div class="resource-inline-controls" id="dictionary-inline-controls"></div>
       </div>
       <div id="platform-body"></div>
     </main>
@@ -20737,6 +20751,27 @@ function renderPlatform(){
   document.querySelector('#dict-search-box .dict-reset').hidden=!dictionarySearch;
 }
 function setDictionarySearch(value){dictionarySearch=value;dictionaryPage=1;renderPlatform();}
+(function setupDictionaryAdd(){
+  const panel=document.getElementById('dict-add-panel');
+  const root=panel.parentElement,trigger=root.querySelector('.catalog-add-button');
+  function show(open){
+    panel.hidden=!open;
+    trigger.setAttribute('aria-expanded',String(open));
+  }
+  trigger.addEventListener('click',()=>show(panel.hidden));
+  root.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!panel.hidden){
+      event.stopPropagation();
+      show(false);
+      trigger.focus();
+    }
+  });
+  function dismiss(event){
+    if(!panel.hidden&&!root.contains(event.target))show(false);
+  }
+  document.addEventListener('pointerdown',dismiss,true);
+  document.addEventListener('focusin',dismiss,true);
+})();
 (function setupCatalogHistory(){
   const selector='#dictionary-search,#idea-search,#members-search,#teams-search,#rc-search,#votes-search,#discover-post-search';
   const menu=document.createElement('div');
@@ -29082,6 +29117,31 @@ html.theme-dark #s-voting .pv-head .eyebrow{color:var(--p400)}
 #dict-search-box [hidden]{display:none!important}
 body .screen input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-search,#votes-search,#discover-post-search){font-size:16px!important}
 body input:is(#dictionary-search,#idea-search,#members-search,#teams-search,#rc-search,#votes-search,#discover-post-search)::placeholder{font-size:16px!important}
+.dict-add{position:relative;justify-self:end}
+.dict-add .catalog-add-button[aria-expanded=true]{background:var(--p100);color:var(--p700);border-color:transparent;box-shadow:none}
+.dict-add .catalog-add-button[aria-expanded=true]::after{display:none}
+#dict-add-panel{
+  position:absolute;z-index:50;top:calc(100% + 8px);right:0;width:min(350px,calc(100vw - 48px));
+  max-height:min(65vh,480px);overflow:auto;box-sizing:border-box;padding:0 12px;
+  background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:16px;
+  box-shadow:0 10px 28px #30175814
+}
+#dict-add-title{margin:0;padding:16px 0 18px;font:600 16px/1.4 'DM Sans',sans-serif;color:var(--txt)}
+.dict-add-option{
+  position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 12px;gap:9px;
+  width:100%;padding:18px 0;border:0;border-top:1px solid var(--bdr);
+  background:transparent;text-align:left;color:var(--txs);cursor:pointer;font:400 14px/1.45 'DM Sans',sans-serif
+}
+.dict-add-option::before{content:"";position:absolute;inset:4px -7px;border-radius:10px;pointer-events:none}
+.dict-add-option:is(:hover,:focus-visible)::before{background:var(--p50)}
+.dict-add-option:active::before{background:var(--p100)}
+.dict-add-option:focus-visible{outline:2px solid var(--p600);outline-offset:-2px;border-radius:10px}
+.dict-add-option>*{position:relative}
+.dict-add-option svg{box-sizing:border-box;width:44px;height:44px;padding:12px;background:var(--p100);color:var(--p700);border-radius:12px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.dict-add-option strong{display:block;color:var(--txt);font-size:16px;font-weight:700;margin:2px 0 6px}
+.dict-add-option span span{display:block;margin-top:3px}
+.dict-add-option::after{content:"";position:relative;width:6px;height:6px;margin-top:8px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+@media(prefers-reduced-motion:no-preference){.dict-add-option::before{transition:background .15s}}
 #dict-recent[hidden]{display:none!important}
 #dict-recent{position:fixed;box-sizing:border-box;z-index:10000;max-height:min(350px,50vh);overflow:auto;padding:8px;background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:14px;box-shadow:0 12px 30px #27144819}
 #dict-recent strong{display:block;color:var(--txs);font-size:13px;padding:7px 12px}
