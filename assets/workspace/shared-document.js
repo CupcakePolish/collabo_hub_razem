@@ -2,7 +2,7 @@ const sdViews=new Map(),sdAutosave=new Map();
 const sdArgs=(...args)=>args.map(value=>escAttr(JSON.stringify(value))).join(',');
 function sdView(id,did){
   const key=id+':'+did;
-  if(!sdViews.has(key))sdViews.set(key,{mode:'edit',panel:'comments',section:'',left:Math.round(Math.min(300,innerWidth*.18)),right:Math.round(Math.min(460,innerWidth*.29)),zoom:100,outline:true,side:true,filter:'active',scroll:0});
+  if(!sdViews.has(key))sdViews.set(key,{mode:'edit',panel:'notes',authors:true,section:'',left:Math.round(Math.min(300,innerWidth*.18)),right:Math.round(Math.min(460,innerWidth*.29)),zoom:100,outline:true,side:true,filter:'active',scroll:0});
   return sdViews.get(key);
 }
 function sdIcon(key){
@@ -39,7 +39,7 @@ function sdChange(id,did,key,value){
   const {d}=docSectionOf(id,did,'');if(!d)return;
   const state=sdView(id,did);
   state[key]=value;
-  if(key==='mode'){state.side=true;if(value==='votes')state.panel='comments';}
+  if(key==='mode'){state.side=true;if(value==='votes')state.panel='comments';if(value==='edit')state.panel='notes';}
   if(key==='panel'){state.side=true;d._discussionOpen=value==='discussion'||value==='chat';}
   sdReopen(id,did);
 }
@@ -58,7 +58,7 @@ function sdFocus(id,did,sid,doScroll=true){
   });
   if(changed&&root?.querySelector('.sd-tools'))root.querySelector('.sd-tools').outerHTML=sdRibbon(ideas.find(i=>i.id===id),d,state);
   const panel=root?.querySelector('.sd-context');
-  if(panel&&state.panel!=='chat'&&!panel.contains(document.activeElement))panel.innerHTML=sdContext(ideas.find(i=>i.id===id),d,state);
+  if(panel&&state.panel!=='notes'&&state.panel!=='chat'&&!panel.contains(document.activeElement))panel.innerHTML=sdContext(ideas.find(i=>i.id===id),d,state);
   const counter=root?.querySelector('.sd-foot span');
   if(counter)counter.textContent='Sekcja '+(ensureDocSections(d).indexOf(section)+1)+' z '+ensureDocSections(d).length;
   if(doScroll)sdScrollSection(sid);
@@ -70,6 +70,7 @@ function sdScrollSection(sid){
 function sdTrackReading(page){
   const root=page.closest('.sd-workspace');
   if(root.dataset.mode!=='edit')return;
+  sdSyncMargins(root);
   const top=page.getBoundingClientRect().top+62,cards=[...page.querySelectorAll('.doc-section-card')];
   const card=cards.find(el=>el.getBoundingClientRect().bottom>top);
   if(card&&!card.classList.contains('sd-current'))sdFocus(Number(root.dataset.ideaId),root.dataset.docId,card.dataset.docSectionId,false);
@@ -87,8 +88,9 @@ function sdResize(event,key){
 }
 function sdOutline(idea,d,state){
   const args=sdArgs(idea.id,d.did),ballot=state.mode==='votes',sections=ensureDocSections(d);
+  if(state.authors&&state.mode==='edit')return sdAuthors(idea,d,sections);
   const approved=sections.filter(s=>s.state==='accepted').length;
-  return `<aside class="sd-outline" aria-label="Plan dokumentu"><header><strong>Plan dokumentu</strong>${sdButton('Zwiń plan',`sdChange(${args},'outline',false)`,'sd-icon','collapse')}</header>
+  return `<aside class="sd-outline" aria-label="Plan dokumentu"><header><strong>Plan dokumentu</strong>${state.mode==='edit'?sdButton('Autorzy',`sdChange(${args},'authors',true)`,'sd-author-toggle'):''}${sdButton('Zwiń plan',`sdChange(${args},'outline',false)`,'sd-icon','collapse')}</header>
   ${sections.map((section,index)=>{
     const [status,label,icon]=sdStatus(section);
     return `<div class="sd-outline-row" style="--sd-depth:${section.parentId?1:0}">
@@ -270,7 +272,7 @@ function sdMount(id,did){
   sdChatBounds.disconnect();
   sdChatBounds.observe(root.querySelector('.sd-layout'));
   page.scrollTop=state.scroll;
-  sdDecorate(root,id,did);
+  sdMountMargins(root,id,did);
   if(root.dataset.dragReady)return;
   root.dataset.dragReady='1';
   root.addEventListener('click',e=>{
@@ -332,7 +334,7 @@ function sdFlush(id,did,sid){
   if(changed){
     if(!section.versions?.length)sdVersion(section,'Wersja przed edycją');
     section.html=html;section.title=(editor.querySelector('h1,h2,h3')?.textContent||section.title).trim();
-    section.lastSaved=new Date().toISOString();syncDocHtmlFromSections(d);
+    section.lastWriter=MY_NAME;section.lastSaved=new Date().toISOString();syncDocHtmlFromSections(d);
   }
   const saved=root.querySelector('.sd-saved');
   const persisted=changed?persistNow():true;
@@ -360,7 +362,13 @@ trackDocSectionEdit=function(id,did,sid,editor){
     }
   }
   sdTrackBefore(id,did,sid,editor);
-  if(modern)sdScheduleAutosave(id,did,sid);
+  if(modern){
+    const {section}=docSectionOf(id,did,sid);
+    if(section&&section.penHolders?.includes(MY_NAME)){
+      section.lastWriter=MY_NAME;section.lastSaved=new Date().toISOString();
+    }
+    sdScheduleAutosave(id,did,sid);
+  }
 };
 const sdSaveDraftBefore=saveDocSectionDraft;
 saveDocSectionDraft=function(id,did,sid){
@@ -498,7 +506,7 @@ function sdAdd(id,did,parent=''){
   saveDocHtml(id);
   const title='Nowa sekcja',sid=crypto.randomUUID();
   const parts=ensureDocSections(d),index=parent?parts.indexOf(section)+1:parts.length;
-  parts.splice(index,0,{id:sid,parentId:parent,title,html:'<h2>Nowa sekcja</h2><p><br></p>',state:'draft',open:true,editing:true,penHolder:MY_NAME,penHolders:[MY_NAME],penLease:{owner:MY_NAME,start:Date.now(),end:Date.now()+1800000}});
+  parts.splice(index,0,{id:sid,parentId:parent,title,lastWriter:MY_NAME,lastSaved:new Date().toISOString(),html:'<h2>Nowa sekcja</h2><p><br></p>',state:'draft',open:true,editing:true,penHolder:MY_NAME,penHolders:[MY_NAME],penLease:{owner:MY_NAME,start:Date.now(),end:Date.now()+1800000}});
   const state=sdView(id,did);state.mode='edit';state.section=sid;
   queuePersistence();sdReopen(id,did);requestAnimationFrame(()=>{sdScrollSection(sid);sdRoot()?.querySelector(`[data-doc-section-id="${sid}"] .doc-section-editor`)?.focus({preventScroll:true});});
 }
@@ -583,20 +591,207 @@ function sdTextRange(body,start,end){
   }
   return null;
 }
-function sdDecorate(root,id,did){
-  if(!globalThis.Highlight||!CSS.highlights)return;
-  const {d}=docSectionOf(id,did,'');if(!d)return;
-  const highlights=[];
-  for(const section of ensureDocSections(d)){
-    const body=sdReaders(root,section.id);if(!body)continue;
-    for(const comment of section.comments||[]){
-      if(comment.resolved)continue;
-      const location=sdLocate(body.textContent,comment.anchor);
-      if(!location)continue;
-      const range=sdTextRange(body,location.start,location.end);if(range)highlights.push(range);
+function sdAuthors(idea,d,sections){
+  const args=sdArgs(idea.id,d.did);
+  const items=sections.map(section=>{
+    const author=(name,at,writing,label,index='')=>`<div class="sd-writer" data-writer="${escAttr(section.id)}" data-paragraph="${index}" title="${escAttr(label)}">
+      ${sdProfile(name,{avatar:true,ideaId:idea.id})}<small>${writing?'<i></i> Ma pióro':at?sdTime(at):label}</small></div>`;
+    const records=section.paragraphAuthors||{},active=(section.paragraphLeases||[]).filter(x=>x.end>Date.now());
+    const indexes=new Set([...Object.keys(records).map(Number),...active.map(x=>x.index)]);
+    return author(section.penHolder||section.lastWriter||section.by||d.by,section.lastSaved,section.penHolder,section.lastWriter?'Ostatnia edycja':section.by?'Autor sekcji':'Autor dokumentu')+
+      [...indexes].map(i=>{
+        const lease=active.find(x=>x.index===i);
+        return author(lease?.owner||records[i]?.by,records[i]?.at,lease,'Edycja akapitu',i);
+      }).join('');
+  }).join('');
+  return `<aside class="sd-outline sd-margin sd-authors"><header>${sdButton('Plan dokumentu',`sdChange(${args},'authors',false)`,'','list')}${sdButton('Zwiń',`sdChange(${args},'outline',false)`,'sd-icon','collapse')}</header><div class="sd-lane">${items}</div></aside>`;
+}
+function sdShowNote(id,did,sid,key){
+  const state=sdView(id,did);
+  state.comment=key;state.section=sid;
+  if(!state.side||state.panel!=='notes')return sdSectionPanel(id,did,sid,'notes');
+  const root=sdRoot();
+  root.querySelectorAll('[data-note-key]').forEach(node=>{
+    node.classList.toggle('sd-picked',node.dataset.noteKey===key);
+    if(node.dataset.noteKey===key){
+      node.scrollIntoView({block:'nearest'});
+      node.querySelector('input')?.focus({preventScroll:true});
     }
+  });
+}
+function sdNotes(idea,d,state){
+  const args=sdArgs(idea.id,d.did),can=isActiveProjectMember(idea);
+  const cards=ensureDocSections(d).map(section=>{
+    const sid=section.id,base=sdArgs(idea.id,d.did,sid),vote=sdCurrentVote(idea,d,sid);
+    const note=(key,kind,html)=>`<article data-note-section="${escAttr(sid)}" data-note-key="${escAttr(key)}" class="sd-note sd-${kind} ${key===state.comment?'sd-picked':''}">${html}</article>`;
+    let html='';
+    if(section.state==='accepted'||section.state==='pending'||vote?.open){
+      const pending=section.state==='pending'||vote?.open;
+      const counts=vote&&ideaDecisionCounts(idea,vote);
+      html+=note('state-'+sid,pending?'voting':'approved',sdButton(pending?'Głosowanie':'Zatwierdzono',`sdOpenMarginVote(${base})`,'sd-state-link',pending?'voteBars':'lock')+
+        (pending&&counts?`<small>${counts.total} z ${counts.eligible} głosów</small><progress max="${counts.eligible||1}" value="${counts.total}"></progress>`:'')+
+        (vote?.documentProposal?sdProposalText(vote):''));
+    }
+    for(const c of section.comments||[]){
+      if(c.resolved)continue;
+      const key=sdArgs(idea.id,d.did,sid,c.id),suggest=c.kind==='suggestion';
+      const menu=sdButton('Pokaż fragment',`sdJumpComment(${key})`)+
+        (can&&c.by===MY_NAME?sdButton('Edytuj',`sdCommentAction(${key},'edit')`):'')+
+        (can&&(c.by===MY_NAME||sdCanStructure(idea,d))?sdButton('Rozwiąż',`sdCommentAction(${key},'resolve')`):'');
+      html+=note(c.id,suggest?'proposal':'message',`<header>${sdProfile(c.by,{avatar:true,ideaId:idea.id})}${sdMenu('Opcje komentarza','⋯',menu)}
+        ${can?sdButton('♡ '+(c.likes?.length||0),`sdCommentAction(${key},'like')`):''}</header>
+        ${sdTime(c.at)}<small class="sd-orphan" hidden>Fragment zmieniono lub usunięto.</small>
+        ${suggest?`<strong>Propozycja zmiany</strong><div class="sd-suggestion">${c.operation==='insert'?'Dodaj po zaznaczeniu':`<del>${escHtml(c.anchor?.quote||'')}</del>`} → <ins>${escHtml(c.replacement||'Usuń fragment')}</ins></div>${sdButton('Rozpatrz propozycję',`sdJumpComment(${key})`)}`:''}
+        <p>${escHtml(c.text)}</p>
+        ${c.replies?.length?`<details><summary>${sdIcon('comment')} ${c.replies.length} ${polishCountWord(c.replies.length,'odpowiedź','odpowiedzi','odpowiedzi')}</summary>
+          ${c.replies.map(row=>`<div class="sd-note-reply">${sdProfile(row.by,{avatar:true,ideaId:idea.id})}<p>${escHtml(row.text)}</p></div>`).join('')}</details>`:''}
+        ${can?`<form class="sd-reply-form" onsubmit="event.preventDefault();sdReply(${key},this.elements.reply.value)"><input name="reply" aria-label="Odpowiedź" placeholder="Odpowiedz…" required maxlength="2500"><button aria-label="Wyślij">${sdIcon('send')}</button></form>`:''}`);
+    }
+    if(can&&state.noteDraft&&state.composing?.sid===sid){
+      html+=note('draft-'+sid,'draft',`<form onsubmit="event.preventDefault();sdSaveComment(${base},this)">
+      ${sdProfile(MY_NAME,{avatar:true,ideaId:idea.id})}<textarea required maxlength="2500" name="message" aria-label="Komentarz" placeholder="Napisz komentarz…" oninput="sdView(${args}).composing.text=this.value">${escHtml(state.composing.text||'')}</textarea>
+      ${sdButton('Anuluj',`sdChange(${args},'noteDraft',false)`)}<button class="sd-primary">Dodaj</button></form>`);
+    }
+    return html;
+  }).join('');
+  return `<div class="sd-margin sd-notes"><header>${sdButton('Dyskusja',`sdChange(${args},'panel','comments')`)}${sdButton('Głosowania',`sdChange(${args},'panel','ballot')`)}${sdButton('Zwiń panel',`sdChange(${args},'side',false)`,'sd-icon','close')}</header><div class="sd-lane">${cards}</div></div>`;
+}
+function sdOpenMarginVote(id,did,sid){
+  const state=sdView(id,did);delete state.voteId;state.newBallot=false;
+  sdSectionPanel(id,did,sid,'ballot');
+}
+function sdSyncMargins(root){
+  const scroll=root.querySelector('.sd-page').scrollTop;
+  for(const rail of root.querySelectorAll('.sd-margin')){
+    if(!rail.contains(document.activeElement)&&innerWidth>730)rail.scrollTop=scroll;
   }
-  CSS.highlights.set('sd-annotation',new Highlight(...highlights));
+}
+function sdMountMargins(root,id,did){
+  root._sdObserver?.disconnect();
+  if(root.dataset.mode!=='edit')return;
+  const {idea,d}=docSectionOf(id,did,'');if(!d)return;
+  let frame=0;
+  const refresh=()=>{
+    if(frame)return;
+    frame=requestAnimationFrame(()=>{
+      frame=0;
+      if(root.isConnected)sdDecorate(root,idea,d);
+      else root._sdObserver?.disconnect();
+    });
+  };
+  root._sdObserver=new ResizeObserver(refresh);
+  root.querySelectorAll('.sd-sheet,.doc-section-card,.sd-note,.sd-page').forEach(node=>root._sdObserver.observe(node));
+  root.addEventListener('input',refresh);
+  root.addEventListener('toggle',refresh,true);
+  root.addEventListener('click',refresh);
+  sdDecorate(root,idea,d);
+  const draft=root.querySelector('.sd-notes textarea');
+  if(draft){draft.focus({preventScroll:true});draft.scrollIntoView({block:'nearest'});}
+  else root.querySelector('.sd-note.sd-picked')?.scrollIntoView({block:'nearest'});
+}
+function sdDecorate(root,idea,d){
+  const page=root.querySelector('.sd-page'),top=page.getBoundingClientRect().top-page.scrollTop;
+  const state=sdView(idea.id,d.did),highlights=[],positions=new Map(),writers=new Map();
+  const notes=[...root.querySelectorAll('[data-note-key]')];
+  for(const node of root.querySelectorAll('[data-writer]')){
+    const sid=node.dataset.writer;
+    if(!writers.has(sid))writers.set(sid,[]);
+    writers.get(sid).push(node);
+  }
+  for(const section of d.sections){
+    const sid=section.id,body=sdReaders(root,sid);
+    if(!body)continue;
+    const card=body.closest('.doc-section-card'),rect=card.getBoundingClientRect();
+    const area=body.getBoundingClientRect(),scale=rect.width/card.offsetWidth||1;
+    const y=(area.height?area.top:rect.top)-top;
+    positions.set('state-'+sid,y);
+    const layer=document.createElement('div');layer.className='sd-marks';
+    const bracket=(bounds,kind,side,key)=>{
+      if(!bounds.height)return;
+      const mark=document.createElement('span');
+      mark.className='sd-bracket '+kind+' '+side;
+      mark.style.top=(bounds.top-rect.top)/scale+'px';
+      mark.style.height=bounds.height/scale+'px';
+      layer.append(mark);
+      if(!key)return;
+      const btn=document.createElement('button');btn.type='button';
+      btn.title=kind==='approved'?'Zatwierdzono':'Głosowanie';
+      btn.setAttribute('aria-label',btn.title+' · '+section.title);
+      btn.innerHTML=sdIcon(kind==='approved'?'lock':'voteBars');
+      btn.onclick=()=>sdOpenMarginVote(idea.id,d.did,sid);
+      mark.append(btn);
+    };
+    const people=writers.get(sid)||[];
+    const paragraphs=body.querySelectorAll('p');
+    for(const node of people){
+      const index=node.dataset.paragraph;
+      const para=index!==''&&paragraphs[index];
+      const lease=section.paragraphLeases?.find(x=>x.index===+index&&x.end>Date.now());
+      if(index!==''&&(!para||(!lease&&section.paragraphAuthors?.[index]?.text!==para.textContent)))continue;
+      const bounds=para?para.getBoundingClientRect():area;
+      positions.set(node,bounds.height?bounds.top-top:y);
+      bracket(bounds,(para?lease:section.penHolder)?'writing':'author','left');
+    }
+    const vote=sdCurrentVote(idea,d,sid);
+    if(section.state==='accepted'||section.state==='pending'||vote?.open)
+      bracket(area.height?area:rect,section.state==='accepted'&&!vote?.open?'approved':'voting','right',sid);
+    const anchors=(section.comments||[]).filter(c=>!c.resolved);
+    if(vote?.open&&vote.previousSection?.id===sid&&typeof vote.documentProposal?.html==='string'&&!anchors.some(c=>c.id===vote.documentCommentId)){
+      const before=sdPlain(vote.previousSection.html),after=sdPlain(vote.documentProposal.html);
+      const {start,end}=sdDiffBounds(before,after),stop=before.length-end;
+      if(stop>start)anchors.push({id:'state-'+sid,kind:'vote',anchor:{quote:before.slice(start,stop),before:before.slice(Math.max(start-28,0),start),after:before.slice(stop,stop+28)}});
+    }
+    if(state.noteDraft&&state.composing?.sid===sid)anchors.push({...state.composing,id:'draft-'+sid});
+    let last=section.state==='accepted'||section.state==='pending'||vote?.open?(area.top-rect.top)/scale:-Infinity;
+    for(const c of anchors){
+      const location=sdLocate(body.textContent,c.anchor);
+      const range=location&&sdTextRange(body,location.start,location.end);
+      const lines=range?[...range.getClientRects()].filter(r=>r.height&&r.width):[];
+      const note=notes.find(n=>n.dataset.noteKey===c.id);
+      const warning=note?.querySelector('.sd-orphan');
+      if(warning)warning.hidden=!c.anchor||!!lines.length;
+      const at=lines[0]?.top??(area.height?area.top:rect.top);
+      positions.set(c.id,at-top);
+      if(!lines.length)continue;
+      const suggestion=c.kind==='suggestion'||c.kind==='vote';
+      if(!suggestion)highlights.push(range);
+      else lines.forEach((line,i)=>{
+        const stroke=document.createElement('span');
+        stroke.className='sd-stroke'+(c.kind==='vote'?' vote':'')+(!i?' first':'')+(i===lines.length-1?' last':'');
+        stroke.style.cssText=`top:${(line.top-rect.top)/scale}px;left:${(line.left-rect.left)/scale}px;width:${line.width/scale}px;height:${line.height/scale}px`;
+        layer.append(stroke);
+      });
+      if(c.kind==='vote')continue;
+      const pin=document.createElement('button');
+      pin.type='button';pin.className='sd-pin'+(suggestion?' suggestion':'');
+      pin.title=suggestion?'Propozycja zmiany':'Komentarz';
+      pin.setAttribute('aria-label',pin.title+' · '+c.anchor.quote);
+      pin.innerHTML=sdIcon(suggestion?'pen':'comment');
+      last=Math.max(last+23,(at-rect.top)/scale);pin.style.top=last+'px';
+      pin.onclick=()=>sdShowNote(idea.id,d.did,sid,c.id);
+      layer.append(pin);
+    }
+    card.querySelector('.sd-marks')?.remove();card.append(layer);
+  }
+  if(globalThis.Highlight&&CSS.highlights)CSS.highlights.set('sd-annotation',new Highlight(...highlights));
+  for(const lane of root.querySelectorAll('.sd-lane')){
+    const items=[...lane.children];
+    lane.style.marginTop=innerWidth>730?(-lane.previousElementSibling.offsetHeight)+'px':'0';
+    let cursor=0;
+    for(const node of items){
+      const pos=positions.get(node.dataset.noteKey||node);
+      node.hidden=pos===undefined;
+      node._target=pos??Infinity;
+    }
+    items.sort((a,b)=>a._target-b._target);
+    for(const node of items){
+      if(node.hidden)continue;
+      const y=Math.max(cursor,node._target);
+      node.style.top=y+'px';cursor=y+node.offsetHeight+12;
+    }
+    lane.style.height=Math.max(page.scrollHeight,cursor)+'px';
+  }
+  sdSyncMargins(root);
 }
 function sdClickAnnotation(event){
   const root=event.target.closest('.sd-workspace'),card=event.target.closest('.doc-section-card');
@@ -605,11 +800,12 @@ function sdClickAnnotation(event){
   const body=event.target.closest('.doc-section-editor,.doc-section-read');
   if(!body)return;
   const comment=section?.comments?.find(item=>{
+    if(item.resolved)return false;
     const location=sdLocate(body.textContent,item.anchor);
     const range=location&&sdTextRange(body,location.start,location.end);
     return range&&[...range.getClientRects()].some(rect=>event.clientX>=rect.left&&event.clientX<=rect.right&&event.clientY>=rect.top&&event.clientY<=rect.bottom);
   });
-  if(comment){sdView(id,did).comment=comment.id;sdSectionPanel(id,did,sid,'comments');}
+  if(comment&&!comment.resolved)sdShowNote(id,did,sid,comment.id);
 }
 document.addEventListener('click',sdClickAnnotation);
 let sdFloating;
@@ -638,7 +834,11 @@ function sdCompose(id,did,sid,kind,selected=false){
   if(!section||!isActiveProjectMember(idea))return;
   const state=sdView(id,did),anchor=selected&&state.selection?.sid===sid?state.selection.anchor:null;
   if(kind==='suggestion'&&!anchor)return toast('Zaznacz tekst w sekcji, aby zaproponować zmianę.', 'warn');
-  state.composing={sid,kind,anchor};
+  state.noteDraft=false;state.composing={sid,kind,anchor};
+  if(state.mode==='edit'&&kind==='comment'&&anchor){
+    state.comment='';state.noteDraft=true;
+    sdSectionPanel(id,did,sid,'notes');return;
+  }
   appModal(`<h3>${kind==='suggestion'?'Sugestia zmiany':'Komentarz'}</h3>
     ${anchor?`<blockquote>${escHtml(anchor.quote)}</blockquote>`:''}
     <form class="sd-form" onsubmit="event.preventDefault();sdSaveComment(${sdArgs(id,did,sid)},this)">
@@ -654,7 +854,10 @@ function sdSaveComment(id,did,sid,form){
   const comment={operation,id:crypto.randomUUID(),by:MY_NAME,at:new Date().toISOString(),text:body,anchor:draft.anchor,kind:draft.kind,replacement,replies:[]};
   (section.comments||=[]).push(comment);delete state.composing;
   sdMentions(idea,did,sid,body);
-  closeAppModal();queuePersistence();sdSectionPanel(id,did,sid,'comments');
+  const inline=state.noteDraft;
+  state.noteDraft=false;state.comment=comment.id;
+  if(!inline)closeAppModal();
+  queuePersistence();sdSectionPanel(id,did,sid,state.mode==='edit'?'notes':'comments');
 }
 function sdMentions(idea,did,sid,text){
   participantsOf(idea).filter(name=>name!==MY_NAME&&text.includes('@'+name)).forEach(name=>
@@ -782,7 +985,7 @@ function sdApplySuggestion(id,did,sid,key,vote){
   const html=sanitizeRichHtml(template.innerHTML);
   if(vote||section.state==='accepted')return sdProposalBallot(id,did,sid,html,'Sugestia: '+comment.text,section.html,key);
   if(section.penHolder&&section.penHolder!==MY_NAME||section.paragraphLeases?.some(item=>item.end>Date.now()))return toast('Sekcja lub jej akapit jest zarezerwowany.','warn');
-  sdVersion(section,'Przed przyjęciem sugestii');section.html=html;section.editing=false;
+  sdVersion(section,'Przed przyjęciem sugestii');section.html=html;section.lastWriter=comment.by;section.lastSaved=new Date().toISOString();section.editing=false;
   sdVersion(section,'Przyjęto sugestię: '+comment.by);comment.resolved=true;comment.outcome='accepted';
   syncDocHtmlFromSections(d);queuePersistence();openIdea(id,true);
 }
@@ -875,6 +1078,7 @@ function sdContext(idea,d,state){
   const args=sdArgs(idea.id,d.did);
   if(state.mode==='votes'&&state.panel!=='discussion'&&state.panel!=='chat')return sdBallot(idea,d,state);
   const section=ensureDocSections(d).find(item=>item.id===state.section);
+  if(state.mode==='edit'&&state.panel==='notes')return sdNotes(idea,d,state);
   const related=state.panel==='discussion',chat=state.panel==='chat';
   if(related||chat){
     const threads=ensureDocThreads(d);
@@ -888,6 +1092,7 @@ function sdContext(idea,d,state){
   const ballot=state.panel==='ballot',vote=sdCurrentVote(idea,d,state.section);
   const number=(idea.votes||[]).filter(v=>v.did===d.did&&(v.kind==='doc-adopt'||(v.sectionIds||[v.sectionId]).includes(state.section))).length;
   const tabs=`<header class="sd-context-tabs">
+    ${state.mode==='edit'?sdButton('Na marginesie',`sdChange(${args},'panel','notes')`,'sd-icon','comment'):''}
     ${sdButton('Dyskusja <span>'+(count+discussion)+'</span>',`sdChange(${args},'panel','comments')`,!ballot&&!chat?'sd-current':'')}
     ${sdButton('Głosowania <span>'+number+'</span>',`sdChange(${args},'panel','ballot')`,ballot?'sd-current':'')}
     ${sdButton('Zwiń panel',`sdChange(${args},'side',false)`,'sd-icon','close')}</header>`;
@@ -1158,6 +1363,7 @@ function sdParagraphSave(id,did,sid,index,editor){
   for(const node of [...input.content.querySelectorAll('p,div,li,blockquote,h1,h2,h3,h4')])node.replaceWith(...node.childNodes,document.createElement('br'));
   paragraph.replaceChildren(input.content);
   section.html=sanitizeRichHtml(template.innerHTML);
+  (section.paragraphAuthors||={})[index]={by:MY_NAME,at:new Date().toISOString(),text:paragraph.textContent};
   const key=id+':'+did+':'+sid;clearTimeout(sdParagraphTimers.get(key));
   queuePersistence();
   sdParagraphTimers.set(key,setTimeout(()=>{sdParagraphTimers.delete(key);syncDocHtmlFromSections(d);queuePersistence();},450));
