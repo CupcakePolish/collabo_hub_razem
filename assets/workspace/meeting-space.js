@@ -145,13 +145,13 @@ const meetingSpace=(()=>{
   }
   const spanText=b=>rdParts(b).map(p=>rdClock(p.from)+'–'+(rdClock(p.to)==='00:00'?'24:00':rdClock(p.to))).join(' · ');
   const when=b=>dayName(b.from.slice(0,10))+' · '+spanText(b);
-  const bookingStatus=b=>b.alternative?'Propozycja zmiany terminu':b.status==='cancelled'&&b.cancelledBy&&b.cancelledBy!==b.by?'Usunięta przez właściciela':rdLabels[b.status];
+  const bookingStatus=b=>b.alternative?'W trakcie zmiany terminu':b.status==='cancelled'&&b.cancelledBy&&b.cancelledBy!==b.by?'Usunięta przez właściciela':rdLabels[b.status];
   function dayEvents(r,day,start,end,filter='all',exclude=''){
     const targets=new Set(['idea','team'].flatMap(scope=>rdTargets(scope).map(([id])=>scope+':'+id)));
     const offset=t=>t>=Date.parse(rdEnd(day,'24:00'))?1440:new Date(t).getHours()*60+new Date(t).getMinutes();
     const events=rdOccurrences(r,day).filter(b=>b.id!==exclude&&(filter==='all'||(filter==='mine'?b.by===MY_NAME:b.scope===filter&&(targets.has(b.scope+':'+b.target)||b.by===MY_NAME)))).map(b=>{
-      const readable=rdMayRead(r,b),kind=b.status==='pending'?'pending':'confirmed';
-      return {start:offset(b.start),end:offset(b.end),kind,title:readable?b.purpose||bookingName(b):kind==='pending'?'Prośba':'Rezerwacja',id:b.id,day};
+      const readable=rdMayRead(r,b),kind=b.alternative&&readable?'changing':b.status==='pending'?'pending':'confirmed';
+      return {start:offset(b.start),end:offset(b.end),kind,title:readable?(b.alternative?'Zmiana · ':'')+(b.purpose||bookingName(b)):kind==='pending'?'Prośba':'Rezerwacja',id:b.id,day};
     });
     if(filter==='all'){
       const exceptions=r.schedule?.exceptions||[];
@@ -199,27 +199,17 @@ const meetingSpace=(()=>{
       `<div class="rb-scroll"><div class="rb-grid" style="--days:${days.length};--hours:${length/60}">
         <div><div class="rb-day"></div>${Array.from({length:length/60},(_,i)=>`<div class="rb-hour">${time(start+i*60)}</div>`).join('')}</div>
         ${columns.map(({day,events})=>`<div><div class="rb-day">${rdFormat(day,{weekday:'short',day:'numeric',month:'short'})}</div><div class="rb-track">${events.map(v=>eventTile(v,start,end)).join('')}</div></div>`).join('')}</div></div>`}
-      <div class="ms-legend"><span><i class="open"></i>Wolny termin</span><span><i class="confirmed"></i>Potwierdzona</span><span><i class="pending"></i>Prośba</span><span><i class="closed"></i>Blokada</span></div>`;
+      <div class="ms-legend"><span><i class="open"></i>Wolny termin</span><span><i class="confirmed"></i>Potwierdzona</span><span><i class="pending"></i>Prośba</span><span><i class="changing"></i>Zmiana terminu</span><span><i class="closed"></i>Blokada</span></div>`;
   }
   function requestList(r,s,requests){
     const mine=s.bookingTab==='mine';
     const rows=mine?rdBookings(r).filter(b=>b.by===MY_NAME).sort((a,b)=>b.from.localeCompare(a.from)):requests;
     const b=rows.find(x=>x.id===s.bookingId)||rows[0];
     if(!b)return `<p>${mine?'Nie masz jeszcze rezerwacji.':'Brak próśb do rozpatrzenia.'}</p>`;
-    const active=r.reservations.includes(b)&&['pending','confirmed'].includes(b.status);
     const scope={individual:'Dla siebie',team:'Zespół',idea:'Pomysł'};
-    const free=Date.parse(b.from)>Date.now()&&rdSeriesFits(r,b,b.id);
     return `<div class="rb-split"><section><h2>${mine?'Moje rezerwacje':'Do rozpatrzenia'}</h2>
-      ${rows.map(x=>action('select',invitationAvatarHTML(x.by)+`<span><b>${h(bookingName(x))}</b>${h(mine?bookingStatus(x):x.by+' · '+scope[x.scope])}<small>${when(x)}</small></span>${dictionaryNavIcon('arrow')}`,x.id,'rb-row',`aria-pressed="${x===b}"`)).join('')}</section>
-      <aside class="rb-card"><div class="rb-heading"><h2>${h(bookingName(b))}</h2>${action('chat',ruleGlyph('M3 4h18v13H9l-6 4zM7 9h10m-10 4h6'),b.id,'rc-chat-circle rb-chat','aria-label="Otwórz rozmowę o rezerwacji" title="Rozmowa o rezerwacji"')}</div>
-      <p>${icon('person')} ${h(b.by)} · ${h(scope[b.scope])}</p>
-      <p>${icon('calendar')} ${when(b)}</p>
-      ${b.repeatUntil?`<p>Co tydzień do ${dayName(b.repeatUntil)}</p>`:''}
-      <p>${h(bookingStatus(b))}</p>${!mine?`<p>${free?'✓ Można potwierdzić':'Termin niedostępny lub osiągnięto limit rezerwacji'}</p>`:''}
-      ${b.purpose?`<p>Cel · ${h(b.purpose)}</p>`:''}
-      ${b.note?`<p>${h(b.note)}</p>`:''}
-      ${b.alternative?`<p>Proponowany termin · ${when(b.alternative)}</p>${mine?action('accept','Przyjmij termin',b.id,'ch-btn-primary')+action('decline','Odrzuć propozycję',b.id):''}`:''}
-      <div class="rb-controls">${!active?'':mine?action('edit','Zmień termin',b.id)+action('cancel','Odwołaj',b.id):action('approve','✓ Potwierdź',b.id,'ch-btn-primary',free?'':'disabled')+action('propose','Zaproponuj inny termin',b.id)+action('cancel','Odrzuć',b.id,'rb-danger')}</div></aside></div>`;
+      ${rows.map(x=>action('select',invitationAvatarHTML(x.by)+`<span><b>${h(bookingName(x))}</b>${h(mine||x.alternative?bookingStatus(x):x.by+' · '+scope[x.scope])}<small>${when(x)}</small></span>${dictionaryNavIcon('arrow')}`,x.id,'rb-row',`aria-pressed="${x===b}"`)).join('')}</section>
+      <aside class="rb-card rb-summary" data-summary="${a(b.id)}"></aside></div>`;
   }
   function scheduleView(r,s){
     if(!s.plan)s.planDirty=false;
@@ -269,34 +259,28 @@ const meetingSpace=(()=>{
     s.plan=null;toast('Zapisano harmonogram.','ok');return true;
   }
   function timeDialog(r,s,mode,ref){
-    const booking=mode==='propose'&&r.reservations.find(x=>x.id===ref);
+
     if(!s.planDirty&&mode!=='exception')s.plan=null;
     const plan=structuredClone(s.plan||r.schedule);
     plan.exceptions??=[];
     const existing=['exception','change-block'].includes(mode)&&ref!==''&&plan.exceptions[+ref];
-    const v=existing||booking;
+    const v=existing;
     const day=v?v.from.slice(0,10):s.day;
     const clock=(key,list,selected)=>`<select name="${key}">${options(list.map(t=>[t,t]),selected)}</select>`;
-    appModal(`<form id="rb-dialog" class="rb-dialog"><h3>${booking?'Zaproponuj inny termin':mode==='change-block'?'Zmień blokadę':mode==='block'?'Zablokuj termin':'Wyjątek od harmonogramu'}</h3>
+    appModal(`<form id="rb-dialog" class="rb-dialog"><h3>${mode==='change-block'?'Zmień blokadę':mode==='block'?'Zablokuj termin':'Wyjątek od harmonogramu'}</h3>
       <label>Data<input name="day" type="date" required value="${day}"></label>
-      ${booking?.repeatUntil?'<small>Propozycja dotyczy całej serii do '+dayName(booking.repeatUntil)+'.</small>':''}
       ${mode==='exception'?`<label>Rodzaj<select name="kind">${options([['unavailable','Blokada'],['available','Dodatkowa dostępność']],v?.kind)}</select></label>`:''}
-      ${booking?'':`<label>Nazwa<input name="label" placeholder="Np. serwis" value="${a(v?.label||'')}"></label>`}
+      <label>Nazwa<input name="label" placeholder="Np. serwis" value="${a(v?.label||'')}"></label>
       <div class="ms-pair"><label>Od ${clock('from',hours.slice(0,-1),v?rdClock(v.from):'00:00')}</label>
       <label>Do ${clock('to',hours.slice(1),v&&rdClock(v.to)!=='00:00'?rdClock(v.to):'24:00')}</label></div>
       <div class="app-modal-actions"><button type="button" class="ch-btn-secondary" onclick="closeAppModal()">Anuluj</button>
-      <button class="ch-btn-primary">${booking?'Zaproponuj':mode==='block'?'Zablokuj':'Zastosuj'}</button></div></form>`);
+      <button class="ch-btn-primary">${mode==='block'?'Zablokuj':'Zastosuj'}</button></div></form>`);
     document.getElementById('rb-dialog').onsubmit=e=>{
       e.preventDefault();
       if(!owner(r)||rdRow()!==r||s.owner!==MY_NAME)return;
       const data=Object.fromEntries(new FormData(e.target)),from=data.day+'T'+data.from,to=rdEnd(data.day,data.to);
       if(from>=to)return toast('Koniec musi być później niż początek.','warn');
-      if(booking){
-        const parts=roomParts(r,{from,to,day:data.day});
-        if(!parts.length||parts[0].from!==from||parts.at(-1).to!==to)return toast('Początek i koniec muszą mieścić się w dostępnych godzinach.','warn');
-        const alt={from,to,parts:parts.length>1?parts:null,repeatUntil:booking.repeatUntil};
-        if(!changeTime(r,booking,alt,false))return;
-      }else{
+      {
         const next={from,to,kind:data.kind||'unavailable',label:data.label.trim()};
         if(existing)plan.exceptions.splice(+ref,1);
         if(plan.exceptions.some(x=>x.from<to&&from<x.to))return toast('Ten zakres pokrywa się z innym wyjątkiem.','warn');
@@ -307,20 +291,40 @@ const meetingSpace=(()=>{
       closeAppModal();renderCatalogResourceDetail();
     };
   }
-  function changeTime(r,b,alt,accept){
-    if(!alt||!r.reservations.includes(b)||!['pending','confirmed'].includes(b.status)||(accept?b.by!==MY_NAME:!owner(r)))return false;
-    if(Date.parse(alt.from)<Date.now()||alt.repeatUntil&&alt.repeatUntil<alt.from.slice(0,10)||!rdSeriesFits(r,{...b,...alt},b.id)){
-      toast('Wybierz dostępny termin w przyszłości.','warn');return false;
+  function changeTime(r,b,key,alt,cancel){
+    if(!rdMayRead(r,b)||!r.reservations.includes(b)||!['pending','confirmed'].includes(b.status))return false;
+    const proposal=b.alternative,send=key==='send';
+    if(send&&proposal)return false;
+    if(!send&&(!proposal||(proposal.by||r.owner)===MY_NAME))return false;
+    const next=send?alt:proposal;
+    if(key!=='decline'&&(Date.parse(next.from)<=Date.now()||next.repeatUntil&&next.repeatUntil<next.from.slice(0,10)||!rdSeriesFits(r,{...b,...next},b.id))){
+      toast('Termin jest niedostępny. Wybierz przyszły termin w godzinach otwarcia.','warn');return false;
     }
     const before={reservations:duClone(r.reservations),resourceHistory:duClone(r.resourceHistory||[])};
-    if(accept){Object.assign(b,alt,{status:'confirmed'});delete b.alternative;}
-    else b.alternative=alt;
-    rdLog(r,'reservation',accept?'Przyjęto nowy termin':'Zaproponowano inny termin',b);
-    return rdPersist(r,before);
+    let text;
+    if(send&&r.owner!==b.by){
+      b.alternative={...alt,by:MY_NAME,cancelOnDecline:cancel};
+      text='Wysłano propozycję zmiany terminu';
+    }else{
+      if(key==='decline'){
+        if(cancel||proposal.cancelOnDecline){
+          b.status='cancelled';b.cancelledBy=proposal.cancelOnDecline?proposal.by:MY_NAME;
+          text='Odrzucono zmianę i anulowano rezerwację';
+        }else text='Odrzucono zmianę. Pozostawiono dotychczasowy termin';
+      }else{
+        const {from,to,parts,repeatUntil}=next;
+        Object.assign(b,{from,to,parts:parts||null,repeatUntil,status:'confirmed',confirmedBy:MY_NAME,confirmedAt:new Date().toISOString()});
+        text='Potwierdzono nowy termin';
+      }
+      delete b.alternative;
+    }
+    rdLog(r,'reservation',text,b);
+    if(!rdPersist(r,before)){toast('Nie udało się zapisać zmiany.','warn');return false;}
+    toast(text,'ok');return true;
   }
   function bookings(r,s){
-    const requests=owner(r)?(r.reservations||[]).filter(b=>b.status==='pending'):[];
-    const changes=rdBookings(r).filter(b=>b.by===MY_NAME&&b.alternative).length;
+    const requests=owner(r)?(r.reservations||[]).filter(b=>b.alternative?(b.alternative.by||r.owner)!==MY_NAME:b.status==='pending'):[];
+    const changes=rdBookings(r).filter(b=>b.by===MY_NAME&&b.alternative&&(b.alternative.by||r.owner)!==MY_NAME).length;
     const tabs=[['calendar','Kalendarz'],...(owner(r)?[['requests','Prośby ('+requests.length+')']]:[]),['mine','Moje rezerwacje'+(changes?' ('+changes+')':'')],...(owner(r)?[['schedule','Dostępność']]:[])];
     if(s.edit)s.bookingTab='new';
     if(s.bookingTab==='new')return `<div class="ms-bookings">${action('back','← Wróć do kalendarza','','rb-back')}${reservation(r,s)}</div>`;
@@ -330,38 +334,97 @@ const meetingSpace=(()=>{
       <nav>${tabs.map(([key,text])=>action('tab',text,key,'',`aria-pressed="${s.bookingTab===key}"`)).join('')}</nav>
       ${s.bookingTab==='calendar'?calendar(r,s):s.bookingTab==='schedule'?scheduleView(r,s):requestList(r,s,requests)}</section>`;
   }
-  function bookingSummary(r,s,b,date){
+  function bookingStamp(label,name,at){
+    const stamp=at&&Date.parse(at);
+    const diff=stamp?Math.max(0,Date.now()-stamp):0;
+    const [unit,scale]=diff>=86400000?['day',86400000]:diff>=3600000?['hour',3600000]:['minute',60000];
+    const relative=diff<60000?'przed chwilą':new Intl.RelativeTimeFormat('pl').format(-Math.floor(diff/scale),unit);
+    return `<div class="rb-stamp"><b>${label}</b>${invitationAvatarHTML(name)}<strong>${h(name)}</strong>
+      ${stamp?`<time tabindex="0" data-exact="${a(rdWhen(at))}">${relative}</time>`:''}</div>`;
+  }
+  function bookingSummary(r,s,b,date,card){
     const read=rdMayRead(r,b),mine=b.by===MY_NAME,manager=owner(r);
     const active=read&&r.reservations.includes(b)&&['pending','confirmed'].includes(b.status);
     const scope={individual:'Dla siebie',team:'Zespół',idea:'Pomysł'};
-    const title=b.purpose||bookingName(b);
-    const chat=action('chat',ruleGlyph('M3 4h18v13H9l-6 4zM7 9h10m-10 4h6'),b.id,'rc-chat-circle rb-chat','aria-label="Otwórz rozmowę" title="Rozmowa o rezerwacji"');
-    appModal(`<section class="ms-bookings rb-summary">
-      <div class="rb-heading"><h2>${read?h(title):'Rezerwacja sali'}</h2>${read?chat:''}</div>
-      <p class="rb-status">${h(bookingStatus(b))}</p>
-      <p>${icon('calendar')} ${dayName(date||b.from.slice(0,10))} · ${spanText(b)}</p>
-      ${b.repeatUntil?`<p>Co tydzień od ${dayName(b.from.slice(0,10))} do ${dayName(b.repeatUntil)}. Działania dotyczą całej serii.</p>`:''}
-      ${read?`<p>${invitationAvatarHTML(b.by)}<b>${h(b.by)}</b> ${b.createdAt?h(new Date(b.createdAt).toLocaleString('pl-PL',{dateStyle:'medium',timeStyle:'short'})):''}</p>
-        <p>${h(scope[b.scope]||'Rezerwacja')}${b.scope!=='individual'?' · '+h(bookingName(b)):''}</p>
-        <p>Cel · ${h(b.purpose||b.title||'Nie podano')}</p>
-        ${b.note?`<p>${h(b.note)}</p>`:''}
-        ${b.alternative?`<p>Proponowany termin · ${when(b.alternative)}</p>`:''}`:'<p>Szczegóły widzą właściciel sali i osoba rezerwująca.</p>'}
-      <div class="rb-controls">
-      ${active&&manager&&b.status==='pending'?action('approve','Potwierdź',b.id,'ch-btn-primary'):''}
-      ${active&&manager&&!mine?action('propose','Poproś o zmianę terminu',b.id):''}
-      ${active&&mine&&b.alternative?action('accept','Przyjmij termin',b.id,'ch-btn-primary'):''}
-      ${active&&mine?action('edit','Zmień termin',b.id):''}
-      ${active?action('cancel',mine?'Anuluj rezerwację':'Usuń rezerwację',b.id,'rb-danger'):''}
-      ${action('close','Zamknij')}</div></section>`);
-    document.querySelector('#app-modal .rb-summary').onclick=e=>{
+    const proposal=read&&b.alternative,reply=proposal&&(proposal.by||r.owner)!==MY_NAME;
+    const chat=action('chat',ruleGlyph('M3 4h18v13H9l-6 4zM7 10h.3m4.5 0h.3m4.5 0h.3'),b.id,'rc-chat-circle rb-chat','aria-label="Otwórz rozmowę" title="Rozmowa o rezerwacji"');
+    const approval=r.resourceHistory?.slice().reverse().find(x=>x.bookingId===b.id&&['Potwierdzona','Potwierdzono rezerwację'].includes(x.text));
+    const confirmed=b.status==='confirmed';
+    const day=date||b.from.slice(0,10);
+    const startDay=b.from.slice(0,10)<rcDay()&&b.repeatUntil?day:b.from.slice(0,10);
+    const recurrence=['Co niedzielę','Co poniedziałek','Co wtorek','Co środę','Co czwartek','Co piątek','Co sobotę'][new Date(day+'T12:00').getDay()];
+    if(!card)appModal('<section class="ms-bookings rb-summary"></section>','rb-modal');
+    const box=card||document.querySelector('#app-modal .rb-summary');
+    const close=()=>{if(!card)closeAppModal()};
+    const cancelOption=`<label class="rb-opt"><input type="checkbox" name="cancel"> Anuluj rezerwację w razie odrzucenia zmiany</label>`;
+    const clock=(key,list,value)=>`<select name="${key}">${options(list.map(t=>[t,t]),value)}</select>`;
+    function draw(edit=false){
+      const status=confirmed&&!proposal?'✓ Potwierdzona':read?bookingStatus(b):rdLabels[b.status];
+      box.innerHTML=`<header class="rb-top"><h2>${read?h(b.by):'Rezerwacja sali'}</h2>${read?chat:''}
+        <strong class="rb-pill ${confirmed&&!proposal?'ok':''}">${h(status)}</strong>
+        ${card?'':action('close','×','','rb-close','aria-label="Zamknij"')}</header>
+        <div class="rb-moment">${icon('calendar')}<strong>${dayName(day)} · ${spanText(b)}</strong></div>
+        ${b.repeatUntil?`<div class="rb-moment">${ruleGlyph('M3 4v6h6M21 20v-6h-6M3 10a9 9 0 0 1 16-4M21 14a9 9 0 0 1-16 4')}<div>${recurrence} do ${dayName(b.repeatUntil)}<small>Działania dotyczą całej serii.</small></div></div>`:''}
+        ${read?`<dl><dt>Rezerwacja</dt><dd>${h(scope[b.scope]||'Rezerwacja')}${b.scope!=='individual'?' · '+h(bookingName(b)):''}</dd>
+        <dt>Cel</dt><dd>${h(b.purpose||b.title||'Nie podano')}</dd>
+        ${b.note?`<dt>Wiadomość</dt><dd>${h(b.note)}</dd>`:''}</dl>
+        <div class="rb-stamps">${bookingStamp('Rezerwujący',b.by,b.createdAt)}
+        ${confirmed?bookingStamp('Zatwierdzenie',b.confirmedBy||approval?.by||r.owner,b.confirmedAt||approval?.at):''}</div>`:'<p>Szczegóły widzą właściciel sali i osoba rezerwująca.</p>'}
+        ${edit?`<form class="rb-inline">
+          <div class="rb-inputs"><label>${b.repeatUntil?'Początek serii':'Data'}<input type="date" name="day" required min="${rcDay()}" value="${startDay}"></label>
+          <label>Od${clock('from',hours.slice(0,-1),rdClock(b.from))}</label>
+          <label>Do${clock('to',hours.slice(1),rdClock(b.to)==='00:00'?'24:00':rdClock(b.to))}</label></div>
+          <small data-preview aria-live="polite"></small>${mine&&manager?'':cancelOption}
+          <footer>${action('back','Wróć')}<button type="submit" class="ch-btn-primary">${mine&&manager?'Zapisz termin':'Wyślij propozycję'}</button></footer></form>`:`
+          ${proposal?`<div class="rb-change"><strong>Proponowany termin</strong><p>${when(proposal)}</p>
+          ${reply?'':`<small>Propozycja czeka na decyzję drugiej strony.</small>`}
+          ${proposal.cancelOnDecline?'<b>Odrzucenie zmiany anuluje rezerwację.</b>':(reply?cancelOption:'<small>Po odmowie pozostanie poprzedni termin, chyba że druga strona wybierze anulowanie.</small>')}</div>`:''}
+          ${active?`<footer>
+          ${action('cancel',ruleGlyph('M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7')+(mine?'Anuluj rezerwację':'Usuń rezerwację'),b.id,'rb-danger')}
+          ${proposal?reply?action('decline','Odrzuć zmianę')+action('accept','Przyjmij termin','','ch-btn-primary'):'':`
+          ${manager&&!confirmed?action('approve','Potwierdź',b.id,'ch-btn-primary'):''}
+          ${action('propose',icon('calendar')+(mine&&manager?'Zmień termin':'Poproś o zmianę terminu'),b.id,'ch-btn-primary')}`}</footer>`:''}`}`;
+      if(!edit)return;
+      const form=box.querySelector('form');
+      function preview(){
+        const data=Object.fromEntries(new FormData(form));
+        if(!data.day)return null;
+        const from=data.day+'T'+data.from,to=rdEnd(data.day,data.to);
+        const parts=roomParts(r,{from,to,day:data.day});
+        const ok=parts.length&&parts[0].from===from&&parts.at(-1).to===to;
+        form.querySelector('[data-preview]').textContent=ok?spanText({parts}):'Wybierz zakres w dostępnych godzinach.';
+        return ok?{from,to,parts:parts.length>1?parts:null,repeatUntil:b.repeatUntil}:null;
+      }
+      form.oninput=preview;preview();
+      form.onsubmit=e=>{
+        e.preventDefault();
+        if(rdRow()!==r||s.owner!==MY_NAME)return;
+        const alt=preview();
+        if(!alt)return;
+        if(alt.from===b.from&&alt.to===b.to)return toast('Wybierz inny termin.','warn');
+        if(changeTime(r,b,'send',alt,!!form.querySelector('[name=cancel]')?.checked)){close();renderCatalogResourceDetail();}
+      };
+      form.querySelector('input').focus();
+    }
+    draw();
+    box.onclick=e=>{
+      e.stopPropagation();
       const btn=e.target.closest('[data-rb]');if(!btn||rdRow()!==r||s.owner!==MY_NAME)return;
       const key=btn.dataset.rb;
+      if(key==='close')return close();
+      if(key==='chat'){close();return rdChat(b.id);}
+      if(!active)return;
+      if(key==='propose'||key==='back')return draw(key==='propose');
+      if(key==='accept'||key==='decline'){
+        const cancel=!!box.querySelector('[name=cancel]')?.checked;
+        if(key==='decline'&&(cancel||proposal.cancelOnDecline)&&!btn.dataset.confirm){
+          btn.dataset.confirm='1';btn.textContent='Odrzuć i anuluj rezerwację';return;
+        }
+        if(changeTime(r,b,key,null,cancel)){close();renderCatalogResourceDetail();}
+        return;
+      }
       if(key==='cancel'&&!btn.dataset.confirm){btn.dataset.confirm='1';btn.textContent=mine?'Potwierdź anulowanie':'Potwierdź usunięcie';return;}
-      closeAppModal();
-      if(key==='chat')return rdChat(b.id);
-      if(key==='propose'&&owner(r))return timeDialog(r,s,key,b.id);
-      if(key==='accept'&&changeTime(r,b,b.alternative,true))return renderCatalogResourceDetail();
-      if(['edit','cancel','approve'].includes(key))rdOperate(b.id,key);
+      if(['cancel','approve'].includes(key)){close();rdOperate(b.id,key);}
     };
   }
   function blockSummary(r,s,ref){
@@ -384,6 +447,11 @@ const meetingSpace=(()=>{
   }
   function bindBookings(root,r,s,choose){
     const panel=root.querySelector('.ms-bookings');
+    const summary=panel.querySelector('[data-summary]');
+    if(summary){
+      const selected=rdBookings(r).find(x=>x.id===summary.dataset.summary);
+      if(selected&&rdMayRead(r,selected))bookingSummary(r,s,selected,'',summary);
+    }
     panel.addEventListener('change',e=>{
       const el=e.target,{rbField,range,weekday}=el.dataset;
       if(owner(r)&&el.matches('[data-parallel],[data-range],[data-weekday]'))s.planDirty=true;
@@ -411,19 +479,9 @@ const meetingSpace=(()=>{
         case 'select':s.bookingId=ref;break;
         case 'event':if(b)bookingSummary(r,s,b,button.dataset.date);return;
         case 'block-info':return blockSummary(r,s,ref);
-        case 'chat':return rdChat(ref);
-        case 'edit':case 'approve':case 'cancel':return rdOperate(ref,key);
-        case 'decline':{
-          if(!b?.alternative||b.by!==MY_NAME||!r.reservations.includes(b))return;
-          const before={reservations:duClone(r.reservations),resourceHistory:duClone(r.resourceHistory||[])};
-          delete b.alternative;
-          rdLog(r,'reservation','Odrzucono propozycję zmiany terminu',b);
-          rdPersist(r,before);break;
-        }
-        case 'accept':if(!changeTime(r,b,b.alternative,true))return;break;
         default:{
           if(!owner(r))return;
-          if(['block','exception','propose'].includes(key))return timeDialog(r,s,key,ref);
+          if(['block','exception'].includes(key))return timeDialog(r,s,key,ref);
           if(['plus','remove','delete'].includes(key))s.planDirty=true;
           if(key==='discard')s.plan=null;
           if(key==='save'&&!savePlan(r,s,s.plan))return;

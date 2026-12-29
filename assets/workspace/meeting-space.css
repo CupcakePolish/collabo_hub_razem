@@ -393,3 +393,43 @@
 .rb-summary .rb-controls{border-top:1px solid var(--line);padding-top:16px;margin-bottom:0}
 .rb-summary [data-rb=close]{margin-left:auto}
 .rb-summary .rb-status{color:var(--p700);font-weight:650}
+
+/* Podsumowanie i uzgadnianie terminu */
+#app-modal.rb-modal{width:min(650px,calc(100vw - 42px));max-width:650px;box-sizing:border-box;padding:22px 26px;border-radius:20px;overflow:auto;max-height:90vh}
+.ms-bookings .rb-event.changing,.ms-bookings button.rb-event.changing[data-rb],.ms-bookings i.changing{background:var(--p100);color:var(--p700);border-left:4px solid var(--p500)}
+.rb-summary{--paper:var(--surf);--line:var(--bdr);background:transparent;container-type:inline-size}
+.rb-summary .rb-top,.rb-summary footer,.rb-summary .rb-moment,.rb-summary .rb-opt{display:flex;align-items:center;gap:12px}
+.rb-summary .rb-top,.rb-summary footer{flex-wrap:wrap}
+.rb-summary .rb-top{border-bottom:1px solid var(--line);padding-bottom:14px}
+.ms-bookings .rb-summary .rb-top h2,.rb-summary .rb-top h2{flex:0 1 auto;font:750 24px/1.2 var(--ch-work-font);color:var(--txt);letter-spacing:-.025em;margin:0}
+.rb-summary .rb-top button.rb-chat[data-rb]{border:0;width:42px;height:42px}
+.rb-summary button.rb-close[data-rb]:not(.ch-btn-primary){margin-left:auto;font-size:26px;padding:0 6px}
+.rb-summary .rb-pill{font-size:14px;font-weight:650;border-radius:10px;padding:4px 11px;background:var(--p100);color:var(--p700)}
+.rb-summary .rb-pill.ok{background:#def7e6;color:#087536}
+.rb-summary .rb-moment{align-items:flex-start;margin:16px 0;color:var(--p700);font-weight:600;font-size:16px}
+.rb-summary small{display:block;color:var(--txm);font-weight:500;font-size:14px}
+.rb-summary dl,.rb-summary .rb-stamp{display:grid;grid-template-columns:112px minmax(0,1fr);gap:7px 12px;align-items:center}
+.rb-summary dt,.rb-summary .rb-stamp b{font-weight:650;color:var(--p700)}
+.rb-summary dd{margin:0;white-space:pre-line}
+.rb-stamps{padding:14px 0;border-top:1px solid var(--line)}
+.rb-summary .rb-stamp{grid-template-columns:112px 34px minmax(0,1fr) auto;min-height:44px}
+.rb-summary .rb-stamp .inv-face{width:32px;height:32px}
+.rb-stamp time{font-size:14px;text-decoration:underline dotted;text-underline-offset:4px;position:relative;cursor:help;color:var(--txm)}
+.rb-stamp time:is(:hover,:focus-visible)::after{content:attr(data-exact);position:absolute;right:0;top:calc(100% + 6px);width:max-content;padding:8px 12px;background:#232331;color:white;border-radius:7px;z-index:3}
+.rb-summary footer{border-top:1px solid var(--line);padding-top:16px;justify-content:flex-end}
+.rb-summary footer [data-rb=cancel]{margin-right:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 0}
+.ms-bookings .rb-summary footer .rb-danger[data-rb]:not(.ch-btn-primary),.rb-summary footer .rb-danger svg{color:#c62948;font-weight:650}
+.rb-inline,.rb-change{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:12px}
+.rb-change{background:var(--p50);border:1px solid var(--p200);border-radius:10px;padding:12px;margin-bottom:16px}
+.rb-change p{margin:0}
+.rb-inputs{display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:10px}
+.rb-inputs label{display:grid;gap:5px;font-weight:600;min-width:0}
+.rb-summary .rb-inputs :is(input,select){min-width:0;width:100%;padding:8px;border:1px solid var(--p300);border-radius:8px;background:var(--paper);color:var(--txt);font:inherit;box-sizing:border-box}
+.rb-summary .rb-opt{cursor:pointer;gap:8px;font-size:14px}
+.rb-opt input{accent-color:var(--p600)}
+@container (max-width:440px){
+  .rb-summary .rb-stamp{grid-template-columns:1fr 32px 1.4fr}
+  .rb-stamp time{grid-column:3}
+  .rb-inputs{grid-template-columns:1fr 1fr}
+  .rb-inputs label:first-child{grid-column:1/-1}
+}

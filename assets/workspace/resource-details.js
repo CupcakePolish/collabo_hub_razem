@@ -483,6 +483,7 @@ function rdSeriesFits(row,item,exclude=''){
 function rdOperate(id,action){
   const row=rdRow(),item=row.reservations?.find(booking=>booking.id===id);if(!item||!rdMayRead(row,item))return;
   const editor=rdMayApprove(row,item),own=item.by===MY_NAME;
+  if(row.space?.items&&(action==='edit'||item.alternative&&action==='approve'))return;
   if(action==='edit'&&own&&['pending','confirmed'].includes(item.status)){
     const first=item.from.slice(0,10),last=item.to.slice(0,10);
     const fullDay=rdClock(item.from)==='00:00'&&rdClock(item.to)==='00:00'&&last>first;
@@ -492,6 +493,7 @@ function rdOperate(id,action){
   if(!next)return;
   if(next==='confirmed'&&(Date.parse(item.from)<Date.now()||!rdSeriesFits(row,item,item.id)))return toast('Termin nie jest już dostępny.','warn');
   const snapshot={reservations:duClone(row.reservations),resourceHistory:duClone(row.resourceHistory||[])};
+  if(row.space?.items&&next==='confirmed'){item.confirmedAt=new Date().toISOString();item.confirmedBy=MY_NAME;}
   if(row.space?.items&&next==='cancelled')item.cancelledBy=MY_NAME;
   item.status=next;delete item.alternative;rdLog(row,action==='issue'?'issue':action==='return'?'return':'reservation',rdLabels[next],item);
   if(!rdPersist(row,snapshot))return;
