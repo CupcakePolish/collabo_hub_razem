@@ -464,3 +464,30 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
   .sd-workspace .sd-foot{flex-wrap:wrap;justify-content:flex-end;gap:3px;padding:4px 8px}
   .sd-workspace .sd-foot input{width:clamp(64px,18vw,130px)}
 }
+
+/* Ciągły tekst i nagłówki wewnątrz bloków autorów. */
+#s-idea.on .sd-workspace .sd-sheet .sd-flow{
+  position:relative;display:block!important;overflow:visible!important;margin:0 0 1.15em!important;
+}
+#s-idea.on .sd-workspace .sd-flow>:is(.doc-section-editor,.doc-section-read){
+  display:flow-root!important;min-height:1.55em!important;height:auto!important;max-height:none!important;
+  overflow:visible!important;outline:none!important;line-height:1.48!important;cursor:text;user-select:text;
+}
+#s-idea.on .sd-workspace .sd-flow :is(.doc-section-editor,.doc-section-read)>:is(h1,h2,h3,h4){
+  display:block!important;color:var(--txt)!important;font:700 1.45em/1.25 var(--sd-serif)!important;
+  margin:.85em 0 .45em!important;letter-spacing:-.02em;
+}
+#s-idea.on .sd-workspace .sd-flow :is(.doc-section-editor,.doc-section-read)>:is(h3,h4){font-size:1.18em!important}
+#s-idea.on .sd-workspace .sd-flow :is(.doc-section-editor,.doc-section-read)>:first-child{margin-top:0!important}
+.sd-flow>.doc-section-editor{caret-color:var(--p700)}
+.sd-flow>.sd-menu{position:absolute;right:-33px;top:-25px;z-index:3;font:500 13px/1.35 var(--ch-work-font,system-ui)}
+.sd-flow>.sd-menu:not([open]):not(:focus-within){opacity:0}
+.sd-flow:hover>.sd-menu:not([open]){opacity:1}
+.sd-flow>.sd-menu>summary{color:var(--p700);padding:2px 6px;background:var(--p100);border-radius:6px}
+.sd-flow>.sd-menu button{display:flex;align-items:center;gap:6px;background:transparent;color:var(--txt);padding:8px;border-radius:6px}
+.sd-flow>.sd-menu button:hover{background:var(--p100)}
+.sd-flow>.sd-tail:not(:focus):before{content:'Zacznij pisać…';position:absolute;pointer-events:none;color:var(--txs);font-style:italic}
+.sd-flow.sd-gap{margin:0!important}
+#s-idea.on .sd-workspace .sd-sheet .sd-flow.sd-gap{margin:0!important;height:0}
+#s-idea.on .sd-workspace .sd-sheet .sd-gap>.sd-tail{position:absolute;bottom:0;min-height:1em!important;height:1.1em!important;line-height:1!important;opacity:0}
+#s-idea.on .sd-workspace .sd-sheet .sd-gap>.sd-tail:is(:hover,:focus){opacity:1;background:var(--p100)!important;border-radius:3px}

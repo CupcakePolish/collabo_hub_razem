@@ -9282,7 +9282,7 @@ function openIdea(id,preserveScroll=false,opts={}){
         ? `<button type="button" class="doc-save-btn secondary" onclick="closeDocPreview(${id},'${d.did}')">Wróć do pracy</button>`
         : (!d.adopted&&!previewMode&&!historyMode?`<button type="button" class="doc-save-btn secondary" onclick="openDocPreview(${id},'${d.did}')">Podgląd dokumentu</button>`:'');
       const docMainView=previewMode?combinedPreview:`<div class="doc-section-collection" data-doc-id="${d.did}">
-            <div class="doc-collection-intro"><p>Dokument składa się z niezależnych sekcji. Rozwiń tylko tę, którą chcesz czytać lub redagować. Każda sekcja ma własne pióro i osobne głosowanie nad przyjęciem.</p><button type="button" class="doc-add-section" onclick="addDocSection(${id},'${d.did}')">+ Dodaj sekcję</button></div>
+            <div class="doc-collection-intro"><p>Zaznacz tekst i wybierz „Nagłówek 1”, aby rozpocząć sekcję.</p></div>
             <header class="document-paper-heading"><small>Dokument współtworzony</small><h1>${escHtml(d.title)}</h1><p>${d.adopted?'Wersja zatwierdzona':'Wersja robocza'} · ${docSections.length} sekcji</p></header>
             <div class="doc-section-list">${sectionCards}</div>
           </div>`;
@@ -11345,6 +11345,7 @@ function syncDocHtmlFromSections(d){
   if(!Array.isArray(d.sections))return;
   d.html=d.sections.map(s=>{
     const clean=sanitizeRichHtml(s.html||'');s.html=clean;
+    if(s.author)return clean;
     if(s.state==='accepted')return `<div class="approved-frag" contenteditable="false">${clean}</div>`;
     const holders=Array.isArray(s.penHolders)?s.penHolders:(s.penHolder?[s.penHolder]:[]);if(holders.length){const mine=holders.includes(MY_NAME);return `<div class="${mine?'locked-mine':'locked-other'}" contenteditable="${mine?'true':'false'}" data-lock="${escAttr(holders.join(', '))} pracują nad sekcją">${clean}</div>`;}
     return `<div class="locked-other" contenteditable="false" data-lock="Sekcja czeka na pióro">${clean}</div>`;
@@ -11352,7 +11353,7 @@ function syncDocHtmlFromSections(d){
 }
 function docSectionHtmlWithTitle(section){
   const html=sanitizeRichHtml(section.html||'');section.html=html;
-  return /<h[1-3](?:\s|>)/i.test(html)?html:`<h2>${escHtml(section.title||'Sekcja')}</h2>${html}`;
+  return section.author||/<h[1-3](?:\s|>)/i.test(html)?html:`<h2>${escHtml(section.title||'Sekcja')}</h2>${html}`;
 }
 function renderCombinedDocPreview(ideaId,d){
   const all=ensureDocSections(d);
@@ -12010,19 +12011,6 @@ function passDocSectionPen(ideaId,did,sid){const {idea,d,section}=docSectionOf(i
 function startDocSectionApproval(ideaId,did,sid){const {d,section}=docSectionOf(ideaId,did,sid);if(!section||section.state==='accepted')return;if(section.editing){toast('Najpierw zapisz sekcję.','warn');return;}saveDocHtml(ideaId);d._approvalSectionId=sid;section.open=true;openIdea(ideaId,true);setTimeout(()=>document.getElementById('doc-section-why-'+sid)?.focus(),50);}
 function cancelDocSectionApproval(ideaId,did){const {d}=docSectionOf(ideaId,did,'');if(d){d._approvalSectionId=null;openIdea(ideaId,true);}}
 function submitDocSectionApproval(ideaId,did,sid){const {idea,d,section}=docSectionOf(ideaId,did,sid),why=(document.getElementById('doc-section-why-'+sid)?.value||'').trim();if(!section||!why){toast('Zgłoszenie sekcji wymaga krótkiego uzasadnienia.','warn');return;}const vId='v'+Date.now();section.state='pending';section.penHolder='';section.penHolders=[];section.editing=false;idea.votes.push({id:vId,kind:'doc-section-approve',did,sectionId:sid,prop:`Przyjąć sekcję dokumentu: „${section.title}"`,proposedBy:MY_NAME,yes:0,no:0,myVote:null,open:true,date:TODAY,deadline:DEADLINE(),reasons:[{rid:'r'+Date.now(),stance:'za',author:MY_NAME,text:why,date:TODAY,supporters:[],debunks:[]}]});d._approvalSectionId=null;syncDocHtmlFromSections(d);idea.log.push({text:`Sekcja „${section.title}" zgłoszona do przyjęcia`,date:TODAY,time:NOW_TIME(),type:'dokument',detail:'<b>Powód:</b> '+escHtml(why)});notifyVote(idea);toast('Sekcja trafiła do osobnego głosowania.','ok');openIdea(ideaId,true);}
-function addDocSection(ideaId,did){
-  const {idea,d}=docSectionOf(ideaId,did,'');if(!d||d.adopted||d.frozen||d.voting||!isActiveProjectMember(idea))return;
-  saveDocHtml(ideaId);
-  const sections=ensureDocSections(d),n=sections.length+1,sid='ds-'+Date.now(),initHtml=`<h2>Nowa sekcja ${n}</h2><p><br></p>`;
-  sections.push({id:sid,title:'Nowa sekcja '+n,html:initHtml,_initialHtml:initHtml,isNew:true,state:'writing',penHolder:MY_NAME,penHolders:[MY_NAME],penRequests:[],open:true,editing:true});
-  d.previewOpen=false;d.historyOpen=false;syncDocHtmlFromSections(d);queuePersistence();openIdea(ideaId,true);
-  requestAnimationFrame(()=>{
-    const card=document.querySelector(`.doc-section-card[data-doc-section-id="${CSS.escape(sid)}"]`),editor=card?.querySelector('.doc-section-editor');if(!editor)return;
-    editor.focus({preventScroll:true});
-    const range=document.createRange(),selection=window.getSelection();range.selectNodeContents(editor.querySelector('p')||editor);range.collapse(true);selection.removeAllRanges();selection.addRange(range);rememberDocumentEditor(editor);
-    const page=editor.closest('.doc-fullscreen-page');if(page)page.scrollTo({top:page.scrollTop+card.getBoundingClientRect().top-page.getBoundingClientRect().top-24,behavior:'instant'});
-  });
-}
 function saveDocSectionDraft(ideaId,did,sid){
   const {idea,d,section}=docSectionOf(ideaId,did,sid);if(!section||!(section.penHolders||[]).includes(MY_NAME))return;
   const card=document.querySelector(`[data-doc-id="${did}"] [data-doc-section-id="${sid}"]`),editor=card?.querySelector('.doc-section-editor');
@@ -12270,7 +12258,7 @@ function toggleKebab(kid){
 window.addEventListener('scroll',()=>document.querySelectorAll('.kmenu.work-product-floating.on').forEach(positionWorkProductMenu),true);
 window.addEventListener('resize',()=>document.querySelectorAll('.kmenu.work-product-floating.on').forEach(positionWorkProductMenu));
 function documentEditorIcon(name){const paths={file:'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6',lock:'M7 10V7a5 5 0 0 1 10 0v3 M5 10h14v11H5z M12 14v3',send:'m3 10 18-7-7 18-3-8-8-3z M11 13 21 3',comment:'M4 4h16v13H9l-5 4z',pen:'m4 16 12-12 4 4-12 12-5 1z M14 6l4 4'};return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]||paths.file}"/></svg>`;}
-function documentSectionEligible(idea,d,s){return !d.adopted&&isActiveProjectMember(idea)&&!['accepted','pending'].includes(s.state)&&!s.editing&&(s.penHolders||[]).includes(MY_NAME)&&!(idea.votes||[]).some(v=>v.open&&v.did===d.did&&v.kind==='doc-section-approve'&&(v.sectionIds||[v.sectionId]).includes(s.id));}
+function documentSectionEligible(idea,d,s){return !d.adopted&&isActiveProjectMember(idea)&&!['accepted','pending'].includes(s.state)&&(s.author?sdCanWork(idea,d,s):!s.editing&&(s.penHolders||[]).includes(MY_NAME))&&!(idea.votes||[]).some(v=>v.open&&v.did===d.did&&v.kind==='doc-section-approve'&&(v.sectionIds||[v.sectionId]).includes(s.id));}
 function documentSelectedSections(idea,d){return ensureDocSections(d).filter(s=>(d._selectedSections||[]).includes(s.id)&&documentSectionEligible(idea,d,s));}
 function selectDocumentSections(ideaId,did,sid,checked){saveDocHtml(ideaId);const {idea,d}=docSectionOf(ideaId,did);if(!d)return;const selected=new Set(d._selectedSections||[]);ensureDocSections(d).filter(s=>(sid===null||s.id===sid)&&documentSectionEligible(idea,d,s)).forEach(s=>checked?selected.add(s.id):selected.delete(s.id));d._selectedSections=[...selected];d._discussionOpen=false;openIdea(ideaId,true);}
 function updateDocumentBallot(ideaId,did,key,value){const {d}=docSectionOf(ideaId,did);if(d){d._ballotDraft=d._ballotDraft||{};d._ballotDraft[key]=value;}}
@@ -12304,16 +12292,20 @@ function renderDocumentRibbon(idea,d){
 function wordDocument(){const ws=document.querySelector('.doc-workspace[data-idea-id]');return ws?docSectionOf(Number(ws.dataset.ideaId),ws.dataset.docId,'').d:null;}
 function wordStyles(d){return [{name:'Normalny',tag:'p',css:{}},{name:'Nagłówek 1',tag:'h2',css:{}},{name:'Nagłówek 2',tag:'h3',css:{}},{name:'Cytat',tag:'blockquote',css:{}},...(d?.wordStyles||[])];}
 function wordStyleTiles(d,limit){const styles=wordStyles(d),recent=d?.wordRecentStyles||[],indices=limit===3?[...new Set([...recent.map(name=>styles.findIndex(s=>s.name===name)).filter(i=>i>=0),...styles.map((_,i)=>i)])].slice(0,3):styles.map((_,i)=>i);return indices.map(i=>{const s=styles[i];return '<button type="button" onmousedown="event.preventDefault()" onclick="wordApplyStyle('+i+')" title="'+escAttr(s.name)+'"><strong style="'+escAttr(Object.entries(s.css).map(([k,v])=>k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+':'+v).join(';'))+'">AaBbCc</strong><span>'+escHtml(s.name)+'</span></button>';}).join('');}
-function wordApplyStyle(index){const ctx=wordEditorContext(),style=wordStyles(wordDocument())[index];if(!ctx||!style){toast('Zaznacz tekst w sekcji z Twoim piórem.','warn');return;}wordRun('formatBlock',style.tag);if(Object.keys(style.css).length){const current=wordEditorContext();wordBlocks(current).forEach(el=>Object.assign(el.style,style.css));wordChanged(current);}const d=ctx.d;d.wordRecentStyles=[style.name,...(d.wordRecentStyles||[]).filter(n=>n!==style.name)].slice(0,3);queuePersistence();const tiles=document.querySelector('.word-ribbon .word-styles');if(tiles)tiles.innerHTML=wordStyleTiles(d,3);closeWordMenu();}
+function wordApplyStyle(index){const ctx=wordEditorContext(),style=wordStyles(wordDocument())[index];
+  if(ctx?.editor.closest('.sd-workspace')&&index===1)return sdHeading(ctx);
+  if(!ctx||!style){toast('Zaznacz własny tekst.','warn');return;}wordRun('formatBlock',style.tag);if(Object.keys(style.css).length){const current=wordEditorContext();wordBlocks(current).forEach(el=>Object.assign(el.style,style.css));wordChanged(current);}const d=ctx.d;d.wordRecentStyles=[style.name,...(d.wordRecentStyles||[]).filter(n=>n!==style.name)].slice(0,3);queuePersistence();const tiles=document.querySelector('.word-ribbon .word-styles');if(tiles)tiles.innerHTML=wordStyleTiles(d,3);closeWordMenu();}
 function wordCreateStyle(){const ctx=wordEditorContext();if(!ctx||!ctx.text){toast('Zaznacz sformatowany tekst, z którego chcesz utworzyć styl.','warn');return;}const el=ctx.range.startContainer.nodeType===1?ctx.range.startContainer:ctx.range.startContainer.parentElement,computed=getComputedStyle(el),css={};['fontFamily','fontSize','fontWeight','fontStyle','textDecoration','color','backgroundColor','lineHeight','textAlign'].forEach(k=>css[k]=computed[k]);window.wordNewStyle={d:ctx.d,css,tag:el.closest('p,h1,h2,h3,h4,blockquote')?.tagName.toLowerCase()||'p'};appModal('<h3>Nowy styl z zaznaczenia</h3><label>Nazwa stylu<input id="word-style-name" class="finp" maxlength="60" placeholder="Np. Ważny akapit"></label><div class="app-modal-actions"><button class="vbtn" onclick="closeAppModal()">Anuluj</button><button class="vbtn" onclick="wordSaveStyle()">Zapisz styl</button></div>');document.getElementById('word-style-name').focus();}
 function wordSaveStyle(){const name=document.getElementById('word-style-name').value.trim(),draft=window.wordNewStyle;if(!name||!draft)return;if(wordStyles(draft.d).some(s=>s.name.toLocaleLowerCase()===name.toLocaleLowerCase())){toast('Styl o tej nazwie już istnieje.','warn');return;}draft.d.wordStyles=draft.d.wordStyles||[];draft.d.wordStyles.push({name,css:draft.css,tag:draft.tag});queuePersistence();closeAppModal();toast('Styl zapisany w galerii stylów.');}
-function wordHistoryMenu(kind){const ctx=wordEditorContext();if(!ctx)return '<p>Kliknij edytowaną sekcję z Twoim piórem.</p>';const history=ctx.section._editHistory||[],index=ctx.section._editHistoryIndex??history.length-1,indices=history.map((_,i)=>i).filter(i=>kind==='undo'?i<index:i>index);if(kind==='undo')indices.reverse();return '<b>'+(kind==='undo'?'Cofnij do wcześniejszego stanu':'Ponów zmiany')+'</b><small>Historia aktualnej sekcji</small>'+ (indices.map(i=>{const el=document.createElement('div');el.innerHTML=history[i];const text=el.textContent.trim().slice(0,75);return '<button type="button" onclick="wordHistoryGo('+i+')">'+(i+1)+'. '+escHtml(text||'Pusta sekcja')+'</button>';}).join('')||'<p>Brak zmian w tym kierunku.</p>');}
+function wordHistoryMenu(kind){const ctx=wordEditorContext();if(!ctx)return '<p>Kliknij własny tekst.</p>';const history=ctx.section._editHistory||[],index=ctx.section._editHistoryIndex??history.length-1,indices=history.map((_,i)=>i).filter(i=>kind==='undo'?i<index:i>index);if(kind==='undo')indices.reverse();return '<b>'+(kind==='undo'?'Cofnij do wcześniejszego stanu':'Ponów zmiany')+'</b><small>Historia aktualnej sekcji</small>'+ (indices.map(i=>{const el=document.createElement('div');el.innerHTML=history[i];const text=el.textContent.trim().slice(0,75);return '<button type="button" onclick="wordHistoryGo('+i+')">'+(i+1)+'. '+escHtml(text||'Pusta sekcja')+'</button>';}).join('')||'<p>Brak zmian w tym kierunku.</p>');}
 function wordHistoryGo(index){const ctx=wordEditorContext();if(!ctx)return;const current=ctx.section._editHistoryIndex??ctx.section._editHistory.length-1;closeWordMenu();docEditorStep(ctx.ideaId,ctx.did,ctx.sid,index-current);rememberDocumentEditor(ctx.editor);}
 function wordEditorContext(edit=true){
   const editor=documentActiveEditor;if(!editor?.isConnected)return null;
   const card=editor.closest('[data-doc-section-id]'),ws=editor.closest('[data-idea-id]');if(!card||!ws)return null;
   const ideaId=Number(ws.dataset.ideaId),did=ws.dataset.docId,sid=card.dataset.docSectionId,{idea,d,section}=docSectionOf(ideaId,did,sid);
-  if(edit&&(!isActiveProjectMember(idea)||d.adopted||d.frozen||d.voting||!section?.editing||!(section.penHolders||[]).includes(MY_NAME)||['accepted','pending'].includes(section.state)||editor.contentEditable!=='true'))return null;
+  if(edit&&editor.closest('.sd-workspace')){
+    if(!sdCanWork(idea,d,section)||editor.contentEditable!=='true')return null;
+  }else if(edit&&(!isActiveProjectMember(idea)||d.adopted||d.frozen||d.voting||!section?.editing||!(section.penHolders||[]).includes(MY_NAME)||['accepted','pending'].includes(section.state)||editor.contentEditable!=='true'))return null;
   let range=documentEditorRange?.cloneRange();if(!range||!editor.contains(range.commonAncestorContainer)){range=document.createRange();range.selectNodeContents(editor.querySelector('p')||editor);range.collapse(false);}
   return {editor,surface:editor,range,ideaId,did,sid,section,d,text:range.toString()};
 }
@@ -12322,7 +12314,7 @@ function wordChanged(ctx){trackDocSectionEdit(ctx.ideaId,ctx.did,ctx.sid,ctx.edi
 function wordBlocks(ctx){return [...ctx.editor.querySelectorAll('p,li,h1,h2,h3,h4,blockquote')].filter(el=>getComputedStyle(el).display!=='none'&&ctx.range.intersectsNode(el)&&!el.querySelector('p,li,h1,h2,h3,h4,blockquote'));}
 function wordSyncButtons(){const ctx=wordEditorContext();document.querySelectorAll('.word-ribbon [data-word-command]').forEach(b=>{const cmd=b.dataset.wordCommand;b.setAttribute('aria-pressed',String(!!ctx&&document.queryCommandState(cmd)));});}
 function wordRun(command,value){
-  const ctx=wordEditorContext();if(!ctx){toast('Weź pióro i kliknij tekst edytowanej sekcji.','warn');return;}wordRestore(ctx);closeWordMenu();
+  const ctx=wordEditorContext();if(!ctx){toast('Kliknij własny tekst, aby go edytować.','warn');return;}wordRestore(ctx);closeWordMenu();
   if(command==='undo'||command==='redo'){docEditorStep(ctx.ideaId,ctx.did,ctx.sid,command==='undo'?-1:1);rememberDocumentEditor(ctx.editor);return;}
   document.execCommand('styleWithCSS',false,true);
   if(command==='fontSize')docApplyFontSize(value);
@@ -12348,7 +12340,7 @@ function wordRun(command,value){
   else document.execCommand(command,false,value??null);
   wordChanged(ctx);
 }
-function wordClipboard(action){const ctx=wordEditorContext(!['copy','copyFormat'].includes(action));if(!ctx){toast('Kliknij tekst sekcji z piórem.','warn');return;}closeWordMenu();docContext=ctx;if(action==='copyFormat'||action==='applyFormat')documentContextAction(action);else documentContextClipboard(action,ctx);}
+function wordClipboard(action){const ctx=wordEditorContext(!['copy','copyFormat'].includes(action));if(!ctx){toast('Kliknij własny tekst.','warn');return;}closeWordMenu();docContext=ctx;if(action==='copyFormat'||action==='applyFormat')documentContextAction(action);else documentContextClipboard(action,ctx);}
 function wordComment(){const ctx=wordEditorContext(false);if(!ctx){toast('Kliknij tekst sekcji, którą chcesz skomentować.','warn');return;}ctx.quote={documentId:ctx.did,sectionId:ctx.sid,sectionTitle:ctx.section.title,sectionNumber:ensureDocSections(ctx.d).indexOf(ctx.section)+1,quotedText:ctx.text,createdFromSelection:true};docContext=ctx;documentContextAction('comment');}
 function wordParagraphMarks(button){const ws=button.closest('.doc-workspace'),on=ws.classList.toggle('word-show-marks');button.setAttribute('aria-pressed',String(on));}
 function closeWordMenu(){document.getElementById('word-menu')?.remove();document.querySelectorAll('[data-word-menu]').forEach(b=>b.setAttribute('aria-expanded','false'));}
@@ -12443,7 +12435,7 @@ function openDocumentSectionRename(ideaId,did,sid){
 function saveDocumentSectionName(ideaId,did,sid,value){saveDocHtml(ideaId);const {idea,d,section}=docSectionOf(ideaId,did,sid),title=String(value||'').trim();if(!section||!title||!(section.penHolders||[]).includes(MY_NAME)||['accepted','pending'].includes(section.state))return;const tmp=document.createElement('template');tmp.innerHTML=section.html||'';const heading=tmp.content.querySelector('h1,h2,h3');if(heading)heading.textContent=title;else{const h=document.createElement('h2');h.textContent=title;tmp.content.prepend(h);}section.html=sanitizeRichHtml(tmp.innerHTML);section.title=title;section._editHistory=[section.html];section._editHistoryIndex=0;syncDocHtmlFromSections(d);idea.log.push({text:'Zmieniono tytuł sekcji na „'+title+'”',date:TODAY,time:NOW_TIME(),type:'dokument'});queuePersistence();openIdea(ideaId,true);}
 function renderDocOutline(idea,d){
   const sections=ensureDocSections(d),selected=documentSelectedSections(idea,d),eligible=sections.filter(s=>documentSectionEligible(idea,d,s)),labels={accepted:'Zatwierdzona',pending:'W głosowaniu',writing:'W edycji',draft:'W edycji',rejected:'Do poprawy'};
-  return `<aside class="doc-outline"><h3>Sekcje dokumentu <small>${selected.length} z ${sections.length}</small></h3><label class="document-select-all"><input type="checkbox" ${eligible.length&&selected.length===eligible.length?'checked':''} ${!eligible.length?'disabled':''} onchange="selectDocumentSections(${idea.id},'${d.did}',null,this.checked)"> Zaznacz wszystkie do głosowania</label>${sections.map((s,index)=>`<div class="document-outline-row"><input type="checkbox" aria-label="Zaznacz sekcję ${escAttr(s.title)}" ${selected.includes(s)?'checked':''} ${!documentSectionEligible(idea,d,s)?'disabled':''} onchange="selectDocumentSections(${idea.id},'${d.did}','${s.id}',this.checked)"><button type="button" class="doc-outline-item" onclick="focusDocumentSection(${idea.id},'${d.did}','${s.id}')"><span class="doc-outline-number">${s.state==='accepted'||s.state==='pending'?documentEditorIcon('lock'):documentEditorIcon('file')}</span><span><b>${escHtml(/^Art\./i.test(s.title)?s.title:'Art. '+(index+1)+'. '+s.title)}</b><small class="doc-section-state ${s.state||'draft'}">${labels[s.state]||'W edycji'}</small></span></button></div>`).join('')}<button type="button" class="doc-outline-collapse" onclick="collapseDocumentSections(${idea.id},'${d.did}')">${sections.some(s=>s.open)?'⌃ Zwiń wszystkie':'⌄ Rozwiń wszystkie'}</button>${!d.adopted?`<button type="button" class="doc-add-section" onclick="addDocSection(${idea.id},'${d.did}')">+ Dodaj sekcję</button>`:''}</aside>`;
+  return `<aside class="doc-outline"><h3>Sekcje dokumentu <small>${selected.length} z ${sections.length}</small></h3><label class="document-select-all"><input type="checkbox" ${eligible.length&&selected.length===eligible.length?'checked':''} ${!eligible.length?'disabled':''} onchange="selectDocumentSections(${idea.id},'${d.did}',null,this.checked)"> Zaznacz wszystkie do głosowania</label>${sections.map((s,index)=>`<div class="document-outline-row"><input type="checkbox" aria-label="Zaznacz sekcję ${escAttr(s.title)}" ${selected.includes(s)?'checked':''} ${!documentSectionEligible(idea,d,s)?'disabled':''} onchange="selectDocumentSections(${idea.id},'${d.did}','${s.id}',this.checked)"><button type="button" class="doc-outline-item" onclick="focusDocumentSection(${idea.id},'${d.did}','${s.id}')"><span class="doc-outline-number">${s.state==='accepted'||s.state==='pending'?documentEditorIcon('lock'):documentEditorIcon('file')}</span><span><b>${escHtml(/^Art\./i.test(s.title)?s.title:'Art. '+(index+1)+'. '+s.title)}</b><small class="doc-section-state ${s.state||'draft'}">${labels[s.state]||'W edycji'}</small></span></button></div>`).join('')}<button type="button" class="doc-outline-collapse" onclick="collapseDocumentSections(${idea.id},'${d.did}')">${sections.some(s=>s.open)?'⌃ Zwiń wszystkie':'⌄ Rozwiń wszystkie'}</button></aside>`;
 }
 function focusDocumentSection(ideaId,did,sid){
   saveDocHtml(ideaId);const {d,section}=docSectionOf(ideaId,did,sid);if(!section)return;d.previewOpen=false;section.open=true;openIdea(ideaId,true);
@@ -12554,7 +12546,7 @@ function renderTaskFileManager(ideaId,t){
   return rows.length?`<div class="file-manager task-file-manager">${rows.join('')}</div>`:'<span class="task-general-files-empty">Brak plików</span>';
 }
 function setDocCreateMode(ideaId,mode){const i=ideas.find(x=>x.id===ideaId);if(!i)return;i.docCreateMode=mode;openIdea(ideaId,true);}
-function createDocInline(ideaId){const i=ideas.find(x=>x.id===ideaId);if(!i)return;const t=(document.getElementById('doc-title-'+ideaId)?.value||'').trim();const desc=(document.getElementById('doc-desc-'+ideaId)?.value||'').trim();if(!t||!desc){toast('Podaj tytuł i krótki opis dokumentu.','warn');return;}const kind=document.querySelector(`input[name="doc-kind-${ideaId}"]:checked`)?.value||'project',taskId=kind==='task'?(document.getElementById('doc-task-id-'+ideaId)?.value||''):'';if(kind==='task'&&!taskId){toast('Wybierz zadanie, z którym powiązać dokument.','warn');return;}const did='d'+Date.now(),html='<h2>'+escHtml(t)+'</h2><p>'+escHtml(desc)+'</p>';i.docs=i.docs||[];i.docs.push({did,title:t,desc,by:MY_NAME,date:TODAY,createdAt:new Date().toISOString(),html,docKind:kind,taskId:taskId||null,sections:[{id:'ds-'+Date.now(),title:t,html,state:'writing',penHolder:MY_NAME,penRequests:[],open:true,editing:true}],versions:[{date:TODAY,by:MY_NAME,note:'Utworzenie dokumentu'}]});ideaLibrary.place(i,'doc:'+did);i.docCreate=false;i.log.push({text:`Utworzono dokument: ${t}`,date:TODAY,time:NOW_TIME(),type:'dokument',detail:escHtml(desc)+(taskId?`<br>Powiązano z zadaniem: ${escHtml((i.tasks||[]).find(x=>x.id===taskId)?.tytul||(i.tasks||[]).find(x=>x.id===taskId)?.title||'')}`:'')});openDoc(ideaId,did);}
+function createDocInline(ideaId){const i=ideas.find(x=>x.id===ideaId);if(!i)return;const t=(document.getElementById('doc-title-'+ideaId)?.value||'').trim();const desc=(document.getElementById('doc-desc-'+ideaId)?.value||'').trim();if(!t||!desc){toast('Podaj tytuł i krótki opis dokumentu.','warn');return;}const kind=document.querySelector(`input[name="doc-kind-${ideaId}"]:checked`)?.value||'project',taskId=kind==='task'?(document.getElementById('doc-task-id-'+ideaId)?.value||''):'';if(kind==='task'&&!taskId){toast('Wybierz zadanie, z którym powiązać dokument.','warn');return;}const did='d'+Date.now(),html='<p><br></p>';i.docs=i.docs||[];i.docs.push({did,title:t,desc,by:MY_NAME,date:TODAY,createdAt:new Date().toISOString(),html,docKind:kind,taskId:taskId||null,sections:[{id:'ds-'+Date.now(),title:'Tekst bez nagłówka',html,state:'draft',author:MY_NAME,open:true}],versions:[{date:TODAY,by:MY_NAME,note:'Utworzenie dokumentu'}]});ideaLibrary.place(i,'doc:'+did);i.docCreate=false;i.log.push({text:`Utworzono dokument: ${t}`,date:TODAY,time:NOW_TIME(),type:'dokument',detail:escHtml(desc)+(taskId?`<br>Powiązano z zadaniem: ${escHtml((i.tasks||[]).find(x=>x.id===taskId)?.tytul||(i.tasks||[]).find(x=>x.id===taskId)?.title||'')}`:'')});openDoc(ideaId,did);}
 function newDoc(ideaId){startDocCreate(ideaId);}
 function startFileCreate(ideaId){const i=ideas.find(x=>x.id===ideaId);if(i){i.docCreate=true;i.docCreateMode='upload';i.fileCreate=false;openIdea(ideaId,true);setTimeout(()=>document.getElementById('file-title-'+ideaId)?.focus(),60);}}
 function cancelFileCreate(ideaId){cancelDocCreate(ideaId);}
@@ -13353,9 +13345,9 @@ function createTaskCoDoc(ideaId,tid){
   const {idea,t}=findTask(ideaId,tid);if(!idea||!t)return;
   const title=(document.getElementById('task-codoc-title')?.value||'').trim(),desc=(document.getElementById('task-codoc-desc')?.value||'').trim();
   if(!title||!desc){toast('Podaj tytuł i opis dokumentu.','warn');return;}
-  const did='d'+Date.now(),html='<h2>'+escHtml(title)+'</h2><p>'+escHtml(desc)+'</p>';
+  const did='d'+Date.now(),html='<p><br></p>';
   idea.docs=idea.docs||[];
-  idea.docs.push({did,title,desc,by:MY_NAME,date:TODAY,html,docKind:'task',taskId:tid,sections:[{id:'ds-'+Date.now(),title,html,state:'writing',penHolder:MY_NAME,penRequests:[],open:true,editing:true}],versions:[{date:TODAY,by:MY_NAME,note:'Utworzenie dokumentu zadania'}]});
+  idea.docs.push({did,title,desc,by:MY_NAME,date:TODAY,html,docKind:'task',taskId:tid,sections:[{id:'ds-'+Date.now(),title:'Tekst bez nagłówka',html,state:'draft',author:MY_NAME,open:true}],versions:[{date:TODAY,by:MY_NAME,note:'Utworzenie dokumentu zadania'}]});
   taskActivity(t,`${MY_NAME} utworzyła dokument współtworzony „${title}"`);
   idea.log.push({text:`Utworzono dokument zadania: ${title}`,date:TODAY,time:NOW_TIME(),type:'dokument',detail:`Powiązane zadanie: ${escHtml(t.tytul||t.title||'')}`});
   closeAppModal();openDoc(ideaId,did);
@@ -15791,7 +15783,8 @@ function checkQuorum(idea,v){
     if(v.kind==='pledge-accept'&&v.pledgeId){const fp=findBudgetPledge(idea,v.pledgeId);if(fp.p){fp.p.pendingVote=false;}}
     if(v.kind==='pledge-location'&&v.pledgeId){const fp=findBudgetPledge(idea,v.pledgeId);if(fp.p){fp.p.pendingVote=false;}}
     if(v.kind==='pledge-dispute'&&v.pledgeId){const fp=findBudgetPledge(idea,v.pledgeId);if(fp.p){fp.p.pendingVote=false;}}
-    if(v.kind==='doc-section-approve'&&v.did!=null){const d=(idea.docs||[]).find(x=>x.did===v.did);if(d){ensureDocSections(d).filter(s=>(v.sectionIds||[v.sectionId]).includes(s.id)).forEach(section=>{const previous=v.reactionRollback?.find(item=>item.id===section.id);
+    if(v.kind==='doc-section-approve'&&v.did!=null){const d=(idea.docs||[]).find(x=>x.did===v.did);if(d){ensureDocSections(d).filter(s=>(v.sectionIds||[v.sectionId]).includes(s.id)).forEach(section=>{if(section.author&&section.state!=='pending')return;
+      const previous=v.reactionRollback?.find(item=>item.id===section.id);
       if(previous){section.html=sanitizeRichHtml(previous.html);section.title=previous.title;}
       section.state=previous?.state||(v.previousState==='accepted'?'accepted':'rejected');section.penHolder='';section.penHolders=[];section.editing=false;section.open=true;});syncDocHtmlFromSections(d);}}
     if(v.kind==='doc-adopt'&&v.did){const d=idea.docs?.find(item=>item.did===v.did);if(d){d.voting=false;d.frozen=false;d.adoptionRejected=true;}}
@@ -16084,6 +16077,10 @@ function checkQuorum(idea,v){
       const d=(idea.docs||[]).find(x=>x.did===v.did),sections=d?ensureDocSections(d).filter(s=>(v.sectionIds||[v.sectionId]).includes(s.id)):[];
       sections.forEach(section=>{
         const snapshot=v.sectionSnapshots?.find(item=>item.id===section.id);
+        if(section.author&&section.state!=='pending'){
+          if(snapshot)(section.versions||=[]).push({...snapshot,reason:'Przyjęta wersja sprzed dalszych zmian',at:new Date().toISOString(),by:snapshot.author||section.author});
+          return;
+        }
         if(snapshot){section.html=sanitizeRichHtml(snapshot.html);section.title=snapshot.title;}
         const suggestion=section.comments?.find(item=>item.id===v.documentCommentId);
         if(suggestion){suggestion.resolved=true;suggestion.outcome='accepted';}
@@ -22216,7 +22213,9 @@ html.theme-dark .doc-workspace.doc-fullscreen input[type=checkbox],html.theme-da
 <script>
 let docContext=null,docCopiedFormat=null;
 function closeDocumentContext(){document.getElementById('document-context-menu')?.remove();}
-function documentContextEditable(ctx=docContext){if(!ctx?.editor?.isConnected)return false;const {d,section}=docSectionOf(ctx.ideaId,ctx.did,ctx.sid);return !!(d&&!d.adopted&&section&&section.editing&&(section.penHolders||[]).includes(MY_NAME)&&!['accepted','pending'].includes(section.state)&&ctx.editor.contains(ctx.range.commonAncestorContainer));}
+function documentContextEditable(ctx=docContext){if(!ctx?.editor?.isConnected)return false;const {idea,d,section}=docSectionOf(ctx.ideaId,ctx.did,ctx.sid);
+  if(ctx.editor.closest('.sd-workspace'))return sdCanWork(idea,d,section)&&ctx.editor.isContentEditable&&ctx.editor.contains(ctx.range.commonAncestorContainer);
+  return !!(d&&!d.adopted&&section&&section.editing&&(section.penHolders||[]).includes(MY_NAME)&&!['accepted','pending'].includes(section.state)&&ctx.editor.contains(ctx.range.commonAncestorContainer));}
 function restoreDocumentContext(ctx=docContext){if(!ctx?.surface?.isConnected)return false;if(ctx.editor)ctx.editor.focus({preventScroll:true});const selection=window.getSelection();selection.removeAllRanges();selection.addRange(ctx.range.cloneRange());return true;}
 function contextDocumentChanged(ctx=docContext){if(!ctx?.editor)return;trackDocSectionEdit(ctx.ideaId,ctx.did,ctx.sid,ctx.editor);rememberDocumentEditor(ctx.editor);ctx.range=window.getSelection().getRangeAt(0).cloneRange();}
 function documentContextFormat(command,value){if(!documentContextEditable()||!restoreDocumentContext())return;document.execCommand('styleWithCSS',false,true);if(command==='fontSize')docApplyFontSize(value);else document.execCommand(command,false,value||null);contextDocumentChanged();closeDocumentContext();}
@@ -28707,8 +28706,8 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 </script>
 <link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=e035c61c62e6" integrity="sha256-4DXGHGLmS2vsh+M8wvCNa2hEwDP44AIGe9ATTGpZI2A=">
 <script src="assets/workspace/idea-meetings.js?v=5867076fe50b" integrity="sha256-WGcHb+ULZYdlOOLKx1P7+bwX2y9XgAVkKvKeo+RaEGE="></script>
-<link rel="stylesheet" href="assets/workspace/shared-document.css?v=eccbf4a7102a" integrity="sha256-7Mv0pxAqdQm6UvFR+6NUWbf2oJ6a8Op3LLmThBUvTcE=">
-<script src="assets/workspace/shared-document.js?v=ab094c3ace50" integrity="sha256-qwlMOs5QmSrUTihRU6i5SXeymKbjcBpvGnE6xcCuqHY="></script>
+<link rel="stylesheet" href="assets/workspace/shared-document.css?v=0351ba5ccea6" integrity="sha256-A1G6XM6mB0XwVtlcHONJKWnlnuQfwDtzWCvAZWWPTgk=">
+<script src="assets/workspace/shared-document.js?v=4d698db3cc86" integrity="sha256-TWmNs8yG7mqjGyDzS1XtpB7zmgzcGC1vVduXUeuGCtU="></script>
 <script>installProjectMemberGuards();</script>
 
 

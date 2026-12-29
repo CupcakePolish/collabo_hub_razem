@@ -22,8 +22,21 @@ function sdStatus(section){
 function sdParticipants(d){
   return [...new Set([d.by,...(d.collaborators||[])].filter(Boolean))];
 }
+function sdCanWrite(idea,d){
+  return !!d&&isActiveProjectMember(idea)&&!projectWorkLocked(idea)&&!d.frozen&&!d.adopted;
+}
+function sdOwner(d,s){
+  return s.author||s.by||s.lastWriter||s.penHolder||d?.by;
+}
 function sdCanWork(idea,d,section){
-  return !!section&&isActiveProjectMember(idea)&&!projectWorkLocked(idea)&&!d.frozen&&!d.adopted&&!['accepted','pending'].includes(section.state);
+  return !!section&&sdCanWrite(idea,d)&&sdOwner(d,section)===MY_NAME;
+}
+function sdPrepareSections(d,sections){
+  for(const s of sections){
+    if(!s.author)s.author=sdOwner(d,s);
+    if(s.penHolder||s.penHolders?.length||s.penLease||s.penBookings?.length||s.paragraphLeases?.length||s.penRequests?.length)
+      Object.assign(s,{penHolder:'',penHolders:[],penLease:null,penBookings:[],paragraphLeases:[],penRequests:[],editing:false});
+  }
 }
 function sdCanStructure(idea,d){
   return !!d&&isActiveProjectMember(idea)&&!projectWorkLocked(idea)&&!d.frozen&&!d.adopted&&sdParticipants(d).includes(MY_NAME);
@@ -91,7 +104,8 @@ function sdResize(event,key){
   window.addEventListener('pointerup',()=>window.removeEventListener('pointermove',move),{once:true});
 }
 function sdOutline(idea,d,state){
-  const args=sdArgs(idea.id,d.did),ballot=state.mode==='votes',sections=ensureDocSections(d);
+  const args=sdArgs(idea.id,d.did),ballot=state.mode==='votes';
+  const sections=ensureDocSections(d).filter(s=>state.mode!=='edit'||/<h[12](?:\s|>)/i.test(s.html));
   if(state.authors&&state.mode==='edit')return sdAuthors(idea,d,sections);
   const approved=sections.filter(s=>s.state==='accepted').length;
   return `<aside class="sd-outline" aria-label="Plan dokumentu"><header><strong>Plan dokumentu</strong>${state.mode==='edit'?sdButton('Autorzy',`sdChange(${args},'authors',true)`,'sd-author-toggle'):''}${sdButton('Zwiń plan',`sdChange(${args},'outline',false)`,'sd-icon','collapse')}</header>
@@ -99,9 +113,9 @@ function sdOutline(idea,d,state){
     const [status,label,icon]=sdStatus(section);
     return `<div class="sd-outline-row" style="--sd-depth:${section.parentId?1:0}">
       ${ballot?`<input type="checkbox" aria-label="Zaznacz ${escAttr(section.title)}" ${(d._selectedSections||[]).includes(section.id)?'checked':''} ${documentSectionEligible(idea,d,section)?'':'disabled'} onchange="selectDocumentSections(${args},${sdArgs(section.id)},this.checked)">`:''}
-      <button type="button" class="${state.section===section.id?'sd-current':''}" data-sd-outline="${escAttr(section.id)}" aria-current="${state.section===section.id}" ${state.mode==='edit'&&!sdVisible(section,state.filters)?'disabled title="Ukryto w filtrach"':''} onclick="${state.mode==='edit'?'sdPlanFocus':'sdFocus'}(${args},${sdArgs(section.id)})"><span class="sd-grip" draggable="${sdCanStructure(idea,d)&&status!=='pending'}">⠿</span><span>${sdNumber(section,index)}</span><span class="sd-state ${status}" title="${label}">${status==='accepted'?sdIcon('lock'):status==='draft'?'':sdIcon(icon)}</span></button></div>`;
+      <button type="button" class="${state.section===section.id?'sd-current':''}" data-sd-outline="${escAttr(section.id)}" aria-current="${state.section===section.id}" ${state.mode==='edit'&&!sdVisible(section,state.filters)?'disabled title="Ukryto w filtrach"':''} onclick="${state.mode==='edit'?'sdPlanFocus':'sdFocus'}(${args},${sdArgs(section.id)})"><span class="sd-grip" draggable="${sdCanStructure(idea,d)&&sdCanWork(idea,d,section)&&status!=='pending'}">⠿</span><span>${sdNumber(section,index)}</span><span class="sd-state ${status}" title="${label}">${status==='accepted'?sdIcon('lock'):status==='draft'?'':sdIcon(icon)}</span></button></div>`;
   }).join('')}
-  ${sdCanStructure(idea,d)?sdButton('＋ Dodaj sekcję',`sdAdd(${args})`,'sd-add') :''}
+  ${!sections.length?'<p>Zaznacz tekst i wybierz „Nagłówek 1”, aby dodać go do planu.</p>':''}
   <section class="sd-progress"><strong>Postęp zatwierdzania</strong><div>${sections.map(s=>`<i class="${s.state==='accepted'?'done':''}"></i>`).join('')}</div>${approved} z ${sections.length} sekcji</section></aside>`;
 }
 function sdNumber(section,index){
@@ -199,13 +213,13 @@ function sdRibbon(idea,d,state){
   const sid=sdArgs(state.section),section=ensureDocSections(d).find(s=>s.id===state.section);
   const suggest=`sdCompose(${args},${sid},'suggestion',true)`;
   const comment=`sdCompose(${args},${sid},'comment',true)`;
-  const lock=section?.penHolder===MY_NAME;
+
   const toggle=key=>`sdChange(${args},'${key}',${!state[key]})`;
   const link=sdButton('Link','sdLink()','sd-icon','link');
   return `<div class="sd-tools"><nav class="sd-tabs">
     ${sdMenu('Plik','Plik',sdButton('Zmień nazwę',`openDocRename(${args})`)+sdButton('Pobierz dokument',`sdExport(${args})`)+sdButton('Duplikuj',`duplicateSharedDoc(${args})`)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`))}
     <button class="sd-main-tab" onclick="this.parentElement.querySelectorAll('details').forEach(el=>el.open=false)">Narzędzia główne</button>
-    ${sdMenu('Wstaw','Wstaw',sdButton('Link','sdLink()')+sdButton('Komentarz',comment)+sdButton('Sekcja',`sdAdd(${args})`))}
+    ${sdMenu('Wstaw','Wstaw',sdButton('Link','sdLink()')+sdButton('Komentarz',comment))}
     ${sdMenu('Układ','Układ',sdButton((state.mode==='edit'?state.drawer==='plan':state.outline)?'Zwiń plan':'Pokaż plan',toggle('outline'))+sdButton(state.side?'Zwiń panel':'Pokaż panel',toggle('side'))+cmd('Zwiększ wcięcie','Zwiększ wcięcie','indent')+cmd('Zmniejsz wcięcie','Zmniejsz wcięcie','outdent'))}
     ${sdMenu('Recenzja','Recenzja',sdButton('Komentarze',`sdChange(${args},'panel','comments')`)+sdButton('Zaproponuj zmianę',suggest)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`))}
     ${sdButton('Głosowania',`sdChange(${args},'mode','votes')`)}
@@ -221,24 +235,21 @@ function sdRibbon(idea,d,state){
     ${link}${sdButton('Komentarz',comment,'sd-icon','comment')}
     ${sdMenu('Więcej narzędzi','⋯',more)}
     ${isActiveProjectMember(idea)?sdButton('Zaproponuj',suggest,'sd-edge','pen'):''}
-    ${sdCanWork(idea,d,section)?sdButton(lock?'Odblokuj':section.penHolder?'Poproś o pióro':'Zablokuj',`${lock?'sdRelease':section.penHolder?'sdRequest':'sdReserve'}(${args},${sid})`,'sd-edge','lock'):''}
   </div></div>`;
 }
 function sdSection(idea,d,section,index,state){
-  const template=document.createElement('template');template.innerHTML=renderDocumentPageSection(idea,d,section,index);
-  const card=template.content.firstElementChild,args=sdArgs(idea.id,d.did,section.id),canWork=sdCanWork(idea,d,section);
-  const [status,label,icon]=sdStatus(section);
-  const paragraphs=[...card.querySelectorAll('.doc-section-read p')];
-  for(const lease of (section.paragraphLeases||[]).filter(item=>item.end>Date.now())){
-    const paragraph=paragraphs[lease.index];
-    if(!paragraph)continue;
-    paragraph.classList.add('sd-leased-paragraph');
-    card.querySelector('.doc-section-summary')?.insertAdjacentHTML('afterend',`<div class="sd-paragraph-status">${sdIcon('pen')} Akapit ${lease.index+1} · <b>${escHtml(lease.owner)}</b> · <span data-sd-lease="${lease.end}">${sdTimeLeft(lease.end)}</span>
-      ${lease.owner===MY_NAME?sdButton('Edytuj akapit',`sdParagraphEdit(${args},${lease.index})`)+sdButton('Oddaj',`sdParagraphRelease(${args},${lease.index})`):''}</div>`);
-  }
-  card.dataset.sdStatus=status;card.classList.toggle('sd-current',section.id===state.section);
-  const title=card.querySelector('.doc-section-title');if(title)title.innerHTML=sdNumber(section,index);
-  const statusElement=card.querySelector('.document-section-status');if(statusElement){statusElement.title=label;statusElement.innerHTML=status==='accepted'||status==='pending'||status==='review'?`<span class="sd-state ${status}">${sdIcon(status==='accepted'?'lock':icon)} ${status==='accepted'?'Zatwierdzono':label}</span>`:'';}
+  const canWork=sdCanWork(idea,d,section);
+  const card=document.createElement('section');
+  card.className='doc-section-card sd-flow';
+  card.dataset.docSectionId=section.id;
+  card.dataset.sdStatus=sdStatus(section)[0];
+  card.classList.toggle('sd-current',section.id===state.section);
+  const body=document.createElement('div');
+  body.className=canWork?'doc-section-editor':'doc-section-read';
+  body.contentEditable=String(canWork);
+  body.setAttribute('aria-label',canWork?'Twój tekst':(sdOwner(d,section)||'Autor')+' · Tylko do odczytu');
+  body.innerHTML=sanitizeRichHtml(section.html)||'<p><br></p>';
+  card.append(body);
   if(state.panel==='ballot'&&section.id===state.section){
     const vote=sdCurrentVote(idea,d,section.id),body=card.querySelector('.doc-section-read');
     if(body&&vote?.previousSection&&typeof vote.documentProposal?.html==='string'){
@@ -256,30 +267,15 @@ function sdSection(idea,d,section,index,state){
       }
     }
   }
-  const discussion=card.querySelector('.document-section-comments');
-  if(discussion)discussion.setAttribute('onclick',`sdSectionPanel(${args},'discussion')`);
-  if(!canWork){
-    const editor=card.querySelector('.doc-section-editor');
-    if(editor){editor.contentEditable='false';editor.classList.replace('doc-section-editor','doc-section-read');}
-    card.querySelectorAll('.doc-section-actions,.doc-section-vote-form').forEach(el=>el.remove());
-  }
-  const summary=card.querySelector('.doc-section-summary');
-  if(summary){
-    const holder=section.penHolder,until=section.penLease?.end;
-    summary.hidden=!canWork;
-    summary.innerHTML=canWork?`${sdIcon(holder?'lock':'pen')}${holder?`<span>Pióro ma ${sdProfile(holder,{avatar:true,ideaId:idea.id})}${until?` · <span data-sd-lease="${until}">${sdTimeLeft(until)}</span>`:''}</span>`:'<span>Pióro dostępne</span>'}
-      ${holder===MY_NAME?sdButton('Oddaj pióro',`sdRelease(${args})`):holder?sdButton((section.penRequests||[]).includes(MY_NAME)?'W kolejce':'Poproś o pióro',`sdRequest(${args})`):sdButton('Weź pióro',`sdReserve(${args})`) }`:'';
-  }
-  const menu=card.querySelector('.doc-section-menu');
-  if(menu){
-    menu.querySelectorAll('button').forEach(button=>{if(/openPassDocSectionPen|startDocSectionApproval/.test(button.getAttribute('onclick')||''))button.remove();});
-    if(canWork){
-      menu.insertAdjacentHTML('beforeend',sdButton('Zaplanuj rezerwację',`sdReserve(${args},'schedule')`)+(section.penHolder===MY_NAME?sdButton('Przedłuż rezerwację',`sdReserve(${args},'extend')`)+sdButton('Przekaż pióro',`sdTransfer(${args})`)+sdButton('Oznacz do recenzji',`sdReview(${args})`):''));
-      if(sdCanStructure(idea,d))menu.insertAdjacentHTML('beforeend',sdButton('Przenieś wyżej',`sdMove(${args},-1)`)+sdButton('Przenieś niżej',`sdMove(${args},1)`)+sdButton('Dodaj podsekcję',`sdAdd(${sdArgs(idea.id,d.did)},${sdArgs(section.id)})`)+sdButton('Podziel zaznaczoną sekcję',`sdSplit(${args})`)+sdButton('Połącz z następną sekcją',`sdMerge(${args})`));
-    }
-  }
-  if(isActiveProjectMember(idea)&&section.open)card.insertAdjacentHTML('beforeend',`<div class="sd-section-links">${sdButton('Zaproponuj zmianę',`sdCompose(${args},'suggestion',true)`,'','pen')}${sdButton('Utwórz prywatny wariant',`sdVariant(${args})`,'','lock')}</div>`);
+  card.insertAdjacentHTML('beforeend',sdFragmentActions(idea,d,section));
   return card.outerHTML;
+}
+function sdFragmentActions(idea,d,section){
+  const args=sdArgs(idea.id,d.did,section.id);
+  const actions=sdButton('Dyskusja',`sdSectionPanel(${args},'discussion')`,'','comment')+
+    (isActiveProjectMember(idea)?sdButton('Utwórz prywatny wariant',`sdVariant(${args})`):'')+
+    (sdCanWork(idea,d,section)?sdButton('Oznacz do recenzji',`sdReview(${args})`):'');
+  return sdMenu('Opcje fragmentu','⋯',actions);
 }
 function sdDefaultFilters(){
   return {preset:'all',sections:[],authors:[],statuses:[],date:'',hideAuthors:false};
@@ -365,6 +361,15 @@ function sdViewRail(idea,d,state,names,visible){
     ${sdButton('Zapisz widok',change('save',true),'sd-save-view','check')}
   </aside>`;
 }
+function sdWritingArea(idea,d,sections,visible,state,args){
+  if(!visible.length&&sections.length)return sdButton('Brak widocznych sekcji · Wyczyść filtry',`sdFilterChange(${args},'clear')`,'sd-add');
+  const writable=sdCanWrite(idea,d)&&visible.length===sections.length;
+  return visible.map((s,i)=>{
+    const card=sdSection(idea,d,s,sections.indexOf(s),state);
+    if(!writable||sdCanWork(idea,d,s)||sdCanWork(idea,d,visible[i+1]))return card;
+    return card+`<section class="sd-flow ${visible[i+1]?'sd-gap':''}"><div class="sd-tail doc-section-editor" contenteditable="true" aria-label="Zacznij pisać własny tekst"><p><br></p></div></section>`;
+  }).join('');
+}
 function sdRender(idea,d){
   const state=sdView(idea.id,d.did),sections=ensureDocSections(d),args=sdArgs(idea.id,d.did);
   const previous=sdRoot(),same=previous?.dataset.docId===d.did&&Number(previous.dataset.ideaId)===idea.id;
@@ -376,14 +381,15 @@ function sdRender(idea,d){
     state.initialized=true;
   }
   const edit=state.mode==='edit',f=sdPersonalView(idea.id,d.did);
-  const names=[...new Set(sections.flatMap(s=>[s.penHolder||s.lastWriter||s.by||d.by,...Object.values(s.paragraphAuthors||{}).map(p=>p?.by),...(s.paragraphLeases||[]).filter(l=>l.end>Date.now()).map(l=>l.owner)]).filter(Boolean))];
+  sdPrepareSections(d,sections);
+  const names=[...new Set(sections.map(s=>sdOwner(d,s)).filter(Boolean))];
   const authors=edit?!f.hideAuthors&&names.some(name=>!f.authors.includes(name)):state.outline;
   const visible=edit?sections.filter(s=>sdVisible(s,f)):sections;
   if(edit&&!visible.some(s=>s.id===state.section))state.section=visible[0]?.id||'';
   const current=sections.find(section=>section.id===state.section);
   const content=state.mode==='votes'?sdVoteBody(idea,d,current):state.mode==='history'?sdHistory(idea,d,current):state.mode==='preview'?
     `<article class="sd-preview"><h1>${escHtml(d.title)}</h1>${(sdOfficial(d,state)?.sections||sections).map(section=>sanitizeRichHtml(section.html)).join('')}</article>`:
-    `<div class="doc-section-list">${visible.length?visible.map(section=>sdSection(idea,d,section,sections.indexOf(section),state)).join(''):sections.length?sdButton('Brak widocznych sekcji · Wyczyść filtry',`sdFilterChange(${args},'clear')`,'sd-add'):''}</div>${sdCanStructure(idea,d)?sdButton('＋ Dodaj sekcję',`sdAdd(${args})`,'sd-add'):''}`;
+    `<div class="doc-section-list">${sdWritingArea(idea,d,sections,visible,state,args)}</div>`;
   requestAnimationFrame(()=>sdMount(idea.id,d.did));
   return `<div class="doc-workspace doc-fullscreen sd-workspace${edit&&state.focusWriting?' sd-writing-only':''}" data-mode="${state.mode}" data-doc-id="${escAttr(d.did)}" data-idea-id="${idea.id}" style="--sd-left:${authors&&state.mode!=='preview'?state.left:0}px;--sd-right:${state.side&&state.mode!=='preview'?state.right:0}px">
     <header class="sd-head">
@@ -411,7 +417,7 @@ async function sdCopyLink(){
 }
 function sdReview(id,did,sid){
   const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section)||section.penHolder!==MY_NAME)return;
+  if(!sdCanWork(idea,d,section))return;
   sdFlush(id,did,sid);
   section.state='review';section.editing=false;
   queuePersistence();sdReopen(id,did);
@@ -445,6 +451,7 @@ function sdMount(id,did){
   sdMountMargins(root,id,did);
   if(root.dataset.dragReady)return;
   root.dataset.dragReady='1';
+  if(state.mode==='edit')sdMountWriting(root,id,did);
   root.addEventListener('click',e=>{
     root.querySelectorAll('.sd-menu[open]').forEach(menu=>{
       if(!menu.contains(e.target)||e.target.closest('button'))menu.open=false;
@@ -473,7 +480,7 @@ function sdMount(id,did){
     e.preventDefault();clean();
     const el=target(e),dest=el.dataset.sdOutline||el.dataset.docSectionId;
     const {idea,d,section}=docSectionOf(id,did,source);source='';
-    if(!section||!sdCanStructure(idea,d)||sdHasReaction(idea,d,section.id))return;
+    if(!section||!sdCanWork(idea,d,section)||!sdCanStructure(idea,d)||sdHasReaction(idea,d,section.id))return;
     saveDocHtml(id);
     const parts=ensureDocSections(d),from=parts.indexOf(section),to=parts.findIndex(x=>x.id===dest);
     const pos=to+Number(el.classList.contains('sd-after'));
@@ -484,8 +491,145 @@ function sdMount(id,did){
     state.section=section.id;syncDocHtmlFromSections(d);queuePersistence();sdReopen(id,did);
   });
 }
+function sdNewText(){
+  return {id:crypto.randomUUID(),author:MY_NAME,by:MY_NAME,open:true,state:'draft',title:'Tekst bez nagłówka',html:'<p><br></p>',penHolders:[],comments:[]};
+}
+function sdMountWriting(root,id,did){
+  const sheet=root.querySelector('.sd-sheet');
+  function activate(editor){
+    if(editor.classList.contains('sd-tail')){
+      const {idea,d}=docSectionOf(id,did,'');
+      if(!sdCanWrite(idea,d))return;
+      const s=sdNewText();
+      const shell=editor.parentElement;
+      const previous=shell.previousElementSibling?.dataset.docSectionId;
+      const index=d.sections.findIndex(item=>item.id===previous);
+      d.sections.splice(index<0?d.sections.length:index+1,0,s);
+      shell.classList.remove('sd-gap');
+      shell.classList.add('doc-section-card');
+      shell.dataset.docSectionId=s.id;
+      editor.classList.remove('sd-tail');
+      shell.insertAdjacentHTML('beforeend',sdFragmentActions(idea,d,s));
+      root._sdObserver?.observe(shell);
+      const lane=root.querySelector('.sd-authors .sd-lane');
+      if(lane){
+        const tmp=document.createElement('template');tmp.innerHTML=sdAuthors(idea,d,[s]);
+        lane.append(tmp.content.querySelector('.sd-writer'));
+      }
+      editor.focus({preventScroll:true});
+    }
+    const sid=editor.closest('[data-doc-section-id]')?.dataset.docSectionId;
+    if(!sid)return;
+    if(sdView(id,did).section!==sid)sdFocus(id,did,sid,false);
+    rememberDocumentEditor(editor);
+    return sid;
+  }
+  sheet.addEventListener('focusin',e=>{
+    if(e.target.matches('.doc-section-editor:not(.sd-tail)'))activate(e.target);
+  });
+  sheet.addEventListener('beforeinput',e=>{
+    const editor=e.target.closest('.doc-section-editor');
+    if(!editor||editor.classList.contains('sd-tail'))return;
+    const sid=editor.closest('[data-doc-section-id]').dataset.docSectionId;
+    const {idea,d,section}=docSectionOf(id,did,sid);
+    if(!sdCanWork(idea,d,section))e.preventDefault();
+  });
+  sheet.addEventListener('input',e=>{
+    const editor=e.target.closest('.doc-section-editor');if(!editor)return;
+    const sid=activate(editor);
+    if(sid)trackDocSectionEdit(id,did,sid,editor);
+  });
+  sheet.addEventListener('keydown',e=>{
+    const editor=e.target.closest('.doc-section-editor');
+    if(!editor||editor.classList.contains('sd-tail'))return;
+    const sid=editor.closest('[data-doc-section-id]').dataset.docSectionId;
+    handleDocEditorKeys(e,id,did,sid);
+    if((e.ctrlKey||e.metaKey)&&e.altKey&&e.code==='Digit1'){
+      e.preventDefault();rememberDocumentEditor(editor);wordApplyStyle(1);
+    }
+  });
+  for(const type of ['mouseup','keyup'])sheet.addEventListener(type,e=>{
+    const editor=e.target.closest('.doc-section-editor:not(.sd-tail)');
+    if(editor)rememberDocumentEditor(editor);
+  });
+  sheet.addEventListener('mousedown',e=>{
+    if(e.target.closest('.doc-section-read')){documentActiveEditor=null;documentEditorRange=null;}
+    if(e.target!==sheet&&e.target!==sheet.querySelector('.doc-section-list'))return;
+    const last=sheet.querySelector('.sd-flow:last-child .doc-section-editor');
+    if(last&&e.clientY>=last.getBoundingClientRect().bottom){e.preventDefault();placeDocCaretAtEnd(last);}
+  });
+}
+function sdHeading(ctx){
+  const {ideaId:id,did,sid,editor,range}=ctx;
+  const {idea,d,section}=docSectionOf(id,did,sid);
+  if(!sdCanWork(idea,d,section)||!editor.contains(range.commonAncestorContainer))return;
+  if(range.startContainer.parentNode===editor&&range.startContainer.nodeType===3){
+    const text=range.startContainer,from=range.startOffset,to=range.endOffset;
+    if(text!==range.endContainer)return toast('Wybierz tekst w jednym akapicie.','warn');
+    const p=document.createElement('p');text.replaceWith(p);p.append(text);
+    range.setStart(text,from);range.setEnd(text,to);
+  }
+  const start=range.startContainer;
+  const block=(start.nodeType===1?start:start.parentElement).closest('h1,h2,h3,h4,p,div,blockquote');
+  if(!block||block===editor||block.parentNode!==editor||!block.contains(range.endContainer)){
+    return toast('Wybierz tekst w jednym akapicie.','warn');
+  }
+  const heading=document.createElement('h2');
+  const lead=range.cloneRange(),tail=range.cloneRange();
+  lead.selectNodeContents(block);lead.setEnd(range.startContainer,range.startOffset);
+  tail.selectNodeContents(block);tail.setStart(range.endContainer,range.endOffset);
+  const items=[];
+  if(range.collapsed||block.matches('h1,h2'))heading.innerHTML=block.innerHTML;
+  else{
+    if(lead.toString().trim()||lead.cloneContents().querySelector('img')){
+      const p=block.cloneNode(false);p.append(lead.cloneContents());items.push(p);
+    }
+    heading.append(range.cloneContents());
+  }
+  items.push(heading);
+  if(!range.collapsed&&!block.matches('h1,h2')&&(tail.toString().trim()||tail.cloneContents().querySelector('img'))){
+    const p=document.createElement('p');p.append(tail.cloneContents());items.push(p);
+  }
+  if(!heading.textContent.trim())return toast('Wpisz tekst nagłówka.','warn');
+  saveDocHtml(id);
+  sdVersion(section,'Przed oznaczeniem nagłówka');
+  block.replaceWith(...items);
+  const before=document.createRange();before.selectNodeContents(editor);before.setEndBefore(heading);
+  const split=before.toString().trim()||before.cloneContents().querySelector('img,table,figure');
+  let target=section;
+  if(split){
+    target=sdNewText();
+    const moved=document.createRange();moved.selectNodeContents(editor);moved.setStartBefore(heading);
+    const fragment=document.createElement('div');fragment.append(moved.extractContents());
+    target.html=sanitizeRichHtml(fragment.innerHTML);
+    const oldText=sdPlain(section.html),cut=editor.textContent.length;
+    section.comments=(section.comments||[]).filter(c=>{
+      const location=sdLocate(oldText,c.anchor);
+      if(!location||location.start<cut)return true;
+      target.comments.push(c);return false;
+    });
+    d.sections.splice(d.sections.indexOf(section)+1,0,target);
+    section.html=sanitizeRichHtml(editor.innerHTML);
+  }else target.html=sanitizeRichHtml(editor.innerHTML);
+  target.title=heading.textContent.trim();
+  for(const s of new Set([section,target])){
+    delete s._editHistory;delete s._editHistoryIndex;
+    s.lastWriter=MY_NAME;s.lastSaved=new Date().toISOString();s.state='draft';s.overturned=false;
+  }
+  const state=sdView(id,did);state.section=target.id;
+  syncDocHtmlFromSections(d);queuePersistence();
+  sdFloating?.remove();openIdea(id,true);
+  requestAnimationFrame(()=>{
+    const next=sdRoot()?.querySelector(`[data-doc-section-id="${target.id}"] .doc-section-editor`);
+    const title=next?.querySelector('h2');if(!title)return;
+    next.focus({preventScroll:true});
+    const caret=document.createRange();caret.selectNodeContents(title);caret.collapse(false);
+    const selection=getSelection();selection.removeAllRanges();selection.addRange(caret);
+    rememberDocumentEditor(next);title.scrollIntoView({block:'nearest'});
+  });
+}
 function sdSnapshot(section){
-  return {id:section.id,title:section.title,html:section.html,parentId:section.parentId||''};
+  return {id:section.id,author:section.author,title:section.title,html:section.html,parentId:section.parentId||''};
 }
 function sdVersion(section,reason){
   const versions=section.versions||=[];
@@ -495,15 +639,27 @@ function sdVersion(section,reason){
 function sdFlush(id,did,sid){
   const key=id+':'+did+':'+sid;clearTimeout(sdAutosave.get(key));sdAutosave.delete(key);
   const {idea,d,section}=docSectionOf(id,did,sid),root=sdRoot();
-  if(!section||!sdCanWork(idea,d,section)||!(section.penHolders||[]).includes(MY_NAME))return;
+  if(!sdCanWork(idea,d,section))return;
   const card=[...(root?.querySelectorAll('[data-doc-section-id]')||[])].find(el=>el.dataset.docSectionId===sid);
   const editor=root?.dataset.docId===did&&card?.querySelector('.doc-section-editor');
   if(!editor)return;
   const html=sanitizeRichHtml(editor.innerHTML);
-  const changed=html!==section.html;
+  const changed=html!==section.html&&!(html==='<p><br></p>'&&!section.html);
   if(changed){
-    if(!section.versions?.length)sdVersion(section,'Wersja przed edycją');
-    section.html=html;section.title=(editor.querySelector('h1,h2,h3')?.textContent||section.title).trim();
+    if(!section.versions?.length||section.state==='accepted'||section.state==='pending')sdVersion(section,'Wersja przed edycją');
+    section.html=html;
+    const heading=editor.querySelector(':scope > h1,:scope > h2');
+    section.title=heading?.textContent.trim()||editor.textContent.trim().slice(0,55)||'Tekst bez nagłówka';
+    if(['accepted','pending','review','rejected'].includes(section.state)){
+      section.state='draft';card.dataset.sdStatus='draft';
+      root.querySelectorAll('.sd-note.sd-approved').forEach(note=>{
+        if(note.dataset.noteSection===sid)note.remove();
+      });
+      card.querySelector('.sd-bracket.approved')?.remove();
+    }
+    section.overturned=false;
+    const outline=[...root.querySelectorAll('[data-sd-outline]')].find(el=>el.dataset.sdOutline===sid);
+    if(outline)outline.children[1].innerHTML=sdNumber(section,[...root.querySelectorAll('[data-sd-outline]')].indexOf(outline));
     section.lastWriter=MY_NAME;section.lastSaved=new Date().toISOString();syncDocHtmlFromSections(d);
   }
   const saved=root.querySelector('.sd-saved');
@@ -525,16 +681,17 @@ const sdTrackBefore=trackDocSectionEdit;
 trackDocSectionEdit=function(id,did,sid,editor){
   const modern=editor.closest('.sd-workspace');
   if(modern){
-    const {section}=docSectionOf(id,did,sid);
+    const {idea,d,section}=docSectionOf(id,did,sid);
+    if(!sdCanWork(idea,d,section))return;
     if(section){
-      const history=section._editHistory;
+      const history=section._editHistory||[section.html];
       Object.defineProperty(section,'_editHistory',{value:history,writable:true,configurable:true,enumerable:false});
     }
   }
   sdTrackBefore(id,did,sid,editor);
   if(modern){
     const {section}=docSectionOf(id,did,sid);
-    if(section&&section.penHolders?.includes(MY_NAME)){
+    if(section&&sdOwner(null,section)===MY_NAME){
       section.lastWriter=MY_NAME;section.lastSaved=new Date().toISOString();
     }
     sdScheduleAutosave(id,did,sid);
@@ -544,7 +701,7 @@ const sdSaveDraftBefore=saveDocSectionDraft;
 saveDocSectionDraft=function(id,did,sid){
   if(!sdRoot())return sdSaveDraftBefore(id,did,sid);
   const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section)||!(section.penHolders||[]).includes(MY_NAME))return;
+  if(!sdCanWork(idea,d,section))return;
   sdFlush(id,did,sid);sdVersion(section,'Zapisano szkic');
   sdSaveDraftBefore(id,did,sid);queuePersistence();
 };
@@ -567,163 +724,11 @@ const sdSaveBefore=saveDocHtml;
 saveDocHtml=function(id){
   const root=sdRoot();
   if(root&&Number(root.dataset.ideaId)===id){
-    for(const editor of root.querySelectorAll('.doc-section-editor'))sdFlush(id,root.dataset.docId,editor.closest('[data-doc-section-id]').dataset.docSectionId);
+    for(const editor of root.querySelectorAll('[data-doc-section-id] .doc-section-editor'))sdFlush(id,root.dataset.docId,editor.closest('[data-doc-section-id]').dataset.docSectionId);
   }
   else sdSaveBefore(id);
 };
 window.addEventListener('pagehide',()=>{const root=sdRoot();if(root){saveDocHtml(Number(root.dataset.ideaId));persistNow();}});
-function sdTimeLeft(end,now=Date.now()){
-  const min=Math.max(0,Math.ceil((end-now)/60000));
-  return min>60?`jeszcze ${Math.floor(min/60)} godz. ${min%60} min`:`jeszcze ${min} min`;
-}
-function sdLeaseConflict(a,b){return a.start<b.end&&b.start<a.end;}
-function sdReserve(id,did,sid,mode='now'){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section))return;
-  if(mode==='now'&&section.penHolder&&section.penHolder!==MY_NAME)return sdRequest(id,did,sid);
-  appModal(`<h3>${mode==='schedule'?'Zaplanuj rezerwację':mode==='extend'?'Przedłuż rezerwację':'Weź pióro'}</h3>
-    <form class="sd-form" onsubmit="event.preventDefault();sdSaveLease(${sdArgs(id,did,sid,mode)},this)">
-    ${mode==='schedule'?'<label>Początek<input type="datetime-local" name="start" required></label>':''}
-    <fieldset><legend>Czas pracy</legend>${[15,30,60].map(minutes=>`<label><input type="radio" name="preset" value="${minutes}" ${minutes===30?'checked':''}>${minutes} min</label>`).join('')}<label><input type="radio" name="preset" value="custom">Własny czas <input name="minutes" type="number" min="1" max="480" aria-label="Własny czas w minutach"></label></fieldset>
-    <button class="sd-primary">Zapisz rezerwację</button></form>`);
-}
-function sdSaveLease(id,did,sid,mode,form){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section))return;
-  const now=Date.now(),choice=form.elements.preset.value;
-  const minutes=Number(choice==='custom'?form.elements.minutes.value:choice);
-  const start=mode==='schedule'?Date.parse(form.elements.start.value):mode==='extend'?section.penLease?.end||now:now;
-  const lease={owner:MY_NAME,start,end:start+minutes*60000};
-  if(!Number.isFinite(start)||start<now-1000||!Number.isInteger(minutes)||minutes<1||minutes>480)return toast('Wybierz prawidłowy termin i czas pracy.','warn');
-  if(mode==='extend'&&(section.penHolder!==MY_NAME||section.penRequests?.length))return toast('Nie można przedłużyć rezerwacji, gdy ktoś czeka na pióro.','warn');
-  if([...(section.penBookings||[]),...(section.paragraphLeases||[])].some(item=>sdLeaseConflict(item,lease))||mode!=='extend'&&section.penLease&&sdLeaseConflict(section.penLease,lease))return toast('Sekcja jest zarezerwowana w tym terminie.','warn');
-  if(mode==='now'&&section.penHolder&&section.penHolder!==MY_NAME)return toast('Pióro ma inna osoba.','warn');
-  if(mode==='schedule'){
-    if(section.penHolder&&!section.penLease)return toast('Wcześniejsza rezerwacja pióra nie ma terminu zakończenia.','warn');
-    (section.penBookings||=[]).push(lease);
-  }else if(mode==='extend'){
-    section.penLease={...lease,start:section.penLease?.start||now};
-  }else{
-    Object.assign(section,{penLease:lease,penHolder:MY_NAME,penHolders:[MY_NAME],editing:true,open:true});
-    section._editHistory=[section.html];section._editHistoryIndex=0;
-  }
-  queuePersistence();closeAppModal();sdReopen(id,did);
-}
-function sdRequest(id,did,sid){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section)||!section.penHolder||section.penHolder===MY_NAME||(section.penRequests||[]).includes(MY_NAME))return;
-  (section.penRequests||=[]).push(MY_NAME);
-  notifyDemoPerson(section.penHolder,'Prośba o pióro: '+section.title,id,'dokumenty','documents',{did,sectionId:sid});
-  queuePersistence();sdReopen(id,did);
-}
-function sdEndLease(idea,d,section,next='',now=Date.now()){
-  if(section.penHolder===MY_NAME)sdFlush(idea.id,d.did,section.id);
-  sdVersion(section,'Zapis po oddaniu pióra');
-  section.penRequests=(section.penRequests||[]).filter(name=>name!==next);
-  Object.assign(section,{penHolder:next,penHolders:next?[next]:[],editing:false,penLease:next?{owner:next,start:now,end:Math.min(now+1800000,...(section.penBookings||[]).filter(item=>item.start>now).map(item=>item.start))}:null});
-  if(next)notifyDemoPerson(next,'Pióro jest dostępne: '+section.title,idea.id,'dokumenty','documents',{did:d.did,sectionId:section.id});
-}
-function sdRelease(id,did,sid){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section)||section.penHolder!==MY_NAME)return;
-  sdEndLease(idea,d,section,section.penRequests?.find(name=>isActiveProjectMember(idea,name))||'');
-  syncDocHtmlFromSections(d);queuePersistence();sdReopen(id,did);
-}
-function sdTransfer(id,did,sid){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section)||section.penHolder!==MY_NAME)return;
-  appModal(`<h3>Przekaż pióro</h3><div class="sd-form">${participantsOf(idea).filter(name=>name!==MY_NAME&&isActiveProjectMember(idea,name)).map(name=>sdButton(escHtml(name),`sdTransferTo(${sdArgs(id,did,sid,name)})`)).join('')}</div>`);
-}
-function sdTransferTo(id,did,sid,name){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section)||section.penHolder!==MY_NAME||!isActiveProjectMember(idea,name))return;
-  sdEndLease(idea,d,section,name);syncDocHtmlFromSections(d);queuePersistence();closeAppModal();sdReopen(id,did);
-}
-const sdTakeBefore=takeDocSectionPen,sdRequestBefore=requestDocSectionPen;
-takeDocSectionPen=function(id,did,sid){if(sdRoot())return sdReserve(id,did,sid);return sdTakeBefore(id,did,sid);};
-requestDocSectionPen=function(id,did,sid){if(sdRoot())return sdRequest(id,did,sid);return sdRequestBefore(id,did,sid);};
-function sdUpdateLeases(){
-  const root=sdRoot();if(!root)return;
-  const id=Number(root.dataset.ideaId),did=root.dataset.docId,{idea,d}=docSectionOf(id,did,'');if(!d)return;
-  const now=Date.now();let changed=false;
-  for(const section of ensureDocSections(d)){
-    if(d.adopted||d.frozen||['accepted','pending'].includes(section.state))continue;
-    const paragraphLeases=(section.paragraphLeases||[]).filter(item=>item.end>now);
-    if((section.paragraphLeases||[]).length!==paragraphLeases.length){
-      section.paragraphLeases=paragraphLeases;changed=true;
-    }
-    const lease=section.penLease,bookings=section.penBookings||[];
-    const ready=bookings.find(item=>item.start<=now&&item.end>now&&isActiveProjectMember(idea,item.owner));
-    if(lease&&lease.end<=now){
-      const next=ready?.owner||section.penRequests?.find(name=>isActiveProjectMember(idea,name))||'';
-      sdEndLease(idea,d,section,next,now);changed=true;
-    }
-    if(ready&&(!section.penHolder||section.penHolder===ready.owner)){
-      Object.assign(section,{penHolder:ready.owner,penHolders:[ready.owner],penLease:ready,editing:false});
-      section.penBookings=bookings.filter(item=>item!==ready&&item.end>now);changed=true;
-    }
-  }
-  root.querySelectorAll('[data-sd-lease]').forEach(label=>{
-    label.textContent=sdTimeLeft(Number(label.dataset.sdLease),now);
-    label.classList.toggle('sd-expiring',Number(label.dataset.sdLease)-now<=120000);
-  });
-  if(changed){syncDocHtmlFromSections(d);queuePersistence();sdReopen(id,did);}
-}
-setInterval(sdUpdateLeases,15000);
-function sdAdd(id,did,parent=''){
-  const {idea,d,section}=docSectionOf(id,did,parent);
-  if(!d||!sdCanStructure(idea,d)||parent&&!section)return;
-  saveDocHtml(id);
-  const title='Nowa sekcja',sid=crypto.randomUUID();
-  const parts=ensureDocSections(d),index=parent?parts.indexOf(section)+1:parts.length;
-  parts.splice(index,0,{id:sid,parentId:parent,title,lastWriter:MY_NAME,lastSaved:new Date().toISOString(),html:'<h2>Nowa sekcja</h2><p><br></p>',state:'draft',open:true,editing:true,penHolder:MY_NAME,penHolders:[MY_NAME],penLease:{owner:MY_NAME,start:Date.now(),end:Date.now()+1800000}});
-  const state=sdView(id,did);state.mode='edit';state.section=sid;
-  queuePersistence();sdReopen(id,did);requestAnimationFrame(()=>{sdScrollSection(sid);sdRoot()?.querySelector(`[data-doc-section-id="${sid}"] .doc-section-editor`)?.focus({preventScroll:true});});
-}
-function sdMove(id,did,sid,offset){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!section||!sdCanStructure(idea,d)||section.state==='pending'||sdHasReaction(idea,d,sid))return;
-  saveDocHtml(id);
-  const parts=ensureDocSections(d),index=parts.indexOf(section),other=parts[index+offset];
-  if(!other||other.state==='pending')return;
-  [parts[index],parts[index+offset]]=[other,section];
-  syncDocHtmlFromSections(d);queuePersistence();sdReopen(id,did);
-}
-function sdSplit(id,did,sid){
-  const {idea,d,section}=docSectionOf(id,did,sid),selection=window.getSelection();
-  if(!section||!sdCanStructure(idea,d)||!sdCanWork(idea,d,section)||section.penHolder!==MY_NAME||!selection?.rangeCount)return;
-  const editor=sdRoot()?.querySelector(`[data-doc-section-id="${CSS.escape(sid)}"] .doc-section-editor`),node=selection.anchorNode;
-  if(!editor?.contains(node)||node===editor)return toast('Ustaw kursor w akapicie, od którego ma zacząć się nowa sekcja.','warn');
-  let block=node.nodeType===1?node:node.parentElement;
-  while(block.parentElement!==editor)block=block.parentElement;
-  if(block===editor.firstElementChild)return;
-  sdFlush(id,did,sid);sdVersion(section,'Przed podziałem');
-  const siblings=[...editor.children],index=siblings.indexOf(block),key=crypto.randomUUID();
-  section.html=sanitizeRichHtml(siblings.slice(0,index).map(el=>el.outerHTML).join(''));
-  const html=sanitizeRichHtml('<h2>'+escHtml(section.title+' — ciąg dalszy')+'</h2>'+siblings.slice(index).map(el=>el.outerHTML).join(''));
-  const next={id:key,title:section.title+' — ciąg dalszy',html,state:'draft',open:true,parentId:section.parentId,sourceSectionId:sid,comments:[]};
-  const moved=(section.comments||[]).filter(comment=>comment.anchor?.quote&&!section.html.includes(escHtml(comment.anchor.quote))&&html.includes(escHtml(comment.anchor.quote)));
-  section.comments=(section.comments||[]).filter(comment=>!moved.includes(comment));next.comments=moved;
-  d.sections.splice(d.sections.indexOf(section)+1,0,next);
-  editor.innerHTML=section.html;
-  syncDocHtmlFromSections(d);queuePersistence();openIdea(id,true);
-}
-function sdMerge(id,did,sid){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!section||!sdCanStructure(idea,d)||!sdCanWork(idea,d,section)||section.penHolder!==MY_NAME)return;
-  const parts=ensureDocSections(d),next=parts[parts.indexOf(section)+1];
-  if(!sdCanWork(idea,d,next)||next.penHolder&&next.penHolder!==MY_NAME||next.penBookings?.length||next.paragraphLeases?.length)return toast('Następna sekcja jest niedostępna do połączenia.','warn');
-  saveDocHtml(id);sdVersion(section,'Przed połączeniem');
-  (section.mergedSections||=[]).push(JSON.parse(JSON.stringify(next)));
-  section.comments=[...(section.comments||[]),...(next.comments||[])];
-  section.html=sanitizeRichHtml(section.html+next.html);
-  ensureDocThreads(d).filter(thread=>thread.sectionId===next.id).forEach(thread=>{thread.sectionId=sid;thread.sectionHome=false;});
-  parts.forEach(item=>{if(item.parentId===next.id)item.parentId=sid;});
-  parts.splice(parts.indexOf(next),1);
-  const root=sdRoot(),editor=root&&sdReaders(root,sid);
-  if(editor?.isContentEditable)editor.innerHTML=section.html;
-  syncDocHtmlFromSections(d);queuePersistence();openIdea(id,true);
-}
 function sdLocate(text,anchor){
   const quote=anchor?.quote;
   if(!quote)return null;
@@ -764,15 +769,9 @@ function sdTextRange(body,start,end){
 function sdAuthors(idea,d,sections){
   const args=sdArgs(idea.id,d.did);
   const items=sections.map(section=>{
-    const author=(name,at,writing,label,index='')=>`<div class="sd-writer" data-writer="${escAttr(section.id)}" data-sd-author="${escAttr(name||'')}" data-paragraph="${index}" title="${escAttr(label)}">
-      ${sdProfile(name,{avatar:true,ideaId:idea.id})}<small>${writing?'<i></i> Ma pióro':at?sdTime(at):label}</small></div>`;
-    const records=section.paragraphAuthors||{},active=(section.paragraphLeases||[]).filter(x=>x.end>Date.now());
-    const indexes=new Set([...Object.keys(records).map(Number),...active.map(x=>x.index)]);
-    return author(section.penHolder||section.lastWriter||section.by||d.by,section.lastSaved,section.penHolder,section.lastWriter?'Ostatnia edycja':section.by?'Autor sekcji':'Autor dokumentu')+
-      [...indexes].map(i=>{
-        const lease=active.find(x=>x.index===i);
-        return author(lease?.owner||records[i]?.by,records[i]?.at,lease,'Edycja akapitu',i);
-      }).join('');
+    const name=sdOwner(d,section);
+    return `<div class="sd-writer" data-writer="${escAttr(section.id)}" data-sd-author="${escAttr(name||'')}" data-paragraph="" title="${escAttr(name||'')}">
+      ${sdProfile(name,{avatar:true,ideaId:idea.id})}<small>${section.lastSaved?sdTime(section.lastSaved):'Autor fragmentu'}</small></div>`;
   }).join('');
   return `<aside class="sd-outline sd-margin sd-authors"><header>${sdButton('Plan dokumentu',`sdChange(${args},'authors',false)`,'','list')}${sdButton('Zwiń',`sdChange(${args},'outline',false)`,'sd-icon','collapse')}</header><div class="sd-lane">${items}</div></aside>`;
 }
@@ -895,15 +894,9 @@ function sdDecorate(root,idea,d){
       mark.append(btn);
     };
     const people=writers.get(sid)||[];
-    const paragraphs=body.querySelectorAll('p');
     for(const node of people){
-      const index=node.dataset.paragraph;
-      const para=index!==''&&paragraphs[index];
-      const lease=section.paragraphLeases?.find(x=>x.index===+index&&x.end>Date.now());
-      if(index!==''&&(!para||(!lease&&section.paragraphAuthors?.[index]?.text!==para.textContent)))continue;
-      const bounds=para?para.getBoundingClientRect():area;
-      positions.set(node,bounds.height?bounds.top-top:y);
-      bracket(bounds,(para?lease:section.penHolder)?'writing':'author','left');
+      positions.set(node,y);
+      bracket(area,'author','left');
     }
     const vote=sdCurrentVote(idea,d,sid);
     if(section.state==='accepted'||section.state==='pending'||vote?.open)
@@ -987,16 +980,18 @@ document.addEventListener('selectionchange',()=>{
   if(!root||selection?.isCollapsed||!selection?.rangeCount){sdFloating?.remove();return;}
   const range=selection.getRangeAt(0),ancestor=range.commonAncestorContainer;
   const body=(ancestor.nodeType===1?ancestor:ancestor.parentElement)?.closest('.doc-section-editor,.doc-section-read');
-  if(!body||!root.contains(body)){sdFloating?.remove();return;}
+  if(!body||!root.contains(body)||!body.closest('[data-doc-section-id]')){sdFloating?.remove();return;}
   const id=Number(root.dataset.ideaId),did=root.dataset.docId,sid=body.closest('[data-doc-section-id]').dataset.docSectionId,{idea}=docSectionOf(id,did,sid);
   if(!isActiveProjectMember(idea))return;
+  if(body.isContentEditable)rememberDocumentEditor(body);
+  else{documentActiveEditor=null;documentEditorRange=null;}
   const anchor=sdAnchor(body,range);if(!anchor)return;
   const state=sdView(id,did),start=range.startContainer;
   const paragraph=(start.nodeType===1?start:start.parentElement)?.closest('p');
   const paragraphs=[...body.querySelectorAll('p')];
   state.selection={sid,anchor,paragraph:paragraph&&body.contains(paragraph)&&paragraph.contains(range.endContainer)?paragraphs.indexOf(paragraph):-1};
   sdFloating?.remove();sdFloating=document.createElement('div');sdFloating.className='sd-floating';
-  sdFloating.innerHTML=sdButton('Komentarz',`sdCompose(${sdArgs(id,did,sid,'comment')},true)`)+sdButton('Zaproponuj zmianę',`sdCompose(${sdArgs(id,did,sid,'suggestion')},true)`)+(state.selection.paragraph>=0?sdButton('Pióro do akapitu',`sdParagraphReserve(${sdArgs(id,did,sid)},${state.selection.paragraph})`):'');
+  sdFloating.innerHTML=sdButton('Komentarz',`sdCompose(${sdArgs(id,did,sid,'comment')},true)`)+sdButton('Zaproponuj zmianę',`sdCompose(${sdArgs(id,did,sid,'suggestion')},true)`)+(body.isContentEditable?sdButton('Nagłówek 1','wordApplyStyle(1)'):'');
   sdFloating.onmousedown=event=>event.preventDefault();
   const rect=range.getBoundingClientRect();
   root.appendChild(sdFloating);
@@ -1157,7 +1152,7 @@ function sdApplySuggestion(id,did,sid,key,vote){
   if(comment.replacement)range.insertNode(document.createTextNode(comment.replacement));
   const html=sanitizeRichHtml(template.innerHTML);
   if(vote||section.state==='accepted')return sdProposalBallot(id,did,sid,html,'Sugestia: '+comment.text,section.html,key);
-  if(section.penHolder&&section.penHolder!==MY_NAME||section.paragraphLeases?.some(item=>item.end>Date.now()))return toast('Sekcja lub jej akapit jest zarezerwowany.','warn');
+  if(!sdCanWork(idea,d,section))return toast('Tylko autor może bezpośrednio przyjąć zmianę.','warn');
   sdVersion(section,'Przed przyjęciem sugestii');section.html=html;section.lastWriter=comment.by;section.lastSaved=new Date().toISOString();section.editing=false;
   sdVersion(section,'Przyjęto sugestię: '+comment.by);comment.resolved=true;comment.outcome='accepted';
   syncDocHtmlFromSections(d);queuePersistence();openIdea(id,true);
@@ -1202,7 +1197,7 @@ function sdTeam(id,did){
   const {idea,d}=docSectionOf(id,did,'');if(!d)return;
   const people=sdParticipants(d),parts=ensureDocSections(d);
   appModal(`<h3>Zespół dokumentu</h3><div class="sd-team-list">${people.map(name=>{
-    const editing=parts.filter(section=>section.penHolders?.includes(name)).map(section=>section.title);
+    const editing=parts.filter(section=>sdOwner(d,section)===name).map(section=>section.title);
     const revisions=parts.reduce((sum,section)=>sum+(section.versions||[]).filter(v=>v.by===name).length,0);
     return `<div>${sdProfile(name,{avatar:true,ideaId:id,modal:true})}<span>${escHtml(editing.join(', ')||'')} · ${revisions} zapisanych wersji</span></div>`;
   }).join('')}</div>
@@ -1405,7 +1400,7 @@ function sdProposalBallot(id,did,sid,html,title,base,commentId=''){
   if(!section||!sdCanStructure(idea,d)||section.state==='pending')return;
   sdFlush(id,did,sid);
   if(section.html!==base)return toast('Treść bazowa uległa zmianie. Porównaj wersje ponownie.','warn');
-  if(section.penHolder&&section.penHolder!==MY_NAME||section.paragraphLeases?.some(item=>item.end>Date.now()))return toast('Najpierw uzgodnij oddanie pióra.','warn');
+
   const before=sdSnapshot(section),proposal={...before,html:sanitizeRichHtml(html)};
   const vote=sdNewVote(idea,d,[proposal],title,true);
   vote.previousSection=before;vote.previousState=section.state;vote.rollbackSnapshots=[{...before,state:section.state}];vote.documentProposal=proposal;vote.documentCommentId=commentId;
@@ -1467,12 +1462,12 @@ function sdHistory(idea,d,section){
   return `<h2>Historia wersji</h2>${section?`<h3>${escHtml(section.title)}</h3>`:''}
   ${versionList.map((version,index)=>`<details class="sd-history"><summary>${sdTime(version.at)} · ${sdProfile(version.by,{ideaId:idea.id})} · ${escHtml(version.reason)}</summary>
     <article>${sanitizeRichHtml(version.html)}</article><details><summary>Porównaj z aktualną treścią</summary>${sdDiff(version.html,section.html,true)}</details>
-    ${sdCanWork(idea,d,section)&&section.penHolder===MY_NAME?sdButton('Przywróć jako nowy szkic',`sdRestore(${sdArgs(idea.id,d.did,section.id,versionList.length-1-index)})`):''}</details>`).join('')||'<p class="sd-muted">Brak zapisanych wersji sekcji.</p>'}
+    ${sdCanWork(idea,d,section)?sdButton('Przywróć jako nowy szkic',`sdRestore(${sdArgs(idea.id,d.did,section.id,versionList.length-1-index)})`):''}</details>`).join('')||'<p class="sd-muted">Brak zapisanych wersji sekcji.</p>'}
   <h3>Historia dokumentu</h3>${(d.versions||[]).slice().reverse().map(v=>`<p>${sdTime(v.at||v.date)} · ${sdProfile(v.by,{ideaId:idea.id})} · ${escHtml(v.note||'')}</p>`).join('')}`;
 }
 function sdRestore(id,did,sid,index){
   const {idea,d,section}=docSectionOf(id,did,sid),version=section?.versions?.[index];
-  if(!version||!sdCanWork(idea,d,section)||section.penHolder!==MY_NAME)return;
+  if(!version||!sdCanWork(idea,d,section))return;
   sdVersion(section,'Treść przed przywróceniem');section.html=version.html;section.title=version.title;section.state='draft';section.editing=false;
   sdVersion(section,'Przywrócono jako szkic');syncDocHtmlFromSections(d);queuePersistence();sdChange(id,did,'mode','edit');
 }
@@ -1501,53 +1496,6 @@ function sdNextVersion(id,did){
   syncDocHtmlFromSections(d);queuePersistence();sdChange(id,did,'mode','edit');
 }
 
-function sdParagraphReserve(id,did,sid,index){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section)||section.penHolder)return toast('Pióro blokuje całą sekcję.','warn');
-  const template=document.createElement('template');template.innerHTML=section.html;
-  if(!template.content.querySelectorAll('p')[index])return;
-  appModal(`<h3>Zarezerwuj akapit</h3><div class="sd-form">${[15,30,60].map(minutes=>sdButton(minutes+' min',`sdParagraphTake(${sdArgs(id,did,sid,index,minutes)})`)).join('')}</div>`);
-}
-function sdParagraphTake(id,did,sid,index,minutes){
-  const {idea,d,section}=docSectionOf(id,did,sid);
-  if(!sdCanWork(idea,d,section)||section.penHolder||![15,30,60].includes(minutes))return;
-  const start=Date.now(),lease={index,owner:MY_NAME,start,end:start+minutes*60000};
-  if((section.penBookings||[]).some(item=>sdLeaseConflict(item,lease))||(section.paragraphLeases||[]).some(item=>item.index===index&&sdLeaseConflict(item,lease)))return toast('Akapit lub sekcja jest już zarezerwowana.','warn');
-  (section.paragraphLeases||=[]).push(lease);
-  queuePersistence();closeAppModal();sdReopen(id,did);
-}
-function sdParagraphEdit(id,did,sid,index){
-  const {idea,d,section}=docSectionOf(id,did,sid),lease=section?.paragraphLeases?.find(item=>item.index===index&&item.owner===MY_NAME&&item.end>Date.now());
-  if(!lease||!sdCanWork(idea,d,section)||section.penHolder)return;
-  const template=document.createElement('template');template.innerHTML=section.html;
-  const paragraph=template.content.querySelectorAll('p')[index];if(!paragraph)return;
-  const args=sdArgs(id,did,sid,index);
-  appModal(`<h3>Edytuj zarezerwowany akapit</h3><div class="sd-form"><div contenteditable="true" class="sd-variant-editor" aria-label="Treść akapitu" oninput="sdParagraphSave(${args},this)">${sanitizeRichHtml(paragraph.innerHTML)}</div>${sdButton('Zapisz i zamknij',`closeAppModal();sdReopen(${sdArgs(id,did)})`,'sd-primary')}</div>`);
-}
-const sdParagraphTimers=new Map();
-function sdParagraphSave(id,did,sid,index,editor){
-  const {idea,d,section}=docSectionOf(id,did,sid),lease=section?.paragraphLeases?.find(item=>item.index===index&&item.owner===MY_NAME&&item.end>Date.now());
-  if(!lease||!sdCanWork(idea,d,section)||section.penHolder){editor.contentEditable='false';return;}
-  const template=document.createElement('template');template.innerHTML=section.html;
-  const paragraph=template.content.querySelectorAll('p')[index];
-  if(!paragraph)return;
-  if(!lease.edited){sdVersion(section,'Przed redakcją akapitu');lease.edited=true;}
-  const input=document.createElement('template');input.innerHTML=sanitizeRichHtml(editor.innerHTML);
-  for(const node of [...input.content.querySelectorAll('p,div,li,blockquote,h1,h2,h3,h4')])node.replaceWith(...node.childNodes,document.createElement('br'));
-  paragraph.replaceChildren(input.content);
-  section.html=sanitizeRichHtml(template.innerHTML);
-  (section.paragraphAuthors||={})[index]={by:MY_NAME,at:new Date().toISOString(),text:paragraph.textContent};
-  const key=id+':'+did+':'+sid;clearTimeout(sdParagraphTimers.get(key));
-  queuePersistence();
-  sdParagraphTimers.set(key,setTimeout(()=>{sdParagraphTimers.delete(key);syncDocHtmlFromSections(d);queuePersistence();},450));
-}
-function sdParagraphRelease(id,did,sid,index){
-  const {idea,d,section}=docSectionOf(id,did,sid);if(!sdCanWork(idea,d,section))return;
-  const current=section.paragraphLeases||[];
-  if(!current.some(item=>item.index===index&&item.owner===MY_NAME))return;
-  section.paragraphLeases=current.filter(item=>item.index!==index||item.owner!==MY_NAME);
-  sdVersion(section,'Zapis po redakcji akapitu');syncDocHtmlFromSections(d);queuePersistence();sdReopen(id,did);
-}
 function sdHasReaction(idea,d,sid){
   return (idea.votes||[]).some(vote=>vote.did===d.did&&vote.sectionIds?.includes(sid)&&vote.editorialReactionId&&
     idea.proposals?.some(proposal=>proposal.pid===vote.editorialReactionId&&proposal.status==='pending'&&Date.now()<lazyDeadlineTs(proposal)));
