@@ -254,10 +254,21 @@ function sdReview(id,did,sid){
   section.state='review';section.editing=false;
   queuePersistence();sdReopen(id,did);
 }
+// The global chat stays outside the editor so its windows survive document updates.
+const sdChatBounds=new ResizeObserver(entries=>{
+  const layout=entries[0]?.target;
+  if(!layout?.isConnected){if(layout)sdChatBounds.unobserve(layout);return;}
+  const rect=layout.getBoundingClientRect();
+  document.body.style.setProperty('--sd-chat-top',rect.top+'px');
+  document.body.style.setProperty('--sd-chat-height',rect.height+'px');
+});
 function sdMount(id,did){
   const root=sdRoot();
   if(!root||root.dataset.docId!==did||Number(root.dataset.ideaId)!==id)return;
   const state=sdView(id,did),page=root.querySelector('.sd-page');
+  if(!document.getElementById('discover-chats'))renderDiscoverChats();
+  sdChatBounds.disconnect();
+  sdChatBounds.observe(root.querySelector('.sd-layout'));
   page.scrollTop=state.scroll;
   sdDecorate(root,id,did);
   if(root.dataset.dragReady)return;

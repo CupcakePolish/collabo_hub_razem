@@ -270,3 +270,27 @@ html.theme-dark .doc-workspace.doc-fullscreen.sd-workspace{--txt:#f4efff;--txs:#
   .sd-tabs{gap:0}
   .sd-sheet{padding:18px}
 }
+
+/* Wspólny komunikator po prawej stronie dokumentu */
+body:has(#s-idea.on .sd-workspace) {--sd-chat-width:72px}
+body:has(#s-idea.on .sd-workspace) #discover-chats .dc-rail{
+  top:var(--sd-chat-top,165px)!important;
+  height:var(--sd-chat-height,calc(100dvh - 205px));
+  bottom:auto;z-index:805;
+}
+body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
+#s-idea.on .sd-workspace .sd-layout{
+  margin-inline-end:var(--sd-chat-width);
+  transition:margin-inline-end .18s;
+}
+@media(min-width:1200px){
+  body:has(#s-idea.on .sd-workspace):has(#discover-chats .dc-rail.expanded){--sd-chat-width:268px}
+  body:has(#discover-chats .dc-rail.expanded) #s-idea.on .sd-workspace .sd-layout{
+    --sd-left-limit:17%;
+    grid-template-columns:minmax(0,min(var(--sd-left),var(--sd-left-limit))) minmax(0,1fr) minmax(0,min(var(--sd-right),34%));
+  }
+  body:has(#discover-chats .dc-rail.expanded) .sd-layout .sd-separator-left{left:calc(min(var(--sd-left),17%) - 4px)}
+  body:has(#discover-chats .dc-rail.expanded) .sd-layout .sd-separator-right{right:calc(min(var(--sd-right),34%) - 4px)}
+  body:has(#s-idea.on .sd-workspace) #discover-chats .dc-rail.expanded ~ .dc-window:not(.chat-window-placed){right:284px}
+}
+@media(max-width:700px){body:has(#s-idea.on .sd-workspace){--sd-chat-width:60px}}

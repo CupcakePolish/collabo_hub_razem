@@ -22631,8 +22631,8 @@ document.addEventListener('contextmenu',event=>{
 function renderDiscoverChats(){
  if(typeof discoverChatUI==='undefined')return;
  const screen=document.querySelector('.screen.on'),supported=['s-resources','s-resource','s-resource-new','s-about-info','s-emoji-center','s-guides','s-platform-rules','s-platform-register','s-about','s-voting','s-voting-new','s-watch','s-discover','s-search','s-ideas','s-idea','s-idea-person','s-members','s-teams','s-team-profile','s-platform','s-profile-me','s-profile'];
- const collaborativeDocument=screen?.id==='s-idea'&&!!screen.querySelector('.doc-workspace');
- if(!screen||!supported.includes(screen.id)||collaborativeDocument){document.getElementById('discover-chats')?.remove();return;}
+ const legacyDocument=screen?.id==='s-idea'&&screen.querySelector('.doc-workspace:not(.sd-workspace)');
+ if(!screen||!supported.includes(screen.id)||legacyDocument){document.getElementById('discover-chats')?.remove();return;}
  if(discoverChatUI.owner!==MY_NAME){saveDiscoverChatView();discoverChatUI=restoreDiscoverChatView(MY_NAME);}
  const ui=discoverChatUI,contacts=discoverChatContacts();let host=document.getElementById('discover-chats');if(!host){host=document.createElement('div');host.id='discover-chats';document.body.append(host);}
  const current=contacts.find(c=>c.key===ui.active);if(current?.type==='invitation'&&document.visibilityState==='visible'){const found=invitationChatRecord(current);if(found)markInvitationMessagesRead(found.idea,found.inv);}ui.minimized=ui.minimized.filter(k=>contacts.some(c=>c.key===k));
@@ -28707,8 +28707,8 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 </script>
 <link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=e035c61c62e6" integrity="sha256-4DXGHGLmS2vsh+M8wvCNa2hEwDP44AIGe9ATTGpZI2A=">
 <script src="assets/workspace/idea-meetings.js?v=5867076fe50b" integrity="sha256-WGcHb+ULZYdlOOLKx1P7+bwX2y9XgAVkKvKeo+RaEGE="></script>
-<link rel="stylesheet" href="assets/workspace/shared-document.css?v=8aa3f0b041c8" integrity="sha256-iqPwsEHISuS0cCUGGko/Hj/Ze8X2g83oFYCVRG3jhGA=">
-<script src="assets/workspace/shared-document.js?v=6c872a732fbe" integrity="sha256-bIcqcy++spV/g2CaoJfVGSTq1PazjuhgqQRCoLOCE1w="></script>
+<link rel="stylesheet" href="assets/workspace/shared-document.css?v=8bb449835c2c" integrity="sha256-i7RJg1wsXiIpGgCWjL/dAEbzjRaoBDa3wFIsWHVBn+I=">
+<script src="assets/workspace/shared-document.js?v=71e0ca6fcc91" integrity="sha256-ceDKb8yR+ZC6cjaVrCIF8nQbCOQ+cfFFuGawivKzMrE="></script>
 <script>installProjectMemberGuards();</script>
 
 
