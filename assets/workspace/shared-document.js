@@ -2,11 +2,11 @@ const sdViews=new Map(),sdAutosave=new Map();
 const sdArgs=(...args)=>args.map(value=>escAttr(JSON.stringify(value))).join(',');
 function sdView(id,did){
   const key=id+':'+did;
-  if(!sdViews.has(key))sdViews.set(key,{mode:'edit',panel:'comments',section:'',left:240,right:365,outline:true,side:true,filter:'active',scroll:0});
+  if(!sdViews.has(key))sdViews.set(key,{mode:'edit',panel:'comments',section:'',left:Math.round(Math.min(300,innerWidth*.18)),right:Math.round(Math.min(460,innerWidth*.29)),zoom:100,outline:true,side:true,filter:'active',scroll:0});
   return sdViews.get(key);
 }
 function sdIcon(key){
-  const paths={check:'M5 12l5 5L20 6',circle:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2',vote:'m13 3 8 8-3 3-8-8Zm-1 6-8 8m5-4 3 3M3 21h12',eye:'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Zm10-2a2 2 0 1 0 0 4 2 2 0 0 0 0-4',back:'M19 12H5m7-7-7 7 7 7',close:'m6 6 12 12M18 6 6 18',list:'M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1m-1 7h1'};
+  const paths={share:'M12 16V3m-5 5 5-5 5 5M3 13v8h18v-8',collapse:'m13 5-7 7 7 7m6-14-7 7 7 7',link:'M9 15l6-6M7 12l-2 2a4 4 0 0 0 6 6l3-3M10 7l3-3a4 4 0 0 1 6 6l-2 2',voteBars:'M4 20v-8h3v8zm7 0V4h3v16zm7 0V9h3v11z',check:'M5 12l5 5L20 6',circle:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2',vote:'m13 3 8 8-3 3-8-8Zm-1 6-8 8m5-4 3 3M3 21h12',eye:'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Zm10-2a2 2 0 1 0 0 4 2 2 0 0 0 0-4',back:'M19 12H5m7-7-7 7 7 7',close:'m6 6 12 12M18 6 6 18',list:'M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1m-1 7h1'};
   return paths[key]?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`:documentEditorIcon(key);
 }
 function sdButton(label,action,classes='',icon=''){
@@ -46,7 +46,8 @@ function sdChange(id,did,key,value){
 function sdFocus(id,did,sid,doScroll=true){
   const {d,section}=docSectionOf(id,did,sid);if(!section)return;
   const state=sdView(id,did),root=sdRoot();
-  if(state.section!==sid){delete state.voteId;delete state.comment;}
+  const changed=state.section!==sid;
+  if(changed){delete state.voteId;delete state.comment;}
   state.section=sid;
   if(state.mode!=='edit'){sdReopen(id,did);return;}
   if(doScroll&&!section.open){section.open=true;sdReopen(id,did);requestAnimationFrame(()=>sdScrollSection(sid));return;}
@@ -55,8 +56,11 @@ function sdFocus(id,did,sid,doScroll=true){
     node.classList.toggle('sd-current',current);
     if(node.hasAttribute('data-sd-outline'))node.setAttribute('aria-current',String(current));
   });
+  if(changed&&root?.querySelector('.sd-tools'))root.querySelector('.sd-tools').outerHTML=sdRibbon(ideas.find(i=>i.id===id),d,state);
   const panel=root?.querySelector('.sd-context');
   if(panel&&state.panel!=='chat'&&!panel.contains(document.activeElement))panel.innerHTML=sdContext(ideas.find(i=>i.id===id),d,state);
+  const counter=root?.querySelector('.sd-foot span');
+  if(counter)counter.textContent='Sekcja '+(ensureDocSections(d).indexOf(section)+1)+' z '+ensureDocSections(d).length;
   if(doScroll)sdScrollSection(sid);
 }
 function sdScrollSection(sid){
@@ -83,14 +87,32 @@ function sdResize(event,key){
 }
 function sdOutline(idea,d,state){
   const args=sdArgs(idea.id,d.did),ballot=state.mode==='votes',sections=ensureDocSections(d);
-  return `<aside class="sd-outline" aria-label="Spis treści"><header>${sdIcon('list')}<strong>Spis treści</strong>${sdButton('Zwiń spis treści',`sdChange(${args},'outline',false)`,'sd-icon','close')}</header>
-  ${sections.map(section=>{
+  const approved=sections.filter(s=>s.state==='accepted').length;
+  return `<aside class="sd-outline" aria-label="Plan dokumentu"><header><strong>Plan dokumentu</strong>${sdButton('Zwiń plan',`sdChange(${args},'outline',false)`,'sd-icon','collapse')}</header>
+  ${sections.map((section,index)=>{
     const [status,label,icon]=sdStatus(section);
     return `<div class="sd-outline-row" style="--sd-depth:${section.parentId?1:0}">
       ${ballot?`<input type="checkbox" aria-label="Zaznacz ${escAttr(section.title)}" ${(d._selectedSections||[]).includes(section.id)?'checked':''} ${documentSectionEligible(idea,d,section)?'':'disabled'} onchange="selectDocumentSections(${args},${sdArgs(section.id)},this.checked)">`:''}
-      <button type="button" class="${state.section===section.id?'sd-current':''}" data-sd-outline="${escAttr(section.id)}" aria-current="${state.section===section.id}" onclick="sdFocus(${args},${sdArgs(section.id)})"><span class="sd-state ${status}" title="${label}">${sdIcon(icon)}</span><span>${escHtml(section.title)}</span></button></div>`;
+      <button type="button" class="${state.section===section.id?'sd-current':''}" data-sd-outline="${escAttr(section.id)}" aria-current="${state.section===section.id}" onclick="sdFocus(${args},${sdArgs(section.id)})"><span class="sd-grip" draggable="${sdCanStructure(idea,d)&&status!=='pending'}">⠿</span><span>${sdNumber(section,index)}</span><span class="sd-state ${status}" title="${label}">${status==='accepted'?sdIcon('lock'):status==='draft'?'':sdIcon(icon)}</span></button></div>`;
   }).join('')}
-  ${sdCanStructure(idea,d)?sdButton('Dodaj sekcję',`sdAdd(${args})`,'sd-add') :''}</aside>`;
+  ${sdCanStructure(idea,d)?sdButton('＋ Dodaj sekcję',`sdAdd(${args})`,'sd-add') :''}
+  <section class="sd-progress"><strong>Postęp zatwierdzania</strong><div>${sections.map(s=>`<i class="${s.state==='accepted'?'done':''}"></i>`).join('')}</div>${approved} z ${sections.length} sekcji</section></aside>`;
+}
+function sdNumber(section,index){
+  return (index+1)+'. '+escHtml(section.title.replace(/^\d+\.\s+/,''));
+}
+function sdZoom(el,value){
+  const root=el.closest('.sd-workspace'),state=sdView(Number(root.dataset.ideaId),root.dataset.docId);
+  state.zoom=Math.max(60,Math.min(180,Number(value)));
+  root.querySelector('.sd-sheet').style.setProperty('--sd-zoom',state.zoom/100);
+  root.querySelector('.sd-foot input').value=state.zoom;
+  root.querySelector('.sd-foot output').textContent=state.zoom+'%';
+}
+function sdLink(){
+  const ctx=wordEditorContext();
+  if(!ctx)return toast('Zaznacz tekst w edytowanej sekcji.','warn');
+  const url=prompt('Adres linku','https://');
+  if(url&&safeUserUrl(url,'link'))wordRun('createLink',url);
 }
 function sdRibbon(idea,d,state){
   const args=sdArgs(idea.id,d.did);
@@ -102,16 +124,33 @@ function sdRibbon(idea,d,state){
   const select=(label,choices,command)=>sdMenu(label,escHtml(label)+' ⌄',choices.map(choice=>cmd(escHtml(choice),escAttr(choice),command,choice)).join(''));
   const alignment=[['left','Do lewej','justifyLeft'],['center','Wyśrodkuj','justifyCenter'],['right','Do prawej','justifyRight'],['justify','Wyjustuj','justifyFull']];
   const more=renderDocumentRibbon(idea,d).replace(/<nav[\s\S]*?<\/nav>/,'').replace(/<select aria-label="Czcionka"[\s\S]*?<\/select><select aria-label="Rozmiar czcionki"[\s\S]*?<\/select>/,'');
-  return `<div class="sd-ribbon">
-    ${cmd(wordIcon('undo'),'Cofnij','undo')}${cmd(wordIcon('redo'),'Ponów','redo')}
-    ${select('Inter',['Inter','Arial','Georgia','Verdana','Times New Roman','Courier New'],'fontName')}
-    ${select('16',['10','11','12','14','16','18','20','24','28','32','36'],'fontSize')}
-    ${cmd('<b>B</b>','Pogrubienie','bold')}${cmd('<i>I</i>','Kursywa','italic')}${cmd('<u>U</u>','Podkreślenie','underline')}
-    ${cmd(wordIcon('bullets'),'Lista punktowana','insertUnorderedList')}${cmd(wordIcon('numbers'),'Lista numerowana','insertOrderedList')}
-    ${alignment.map(([icon,label,key])=>cmd(wordIcon(icon),label,key)).join('')}
+  const sid=sdArgs(state.section),section=ensureDocSections(d).find(s=>s.id===state.section);
+  const suggest=`sdCompose(${args},${sid},'suggestion',true)`;
+  const comment=`sdCompose(${args},${sid},'comment',true)`;
+  const lock=section?.penHolder===MY_NAME;
+  const toggle=key=>`sdChange(${args},'${key}',${!state[key]})`;
+  const link=sdButton('Link','sdLink()','sd-icon','link');
+  return `<div class="sd-tools"><nav class="sd-tabs">
+    ${sdMenu('Plik','Plik',sdButton('Zmień nazwę',`openDocRename(${args})`)+sdButton('Pobierz dokument',`sdExport(${args})`)+sdButton('Duplikuj',`duplicateSharedDoc(${args})`)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`))}
+    <button class="sd-main-tab" onclick="this.parentElement.querySelectorAll('details').forEach(el=>el.open=false)">Narzędzia główne</button>
+    ${sdMenu('Wstaw','Wstaw',sdButton('Link','sdLink()')+sdButton('Komentarz',comment)+sdButton('Sekcja',`sdAdd(${args})`))}
+    ${sdMenu('Układ','Układ',sdButton(state.outline?'Zwiń plan':'Pokaż plan',toggle('outline'))+sdButton(state.side?'Zwiń panel':'Pokaż panel',toggle('side'))+cmd('Zwiększ wcięcie','Zwiększ wcięcie','indent')+cmd('Zmniejsz wcięcie','Zmniejsz wcięcie','outdent'))}
+    ${sdMenu('Recenzja','Recenzja',sdButton('Komentarze',`sdChange(${args},'panel','comments')`)+sdButton('Zaproponuj zmianę',suggest)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`))}
+    ${sdButton('Głosowania',`sdChange(${args},'mode','votes')`)}
+    ${sdMenu('Widok','Widok',sdButton('Podgląd',`sdChange(${args},'mode','preview')`)+sdButton('Powiększenie 100%','sdZoom(this,100)')+sdButton('Komunikator',`sdChange(${args},'panel','chat')`))}
+  </nav><div class="sd-ribbon">
+    ${cmd(wordIcon('undo'),'Cofnij','undo')}${cmd(wordIcon('redo'),'Ponów','redo')}<i></i>
     ${sdMenu('Style akapitu','Normalny ⌄',wordStyles(d).map((style,index)=>`<button onmousedown="event.preventDefault()" onclick="wordApplyStyle(${index})">${escHtml(style.name)}</button>`).join(''))}
+    ${select('Georgia',['Inter','Arial','Georgia','Verdana','Times New Roman','Courier New'],'fontName')}
+    ${select('16',['10','11','12','14','16','18','20','24','28','32','36'],'fontSize')}<i></i>
+    ${cmd('<b>B</b>','Pogrubienie','bold')}${cmd('<i>I</i>','Kursywa','italic')}${cmd('<u>U</u>','Podkreślenie','underline')}<i></i>
+    ${alignment.map(([icon,label,key])=>cmd(wordIcon(icon),label,key)).join('')}<i></i>
+    ${cmd(wordIcon('bullets'),'Lista punktowana','insertUnorderedList')}${cmd(wordIcon('numbers'),'Lista numerowana','insertOrderedList')}<i></i>
+    ${link}${sdButton('Komentarz',comment,'sd-icon','comment')}
     ${sdMenu('Więcej narzędzi','⋯',more)}
-    ${sdButton('Głosowania',`sdChange(${args},'mode','votes')`,'sd-votes','vote')}</div>`;
+    ${isActiveProjectMember(idea)?sdButton('Zaproponuj',suggest,'sd-edge','pen'):''}
+    ${sdCanWork(idea,d,section)?sdButton(lock?'Odblokuj':section.penHolder?'Poproś o pióro':'Zablokuj',`${lock?'sdRelease':section.penHolder?'sdRequest':'sdReserve'}(${args},${sid})`,'sd-edge','lock'):''}
+  </div></div>`;
 }
 function sdSection(idea,d,section,index,state){
   const template=document.createElement('template');template.innerHTML=renderDocumentPageSection(idea,d,section,index);
@@ -126,8 +165,25 @@ function sdSection(idea,d,section,index,state){
       ${lease.owner===MY_NAME?sdButton('Edytuj akapit',`sdParagraphEdit(${args},${lease.index})`)+sdButton('Oddaj',`sdParagraphRelease(${args},${lease.index})`):''}</div>`);
   }
   card.dataset.sdStatus=status;card.classList.toggle('sd-current',section.id===state.section);
-  const title=card.querySelector('.doc-section-title');if(title)title.textContent=section.title;
-  const statusElement=card.querySelector('.document-section-status');if(statusElement){statusElement.title=label;statusElement.innerHTML=status==='accepted'||status==='pending'||status==='review'?`<span class="sd-state ${status}">${sdIcon(icon)} ${label}</span>`:'';}
+  const title=card.querySelector('.doc-section-title');if(title)title.innerHTML=sdNumber(section,index);
+  const statusElement=card.querySelector('.document-section-status');if(statusElement){statusElement.title=label;statusElement.innerHTML=status==='accepted'||status==='pending'||status==='review'?`<span class="sd-state ${status}">${sdIcon(status==='accepted'?'lock':icon)} ${status==='accepted'?'Zatwierdzono':label}</span>`:'';}
+  if(state.panel==='ballot'&&section.id===state.section){
+    const vote=sdCurrentVote(idea,d,section.id),body=card.querySelector('.doc-section-read');
+    if(body&&vote?.previousSection&&typeof vote.documentProposal?.html==='string'){
+      const before=sdPlain(vote.previousSection.html),after=sdPlain(vote.documentProposal.html);
+      const {start,end}=sdDiffBounds(before,after);
+      const oldText=before.slice(start,before.length-end),newText=after.slice(start,after.length-end);
+      const offset=body.textContent.indexOf(oldText,Math.max(0,start-(before.length-body.textContent.length)));
+      if(vote.open&&oldText&&offset>=0){
+        const range=sdTextRange(body,offset,offset+oldText.length);
+        if(range){
+          const del=document.createElement('del'),ins=document.createElement('ins');
+          del.textContent=oldText;ins.textContent=newText;
+          range.deleteContents();range.insertNode(del);del.after(ins);
+        }
+      }
+    }
+  }
   const discussion=card.querySelector('.document-section-comments');
   if(discussion)discussion.setAttribute('onclick',`sdSectionPanel(${args},'discussion')`);
   if(!canWork){
@@ -150,7 +206,7 @@ function sdSection(idea,d,section,index,state){
       if(sdCanStructure(idea,d))menu.insertAdjacentHTML('beforeend',sdButton('Przenieś wyżej',`sdMove(${args},-1)`)+sdButton('Przenieś niżej',`sdMove(${args},1)`)+sdButton('Dodaj podsekcję',`sdAdd(${sdArgs(idea.id,d.did)},${sdArgs(section.id)})`)+sdButton('Podziel zaznaczoną sekcję',`sdSplit(${args})`)+sdButton('Połącz z następną sekcją',`sdMerge(${args})`));
     }
   }
-  if(isActiveProjectMember(idea)&&section.open)card.insertAdjacentHTML('beforeend',`<div class="sd-section-links">${sdButton('Zaproponuj zmianę',`sdCompose(${args},'suggestion')`,'','pen')}${sdButton('Utwórz prywatny wariant',`sdVariant(${args})`,'','lock')}</div>`);
+  if(isActiveProjectMember(idea)&&section.open)card.insertAdjacentHTML('beforeend',`<div class="sd-section-links">${sdButton('Zaproponuj zmianę',`sdCompose(${args},'suggestion',true)`,'','pen')}${sdButton('Utwórz prywatny wariant',`sdVariant(${args})`,'','lock')}</div>`);
   return card.outerHTML;
 }
 function sdRender(idea,d){
@@ -169,17 +225,27 @@ function sdRender(idea,d){
     `<div class="doc-section-list">${sections.map((section,index)=>sdSection(idea,d,section,index,state)).join('')}</div>${sdCanStructure(idea,d)?sdButton('＋ Dodaj sekcję',`sdAdd(${args})`,'sd-add'):''}`;
   requestAnimationFrame(()=>sdMount(idea.id,d.did));
   return `<div class="doc-workspace doc-fullscreen sd-workspace" data-mode="${state.mode}" data-doc-id="${escAttr(d.did)}" data-idea-id="${idea.id}" style="--sd-left:${state.outline&&state.mode!=='preview'?state.left:0}px;--sd-right:${state.side&&state.mode!=='preview'?state.right:0}px">
-    <header class="sd-head">${sdButton('Wróć',`closeDoc(${idea.id})`,'sd-icon','back')}<h1>${escHtml(d.title)}</h1><span class="sd-doc-state">${d.adopted?'Przyjęty':d.voting?'W głosowaniu':d.adoptionRejected?'Do poprawy':sections.every(section=>section.state==='accepted')?'Gotowy do zatwierdzenia':'W redakcji'}</span><span class="sd-saved" role="status">${sdIcon('check')} Zapisano</span>
+    <header class="sd-head">
+      ${sdButton('CollaboHub',`closeDoc(${idea.id})`,'sd-brand','back')}
+      ${sdIcon('file')}<h1>${escHtml(d.title)}</h1><span class="sd-saved" role="status">${sdIcon('check')} Zapisano</span>
       <button class="sd-team" aria-label="Zespół dokumentu" onclick="sdTeam(${args})">${sdParticipants(d).slice(0,4).map(name=>`<span class="sd-avatar" title="${escAttr(name)}">${memberAvatarContent(name)}</span>`).join('')||'Współtwórcy'}</button>
-      ${sdButton('Komunikator dokumentu',`sdChange(${args},'panel','chat')`,'sd-icon','comment')}
+      ${sdMenu('Udostępnij',sdIcon('share')+' Udostępnij',sdButton('Kopiuj link do widoku','sdCopyLink()')+sdButton('Zespół dokumentu',`sdTeam(${args})`)+sdButton('Pobierz kopię',`sdExport(${args})`))}
       ${sdButton(state.mode==='preview'?'Edycja':'Podgląd',`sdChange(${args},'mode','${state.mode==='preview'?'edit':'preview'}')`,'','eye')}
-      ${sdMenu('Opcje dokumentu','⋯',sdButton('Zmień nazwę',`openDocRename(${args})`)+sdButton('Pobierz dokument',`sdExport(${args})`)+sdButton('Duplikuj dokument',`duplicateSharedDoc(${args})`)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`)+(d.officialVersions?.length?sdButton('Powiąż oficjalną wersję z zadaniem',`sdLinkOfficial(${args})`):'')+(d.adopted?sdButton('Rozpocznij kolejną wersję',`sdNextVersion(${args})`):sdButton('Zgłoś do przyjęcia',`sdAdopt(${args})`))+sdButton(state.outline?'Zwiń spis treści':'Pokaż spis treści',`sdChange(${args},'outline',${!state.outline})`)+sdButton(state.side?'Zwiń prawy panel':'Pokaż prawy panel',`sdChange(${args},'side',${!state.side})`))}
+      ${sdMenu('Opcje dokumentu',(d.adopted?'Przyjęty':d.voting?'W głosowaniu':d.adoptionRejected?'Do poprawy':'Do zatwierdzenia')+' ⌄',sdButton('Zmień nazwę',`openDocRename(${args})`)+sdButton('Pobierz dokument',`sdExport(${args})`)+sdButton('Duplikuj dokument',`duplicateSharedDoc(${args})`)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`)+(d.officialVersions?.length?sdButton('Powiąż oficjalną wersję z zadaniem',`sdLinkOfficial(${args})`):'')+(d.adopted?sdButton('Rozpocznij kolejną wersję',`sdNextVersion(${args})`):sdButton('Zgłoś do przyjęcia',`sdAdopt(${args})`))+sdButton(state.outline?'Zwiń spis treści':'Pokaż spis treści',`sdChange(${args},'outline',${!state.outline})`)+sdButton(state.side?'Zwiń prawy panel':'Pokaż prawy panel',`sdChange(${args},'side',${!state.side})`))}
     </header>${sdRibbon(idea,d,state)}
     <div class="sd-layout">${state.outline&&state.mode!=='preview'?sdOutline(idea,d,state):''}
-      <main class="doc-fullscreen-page sd-page" onscroll="sdTrackReading(this)">${content}</main>
+      <main class="doc-fullscreen-page sd-page" onscroll="sdTrackReading(this)"><div class="sd-sheet" style="--sd-zoom:${state.zoom/100}">
+      ${state.mode==='edit'?`<header class="sd-paper-heading"><h1>${escHtml(d.title)}</h1><small>${escHtml(idea.title||d.by)} · Wersja ${escHtml(String(d.version||d.versions?.length||1))}</small></header>`:''}${content}</div></main>
       ${state.side&&state.mode!=='preview'?`<aside class="sd-context">${sdContext(idea,d,state)}</aside>`:''}
       ${state.outline&&state.mode!=='preview'?'<div class="sd-separator sd-separator-left" onpointerdown="sdResize(event,\'left\')" aria-hidden="true"></div>':''}${state.side&&state.mode!=='preview'?'<div class="sd-separator sd-separator-right" onpointerdown="sdResize(event,\'right\')" aria-hidden="true"></div>':''}
-    </div></div>`;
+    </div><footer class="sd-foot"><span>${sections.length?'Sekcja '+(sections.indexOf(current)+1)+' z '+sections.length:'Brak sekcji'}</span>
+    <button aria-label="Pomniejsz" onclick="sdZoom(this,+this.nextElementSibling.value-10)">−</button>
+    <input type="range" min="60" max="180" step="10" value="${state.zoom}" aria-label="Powiększenie dokumentu" oninput="sdZoom(this,this.value)">
+    <button aria-label="Powiększ" onclick="sdZoom(this,+this.previousElementSibling.value+10)">+</button><output>${state.zoom}%</output></footer></div>`;
+}
+async function sdCopyLink(){
+  try{await navigator.clipboard.writeText(location.href);toast('Skopiowano link do bieżącego widoku.','ok');}
+  catch{prompt('Skopiuj link do widoku',location.href);}
 }
 function sdReview(id,did,sid){
   const {idea,d,section}=docSectionOf(id,did,sid);
@@ -194,6 +260,46 @@ function sdMount(id,did){
   const state=sdView(id,did),page=root.querySelector('.sd-page');
   page.scrollTop=state.scroll;
   sdDecorate(root,id,did);
+  if(root.dataset.dragReady)return;
+  root.dataset.dragReady='1';
+  root.addEventListener('click',e=>{
+    root.querySelectorAll('.sd-menu[open]').forEach(menu=>{
+      if(!menu.contains(e.target)||e.target.closest('button'))menu.open=false;
+    });
+    const card=e.target.closest('[data-doc-section-id]');
+    if(card&&state.mode==='edit'&&state.section!==card.dataset.docSectionId&&!e.target.closest('button,a,input,textarea,select'))sdFocus(id,did,card.dataset.docSectionId,false);
+  });
+  let source='';
+  root.addEventListener('dragstart',e=>{
+    if(!e.target.matches('.sd-grip'))return;
+    source=e.target.closest('[data-sd-outline]').dataset.sdOutline;
+    e.dataTransfer.setData('text/plain',source);e.dataTransfer.effectAllowed='move';
+  });
+  const clean=()=>root.querySelectorAll('.sd-drop').forEach(el=>el.classList.remove('sd-drop'));
+  const target=e=>e.target.closest('[data-sd-outline],[data-doc-section-id]');
+  root.addEventListener('dragover',e=>{
+    if(!source||!target(e))return;
+    e.preventDefault();clean();
+    const el=target(e),rect=el.getBoundingClientRect();
+    el.classList.add('sd-drop');
+    el.classList.toggle('sd-after',e.clientY>rect.top+rect.height/2);
+  });
+  root.addEventListener('dragend',()=>{source='';clean()});
+  root.addEventListener('drop',e=>{
+    if(!source||!target(e))return;
+    e.preventDefault();clean();
+    const el=target(e),dest=el.dataset.sdOutline||el.dataset.docSectionId;
+    const {idea,d,section}=docSectionOf(id,did,source);source='';
+    if(!section||!sdCanStructure(idea,d)||sdHasReaction(idea,d,section.id))return;
+    saveDocHtml(id);
+    const parts=ensureDocSections(d),from=parts.indexOf(section),to=parts.findIndex(x=>x.id===dest);
+    const pos=to+Number(el.classList.contains('sd-after'));
+    if(from<0||to<0||from===to||pos===from||pos===from+1)return;
+    if(parts.some(x=>x.parentId===section.id))return toast('Sekcję z podsekcjami przenieś z menu sekcji.','warn');
+    if(parts.slice(Math.min(from,to),Math.max(from,to)+1).some(x=>x.state==='pending'||x.parentId!==section.parentId))return toast('Sekcje muszą być na tym samym poziomie i poza głosowaniem.','warn');
+    parts.splice(from,1);parts.splice(from<pos?pos-1:pos,0,section);
+    state.section=section.id;syncDocHtmlFromSections(d);queuePersistence();sdReopen(id,did);
+  });
 }
 function sdSnapshot(section){
   return {id:section.id,title:section.title,html:section.html,parentId:section.parentId||''};
@@ -510,11 +616,11 @@ document.addEventListener('selectionchange',()=>{
   const paragraphs=[...body.querySelectorAll('p')];
   state.selection={sid,anchor,paragraph:paragraph&&body.contains(paragraph)&&paragraph.contains(range.endContainer)?paragraphs.indexOf(paragraph):-1};
   sdFloating?.remove();sdFloating=document.createElement('div');sdFloating.className='sd-floating';
-  sdFloating.innerHTML=sdButton('Skomentuj',`sdCompose(${sdArgs(id,did,sid,'comment')},true)`)+sdButton('Zasugeruj zmianę',`sdCompose(${sdArgs(id,did,sid,'suggestion')},true)`)+(state.selection.paragraph>=0?sdButton('Pióro do akapitu',`sdParagraphReserve(${sdArgs(id,did,sid)},${state.selection.paragraph})`):'');
+  sdFloating.innerHTML=sdButton('Komentarz',`sdCompose(${sdArgs(id,did,sid,'comment')},true)`)+sdButton('Zaproponuj zmianę',`sdCompose(${sdArgs(id,did,sid,'suggestion')},true)`)+(state.selection.paragraph>=0?sdButton('Pióro do akapitu',`sdParagraphReserve(${sdArgs(id,did,sid)},${state.selection.paragraph})`):'');
   sdFloating.onmousedown=event=>event.preventDefault();
   const rect=range.getBoundingClientRect();
-  sdFloating.style.cssText=`top:${Math.max(4,rect.top-40)}px;left:${Math.max(4,Math.min(innerWidth-335,rect.left))}px`;
   root.appendChild(sdFloating);
+  sdFloating.style.cssText=`top:${Math.max(4,rect.top-40)}px;left:${Math.max(4,Math.min(innerWidth-sdFloating.offsetWidth-12,rect.left))}px`;
 });
 function sdCompose(id,did,sid,kind,selected=false){
   const {idea,section}=docSectionOf(id,did,sid);
@@ -730,6 +836,30 @@ function sdLeave(id,did){
   (d.versions||=[]).push({date:TODAY,by:MY_NAME,note:'Zakończono współtworzenie'});
   queuePersistence();closeAppModal();sdReopen(id,did);
 }
+function sdProposalText(vote){
+  if(!vote.previousSection||typeof vote.documentProposal?.html!=='string')return '';
+  const before=sdPlain(vote.previousSection.html),after=sdPlain(vote.documentProposal.html);
+  const {start,end}=sdDiffBounds(before,after);
+  if(before===after)return '';
+  return `<p class="sd-suggestion"><del>${escHtml(before.slice(start,before.length-end))}</del> → <ins>${escHtml(after.slice(start,after.length-end))}</ins></p>`;
+}
+function sdVoteOverview(idea,vote,args){
+  if(!vote)return '';
+  const c=ideaDecisionCounts(idea,vote);
+  return `<section class="sd-decision"><b>${sdIcon('voteBars')} ${vote.open?'Trwa głosowanie':'Historia decyzji'}</b>
+    <h3>${escHtml(vote.prop)}</h3>${sdProposalText(vote)}<small>${c.total} z ${c.eligible} osób oddało głos</small>
+    <progress max="${c.eligible||1}" value="${c.total}"></progress>
+    ${sdButton(vote.open?'Przejdź do głosowania':'Zobacz wynik',`sdChange(${args},'panel','ballot')`,'sd-primary')}</section>`;
+}
+function sdResults(idea,vote,c){
+  const quorum=c.total>=c.required,accepted=quorum&&c.yes>=voteThreshold(idea,vote)&&c.yes>c.no;
+  const rows=[['Za',c.yes],['Przeciw',c.no],['Wstrzymano się',c.abstain]];
+  return `<h3>Historia decyzji</h3><strong class="sd-result ${accepted?'ok':''}">${accepted?'✓ Przyjęto':quorum?'Odrzucono':'Brak kworum'}</strong>
+    <h3>Wynik głosowania</h3><div class="sd-meter">${rows.map(([label,n])=>{
+      const pct=100*n/(c.total||1);
+      return `<span style="width:${pct}%" title="${label} · ${n}">${pct>=10?Math.round(pct)+'%':''}</span>`;
+    }).join('')}</div><div class="sd-key">${rows.map(([label,n])=>`<span>${label} ${n}</span>`).join('')}</div>`;
+}
 function sdContext(idea,d,state){
   const args=sdArgs(idea.id,d.did);
   if(state.mode==='votes'&&state.panel!=='discussion'&&state.panel!=='chat')return sdBallot(idea,d,state);
@@ -744,12 +874,17 @@ function sdContext(idea,d,state){
     }
   }
   const count=(section?.comments||[]).filter(item=>!item.resolved).length,discussion=section?docSectionThreadCount(d,section.id):0;
-  return `<header class="sd-context-tabs">
-    ${sdButton('Komentarze'+(count?' '+count:''),`sdChange(${args},'panel','comments')`,!related&&!chat?'sd-current':'')}
-    ${sdButton('Dyskusja sekcji'+(discussion?' '+discussion:''),`sdSectionPanel(${args},${sdArgs(state.section)},'discussion')`,related?'sd-current':'')}
-    ${sdButton('Zwiń panel',`sdChange(${args},'side',false)`,'sd-icon','close')}</header>
+  const ballot=state.panel==='ballot',vote=sdCurrentVote(idea,d,state.section);
+  const number=(idea.votes||[]).filter(v=>v.did===d.did&&(v.kind==='doc-adopt'||(v.sectionIds||[v.sectionId]).includes(state.section))).length;
+  const tabs=`<header class="sd-context-tabs">
+    ${sdButton('Dyskusja <span>'+(count+discussion)+'</span>',`sdChange(${args},'panel','comments')`,!ballot&&!chat?'sd-current':'')}
+    ${sdButton('Głosowania <span>'+number+'</span>',`sdChange(${args},'panel','ballot')`,ballot?'sd-current':'')}
+    ${sdButton('Zwiń panel',`sdChange(${args},'side',false)`,'sd-icon','close')}</header>`;
+  if(ballot)return tabs+(vote&&!state.newBallot?sdBallot(idea,d,state).replace(/<header[\s\S]*?<\/header>/,''):`<p>${vote?'Wybierz sekcje do głosowania.':'Brak głosowań dla tej sekcji.'}</p>${sdButton('Otwórz głosowania',`sdChange(${args},'mode','votes')`,'sd-primary')}`);
+  return `${tabs}
+    ${section&&!chat?sdButton(related?'Komentarze do tekstu':'Wątki sekcji ('+discussion+')',related?`sdChange(${args},'panel','comments')`:`sdSectionPanel(${args},${sdArgs(state.section)},'discussion')`,'sd-threads'):''}
     ${chat?'<h3>Komunikator dokumentu</h3>':section?`<h3>${escHtml(section.title)}</h3>`:''}
-    ${related||chat?renderDocDiscussion(idea.id,d):sdComments(idea,d,state)}
+    ${related||chat?renderDocDiscussion(idea.id,d):sdComments(idea,d,state)+sdVoteOverview(idea,vote,args)}
     ${!related&&!chat&&section?.variants?.length?`<div class="sd-variants"><h4>Opublikowane warianty</h4>${section.variants.map(item=>`<details><summary>${escHtml(item.title)} · ${escHtml(item.by)}</summary><div>${sanitizeRichHtml(item.html)}</div>${sdButton('Dyskusja wariantu',`sdVariantThread(${sdArgs(idea.id,d.did,section.id,item.id)})`)}${sdCanStructure(idea,d)?sdButton('Poddaj pod głosowanie',`sdVoteVariant(${sdArgs(idea.id,d.did,section.id,item.id)})`):''}</details>`).join('')}</div>`:''}
     ${state.mode==='votes'?sdButton('Wróć do głosowania',`sdChange(${args},'panel','comments')`):''}`;
 }
@@ -846,17 +981,18 @@ function sdBallot(idea,d,state){
   if(!vote)return '<h3>Głosowania</h3><p class="sd-muted">Brak głosowań dla tej sekcji.</p>';
   const c=ideaDecisionCounts(idea,vote),can=canCurrentUserVote(idea,vote),required=c.required;
   const selected=state.ballotChoice?.vote===vote.id?state.ballotChoice.choice:'';
-  const labels=vote.documentProposal?[['no','Wariant A'],['yes','Wariant B'],['abstain','Wstrzymuję się']]:[['yes','Za'],['no','Przeciw'],['abstain','Wstrzymuję się']];
+  const labels=vote.documentProposal&&state.panel!=='ballot'?[['no','Wariant A'],['yes','Wariant B'],['abstain','Wstrzymuję się']]:[['yes','Za'],['no','Przeciw'],['abstain','Wstrzymuję się']];
   const deadline=vote.open?renderIdeaDecisionDeadline(vote):'';
   const reaction=idea.proposals?.find(item=>item.pid===vote.editorialReactionId);
   const objection=reaction?.status==='pending'&&Date.now()<lazyDeadlineTs(reaction)?`<p>Sprzeciw do ${sdDate(lazyDeadlineTs(reaction))}</p>${isActiveProjectMember(idea)?sdButton('Zgłoś sprzeciw',`sdObjection(${args},${sdArgs(reaction.pid)})`):''}`:'';
   const destination=state.inDecisions?sdButton('Otwórz dokument',`sdOpenDecisionDocument(${sdArgs(idea.id,d.did,vote.id,vote.sectionId)})`):sdButton('Otwórz w Decyzjach',`openVote(${sdArgs(idea.id,vote.id)})`);
   return `<header class="sd-context-tabs"><h3>${sdIcon('vote')} Głosowanie</h3>${sdButton('Zwiń panel',`sdChange(${args},'side',false)`,'sd-icon','close')}</header>
-  <div class="sd-ballot"><p><b>${vote.open?'Trwa':'Zakończone'}</b> ${deadline}</p>
+  <div class="sd-ballot"><h3>${escHtml(vote.prop)}</h3>${sdProposalText(vote)}<small>${escHtml(vote.proposedBy||'')}</small><p><b>${vote.open?'Trwa':'Zakończone'}</b> ${deadline}</p>
   <p>${vote.editorialDocumentVote?'Zespół współtworzący · decyzja redakcyjna':'Uprawniony zespół pomysłu'} · ${c.eligible} osób</p>
   <div>Frekwencja <b>${c.total} z ${c.eligible}</b><progress max="${c.eligible||1}" value="${c.total}"></progress><p class="sd-state ${c.total>=required?'accepted':'draft'}">Kworum ${c.total>=required?'osiągnięte':': wymagane '+required}</p></div>
   ${vote.open?`<h3>Twój głos</h3>${can?`<div class="sd-ballot-options">${labels.map(([key,label])=>`<button type="button" aria-pressed="${selected===key}" onclick="sdChooseVote(${args},${sdArgs(vote.id,key,!!state.inDecisions)})">${label}</button>`).join('')}</div>
-  <button class="sd-primary" ${selected?'':'disabled'} onclick="sdCast(${args},${sdArgs(vote.id,!!state.inDecisions)})">Oddaj głos</button>${c.ballots[MY_NAME]?'<p>Twój głos zapisano.</p>':''}`:'<p>Nie należysz do składu głosujących.</p>'}`:`<div>${voteVerdict(idea,vote)}</div>`}
+  <input class="sd-reason" aria-label="Uzasadnienie głosu" placeholder="Uzasadnienie (opcjonalne)" maxlength="2000" ${selected&&selected!=='abstain'?'':'hidden'}>
+  <button class="sd-primary" ${selected?'':'disabled'} onclick="sdCast(${args},${sdArgs(vote.id,!!state.inDecisions)})">Oddaj głos</button>${c.ballots[MY_NAME]?'<p>Twój głos zapisano.</p>':''}`:'<p>Nie należysz do składu głosujących.</p>'}`:sdResults(idea,vote,c)}
   ${objection}${destination}
   ${canStart?sdButton('＋ Nowe głosowanie',`sdChange(${args},'newBallot',true)`):''}
   ${votes.length>1?sdMenu('Inne głosowania','Inne głosowania ⌄',votes.map(item=>sdButton(escHtml(item.prop),`sdChange(${args},'voteId',${sdArgs(item.id)})`)).join('')):''}</div>`;
@@ -867,7 +1003,8 @@ function sdChooseVote(id,did,vote,choice,inDecisions=false){
 function sdCast(id,did,key,inDecisions=false){
   const {idea,v}=findVote(id,key),selected=sdView(id,did).ballotChoice;
   if(!canCurrentUserVote(idea,v)||v.did!==did||selected?.vote!==key||!isVoteStance(selected.choice))return;
-  if(!castStance(idea,v,selected.choice,{joined:false,text:'',quick:true}))return;
+  const reason=selected.choice!=='abstain'&&document.querySelector(inDecisions?'.sd-ballot .sd-reason':'.sd-workspace .sd-reason')?.value.trim()||'';
+  if(!castStance(idea,v,selected.choice,{joined:false,text:reason,quick:!reason}))return;
   delete sdView(id,did).ballotChoice;queuePersistence();if(inDecisions)openIdea(id,true);else sdReopen(id,did);
 }
 function sdVoteVariant(id,did,sid,key){
