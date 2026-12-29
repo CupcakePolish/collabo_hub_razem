@@ -253,3 +253,75 @@
 .ms-item-edit .ms-photos .ms-photo{width:100%;height:100%}
 .ms-layout .ms-settings [inert]{opacity:.66;min-width:0}
 .ms-settings :is(input,textarea,select,button){scroll-margin-top:calc(var(--global-nav-height,64px) + 85px)}
+
+/* Rezerwacje sali */
+.rb{--green:#108049;--amber:#9a5200;--stripe:repeating-linear-gradient(45deg,var(--surf2) 0 6px,var(--line) 6px 8px)}
+.rb-heading,.rb nav,.rb-controls,.rb-range,.rb-ex,.rb-weekday,.rb-row,.rb-card p,.rb-dialog label{display:flex;align-items:center;gap:12px}
+.rb-heading,.rb-controls{flex-wrap:wrap}
+.rb-heading>div:first-child,.rb-heading h2,.rb-ex>div{margin-right:auto}
+.rb p{color:var(--txm);margin:8px 0 16px}
+.rb button[data-rb]:not(.ch-btn-primary,.ch-btn-secondary){background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.rb button[data-rb]:disabled{opacity:.5;cursor:default}
+.rb .ch-btn-primary,.rb .ch-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 15px}
+.rb .ch-btn-primary svg{color:white!important}
+.rb nav{border-bottom:1px solid var(--line);margin:12px 0 22px;gap:5px;flex-wrap:wrap}
+.rb nav button[data-rb]:not(.ch-btn-primary){padding:12px 16px;border-bottom:3px solid transparent;font-size:16px;font-weight:650}
+.rb nav button[data-rb][aria-pressed=true]:not(.ch-btn-primary){border-color:var(--p600);color:var(--p700)}
+.rb nav button[data-rb]:hover{background:var(--p50)}
+.rb-controls{margin:18px 0;gap:8px}
+.ms-layout .rb-controls select{width:auto;max-width:225px}
+.rb-controls [data-rb-field=bookingFilter]{margin-left:auto;color:var(--p700)}
+.rb-controls [data-rb=move]{font-size:22px;line-height:1}
+.rb-date{position:relative;font-size:18px}
+.rb-date input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+.rb-date:focus-within{outline:2px solid var(--p600)}
+.rb-date input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.rb-scroll{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:11px}
+.rb-grid{display:grid;grid-template-columns:66px repeat(var(--days),minmax(125px,1fr));--height:clamp(46px,5.5vh,68px)}
+.rb-day,.rb-hour{display:grid;place-items:center;border-bottom:1px solid var(--line)}
+.rb-day{height:48px;position:sticky;top:0;background:var(--paper);font-weight:700;z-index:2;text-transform:capitalize}
+.rb-hour{height:var(--height);box-sizing:border-box;font-size:14px}
+.rb-track{position:relative;height:calc(var(--hours) * var(--height));border-left:1px solid var(--line);background:repeating-linear-gradient(transparent 0 calc(var(--height) - 1px),var(--line) calc(var(--height) - 1px) var(--height))}
+.rb .rb-event,.rb button.rb-event[data-rb]{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:2px 9px;border-radius:10px;font-size:13px;overflow:hidden;box-sizing:border-box;box-shadow:inset 0 0 0 2px var(--paper)}
+.rb-track .rb-event{position:absolute;inset-inline:1px}
+.rb .rb-event b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb .rb-event.confirmed,.rb i.confirmed,.rb button.rb-event.confirmed[data-rb]{background:#c9f8dc;color:#125436}
+.rb .rb-event.pending,.rb i.pending,.rb button.rb-event.pending[data-rb]{background:#ffedb9;color:#784100}
+.rb .closed{background:var(--stripe)}
+.rb .rb-list .rb-event{width:100%;padding:14px;align-items:start}
+.rb-list h3{margin:20px 0 8px}
+.rb-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:22px;align-items:start}
+.rb .rb-split h2{font-size:clamp(21px,1.85vw,29px);margin-bottom:16px}
+.rb-card{border:1px solid var(--line);padding:clamp(14px,1.5vw,25px);border-radius:16px;min-width:0;overflow-wrap:anywhere}
+.rb .rb-row[data-rb]:not(.ch-btn-primary){width:100%;padding:14px 10px;border:1px solid transparent;border-bottom-color:var(--line)}
+.rb .rb-row[data-rb][aria-pressed=true]:not(.ch-btn-primary),.rb .rb-row[data-rb]:hover{background:var(--p100);border-color:var(--p400);border-radius:12px}
+.rb-row>.inv-face{width:54px;height:54px;flex:none}
+.rb-row>span:nth-child(2){display:grid;gap:4px;flex:1}
+.rb-row b{font-size:17px}
+.rb .rb-chat[data-rb]:not(.ch-btn-primary){position:static;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--p100);border:1px solid var(--p300)}
+.rb .rb-danger[data-rb]:not(.ch-btn-primary){color:var(--redtx)}
+.rb .rb-back[data-rb]:not(.ch-btn-primary){color:var(--p700);margin-bottom:18px}
+.rb-plan{grid-template-columns:minmax(460px,1.2fr) minmax(355px,1fr)}
+.rb-weekday,.rb-ex{justify-content:space-between;border-top:1px solid var(--line);min-height:64px;padding:9px 0;gap:6px}
+.ms-layout .rb-weekday label:not(.ms-check){display:flex;align-items:center;gap:9px}
+.rb-weekday input{appearance:none;position:relative;width:40px;height:23px;background:#a5a6b5;border-radius:20px;cursor:pointer;margin:0}
+.rb-weekday input:checked{background:var(--p600)}
+.rb-weekday input:before{content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;background:white;border-radius:50%;transition:transform .15s}
+.rb-weekday input:checked:before{transform:translateX(17px)}
+.rb-range{gap:6px;margin-block:4px}
+.ms-layout .rb-range select{width:95px;padding:7px}
+.rb button.rb-plain[data-rb]:not(.ch-btn-primary){font-size:22px;color:var(--p700)}
+.rb-plan h3{margin-top:22px}
+.rb-dialog{display:grid;gap:18px}
+.rb-dialog label{flex:1;align-items:stretch;flex-direction:column;gap:5px}
+.rb-dialog :is(input,select){color:inherit;background:var(--surf);font:inherit;padding:10px 12px;border:1px solid var(--bdr);border-radius:9px}
+.rb .ms-track{height:calc(var(--slots) * var(--hour) / 2);grid-template-rows:repeat(var(--slots),1fr)}
+@media(max-width:1180px){.rb-split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.rb-weekday{flex-wrap:wrap}.rb-controls [data-rb-field=bookingFilter]{margin:0}}
+.rb>.ms-legend i{width:20px;height:20px;border:1px solid var(--line);border-radius:6px}
+.rb>.ms-legend i.open{background:var(--paper)}
+.rb .rb-row .inv-face{border-radius:50%;overflow:hidden}
+.rb .rb-row span{min-width:0;overflow-wrap:anywhere}
+.rb .rb-track button.rb-event:hover{box-shadow:inset 0 0 0 2px var(--p500)}
+.rb .rb-card .rb-heading h2{margin-bottom:0}
+.rb .rb-card .rb-heading{margin-bottom:20px}

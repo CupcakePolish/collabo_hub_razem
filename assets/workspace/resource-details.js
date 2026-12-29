@@ -20,6 +20,7 @@ function rdState(row=rdBookingRow()){
 }
 function rdEditor(row){return (row.space?.items?[row.owner,row.caretaker]:[row.owner,row.caretaker,row.addedBy]).includes(MY_NAME);}
 function rdMayApprove(row,booking){
+  if(row.space?.items)return row.owner===MY_NAME;
   if(booking.approval==='owner')return row.owner===MY_NAME||(row.owner==='Organizacja'&&rdEditor(row));
   if(booking.approval==='team'){const team=projectTeams.find(team=>team.id===booking.approvalTeamId);return !!team&&teamAcceptedMembers(team).includes(MY_NAME);}
   return rdEditor(row);
@@ -61,6 +62,14 @@ function rdScheduled(row,from,to){
   const exceptions=schedule?.exceptions||[];
   if(exceptions.some(period=>period.kind!=='available'&&from<period.to&&period.from<to))return false;
   if(exceptions.some(period=>period.kind==='available'&&from>=period.from&&to<=period.to))return true;
+  if(schedule?.weeklySlots){
+    const weekday=(new Date(day+'T12:00Z').getUTCDay()+6)%7;
+    const windows=(schedule.weeklySlots[weekday]||[]).map(([a,b])=>[rdEnd(day,a),rdEnd(day,b)]);
+    for(const period of exceptions)if(period.kind==='available')windows.push([period.from,period.to]);
+    let cursor=from;
+    for(const [a,b] of windows.sort((x,y)=>x[0].localeCompare(y[0])))if(a<=cursor&&b>cursor)cursor=b;
+    return cursor>=to;
+  }
   if(['negotiable','selected'].includes(schedule?.mode))return false;
   if(!schedule&&row.status==='reserved'&&!rdBookings(row).length)return false;
   if(schedule?.mode==='period')return from>=schedule.from&&to<=schedule.to;
@@ -150,7 +159,7 @@ function rdBadge(row){
     onfocus="if(this.matches(':focus-visible'))showBoardDateTooltip(this)" onblur="hideBoardDateTooltip()" onclick="hideBoardDateTooltip();rdChat()">
     <span class="rc-thumb" aria-hidden="true">${rcImage(row,duRecord(row.termId))}</span>${unread?`<small>${unread}</small>`:''}</button>`;
 }
-function rdContact(row,booking){return {key:'catalog-chat:'+encodeURIComponent(row.id)+(booking?':'+encodeURIComponent(booking.id):''),type:'catalog-resource',photo:rdPhotos(row)[0],name:booking?'Ustalenia rezerwacji · '+row.name:row.name,ini:'◇'};}
+function rdContact(row,booking){return {key:'catalog-chat:'+encodeURIComponent(row.id)+(booking?':'+encodeURIComponent(booking.id):''),type:'catalog-resource',photo:rdPhotos(row)[0],name:booking?'Rezerwacja · '+(row.displayTitle||row.name)+' · '+booking.from.slice(0,10):row.name,ini:'◇'};}
 function rdChat(id=''){
   const row=rdRow(),booking=id&&rdBookings(row).find(item=>item.id===id);
   if(!row||!rcVisible(row)||id&&(!booking||!rdMayRead(row,booking)))return;
@@ -470,7 +479,7 @@ function rdOperate(id,action){
   if(!next)return;
   if(next==='confirmed'&&(Date.parse(item.from)<Date.now()||!rdSeriesFits(row,item,item.id)))return toast('Termin nie jest już dostępny.','warn');
   const snapshot={reservations:duClone(row.reservations),resourceHistory:duClone(row.resourceHistory||[])};
-  item.status=next;rdLog(row,action==='issue'?'issue':action==='return'?'return':'reservation',rdLabels[next],item);
+  item.status=next;delete item.alternative;rdLog(row,action==='issue'?'issue':action==='return'?'return':'reservation',rdLabels[next],item);
   if(!rdPersist(row,snapshot))return;
   rdCheckWatches(row);renderCatalogResourceDetail();
 }
