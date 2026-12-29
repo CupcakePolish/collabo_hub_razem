@@ -66,14 +66,26 @@ const meetingSpace=(()=>{
       <small>Wolne godziny: ${intervals.filter(b=>b.kind==='free').map(b=>time(b.start)+'–'+time(b.end)).join(', ')||'brak'}</small></div>
       ${button('book','Przejdź do rezerwacji','ch-btn-primary ms-wide')}${person(r.owner,'Zatwierdza')}</aside>`;
   }
-  function overview(r,s){
+  const pencil=()=>ruleGlyph('M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4');
+  function purposes(tags,edit){
+    const choices=duCatalog().rows.filter(x=>x.branch==='purposes'&&x.category==='concept'&&x.status==='active');
+    const chips=tags.map((t,i)=>{
+      if(edit)return button('untag',h(t)+' ×','',`data-i="${i}" aria-label="Usuń ${a(t)}"`);
+      const term=choices.find(x=>duNorm(x.name)===duNorm(t));
+      return term?button('purpose',h(t),'',`data-key="${a(term.id)}"`):`<span>${h(t)}</span>`;
+    });
+    const missing=choices.filter(x=>!tags.some(t=>duNorm(t)===duNorm(x.name)));
+    if(edit&&missing.length)chips.push(`<select aria-label="Dodaj przeznaczenie" data-purpose>${options([['','＋ Dodaj'],...missing.map(x=>[x.name,x.name])],'')}</select>`);
+    return chips.join('');
+  }
+  function overview(r,s,edit=false){
     const p=r.space;
     const address=!p.hidden||canEdit(r)||rdBookings(r).some(x=>x.by===MY_NAME&&x.status==='confirmed'&&(x.repeatUntil||x.to.slice(0,10))>=rcDay());
     const place=[r.location,p.country].filter(Boolean).join(', ');
     const exact=[p.street,p.building,p.floor&&'Piętro '+p.floor,p.room&&'Sala '+p.room].filter(Boolean).join(', ');
     const liked=(r.spaceLikes||[]).includes(MY_NAME);
     return `<div class="ms-columns"><section class="ms-overview">
-      <div class="ms-line"><h1>${h(title(r))}</h1>${canEdit(r)?gear():''}${button('like',liked?'♥':'♡','ms-square',`aria-label="Ulubione" aria-pressed="${liked}"`)}${button('share','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.5 10.5l7-4m-7 7 7 4"/></svg>','ms-square','aria-label="Udostępnij"')}</div>
+      <div class="ms-line"><h1>${h(title(r)||'Dodaj nazwę')}</h1>${button('like',liked?'♥':'♡','ms-square',`aria-label="Ulubione" aria-pressed="${liked}"`)}${button('share','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.5 10.5l7-4m-7 7 7 4"/></svg>','ms-square','aria-label="Udostępnij"')}</div>
       <div class="ms-meta">
         <span>${dictionaryNavIcon('concept')}Zasób · Przestrzeń${/^Sala\b/.test(p.type)?' · <button type="button" data-ms="room-term">Sala</button>':''}</span>
         <strong>${h(p.type)}</strong>
@@ -86,7 +98,7 @@ const meetingSpace=(()=>{
       <div class="ms-gallery count-${Math.min(3,p.images.length)}">${p.images.slice(0,3).map((src,i)=>button('zoom',pic(src,title(r))+(i===Math.min(p.images.length,3)-1?`<span>Wszystkie zdjęcia (${p.images.length})</span>`:''),'',`data-i="${i}"`)).join('')}</div>
       <div class="ms-facts"><div>${icon('tools')}<strong>${+p.size} m²</strong><small>Powierzchnia</small></div><div>${icon('team')}<strong>${+p.seats} ${polishCountWord(p.seats,'osoba','osoby','osób')}</strong><small>Pojemność</small></div><div>${icon('tag')}<strong>Bezpłatnie</strong></div></div>
       <h2>O przestrzeni</h2><div class="ms-copy">${formatDescription(r.description)}</div>
-      <h3>Przeznaczenie</h3><div class="ms-tags">${r.tags.map(t=>'<span>'+h(t)+'</span>').join('')}</div>
+      <h3>Przeznaczenie</h3><div class="ms-tags">${purposes(r.tags,edit)}</div>
       <div class="ms-people">${person(r.owner,'Właściciel')}${person(r.caretaker,'Opiekun')}</div>
       </section>${availability(r,s)}</div>`;
   }
@@ -407,9 +419,10 @@ const meetingSpace=(()=>{
       <th scope="row"><div><span>${dictionaryNavIcon(kind)}</span>${valid?`<a href="${url}">${h(name)}</a>`:h(name)}</div></th>
       <td>${competencyKinds[kind][0]}</td><td>${state}</td><td>${valid?control:'—'}</td></tr>`;
   }
-  function rules(r){
+  const defaultTerms=[['tag','Bezpłatnie'],['clock','Maksymalnie 4 godziny dziennie'],['team','Rezerwację zatwierdza opiekun'],['calendar','Odwołaj rezerwację co najmniej 2 godziny przed spotkaniem']];
+  function rules(r,edit=false){
+    const terms=r.space.terms??defaultTerms;
     const access=accessRows(),met=access.filter(row=>row.done).length;
-    const terms=[['tag','Bezpłatnie'],['clock','Maksymalnie 4 godziny dziennie'],['team','Rezerwację zatwierdza opiekun'],['calendar','Odwołaj rezerwację co najmniej 2 godziny przed spotkaniem']];
     const step=(title,summary,body,open=false)=>`<details ${open?'open':''}><summary><span>${title}<small>${summary}</small></span>${dictionaryNavIcon('arrow')}</summary><div>${body}</div></details>`;
     return `<section class="ms-rules">
       <div class="ms-access-head">
@@ -423,7 +436,8 @@ const meetingSpace=(()=>{
       ${access.some(row=>row.demo)?'<small class="ms-demo">Statusy i początkowe 15 punktów pochodzą z profilu demonstracyjnego.</small>':''}
       <div class="ms-rules-grid"><div>
         <h2 class="ms-terms">Zasady korzystania</h2>
-        ${terms.map(([key,text])=>`<div class="ms-term">${icon(key)}${text}</div>`).join('')}
+        ${terms.map(([key,text],i)=>`<div class="ms-term">${icon(key)}<div data-rule="${i}">${h(text)||'Dodaj treść zasady'}</div>${edit?button('remove-rule','×','ms-remove',`data-i="${i}" aria-label="Usuń zasadę"`):''}</div>`).join('')}
+        ${edit?button('add-rule','＋ Dodaj zasadę','ch-btn-secondary'):''}
       </div>
       <aside class="ms-instructions"><h2>Instrukcje</h2>
         ${step('Przed spotkaniem','Odbiór kluczy i wejście do sali',`<img src="assets/meeting-reception.png" alt="Recepcja z drewnianą ladą obok strefy wypoczynkowej"><h3>Odbiór kluczy</h3><p>Pokaż potwierdzenie rezerwacji w recepcji ${r.space.hidden?'budynku':h(r.space.building||'budynku')}.</p><div class="ms-lock">${ruleGlyph('M4 10h16v12H4z M8 10V6a4 4 0 1 1 8 0v4M12 15v2')}Po zatwierdzeniu rezerwacji zapytaj w recepcji o kod wejścia.</div>`,true)}
@@ -452,21 +466,26 @@ const meetingSpace=(()=>{
   }
   function info(item){return [item.qty+' '+item.unit,item.model].filter(Boolean).join(' · ')}
 
-  const gear=()=>button('edit-space',profileGearIcon(),'ms-square','aria-label="Edytuj salę" title="Edytuj salę"');
+  const gear=editing=>{
+    const text=editing?'Tryb edycji':'Edytuj salę';
+    return button('edit-space',profileGearIcon(),'ms-square',`aria-label="${text}" title="${text}" aria-pressed="${!!editing}"`);
+  };
   function beginEdit(r,s){
     const {displayTitle,location,description,tags,space,id}=r;
     s.draft=structuredClone({id,displayTitle:displayTitle||r.name,location,description,tags,space});
     s.draft.space.amenities??=amenities.filter(([name])=>duOffersAmenity(r,name)).map(([name])=>name);
-    s.undo=[];s.redo=[];s.item=0;
+    s.draft.space.terms??=defaultTerms.map(pair=>[...pair]);
+    s.undo=[];s.redo=[];s.item=-1;s.photos=false;
   }
   function finishEdit(s){
     s.draft=null;s.undo=[];s.redo=[];s.item=0;
   }
+  const changeText=n=>n+' '+polishCountWord(n,'niezapisana zmiana','niezapisane zmiany','niezapisanych zmian');
   function editBar(s){
-    return `<div class="ms-editbar"><strong>Edytujesz salę</strong>
+    return `<div class="ms-editbar">${pencil()}<strong>Tryb edycji</strong><small aria-live="polite">${changeText(s.undo.length)}</small>
       ${button('undo','↶ Cofnij','',s.undo.length?'':'disabled')}
       ${button('redo','↷ Ponów','',s.redo.length?'':'disabled')}
-      ${button('cancel','Odrzuć','ch-btn-secondary')}
+      ${button('cancel','Odrzuć zmiany','ch-btn-secondary')}
       <button type="submit" class="ch-btn-primary">Zapisz zmiany</button></div>`;
   }
   function editAmenities(p){
@@ -480,32 +499,81 @@ const meetingSpace=(()=>{
       </div></section>`;
     }).join('');
   }
-  function inlineFields(d,index,tab){
+
+  const field=(key,text,obj,type='text',extra='')=>label(text,`<input type="${type}" data-bind="${key}" value="${a(String(obj[key]??''))}" ${extra}>`);
+  const photos=(arr,main)=>`<div class="ms-photos">${arr.map((src,i)=>`<div>${pic(src)}${main?button('primary',i?'Ustaw główne':'★ Główne','',`data-i="${i}"`):''}${button(main?'remove-photo':'remove-item-photo','×','ms-x',`data-i="${i}" aria-label="Usuń zdjęcie"`)}</div>`).join('')}<label>＋ Dodaj zdjęcia<input type="file" multiple accept="image/jpeg,image/png,image/webp" data-upload="${main?'room':'item'}"></label></div>`;
+  const select=(key,text,list,val)=>label(text,`<select data-bind="${key}">${options(list.map(v=>[v,v]),val)}</select>`);
+  function spot(node,editor,update){
+    node.classList.add('ms-spot');
+    node.tabIndex=0;
+    node.insertAdjacentHTML('beforeend',`<i class="ms-pencil">${pencil()}</i>`);
+    function open(e){
+      if(node.classList.contains('ms-writing')||e.target.closest('a'))return;
+      const read=[...node.childNodes];
+      node.classList.add('ms-writing');
+      node.removeAttribute('tabindex');
+      node.innerHTML=editor();
+      const input=node.querySelector('input,textarea,select');
+      input.focus({preventScroll:true});
+      if(input.type==='text')input.setSelectionRange(input.value.length,input.value.length);
+      function close(){
+        if(node.contains(document.activeElement)||!node.isConnected)return;
+        node.removeEventListener('focusout',leave);
+        node.classList.remove('ms-writing');
+        node.tabIndex=0;
+        node.replaceChildren(...read);
+        update(node);
+      }
+      function leave(){
+        // Keep the clicked control in place until its click has fired.
+        if(document.querySelector('.ms-layout :active'))document.addEventListener('pointerup',()=>setTimeout(close,0),{once:true});
+        else setTimeout(close,0);
+      }
+      node.addEventListener('focusout',leave);
+    }
+    node.onclick=open;
+    node.onkeydown=e=>{
+      if(e.target===node&&['Enter',' '].includes(e.key)){e.preventDefault();open(e)}
+      else if(e.key==='Escape'||(e.key==='Enter'&&e.target.matches('input:not([type=checkbox])'))){
+        e.preventDefault();e.target.blur();
+      }
+    };
+  }
+  function bindOverview(form,d,s,isOwner){
+    const p=d.space,get=selector=>form.querySelector(selector);
+    spot(get('h1'),()=>`<input class="ms-plain" aria-label="Nazwa sali" data-bind="displayTitle" value="${a(d.displayTitle)}">`,
+      el=>el.firstChild.textContent=d.displayTitle||'Dodaj nazwę');
+    spot(get('.ms-meta strong'),()=>select('type','Rodzaj przestrzeni',[...new Set(['Sala konferencyjna','Sala szkoleniowa','Sala wykładowa','Sala warsztatowa','Biuro','Pracownia','Studio','Inna przestrzeń',p.type])],p.type),
+      el=>el.firstChild.textContent=p.type);
+    spot(get('.ms-place'),()=>`${dictionaryNavIcon('location')}<div class="ms-stack">
+      <div class="ms-pair">${field('street','Ulica i numer',p)}${field('location','Miasto',d)}</div>
+      <div class="ms-pair">${field('region','Województwo',p)}${field('country','Kraj',p)}</div>
+      <div class="ms-pair">${field('building','Budynek',p)}${field('floor','Piętro',p)}${field('room','Sala',p)}</div>
+      <label class="ms-check"><input type="checkbox" data-bind="hidden" ${p.hidden?'checked':''}> Ukryj dokładny adres do czasu przyznania dostępu</label></div>`,
+      el=>{
+        const place=[d.location,p.country].filter(Boolean).join(', ');
+        el.querySelector('strong').textContent=place||'Dodaj adres';
+        el.querySelector('a').href='https://www.openstreetmap.org/search?query='+encodeURIComponent(place+' '+p.street);
+        const line=el.querySelector('.ms-place-line');
+        if(!el.querySelector('small'))line.after(document.createElement('small'));
+        el.querySelector('small').textContent=[p.street,p.building,p.floor&&'Piętro '+p.floor,p.room&&'Sala '+p.room].filter(Boolean).join(', ');
+      });
+    ['size','seats'].forEach((key,i)=>{
+      const el=form.querySelectorAll('.ms-facts strong')[i];
+      spot(el,()=>`<button type="button" data-step="-1" aria-label="Zmniejsz">−</button><input type="number" aria-label="${i?'Pojemność':'Powierzchnia'}" min="${i?1:0.1}" step="${i?1:0.1}" data-bind="${key}" value="${+p[key]}"><button type="button" data-step="1" aria-label="Zwiększ">+</button>`,
+        node=>node.firstChild.textContent=p[key]+' '+(i?polishCountWord(p.seats,'osoba','osoby','osób'):'m²'));
+    });
+    const copy=get('.ms-copy');
+    if(!d.description)copy.textContent='Dodaj opis';
+    spot(copy,()=>`<div class="ms-format">${['Pogrubienie','Kursywa','Lista punktowana','Lista numerowana'].map((t,i)=>button('format',['<b>B</b>','<em>I</em>','• ≡','1. ≡'][i],'',`data-i="${i}" title="${t}"`)).join('')}</div><textarea aria-label="Opis" id="ms-description" data-bind="description" rows="4">${h(d.description)}</textarea>`,
+      node=>node.innerHTML=(formatDescription(d.description)||'Dodaj opis')+node.lastElementChild.outerHTML);
+    const gallery=get('.ms-gallery');
+    if(s.photos||!p.images.length)gallery.outerHTML=photos(p.images,true)+(p.images.length?button('photos','Gotowe','ch-btn-secondary'):'');
+    else gallery.querySelector('button:last-child > span:last-child').textContent='Edytuj zdjęcia';
+    if(isOwner)get('[data-ms=book]').outerHTML=button('schedule','Edytuj harmonogram','ch-btn-secondary ms-wide');
+  }
+  function inlineFields(d,index){
     const p=d.space,item=p.items[index];
-    const field=(key,text,obj=p,type='text',extra='')=>label(text,`<input type="${type}" data-bind="${key}" value="${a(String(obj[key]??''))}" ${extra}>`);
-    const photos=(arr,main)=>`<div class="ms-photos">${arr.map((src,i)=>`<div>${pic(src)}${main?button('primary',i?'Ustaw główne':'★ Główne','',`data-i="${i}"`):''}${button(main?'remove-photo':'remove-item-photo','×','ms-x',`data-i="${i}" aria-label="Usuń zdjęcie"`)}</div>`).join('')}<label>＋ Dodaj zdjęcia<input type="file" multiple accept="image/jpeg,image/png,image/webp" data-upload="${main?'room':'item'}"></label></div>`;
-    const select=(key,text,list,val)=>label(text,`<select data-bind="${key}">${options(list.map(v=>[v,v]),val)}</select>`);
-    if(tab==='overview')return `<section class="ms-overview ms-edit-overview">
-      <input class="ms-edit-title" data-bind="displayTitle" aria-label="Nazwa sali" required value="${a(d.displayTitle)}">
-      <div class="ms-meta"><span>${dictionaryNavIcon('concept')}Zasób · Przestrzeń · Sala</span>
-      ${select('type','Rodzaj przestrzeni',[...new Set(['Sala konferencyjna','Sala szkoleniowa','Sala wykładowa','Sala warsztatowa','Biuro','Pracownia','Studio','Inna przestrzeń',p.type])],p.type)}</div>
-      <div class="ms-edit-address">
-        <div class="ms-pair">${field('location','Miasto',d,'text','required')}${field('country','Kraj')}</div>
-        <details><summary>${dictionaryNavIcon('location')} Adres i widoczność ${dictionaryNavIcon('arrow')}</summary>
-          <div class="ms-stack"><div class="ms-pair">${field('region','Województwo')}${field('street','Ulica i numer')}</div>
-          <div class="ms-pair">${field('building','Budynek')}${field('floor','Piętro')}${field('room','Sala')}</div>
-          <label class="ms-check"><input type="checkbox" data-bind="hidden" ${p.hidden?'checked':''}> Ukryj dokładny adres do czasu przyznania dostępu</label></div>
-        </details>
-      </div>
-      ${photos(p.images,true)}
-      <div class="ms-pair">${field('size','Powierzchnia (m²)',p,'number','min="0.1" step="0.1" required')}${field('seats','Pojemność (osoby)',p,'number','min="1" required')}</div>
-      <div><h2><label for="ms-description">O przestrzeni</label></h2>
-      <div class="ms-format">${['Pogrubienie','Kursywa','Lista punktowana','Lista numerowana'].map((t,i)=>button('format',['<b>B</b>','<em>I</em>','• ≡','1. ≡'][i],'',`data-i="${i}" title="${t}"`)).join('')}</div>
-      <textarea id="ms-description" data-bind="description" rows="4">${h(d.description)}</textarea></div>
-      <div><h3>Przeznaczenie</h3><div class="ms-tags">${d.tags.map((t,i)=>button('untag',h(t)+' ×','',`data-i="${i}"`)).join('')}<input data-tag placeholder="Dodaj i naciśnij Enter" aria-label="Dodaj przeznaczenie"></div></div>
-      ${editAmenities(p)}
-      ${button('edit-equipment','Edytuj wyposażenie →','ch-btn-secondary')}
-    </section>`;
     const linked=rcRows().filter(x=>x.id!==d.id&&!x.sourceDocument&&!x.paused&&catalogResources.some(y=>y.id===x.id));
     const details=item?`<div class="ms-fields ms-item-edit"><div class="ms-pair">${field('qty','Ilość',item,'number','min="1" required')}${select('unit','Jednostka',['szt.','zest.','opak.','m'],item.unit)}</div>
       ${field('model','Model',item)}${label('Opis',`<textarea data-bind="itemDescription">${h(item.description)}</textarea>`)}
@@ -542,11 +610,10 @@ const meetingSpace=(()=>{
   function bindInline(host,r,s,tab){
     const form=host.querySelector('.ms-settings'),d=s.draft,p=d.space,item=p.items[s.item];
     const valid=()=>canEdit(r)&&rdRow()===r&&form.isConnected&&s.owner===MY_NAME&&s.draft===d;
-    const pending=form.querySelector('[data-tag]');
+    const page=host.parentElement;
     const redraw=()=>{
-      const y=window.scrollY,open=form.querySelector('.ms-edit-address details')?.open;
+      const y=window.scrollY;
       renderCatalogResourceDetail();
-      if(open)document.querySelector('#resource-page .ms-edit-address details')?.setAttribute('open','');
       window.scrollTo(0,y);
     };
     const snapshot=()=>({draft:structuredClone(d),item:s.item,tab});
@@ -557,6 +624,7 @@ const meetingSpace=(()=>{
       s.undo.push(snapshot());
       if(s.undo.length>40)s.undo.shift();
       s.redo=[];
+      form.querySelector('.ms-editbar small').textContent=changeText(s.undo.length);
       form.querySelector('[data-ms=undo]').disabled=false;
       form.querySelector('[data-ms=redo]').disabled=true;
     }
@@ -569,15 +637,12 @@ const meetingSpace=(()=>{
       if(state.tab!==tab)return rdTab(state.tab);
       redraw();
     }
-    function tag(){
-      const text=pending?.value.trim();
-      if(!text)return;
-      if(!d.tags.includes(text)){remember();d.tags.push(text);}
-      pending.value='';
-    }
-    if(pending)pending.onkeydown=e=>{
-      if(e.key==='Enter'){e.preventDefault();tag();redraw();document.querySelector('#resource-page [data-tag]')?.focus();}
-    };
+    if(tab==='overview')bindOverview(form,d,s,owner(r));
+    form.querySelectorAll('[data-rule]').forEach(node=>{
+      const row=p.terms[+node.dataset.rule];
+      spot(node,()=>`<textarea class="ms-plain" aria-label="Zasada korzystania" rows="2" data-rule-text="${node.dataset.rule}">${h(row[1])}</textarea>`,
+        el=>el.firstChild.textContent=row[1]||'Dodaj treść zasady');
+    });
     const search=form.querySelector('[data-find]');
     if(search){
       const menu=search.nextElementSibling,choices=equipmentChoices();
@@ -601,6 +666,9 @@ const meetingSpace=(()=>{
     };
     form.oninput=e=>{
       const el=e.target,k=el.dataset.bind;
+      if(valid()&&el.hasAttribute('data-rule-text')){
+        remember(el);p.terms[+el.dataset.ruleText][1]=el.value;return;
+      }
       if(!valid()||(!k&&!el.hasAttribute('data-param')))return;
       remember(el.matches('select,[type=checkbox]')?null:el);
       if(k==='displayTitle')host.querySelector('.ms-id strong').textContent=el.value;
@@ -615,9 +683,12 @@ const meetingSpace=(()=>{
     form.onchange=async e=>{
       if(!valid())return;
       if(e.target.matches('[data-add-amenity]')&&e.target.value){
-        tag();remember();
+        remember();
         p.amenities.push(amenities[Number(e.target.value)][0]);
         return redraw();
+      }
+      if(e.target.matches('[data-purpose]')&&e.target.value){
+        remember();d.tags.push(e.target.value);return redraw();
       }
       const kind=e.target.dataset.upload;
       if(!kind||!e.target.files.length)return;
@@ -625,21 +696,32 @@ const meetingSpace=(()=>{
       try{
         const data=await Promise.all([...e.target.files].map(f=>upload(f,kind==='pdf')));
         if(!valid())return;
-        tag();remember();
+        remember();
         if(kind==='pdf')item.pdf=data[0];else (kind==='room'?p.images:item.photos).push(...data);
         redraw();
       }catch{toast('Nie udało się dodać pliku. Sprawdź jego format.','warn')}
       finally{host.inert=false}
     };
     form.onclick=e=>{
+      const step=e.target.closest('[data-step]');
+      if(step&&valid()){
+        const input=step.parentElement.querySelector('input');
+        const prev=input.value;
+        input.stepUp(Number(step.dataset.step));
+        if(input.value!==prev)input.dispatchEvent(new Event('input',{bubbles:true}));
+        return;
+      }
       const btn=e.target.closest('[data-ms]');if(!btn||!valid())return;
       const i=Number(btn.dataset.i),action=btn.dataset.ms;
       if(action==='cancel'){finishEdit(s);return redraw();}
       if(action==='undo'||action==='redo')return history(action==='undo');
-      if(action==='edit-equipment'){tag();return rdTab('equipment');}
-      if(action!=='format')tag();
+      if(['like','share','profile','room-term','prev','next','day','book','schedule','tasks','mandate','competencies'].includes(action))return;
+      e.stopPropagation();
+      if(action==='zoom'||action==='photos'){s.photos=!s.photos;return redraw();}
       if(!['item','propose'].includes(action))remember();
       switch(action){
+        case 'add-rule':p.terms.push(['tag','']);break;
+        case 'remove-rule':p.terms.splice(i,1);break;
         case 'remove-amenity':p.amenities=p.amenities.filter(name=>name!==amenities[i][0]);break;
         case 'format':{
           const el=form.querySelector('#ms-description'),from=el.selectionStart,to=el.selectionEnd,text=el.value.slice(from,to);
@@ -669,14 +751,15 @@ const meetingSpace=(()=>{
         default:return;
       }
       redraw();
-      if(btn.dataset.ms==='param')Array.from(host.querySelectorAll('[data-param]')).at(-1)?.focus();
+      if(action==='add-rule')Array.from(page.querySelectorAll('[data-rule]')).at(-1)?.click();
+      if(btn.dataset.ms==='param')Array.from(page.querySelectorAll('[data-param]')).at(-1)?.focus();
     };
     form.onsubmit=e=>{
       e.preventDefault();if(!valid())return;
       if(p.items.some(it=>!Number.isInteger(it.qty)||it.qty<1))return toast('Sprawdź ilość każdego elementu wyposażenia.','warn');
       if(!d.displayTitle.trim()||!d.location.trim())return toast('Uzupełnij nazwę i miasto.','warn');
       if(!Number.isInteger(p.seats)||p.seats<1||!(p.size>0)||Math.abs(p.size*10-Math.round(p.size*10))>1e-6)return toast('Sprawdź powierzchnię i pojemność w Przeglądzie.','warn');
-      tag();
+      if(p.terms.some(row=>!row[1].trim()))return toast('Uzupełnij lub usuń pustą zasadę.','warn');
       const before=duClone(r);
       const city=duFind(d.location.trim(),'city');
       Object.assign(r,{space:p,displayTitle:d.displayTitle.trim(),location:d.location.trim(),locationTermId:city?.id||'',description:d.description,tags:d.tags,features:[p.size+' m²',p.seats+' osób'],updatedAt:new Date().toISOString()});
@@ -684,7 +767,7 @@ const meetingSpace=(()=>{
       if(!persistNow()){toast('Nie udało się zapisać ustawień. Sprawdź rozmiar załączników.','warn');for(const k of Object.keys(r))if(!Object.hasOwn(before,k))delete r[k];Object.assign(r,before);return}
       finishEdit(s);toast('Zapisano zmiany.','ok');redraw();
     };
-    return tag;
+
   }
 
   function render(host,r,requested){
@@ -703,21 +786,23 @@ const meetingSpace=(()=>{
       if(canEdit(r)&&!s.draft)beginEdit(r,s);
     }
     const [tab,caption]=tabs.find(([k])=>k===requested)||tabs[0];
-    const editing=s.draft&&['overview','equipment'].includes(tab);
+    const editable=['overview','equipment','rules'].includes(tab);
+    const editing=s.draft&&editable;
     const view=editing?s.draft:r;
     const contents={overview:()=>overview(r,s),rules:()=>rules(r),reservations:()=>bookings(r,s),equipment:()=>equipment(r),ideas:()=>reRelatedIdeas(r),needs:()=>'<section class="rn"></section>',opinions:()=>catalogResourceOpinionsViewV2(r,{showHeading:false}),history:()=>rdHistory(r)};
-    const editContent=()=>`<form class="ms-settings">${editBar(s)}
-      ${tab==='overview'?`<div class="ms-columns">${inlineFields(view,s.item,tab)}<div inert>${availability(r,s)}</div></div>`:inlineFields(view,s.item,tab)}
+    const editContent=()=>`<form class="ms-settings" novalidate>
+      ${tab==='overview'?overview({...r,...view},s,true):tab==='rules'?rules({...r,...view},true):inlineFields(view,s.item)}
+      ${editBar(s)}
     </form>`;
-    const heading=tab==='equipment'?`<div class="ms-line ms-equipment-title"><h1>Wyposażenie</h1>${canEdit(r)?gear():''}</div>`:['opinions','history'].includes(tab)?'<h1>'+h(caption)+'</h1>':'';
+    const heading=tab==='equipment'?`<div class="ms-line ms-equipment-title"><h1>Wyposażenie</h1></div>`:['opinions','history'].includes(tab)?'<h1>'+h(caption)+'</h1>':'';
     host.innerHTML=`<div class="ms-layout"><aside class="ms-side">
-      <div class="ms-id">${pic(view.space.images[0],title(view))}<div><strong>${h(title(view))}</strong><span>${dictionaryNavIcon('location')}${h(view.location)}</span></div></div>
+      <div class="ms-id">${pic(view.space.images[0],title(view))}<div>${canEdit(r)?gear(editing):''}<strong>${h(title(view))}</strong><span>${dictionaryNavIcon('location')}${h(view.location)}</span></div></div>
       ${tabs.map(([k,text,svg])=>button('tab',svg+h(text),'',`data-key="${k}" aria-pressed="${tab===k}"`)).join('')}</aside>
       <div class="ms-content" role="region" aria-label="${a(caption)}">${editing?editContent():heading+contents[tab]()}</div></div>`;
     const root=host.querySelector('.ms-layout');
     if(tab==='reservations')bindBookings(root,r,s,choose);
     if(tab==='needs')roomNeeds.mount(root.querySelector('.rn'),r,s);
-    const commitTag=editing?bindInline(root,r,s,tab):null;
+    if(editing)bindInline(root,r,s,tab);
     function choose(day){
       s.day=day;s.week=rdWeek(day);s.endDay=day;s.from='';s.to='';
       if(s.repeatOpen&&s.repeatUntil<day)s.repeatUntil=rdDayAdd(day,14);
@@ -731,15 +816,24 @@ const meetingSpace=(()=>{
       el.querySelector('[data-ms=right]').onclick=()=>zoom((i+1)%images.length);
     }
     root.onclick=e=>{
-      const btn=e.target.closest('button[data-ms]');if(!btn||btn.closest('.ms-settings'))return;
+      const btn=e.target.closest('button[data-ms]');if(!btn)return;
       const {ms,key,day,i,j}=btn.dataset;
       switch(ms){
         case 'edit-space':
           if(!canEdit(r))return;
-          beginEdit(r,s);
+          if(!s.draft)beginEdit(r,s);
+          if(!editable)return rdTab('overview');
+          if(editing){
+            if(!s.undo.length){finishEdit(s);return refresh();}
+            return root.querySelector('.ms-editbar [type=submit]').focus();
+          }
           return refresh();
+        case 'purpose':return openDictionaryEntry(key);
+        case 'schedule':
+          if(!owner(r))return;
+          s.edit='';s.bookingTab='schedule';return rdTab('reservations');
         case 'tab':{
-          commitTag?.();
+
           if(key==='reservations'){s.bookingTab='calendar';s.edit='';s.from='';s.to='';}
           return rdTab(key);
         }

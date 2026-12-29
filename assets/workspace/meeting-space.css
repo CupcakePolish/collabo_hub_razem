@@ -325,3 +325,42 @@
 .rb .rb-track button.rb-event:hover{box-shadow:inset 0 0 0 2px var(--p500)}
 .rb .rb-card .rb-heading h2{margin-bottom:0}
 .rb .rb-card .rb-heading{margin-bottom:20px}
+
+/* Edycja sali w kontekście bieżącej zakładki */
+.ms-id [data-ms=edit-space]{float:right;border:0;min-width:30px;height:30px;margin:-2px 0 0 5px}
+.ms-id [data-ms=edit-space]:hover,.ms-layout .ms-tags button[data-ms]:hover{background:var(--p200);color:var(--p700)}
+.ms-tags [data-ms=purpose]{transition:background .15s,color .15s}
+.ms-tags [data-ms=purpose]:hover{text-decoration:underline;text-underline-offset:3px}
+.ms-layout .ms-settings select[data-purpose]{width:auto;border-radius:20px;padding:5px 12px;color:var(--p700);font-size:14px}
+.ms-settings{min-height:calc(100vh - var(--global-nav-height,64px) - 2 * clamp(18px,2vw,34px));display:flex;flex-direction:column;gap:22px}
+.ms-settings .ms-editbar{top:auto;bottom:0;border:0;border-top:1px solid var(--line);margin:auto 0 0;padding:13px 0;box-shadow:0 -8px 14px -14px #23104340}
+.ms-editbar strong{margin:0}
+.ms-editbar small{padding-left:15px;margin-right:auto;border-left:1px solid var(--line)}
+.ms-settings :is(input,textarea,select,button,.ms-spot){scroll-margin-bottom:95px}
+.ms-spot{position:relative;min-width:0;border-radius:6px;cursor:text;transition:background .14s,box-shadow .14s}
+.ms-spot:not(.ms-writing):is(:hover,:focus-visible){background:var(--p100);box-shadow:0 0 0 5px var(--p100);outline:none}
+.ms-pencil{position:absolute;display:grid;place-items:center;right:0;top:50%;transform:translateY(-50%);opacity:0;transition:opacity .14s}
+.ms-layout .ms-spot .ms-pencil svg{height:17px;width:17px}
+.ms-spot:is(:hover,:focus-visible)>.ms-pencil{opacity:1}
+.ms-spot:not(.ms-writing){padding-right:24px}
+.ms-layout .ms-settings .ms-spot .ms-plain{font:inherit;letter-spacing:inherit;padding:0;display:block;outline:none;border:0;border-radius:0;box-shadow:0 2px var(--p600);caret-color:var(--p600);background:transparent}
+.ms-settings h1.ms-writing{flex:1}
+.ms-place.ms-writing .ms-stack{flex:1;gap:8px;min-width:0}
+.ms-place.ms-writing label,.ms-meta.ms-writing label{font-size:13px;color:var(--txs)}
+.ms-layout .ms-place.ms-writing input:not([type=checkbox]){padding:5px 8px;margin-top:3px;border-radius:6px}
+.ms-facts .ms-spot{overflow-wrap:anywhere}
+.ms-layout .ms-facts .ms-writing input{font:inherit;padding:2px 6px;color:var(--p700);background:var(--p50)}
+.ms-term [data-rule]{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.ms-layout button.ms-remove{color:var(--p700);font-size:21px;padding:0 7px;border-radius:6px}
+.ms-layout button.ms-remove:hover{background:var(--p100)}
+.ms-layout [data-ms=add-rule],.ms-layout [data-ms=photos]{padding:7px 12px;margin:10px 0}
+.ms-settings .ms-overview>.ms-photos{margin-top:20px}
+@media(max-width:760px){.ms-side .ms-id:has([data-ms=edit-space]){display:block;margin:10px 0}.ms-side .ms-id>:is(.ms-photo,div strong,div span){display:none}}
+.ms-id [data-ms=edit-space][aria-pressed=true]{background:var(--p100)}
+.ms-facts>div:has(.ms-writing){grid-template-columns:minmax(0,1fr)}
+.ms-facts>div:has(.ms-writing)>svg{display:none}
+.ms-facts .ms-writing{display:flex;align-items:center;background:var(--p100);border:1px solid var(--p300);border-radius:8px;max-width:145px}
+.ms-layout .ms-facts .ms-writing input{appearance:textfield;text-align:center;border:0;background:transparent}
+.ms-facts .ms-writing input::-webkit-inner-spin-button{appearance:none}
+.ms-facts [data-step]{background:none;border:none;color:var(--p700);padding:2px 8px;font-size:19px}
+.ms-facts [data-step]:hover{background:var(--p200)}
