@@ -38,6 +38,7 @@ function sdReopen(id,did){
 function sdChange(id,did,key,value){
   const {d}=docSectionOf(id,did,'');if(!d)return;
   const state=sdView(id,did);
+  if(key==='authors'&&state.mode==='edit'){key='drawer';value=value?'':'plan';}
   if(key==='outline'&&state.mode==='edit'){key='drawer';value=state.drawer==='plan'?'':'plan';}
   if(key==='panel'||key==='mode')state.drawer='';
   state[key]=value;
@@ -62,7 +63,7 @@ function sdFocus(id,did,sid,doScroll=true){
   const panel=root?.querySelector('.sd-context');
   if(panel&&state.panel!=='notes'&&state.panel!=='chat'&&!panel.contains(document.activeElement))panel.innerHTML=sdContext(ideas.find(i=>i.id===id),d,state);
   const counter=root?.querySelector('.sd-foot span');
-  if(counter)counter.textContent='Sekcja '+(ensureDocSections(d).indexOf(section)+1)+' z '+ensureDocSections(d).length;
+  if(counter)counter.textContent='Sekcja '+(ensureDocSections(d).indexOf(section)+1)+' z '+ensureDocSections(d).length+(root.querySelectorAll('.sd-page .doc-section-card').length<d.sections.length?' · Widoczne '+root.querySelectorAll('.sd-page .doc-section-card').length+' z '+d.sections.length:'');
   if(doScroll)sdScrollSection(sid);
 }
 function sdScrollSection(sid){
@@ -364,6 +365,13 @@ function sdMount(id,did){
   sdChatBounds.observe(root.querySelector('.sd-layout'));
   const filters=root.querySelector('.sd-filters');
   if(filters)filters.scrollTop=state.filterScroll||0;
+  if(state.drawer&&state.mode==='edit'&&!root.dataset.dragReady)root.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!e.target.closest('.sd-menu,textarea,[contenteditable=true]')){
+      const index=state.drawer==='plan'?0:1;
+      sdChange(id,did,'drawer','');
+      requestAnimationFrame(()=>sdRoot()?.querySelectorAll('.sd-view-rail button')[index]?.focus());
+    }
+  });
   page.scrollTop=state.scroll;
   sdMountMargins(root,id,did);
   if(root.dataset.dragReady)return;

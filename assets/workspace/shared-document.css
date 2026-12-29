@@ -368,3 +368,73 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
 .sd-margin .sd-note>.sd-menu-items{max-width:100%}
 .sd-margin .sd-menu-items{max-width:190px}
 .sd-margin .sd-menu-items button{white-space:normal}
+
+/* Widok osobisty — plan i filtry nie zajmują kolumn kartki. */
+.sd-workspace[data-mode=edit] .sd-layout{
+  --rail:62px;padding-inline-start:var(--rail);background:var(--sd-paper-bg);
+}
+.sd-view-rail,.sd-drawer{position:absolute;inset-block:0;left:0;background:var(--surf);border-right:1px solid var(--bdr);overflow:auto;scrollbar-width:thin;box-sizing:border-box;z-index:4}
+.sd-view-rail{width:var(--rail);padding:10px 3px}
+.sd-view-rail button,.sd-filters button{display:flex;align-items:center;justify-content:space-between;gap:6px;border:0;border-radius:7px;background:transparent;color:var(--txt);width:100%;padding:8px;font-size:14px;text-align:left}
+.sd-view-rail button{flex-direction:column;justify-content:center;font-size:11px;padding:10px 0;margin-bottom:4px}
+.sd-view-rail svg{color:var(--p700);width:21px;height:21px}
+.sd-view-rail button:hover,.sd-filters :is(button,summary,label):hover,.sd-workspace .sd-selected{background:var(--p100);color:var(--p700)}
+.sd-workspace .sd-selected{font-weight:750}
+.sd-view-rail .sd-selected{box-shadow:inset 3px 0 var(--p700)}
+.sd-drawer{left:var(--rail);width:min(283px,100% - var(--rail));box-shadow:6px 0 16px #21114512}
+.sd-drawer>.sd-outline{max-height:none;border:0}
+.sd-drawer .sd-author-toggle{display:none}
+.sd-filters{padding:16px 13px;font-size:14px}
+.sd-filters header{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:800;padding:0 6px}
+.sd-filters header~header{font-size:16px;border-top:1px solid var(--bdr);margin-top:12px;padding-top:12px}
+.sd-filters header button,.sd-filters details button,.sd-filters .sd-save-view{color:var(--p700);width:auto;font-size:13px;font-weight:650}
+.sd-filters small{display:flex;align-items:center;gap:6px;color:var(--txs);padding:3px 7px 10px;font-size:13px}
+.sd-filters button span{font-size:13px;color:var(--txs)}
+.sd-filters details{border-bottom:1px solid var(--bdr);padding:5px 0}
+.sd-filters summary,.sd-filters label{display:flex;align-items:center;gap:9px;cursor:pointer;padding:6px 8px;border-radius:6px;overflow-wrap:anywhere}
+.sd-filters summary{font-weight:700;justify-content:space-between;list-style:none}
+.sd-filters summary:after{content:'›';font-size:19px;line-height:1}
+.sd-filters details[open] summary:after{transform:rotate(90deg)}
+.sd-filters input[type=checkbox]{flex:none;width:16px;height:16px;margin:0;accent-color:var(--p700)}
+.sd-filters input[type=date]{margin:5px 8px;padding:6px;color:inherit;background:var(--surf);border:1px solid var(--bdr);border-radius:6px}
+.sd-filters .sd-save-view{margin-top:12px}
+#s-idea.on .sd-workspace[data-mode=edit] .sd-sheet .sd-paper-heading h1{
+  font:700 clamp(30px,2.52vw,42px)/1.1 var(--sd-serif)!important;letter-spacing:-.03em!important;margin:0!important
+}
+.sd-paper-heading small{display:none}
+.sd-paper-heading{margin-bottom:28px}
+#s-idea.on .sd-workspace .sd-sheet :is(.doc-section-read,.doc-section-editor) p{font-family:var(--sd-serif)!important;line-height:1.45}
+.sd-workspace .sd-note.sd-approved{background:transparent;box-shadow:none;border:0;padding:4px 8px}
+.sd-note.sd-approved:before{display:none}
+.sd-workspace .sd-note{padding:10px;font-size:13px;inset-inline:2px 10px}
+.sd-workspace .sd-writer{inset-inline:5px 0}
+.sd-workspace .sd-writer small{font-size:11px}
+.sd-workspace .sd-writer .sd-profile>span:last-child{line-height:1.2}
+@media(min-width:1000px){
+  .sd-tabs{justify-content:space-around;gap:0}
+  .sd-tabs>.sd-menu:last-child .sd-menu-items{left:auto;right:0}
+}
+@media(min-width:731px){
+  #s-idea.on .sd-workspace[data-mode=edit] .sd-layout{
+    --writers:min(var(--sd-left),15%,max(52px,calc(40% - 309px)));
+    --notes:min(var(--sd-right),21%,max(208px,calc(60% - 464px)));
+    grid-template-columns:var(--writers) minmax(0,1fr) var(--notes)!important;
+  }
+  #s-idea.on .sd-workspace[data-mode=edit] .sd-layout>.sd-separator-left{left:calc(var(--rail) + var(--writers) - 13px)}
+  #s-idea.on .sd-workspace[data-mode=edit] .sd-layout>.sd-separator-right{right:calc(var(--notes) - 17px)}
+  #s-idea.on .sd-workspace[data-mode=edit] .sd-layout>main.sd-page{padding:20px 14px!important}
+  #s-idea.on .sd-workspace[data-mode=edit] .sd-sheet{width:100%;min-width:730px;max-width:1020px;padding:clamp(34px,3vw,52px) clamp(44px,4vw,70px)}
+  .sd-authors{container-type:inline-size}
+  .sd-margin.sd-authors>header{display:none}
+  .sd-notes>header{justify-content:flex-end;padding:2px 6px;background:transparent}
+  .sd-notes>header button:not(:last-child){display:none}
+  .sd-workspace .sd-context:not(:has(.sd-notes)){padding:10px;overflow-wrap:anywhere}
+}
+@container(max-width:145px){
+  .sd-writer .sd-profile>span:last-child,.sd-writer small{display:none}
+  .sd-writer:has(.sd-profile>span:last-child){display:flex;justify-content:center;padding-inline:0}
+}
+@media(max-width:730px){
+  .sd-workspace[data-mode=edit] .sd-layout{--rail:48px}
+  .sd-view-rail button{font-size:10px}
+}
