@@ -438,3 +438,29 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
   .sd-workspace[data-mode=edit] .sd-layout{--rail:48px}
   .sd-view-rail button{font-size:10px}
 }
+
+/* Powiększenie zmienia skalę całej kartki, bez ponownego łamania tekstu. */
+#s-idea.on .sd-workspace .sd-layout>.sd-page{overflow-anchor:none;scroll-behavior:auto}
+#s-idea.on .sd-workspace .sd-page>.sd-sheet{
+  width:var(--sd-sheet-width,100%);min-width:0;margin-inline:auto;
+}
+@media(min-width:731px){
+  #s-idea.on .sd-workspace[data-mode=edit] .sd-page>.sd-sheet{
+    width:var(--sd-sheet-width,100%);min-width:730px
+  }
+  #s-idea.on .sd-workspace.sd-writing-only[data-mode=edit] .sd-layout{
+    grid-template-columns:0 minmax(0,1fr) 0!important
+  }
+}
+#s-idea.on .sd-workspace.sd-writing-only .sd-layout>:is(.sd-authors,.sd-context,.sd-separator),
+.sd-writing-only .sd-sheet .sd-marks{display:none!important}
+.sd-workspace .sd-foot .sd-margin-switch{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:5px 9px;border-radius:7px;white-space:nowrap;font-size:13px;font-weight:650;color:var(--p700)
+}
+.sd-foot .sd-margin-switch[aria-pressed=true],.sd-foot .sd-margin-switch:hover{background:var(--p100)}
+.sd-foot .sd-margin-switch svg{width:17px;height:17px}
+@media(max-width:730px){
+  .sd-workspace .sd-foot{flex-wrap:wrap;justify-content:flex-end;gap:3px;padding:4px 8px}
+  .sd-workspace .sd-foot input{width:clamp(64px,18vw,130px)}
+}

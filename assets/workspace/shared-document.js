@@ -43,6 +43,7 @@ function sdChange(id,did,key,value){
   if(key==='panel'||key==='mode')state.drawer='';
   state[key]=value;
   if(key==='mode'){state.side=true;if(value==='votes')state.panel='comments';if(value==='edit')state.panel='notes';}
+  if(key==='panel'||(key==='side'&&value))state.focusWriting=false;
   if(key==='panel'){state.side=true;d._discussionOpen=value==='discussion'||value==='chat';}
   sdReopen(id,did);
 }
@@ -106,12 +107,78 @@ function sdOutline(idea,d,state){
 function sdNumber(section,index){
   return (index+1)+'. '+escHtml(section.title.replace(/^\d+\.\s+/,''));
 }
-function sdZoom(el,value){
+// Keep the paper's unscaled width independent of zoom, even when it overflows.
+function sdCenterPaper(page){
+  const sheet=page.querySelector('.sd-sheet');
+  page.scrollLeft=Math.max(0,(sheet.getBoundingClientRect().width-page.clientWidth)/2+parseFloat(getComputedStyle(page).paddingLeft));
+}
+function sdFitPaper(page){
+  const css=getComputedStyle(page);
+  const width=page.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+  page.style.setProperty('--sd-sheet-width',width+'px');
+  sdCenterPaper(page);
+}
+function sdZoom(el,value,clientY){
   const root=el.closest('.sd-workspace'),state=sdView(Number(root.dataset.ideaId),root.dataset.docId);
-  state.zoom=Math.max(60,Math.min(180,Number(value)));
-  root.querySelector('.sd-sheet').style.setProperty('--sd-zoom',state.zoom/100);
+  const page=root.querySelector('.sd-page'),sheet=page.querySelector('.sd-sheet');
+  const bounds=page.getBoundingClientRect();
+  const anchor=clientY>=bounds.top&&clientY<=bounds.bottom?clientY:bounds.top+page.clientHeight/2;
+  const offset=(anchor-sheet.getBoundingClientRect().top)/state.zoom;
+  state.zoom=Math.max(60,Math.min(180,Math.round(Number(value))));
+  sheet.style.setProperty('--sd-zoom',state.zoom/100);
+  sdCenterPaper(page);
+  page.scrollTop+=sheet.getBoundingClientRect().top+offset*state.zoom-anchor;
   root.querySelector('.sd-foot input').value=state.zoom;
   root.querySelector('.sd-foot output').textContent=state.zoom+'%';
+  page.dispatchEvent(new Event('sd-zoom'));
+}
+function sdToggleMargins(button){
+  const root=button.closest('.sd-workspace'),state=sdView(Number(root.dataset.ideaId),root.dataset.docId);
+  const page=root.querySelector('.sd-page'),card=page.querySelector('.sd-current.doc-section-card');
+  const before=card?.getBoundingClientRect().top;
+  state.focusWriting=!state.focusWriting;
+  root.classList.toggle('sd-writing-only',state.focusWriting);
+  button.setAttribute('aria-pressed',String(state.focusWriting));
+  button.lastChild.textContent=state.focusWriting?'Pokaż marginesy':'Ukryj marginesy';
+  sdFitPaper(page);
+  if(card)page.scrollTop+=card.getBoundingClientRect().top-before;
+  page.dispatchEvent(new Event('sd-zoom'));
+}
+const sdPaperResize=new ResizeObserver(entries=>{
+  for(const {target} of entries)if(target.isConnected)sdFitPaper(target);
+});
+function sdMountZoom(root,page,state){
+  sdPaperResize.disconnect();
+  sdFitPaper(page);
+  sdPaperResize.observe(page);
+  if(page.dataset.zoomReady)return;
+  page.dataset.zoomReady='1';
+  const layout=root.querySelector('.sd-layout');
+  let pinch=null,requested=state.zoom,frame=0,lastWheel=0;
+  function schedule(value,y){
+    requested=Math.max(60,Math.min(180,value));
+    if(!frame)frame=requestAnimationFrame(()=>{
+      frame=0;
+      if(page.isConnected)sdZoom(page,requested,y);
+    });
+  }
+  layout.addEventListener('wheel',e=>{
+    if(!e.ctrlKey&&!e.metaKey)return;
+    e.preventDefault();
+    if(pinch!==null)return;
+    if(!frame&&(e.timeStamp-lastWheel>200||Math.round(requested)!==state.zoom))requested=state.zoom;
+    lastWheel=e.timeStamp;
+    const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?page.clientHeight:1);
+    const speed=Math.abs(delta)<12 ? .01 : .0015;
+    schedule(requested*Math.exp(-Math.max(-.15,Math.min(.15,delta*speed))),e.clientY);
+  },{passive:false});
+  // Safari reports trackpad pinch as GestureEvents instead of Ctrl+wheel.
+  layout.addEventListener('gesturestart',e=>{e.preventDefault();pinch=state.zoom;},{passive:false});
+  layout.addEventListener('gesturechange',e=>{
+    e.preventDefault();
+    if(pinch!==null&&Number.isFinite(e.scale))schedule(pinch*e.scale,e.clientY);
+  },{passive:false});
+  layout.addEventListener('gestureend',e=>{e.preventDefault();pinch=null;},{passive:false});
 }
 function sdLink(){
   const ctx=wordEditorContext();
@@ -318,7 +385,7 @@ function sdRender(idea,d){
     `<article class="sd-preview"><h1>${escHtml(d.title)}</h1>${(sdOfficial(d,state)?.sections||sections).map(section=>sanitizeRichHtml(section.html)).join('')}</article>`:
     `<div class="doc-section-list">${visible.length?visible.map(section=>sdSection(idea,d,section,sections.indexOf(section),state)).join(''):sections.length?sdButton('Brak widocznych sekcji · Wyczyść filtry',`sdFilterChange(${args},'clear')`,'sd-add'):''}</div>${sdCanStructure(idea,d)?sdButton('＋ Dodaj sekcję',`sdAdd(${args})`,'sd-add'):''}`;
   requestAnimationFrame(()=>sdMount(idea.id,d.did));
-  return `<div class="doc-workspace doc-fullscreen sd-workspace" data-mode="${state.mode}" data-doc-id="${escAttr(d.did)}" data-idea-id="${idea.id}" style="--sd-left:${authors&&state.mode!=='preview'?state.left:0}px;--sd-right:${state.side&&state.mode!=='preview'?state.right:0}px">
+  return `<div class="doc-workspace doc-fullscreen sd-workspace${edit&&state.focusWriting?' sd-writing-only':''}" data-mode="${state.mode}" data-doc-id="${escAttr(d.did)}" data-idea-id="${idea.id}" style="--sd-left:${authors&&state.mode!=='preview'?state.left:0}px;--sd-right:${state.side&&state.mode!=='preview'?state.right:0}px">
     <header class="sd-head">
       ${sdButton('CollaboHub',`closeDoc(${idea.id})`,'sd-brand','back')}
       ${sdIcon('file')}<h1>${escHtml(d.title)}</h1><span class="sd-saved" role="status">${sdIcon('check')} Zapisano</span>
@@ -333,8 +400,9 @@ function sdRender(idea,d){
       ${state.side&&state.mode!=='preview'?`<aside class="sd-context">${sdContext(idea,d,state)}</aside>`:''}
       ${authors&&state.mode!=='preview'?'<div class="sd-separator sd-separator-left" onpointerdown="sdResize(event,\'left\')" aria-hidden="true"></div>':''}${state.side&&state.mode!=='preview'?'<div class="sd-separator sd-separator-right" onpointerdown="sdResize(event,\'right\')" aria-hidden="true"></div>':''}
     </div><footer class="sd-foot"><span>${current?'Sekcja '+(sections.indexOf(current)+1)+' z '+sections.length:'Brak sekcji'}${visible.length!==sections.length?' · Widoczne '+visible.length+' z '+sections.length:''}</span>
+    ${edit?`<button type="button" class="sd-margin-switch" aria-pressed="${!!state.focusWriting}" onmousedown="event.preventDefault()" onclick="sdToggleMargins(this)">${sdIcon('eye')}${state.focusWriting?'Pokaż marginesy':'Ukryj marginesy'}</button>`:''}
     <button aria-label="Pomniejsz" onclick="sdZoom(this,+this.nextElementSibling.value-10)">−</button>
-    <input type="range" min="60" max="180" step="10" value="${state.zoom}" aria-label="Powiększenie dokumentu" oninput="sdZoom(this,this.value)">
+    <input type="range" min="60" max="180" step="1" value="${state.zoom}" aria-label="Powiększenie dokumentu" oninput="sdZoom(this,this.value)">
     <button aria-label="Powiększ" onclick="sdZoom(this,+this.previousElementSibling.value+10)">+</button><output>${state.zoom}%</output></footer></div>`;
 }
 async function sdCopyLink(){
@@ -372,6 +440,7 @@ function sdMount(id,did){
       requestAnimationFrame(()=>sdRoot()?.querySelectorAll('.sd-view-rail button')[index]?.focus());
     }
   });
+  sdMountZoom(root,page,state);
   page.scrollTop=state.scroll;
   sdMountMargins(root,id,did);
   if(root.dataset.dragReady)return;
@@ -484,7 +553,7 @@ openDocThread=function(id,did,threadId){
   const root=sdRoot();
   if(root?.dataset.docId===did){
     const {d}=docSectionOf(id,did,'');
-    if(d){const state=sdView(id,did);state.side=true;if(!['discussion','chat'].includes(state.panel))state.panel='discussion';}
+    if(d){const state=sdView(id,did);state.focusWriting=false;state.side=true;if(!['discussion','chat'].includes(state.panel))state.panel='discussion';}
   }
   sdOpenThreadBefore(id,did,threadId);
 };
@@ -710,7 +779,7 @@ function sdAuthors(idea,d,sections){
 function sdShowNote(id,did,sid,key){
   const state=sdView(id,did);
   state.comment=key;state.section=sid;
-  if(!state.side||state.panel!=='notes')return sdSectionPanel(id,did,sid,'notes');
+  if(state.focusWriting||!state.side||state.panel!=='notes')return sdSectionPanel(id,did,sid,'notes');
   const root=sdRoot();
   root.querySelectorAll('[data-note-key]').forEach(node=>{
     node.classList.toggle('sd-picked',node.dataset.noteKey===key);
@@ -780,12 +849,14 @@ function sdMountMargins(root,id,did){
       else root._sdObserver?.disconnect();
     });
   };
+  root.querySelector('.sd-page').addEventListener('sd-zoom',refresh);
   root._sdObserver=new ResizeObserver(refresh);
   root.querySelectorAll('.sd-sheet,.doc-section-card,.sd-note,.sd-page').forEach(node=>root._sdObserver.observe(node));
   root.addEventListener('input',refresh);
   root.addEventListener('toggle',refresh,true);
   root.addEventListener('click',refresh);
   sdDecorate(root,idea,d);
+  if(state.focusWriting)return;
   const draft=root.querySelector('.sd-notes textarea');
   if(draft){draft.focus({preventScroll:true});draft.scrollIntoView({block:'nearest'});}
   else root.querySelector('.sd-note.sd-picked')?.scrollIntoView({block:'nearest'});
@@ -875,7 +946,7 @@ function sdDecorate(root,idea,d){
     }
     card.querySelector('.sd-marks')?.remove();card.append(layer);
   }
-  if(globalThis.Highlight&&CSS.highlights)CSS.highlights.set('sd-annotation',new Highlight(...highlights));
+  if(globalThis.Highlight&&CSS.highlights)CSS.highlights.set('sd-annotation',new Highlight(...(state.focusWriting?[]:highlights)));
   for(const lane of root.querySelectorAll('.sd-lane')){
     const items=[...lane.children];
     lane.style.marginTop=innerWidth>730?(-lane.previousElementSibling.offsetHeight)+'px':'0';
@@ -966,7 +1037,7 @@ function sdMentions(idea,did,sid,text){
     notifyDemoPerson(name,'Oznaczono Cię w komentarzu do dokumentu',idea.id,'dokumenty','documents',{did,sectionId:sid}));
 }
 function sdSectionPanel(id,did,sid,panel){
-  const state=sdView(id,did);state.section=sid;state.panel=panel;state.side=true;
+  const state=sdView(id,did);state.section=sid;state.panel=panel;state.side=true;state.focusWriting=false;
   const {d}=docSectionOf(id,did,sid);if(!d)return;
   d._discussionOpen=panel==='discussion'||panel==='chat';d._discussionSectionFilter=panel==='discussion'?sid:'';
   d._discussionThread=panel==='discussion'?(ensureDocThreads(d).find(thread=>thread.sectionHome&&thread.sectionId===sid)?.id||''):'';
