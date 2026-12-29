@@ -33,39 +33,58 @@ const meetingSpace=(()=>{
         {name:'Krzesła konferencyjne',qty:12,unit:'szt.',model:'',photos:[1],description:'Tapicerowane krzesła przy stole konferencyjnym.',params:[]},
         {name:'Tablica suchościeralna',qty:1,unit:'szt.',model:'120 × 90 cm',photos:[2],description:'Markery i gąbka na półce pod tablicą.',params:[]}]}};
   }
-  function blocks(r,day,exclude=''){
-    const events=rdOccurrences(r,day).filter(e=>e.id!==exclude);
+  function blocks(r,day,exclude='',availabilityOnly=false){
+    const events=rdOccurrences(r,day).filter(e=>e.id!==exclude&&(!availabilityOnly||e.status!=='pending'));
+    const regular=availabilityOnly&&r.schedule?.exceptions?.length?
+      {...r,schedule:{...r.schedule,exceptions:r.schedule.exceptions.filter(x=>x.kind==='available')}}:r;
     const list=[];
     for(let n=0;n<1440;n+=30){
       const from=day+'T'+time(n),to=rdEnd(day,time(n+30));
-      const kind=!rdScheduled(r,from,to)?'closed':events.some(e=>e.start<Date.parse(to)&&e.end>Date.parse(from))?'taken':'free';
+      const used=events.reduce((sum,e)=>sum+(e.start<Date.parse(to)&&e.end>Date.parse(from)?Number(e.quantity)||1:0),0);
+      const kind=!rdScheduled(r,from,to)?'closed':used?'taken':'free';
+      const outside=availabilityOnly&&kind==='closed'&&!rdScheduled(regular,from,to);
       const last=list.at(-1);
-      if(last?.kind===kind)last.end=n+30;
-      else list.push({start:n,end:n+30,kind});
+      if(last?.kind===kind&&last.used===used&&last.outside===outside)last.end=n+30;
+      else list.push({start:n,end:n+30,kind,used,outside});
     }
     return list;
   }
   const statusText={closed:'Niedostępna',taken:'Zarezerwowana',free:'Dostępna'};
   const weekdays=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
+  function daySummary(day,list,limit){
+    const date=rdFormat(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    const rows=list.map(({start,end,kind,used})=>{
+      const partial=kind==='taken'&&used<limit;
+      const label=partial?used+' z '+limit+' rezerwacji':kind==='free'?'Wolna':kind==='closed'?'Niedostępna':'Zarezerwowana';
+      const hint=partial?'Możesz poprosić o drugą rezerwację.': '';
+      return `<div class="ms-period"><strong>${start===0&&end===1440?'Cały dzień':time(start)+'–'+time(end)}</strong>
+        <span class="ms-state ${partial?'partial':kind}">${label}${partial?'<i tabindex="0" aria-label="Sala dopuszcza dwie równoległe rezerwacje" title="Sala dopuszcza dwie równoległe rezerwacje">i</i>':''}</span>
+        ${hint?`<small>${hint}</small>`:''}</div>`;
+    }).join('');
+    return `<section class="ms-summary" aria-live="polite"><h3>${icon('calendar')}${h(date[0].toLocaleUpperCase('pl')+date.slice(1))}</h3>${rows}</section>`;
+  }
   function availability(r,s){
+    const limit=r.schedule?.parallel?2:1;
+    let intervals=[];
     const first=s.day.slice(0,7)+'-01',offset=(new Date(first+'T12:00Z').getUTCDay()+6)%7;
     const days=new Date(Date.UTC(+first.slice(0,4),+first.slice(5,7),0)).getUTCDate();
     const cells=Array.from({length:days},(_,i)=>{
-      const day=rdDayAdd(first,i),list=blocks(r,day);
-      const type=list.some(b=>b.kind==='taken')?'partial':!list.some(b=>b.kind==='free')?'closed':list.filter(b=>b.kind==='free').length>1?'partial':'free';
+      const day=rdDayAdd(first,i),all=blocks(r,day,'',true);
+      const list=all.slice();
+      if(list.length>1&&list[0].outside)list.shift();
+      if(list.length>1&&list.at(-1).outside)list.pop();
+      if(day===s.day)intervals=list;
+      const type=!list.some(b=>b.kind!=='closed'&&b.used<limit)?'closed':list.every(b=>b.kind==='free')?'free':'partial';
       return button('day',`${i+1}<i class="${type}"></i>`,'',`data-day="${day}" aria-pressed="${day===s.day}" aria-label="${dayName(day)}, ${statusText[type]||'Częściowo dostępna'}"`);
     }).join('');
-    const intervals=blocks(r,s.day);
-    const unavailable=intervals.filter(b=>b.kind!=='free'&&(b.kind==='taken'||b.start>0&&b.end<1440||b.start===0&&b.end===1440));
     return `<aside class="ms-availability"><h2>${icon('calendar')} Dostępność</h2>
       <div class="ms-line">${button('prev','‹','','aria-label="Poprzedni miesiąc"')}<strong>${rdFormat(first,{month:'long',year:'numeric'})}</strong>${button('next','›','','aria-label="Następny miesiąc"')}</div>
       <div class="ms-month">${weekdays.map(d=>'<span>'+d+'</span>').join('')}${'<span></span>'.repeat(offset)}${cells}</div>
       <div class="ms-legend"><span><i class="free"></i>Dostępna</span><span><i class="partial"></i>Częściowo</span><span><i class="closed"></i>Niedostępna</span></div>
-      <div class="ms-summary"><strong>${dayName(s.day)}</strong>
-      ${unavailable.length?unavailable.map(b=>`<p>${b.start===0&&b.end===1440?'Cały dzień':time(b.start)+' – '+time(b.end)} · ${statusText[b.kind]}</p>`).join(''):'<p>Brak rezerwacji i wyłączeń.</p>'}
-      <small>Wolne godziny: ${intervals.filter(b=>b.kind==='free').map(b=>time(b.start)+'–'+time(b.end)).join(', ')||'brak'}</small></div>
-      ${intervals.some(b=>b.kind==='taken')?`<small>Można poprosić również o zajęty termin. Limit równoległych rezerwacji wynosi ${r.schedule?.parallel?2:1}.</small>`:''}
-      ${button('book','Przejdź do rezerwacji','ch-btn-primary ms-wide')}${person(r.owner,'Zatwierdza')}</aside>`;
+      ${daySummary(s.day,intervals,limit)}
+      ${button('book','Przejdź do rezerwacji <span aria-hidden="true">→</span>','ch-btn-primary ms-wide')}
+      <div class="ms-approver">${person(r.owner,'Rezerwacje zatwierdza')}
+      ${button('room-chat',ruleGlyph('M21 11a9 8 0 0 1-9 8H9l-5 3 1-6a8 8 0 0 1-2-5 9 8 0 0 1 18 0Z'),'','aria-label="Otwórz rozmowę o sali" title="Rozmowa o sali"')}</div></aside>`;
   }
   const pencil=()=>ruleGlyph('M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4');
   function purposes(tags,edit){
@@ -883,7 +902,7 @@ const meetingSpace=(()=>{
       const i=Number(btn.dataset.i),action=btn.dataset.ms;
       if(action==='cancel'){finishEdit(s);return redraw();}
       if(action==='undo'||action==='redo')return history(action==='undo');
-      if(['like','share','profile','room-term','prev','next','day','book','schedule','tasks','mandate','competencies'].includes(action))return;
+      if(['room-chat','like','share','profile','room-term','prev','next','day','book','schedule','tasks','mandate','competencies'].includes(action))return;
       e.stopPropagation();
       if(action==='zoom'||action==='photos'){s.photos=!s.photos;return redraw();}
       if(!['item','propose'].includes(action))remember();
@@ -1023,6 +1042,7 @@ const meetingSpace=(()=>{
           };
           return;
         }
+        case 'room-chat':return rdChat();
         case 'share':return shareCatalogResource(r.id);
         case 'like':{
           const before=r.spaceLikes||[];

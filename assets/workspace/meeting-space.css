@@ -79,7 +79,27 @@
 .ms-legend span{display:flex;align-items:center;gap:5px}
 .ms-legend i{margin:0}
 .ms-summary{padding:18px 0;border-top:1px solid var(--line)}
-.ms-summary p{margin:7px 0;font-size:14px}
+.ms-summary h3{display:flex;align-items:center;gap:10px;padding-bottom:14px}
+.ms-period{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line);font-size:16px}
+.ms-period:last-child{padding-bottom:4px}
+.ms-period small{flex-basis:100%;font-size:13px}
+.ms-state{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--txm)}
+.ms-state:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--txs)}
+.ms-state.free{color:#108043}
+.ms-state.free:before{background:#12904b}
+.ms-state.partial{color:#785206}
+.ms-state.partial:before{background:#eba41c}
+.theme-dark .ms-state.free{color:#6be2a0}
+.theme-dark .ms-state.partial{color:#ffd477}
+.ms-layout .ms-state i{display:inline-grid;place-items:center;margin:0;height:15px;width:15px;border-radius:50%;font:700 11px/1 Georgia,serif;color:var(--txs);border:1.5px solid currentColor;cursor:help;background:none}
+.ms-availability [data-ms=book]{display:flex;align-items:center;justify-content:center;gap:10px}
+.ms-availability [data-ms=book] span{font-size:21px;line-height:1}
+.ms-approver{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.ms-approver .ms-person{margin:0;border:0;padding:0;min-width:0;overflow-wrap:anywhere}
+.ms-approver .inv-face{flex:none}
+.ms-approver small{margin-bottom:3px;font-size:13px}
+.ms-approver button[data-ms=room-chat]{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:var(--p100)}
+.ms-approver button[data-ms=room-chat]:hover{background:var(--p200)}
 .ms-layout .ms-wide{width:100%;font-size:16px;min-height:45px}
 .ms-book{margin-bottom:28px;gap:22px}
 .ms-week-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-bottom:20px}
