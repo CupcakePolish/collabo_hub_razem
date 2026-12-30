@@ -230,7 +230,7 @@ const meetingSpace=(()=>{
       ${rows.map(x=>action('select',invitationAvatarHTML(x.by)+`<span><b>${h(bookingName(x))}</b>${h(mine||x.alternative?bookingStatus(x):x.by+' · '+scope[x.scope])}<small>${when(x)}</small></span>${dictionaryNavIcon('arrow')}`,x.id,'rb-row',`aria-pressed="${x===b}"`)).join('')}</section>
       <aside class="rb-card rb-summary" data-summary="${a(b.id)}"></aside></div>`;
   }
-  function scheduleView(r,s){
+  function scheduleView(r,s,creating=false){
     if(!s.plan)s.planDirty=false;
     const plan=s.plan??=structuredClone(r.schedule);
     plan.exceptions??=[];
@@ -249,7 +249,7 @@ const meetingSpace=(()=>{
         <label class="ms-check"><input type="checkbox" data-parallel ${plan.parallel?'checked':''}> Pozwól na dwie rezerwacje jednocześnie</label>
         <p>Można wysłać prośbę o zajęty termin. Limit dotyczy potwierdzonych rezerwacji.</p>
         <h3>Domyślna dostępność</h3><p>Dni bez ustawionych godzin pozostają niedostępne.</p>
-        <div class="rb-controls">${action('discard','Odrzuć zmiany')}${action('save','Zapisz harmonogram','','ch-btn-primary')}</div>
+        ${creating?'':`<div class="rb-controls">${action('discard','Odrzuć zmiany')}${action('save','Zapisz harmonogram','','ch-btn-primary')}</div>`}
       </aside></div>`;
   }
   function savePlan(r,s,plan,creation){
@@ -273,8 +273,11 @@ const meetingSpace=(()=>{
       }
     }
     if(creation){
-      r.schedule=plan;s.plan=null;s.planDirty=false;
-      return creation.save(true);
+      const previous=r.schedule;
+      r.schedule=plan;
+      if(!creation.save()){r.schedule=previous;return false;}
+      s.plan=null;s.planDirty=false;
+      return true;
     }
     const snapshot={schedule:r.schedule,resourceHistory:duClone(r.resourceHistory||[])};
     r.schedule=plan;rdLog(r,'parameters','Zmieniono dostępność sali');
@@ -309,7 +312,7 @@ const meetingSpace=(()=>{
         if(plan.exceptions.some(x=>x.from<to&&from<x.to))return toast('Ten zakres pokrywa się z innym wyjątkiem.','warn');
         plan.exceptions.push(next);plan.exceptions.sort((x,y)=>x.from.localeCompare(y.from));
         if((mode==='block'||mode==='change-block')&&!s.plan){if(!savePlan(r,s,plan))return;}
-        else{s.plan=plan;s.planDirty=true;s.bookingTab='schedule';toast('Wyjątek dodano do szkicu. Zapisz harmonogram, aby go zastosować.','ok');}
+        else{creation?.remember();s.plan=plan;s.planDirty=true;s.bookingTab='schedule';toast(creation?'Dodano wyjątek. Zapisz szkic, aby go zachować.':'Wyjątek dodano do szkicu. Zapisz harmonogram, aby go zastosować.','ok');}
       }
       closeAppModal();if(creation)creation.draw();else renderCatalogResourceDetail();
     };
@@ -478,7 +481,7 @@ const meetingSpace=(()=>{
     }
     panel.addEventListener('change',e=>{
       const el=e.target,{rbField,range,weekday}=el.dataset;
-      if(owner(r)&&el.matches('[data-parallel],[data-range],[data-weekday]'))s.planDirty=true;
+      if(owner(r)&&el.matches('[data-parallel],[data-range],[data-weekday]')){creation?.remember();s.planDirty=true;}
       if(owner(r)&&el.hasAttribute('data-parallel')){s.plan.parallel=el.checked;return;}
       if(rbField==='date'&&el.value)choose(el.value);
       else if(['period','bookingFilter'].includes(rbField))s[rbField]=el.value;
@@ -506,7 +509,7 @@ const meetingSpace=(()=>{
         default:{
           if(!owner(r))return;
           if(['block','exception'].includes(key))return timeDialog(r,s,key,ref,creation);
-          if(['plus','remove','delete'].includes(key))s.planDirty=true;
+          if(['plus','remove','delete'].includes(key)){creation?.remember();s.planDirty=true;}
           if(key==='discard')s.plan=null;
           if(key==='save'&&!savePlan(r,s,s.plan,creation))return;
           if(key==='delete')s.plan.exceptions.splice(+ref,1);
@@ -676,12 +679,16 @@ const meetingSpace=(()=>{
     s.draft=null;s.undo=[];s.redo=[];s.item=0;
   }
   const changeText=n=>n+' '+polishCountWord(n,'niezapisana zmiana','niezapisane zmiany','niezapisanych zmian');
-  function editBar(s){
-    return `<div class="ms-editbar">${pencil()}<strong>Tryb edycji</strong><small aria-live="polite">${changeText(s.undo.length)}</small>
-      ${button('undo','↶ Cofnij','',s.undo.length?'':'disabled')}
-      ${button('redo','↷ Ponów','',s.redo.length?'':'disabled')}
+  function editBar(s,creating=false){
+    const historyButton=(key,label)=>button(key,
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3"/></svg>',
+      'ms-history',`title="${label}" aria-label="${label}" ${s[key].length?'':'disabled'}`);
+    return `<div class="ms-editbar">${pencil()}<strong>${creating?'Szkic':'Tryb edycji'}</strong>
+      <small aria-live="polite">${creating?'':changeText(s.undo.length)}</small>
+      ${historyButton('undo','Cofnij')}${historyButton('redo','Ponów')}
       ${button('cancel','Odrzuć zmiany','ch-btn-secondary')}
-      <button type="submit" class="ch-btn-primary">Zapisz zmiany</button></div>`;
+      ${creating?button('new-save','Zapisz szkic','ch-btn-secondary')+button('new-publish','Opublikuj','ch-btn-primary','disabled'):
+        '<button type="submit" class="ch-btn-primary">Zapisz zmiany</button>'}</div>`;
   }
   function editAmenities(p){
     return amenityGroups.map((ids,n)=>{
@@ -815,9 +822,9 @@ const meetingSpace=(()=>{
     const snapshot=()=>({draft:structuredClone(d),item:s.item,tab});
     let last=null;
     function remember(el=null){
-      if(creation)return;
       if(el&&last===el)return;
       last=el;
+      if(creation)return creation.remember();
       s.undo.push(snapshot());
       if(s.undo.length>40)s.undo.shift();
       s.redo=[];
@@ -993,7 +1000,7 @@ const meetingSpace=(()=>{
       button('new-photo',i?'＋':imageAdd()+'<strong>Dodaj zdjęcia</strong><small>lub przeciągnij je tutaj</small>','ms-new-drop','aria-label="Dodaj zdjęcia"');
     return `<div class="ms-columns"><section class="ms-overview">
       <div class="ms-line ms-new-head"><input id="re-resource-name" data-bind="displayTitle" aria-label="Nazwa sali" placeholder="Wpisz nazwę sali" value="${a(r.displayTitle)}">
-      ${button('new-save','Zapisz szkic','ch-btn-secondary')}${button('new-publish','Dodaj salę','ch-btn-primary','disabled')}</div>
+      </div>
       <div class="ms-meta"><span>${dictionaryNavIcon('concept')}Zasób · Przestrzeń · Sala</span>
       <select aria-label="Rodzaj sali" data-bind="type">${options([['','Wybierz rodzaj sali'],...types.map(t=>[t,t])],p.type)}</select></div>
       <details class="ms-new-location"><summary class="ms-place">${dictionaryNavIcon('location')}<div><strong>${h(location||'Dodaj lokalizację')}</strong><small>${h(exact||'Ulica, budynek, piętro, numer sali')}</small></div></summary>
@@ -1013,8 +1020,9 @@ const meetingSpace=(()=>{
       </section>${availability(r,s,true)}</div>`;
   }
   function renderDraft(host,r,requested){
-    const p=r.space,s={owner:MY_NAME,item:-1,day:rcDay(),draft:r,undo:[],redo:[]};
-    const tab=['overview','rules','equipment','reservations'].includes(requested)?requested:'overview';
+    let p=r.space,baseline=structuredClone(r);
+    const s={owner:MY_NAME,item:-1,day:rcDay(),draft:r,undo:[],redo:[]};
+    let tab=['overview','rules','equipment','reservations'].includes(requested)?requested:'overview';
     const active=()=>r.owner===MY_NAME&&parseAppRoute().draftId===r.id&&host.querySelector('.ms-new')?.dataset.id===r.id;
     function save(notify=false){
       if(!active())return false;
@@ -1041,15 +1049,42 @@ const meetingSpace=(()=>{
       reWriteDrafts(reDrafts());
       setAppHash(resourceHash(row.id),true);openCatalogResource(row.id,{fromRoute:true});toast('Dodano salę.','ok');
     }
+    const snapshot=()=>structuredClone({draft:r,item:s.item,tab,plan:s.plan,dirty:s.planDirty});
+    function remember(){
+      s.undo.push(snapshot());
+      if(s.undo.length>40)s.undo.shift();
+      s.redo=[];
+      update();
+    }
+    function restore(state){
+      r=state.draft;p=r.space;s.draft=r;s.item=state.item;
+      s.plan=state.plan;s.planDirty=state.dirty;
+      if(tab!==state.tab){tab=state.tab;setAppHash(reDraftHash(r.id,tab),true);}
+      save();draw();
+    }
+    function history(back){
+      const stack=back?s.undo:s.redo;
+      if(!stack.length)return;
+      (back?s.redo:s.undo).push(snapshot());
+      restore(stack.pop());
+    }
+    function commitPlan(){
+      return !s.planDirty||savePlan(r,s,s.plan,creation);
+    }
     function navigate(key){
-      if(s.planDirty&&s.plan&&!savePlan(r,s,s.plan,creation))return;
-      if(!save())return;
-      setAppHash(reDraftHash(r.id,key));renderCatalogResourceForm();
+      if(!commitPlan()||!save())return;
+      tab=key;setAppHash(reDraftHash(r.id,key));draw();
     }
     function update(){
       const btn=host.querySelector('[data-ms="new-publish"]');if(!btn)return;
       const fields=missing();btn.disabled=!!fields.length;
       btn.title=fields.length?'Uzupełnij: '+fields.join(', '):'Dodaj salę do katalogu';
+      const bar=btn.closest('.ms-editbar');
+      bar.querySelector('[data-ms=undo]').disabled=!s.undo.length;
+      bar.querySelector('[data-ms=redo]').disabled=!s.redo.length;
+      bar.querySelector('[data-ms=cancel]').disabled=!s.undo.length&&!s.redo.length;
+      bar.querySelector('small').textContent=s.undo.length?'Zmiany w szkicu: '+s.undo.length:'Brak zmian';
+      if(tab!=='overview')return;
       btn.setAttribute('aria-describedby','ms-required');
       host.querySelector('#ms-required').textContent=fields.length?btn.title+'.':'';
       host.querySelector('.ms-id strong').textContent=r.displayTitle||'Nazwa sali';
@@ -1057,18 +1092,17 @@ const meetingSpace=(()=>{
       host.querySelector('.ms-new-location strong').textContent=[r.location,p.country].filter(Boolean).join(', ')||'Dodaj lokalizację';
       host.querySelector('.ms-new-location small').textContent=[p.street,p.building,p.floor&&'Piętro '+p.floor,p.room&&'Sala '+p.room].filter(Boolean).join(', ')||'Ulica, budynek, piętro, numer sali';
     }
-    const creation={active,save,draw};
+    const creation={active,save,draw,remember};
     function draw(){
       const schedule=tab==='reservations';
-      const content=schedule?`<section class="ms-bookings"><h1>Dostępność</h1>${scheduleView(r,s)}</section>`:
+      const content=schedule?`<section class="ms-bookings"><h1>Dostępność</h1>${scheduleView(r,s,true)}</section>`:
         `<form class="ms-settings" novalidate>${tab==='overview'?draftOverview(r,s):tab==='equipment'?inlineFields(r,s.item):rules(r,true)}</form>`;
       host.innerHTML=`<div class="ms-layout ms-new" data-id="${a(r.id)}">
         <aside class="ms-side"><div class="ms-id">
           ${button('new-cover',p.images.length?pic(p.images[0]):imageAdd(),'ms-new-cover','aria-label="Zdjęcie sali"')}
           <div><strong>${h(r.displayTitle||'Nazwa sali')}</strong><b>Szkic</b><span>${dictionaryNavIcon('location')}${h(r.location||'Miasto')}</span></div></div>
           ${roomTabs().map(([k,name,svg],i)=>button('new-tab',svg+h(name),'',`data-key="${k}" aria-pressed="${k===tab}" ${i>3?'disabled title="Dostępne po dodaniu sali"':''}`)).join('')}
-        </aside><div class="ms-content">${tab==='overview'?'':'<div class="ms-new-back">'+button('new-tab','← Przegląd','ch-btn-secondary','data-key="overview"')+button('new-save','Zapisz szkic','ch-btn-secondary')+'</div>'}
-        ${content}</div></div>`;
+        </aside><div class="ms-content">${content}${editBar(s,true)}</div></div>`;
       const root=host.querySelector('.ms-new');
       if(schedule)bindBookings(root,r,s,null,creation);
       else{
@@ -1091,8 +1125,14 @@ const meetingSpace=(()=>{
         const el=e.target.closest('[data-ms]');if(!el||!active())return;
         switch(el.dataset.ms){
           case 'new-tab':return navigate(el.dataset.key);
-          case 'new-save':return schedule&&s.plan?savePlan(r,s,s.plan,creation):save(true);
-          case 'new-publish':return publish();
+          case 'undo':case 'redo':return history(el.dataset.ms==='undo');
+          case 'cancel':
+            s.undo=[];s.redo=[];
+            return restore({draft:structuredClone(baseline),item:-1,tab});
+          case 'new-save':
+            if(!commitPlan()||!save(true))return;
+            baseline=structuredClone(r);s.undo=[];s.redo=[];return draw();
+          case 'new-publish':if(commitPlan())publish();return;
           case 'new-plan':return navigate('reservations');
           case 'new-cover':if(tab!=='overview')return navigate('overview');
           case 'new-photo':return root.querySelector('[data-upload=room]').click();

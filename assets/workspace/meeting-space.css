@@ -353,7 +353,7 @@
 .ms-tags [data-ms=purpose]:hover{text-decoration:underline;text-underline-offset:3px}
 .ms-layout .ms-settings select[data-purpose]{width:auto;border-radius:20px;padding:5px 12px;color:var(--p700);font-size:14px}
 .ms-settings{min-height:calc(100vh - var(--global-nav-height,64px) - 2 * clamp(18px,2vw,34px));display:flex;flex-direction:column;gap:22px}
-.ms-settings .ms-editbar{top:auto;bottom:0;border:0;border-top:1px solid var(--line);margin:auto 0 0;padding:13px 0;box-shadow:0 -8px 14px -14px #23104340}
+.ms-settings .ms-editbar,.ms-new .ms-content>.ms-editbar{top:auto;bottom:0;border:0;border-top:1px solid var(--line);margin:auto 0 0;padding:13px 0;box-shadow:0 -8px 14px -14px #23104340}
 .ms-editbar strong{margin:0}
 .ms-editbar small{padding-left:15px;margin-right:auto;border-left:1px solid var(--line)}
 .ms-settings :is(input,textarea,select,button,.ms-spot){scroll-margin-bottom:95px}
@@ -462,7 +462,6 @@
 .ms-new .ms-id strong{display:inline;color:var(--txs)}
 .ms-new .ms-id b{display:inline-block;font-size:13px;margin-left:8px;padding:3px 9px;border-radius:10px;color:var(--p700);background:var(--p100)}
 .ms-new .ms-new-head{flex-wrap:wrap;gap:9px}
-.ms-new .ms-new-head button{white-space:nowrap;padding:10px 14px}
 .ms-new .ms-overview #re-resource-name{flex:1 1 270px;min-width:0;font:750 clamp(26px,2.38vw,43px)/1.2 var(--ch-work-font);letter-spacing:-.03em;padding:3px 0;border:none;outline:none;caret-color:var(--p600)}
 .ms-new #re-resource-name::placeholder{color:color-mix(in srgb,var(--txs) 53%,transparent)}
 .ms-new .ms-overview .ms-meta select,.ms-new .ms-overview .ms-facts select,.ms-new .ms-overview .ms-facts input,.ms-new .ms-overview textarea{border:0;background:transparent;padding:5px 2px;color:var(--txs);border-radius:5px}
@@ -493,7 +492,10 @@
 .ms-new .ms-new-schedule button{margin:auto}
 .ms-new .ms-month i.closed{visibility:hidden}
 .ms-new .ms-month button[aria-pressed=true]:not(:focus){background:transparent!important;color:var(--txt)!important}
-.ms-new-back{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.ms-new .ms-content{display:flex;flex-direction:column;gap:22px;padding-bottom:0}
+.ms-new .ms-settings{min-height:0}
+.ms-layout .ms-editbar .ms-history{display:inline-grid;place-items:center;width:38px;height:38px;padding:0}
+.ms-editbar .ms-history[data-ms=redo] svg{transform:scaleX(-1)}
 @media(max-width:1100px){
   .ms-new .ms-columns{grid-template-columns:1fr}
   .ms-new .ms-availability{max-width:520px;width:100%}
