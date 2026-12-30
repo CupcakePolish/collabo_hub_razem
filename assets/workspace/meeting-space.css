@@ -453,3 +453,55 @@
   .rb-inputs{grid-template-columns:1fr 1fr}
   .rb-inputs label:first-child{grid-column:1/-1}
 }
+
+/* Tworzenie sali w tym samym układzie co opublikowany zasób. */
+#app-modal:has(.re-type-picker){max-width:430px}
+.re-type-picker label{display:grid;gap:8px;font-weight:650}
+#re-types{max-height:min(350px,48vh);overflow:auto;margin-top:12px}
+#re-types button{display:grid;align-items:center;text-align:left;grid-template-columns:30px 1fr auto;width:100%;gap:10px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--txt);font:650 15px var(--ch-work-font);cursor:pointer}
+#re-types button:is(:hover,:focus-visible){background:var(--p100);color:var(--p700)}
+#re-types svg{color:var(--p600);width:23px;height:23px}
+#re-types small{display:block;color:var(--txs);font-size:13px;font-weight:500;margin-top:3px}
+#resource-create-page:has(.ms-layout){width:100%;max-width:none;padding:0;margin:0}
+#s-resource-new:has(.ms-layout){background:var(--surf)}
+.ms-new .ms-id .ms-new-cover{width:100%;padding:0;aspect-ratio:1.72;display:grid;place-items:center;background:var(--p100);border-radius:13px;border:0}
+.ms-new .ms-id .ms-new-cover>svg,.ms-new .ms-gallery .ms-new-drop>svg{width:49px;height:49px;stroke-width:1.3}
+.ms-new .ms-id strong{display:inline;color:var(--txs)}
+.ms-new .ms-id b{display:inline-block;font-size:13px;margin-left:8px;padding:3px 9px;border-radius:10px;color:var(--p700);background:var(--p100)}
+.ms-new .ms-new-head{flex-wrap:wrap;gap:9px}
+.ms-new .ms-new-head button{white-space:nowrap;padding:10px 14px}
+.ms-new .ms-overview #re-resource-name{flex:1 1 270px;min-width:0;font:750 clamp(26px,2.38vw,43px)/1.2 var(--ch-work-font);letter-spacing:-.03em;padding:3px 0;border:none;outline:none;caret-color:var(--p600)}
+.ms-new #re-resource-name::placeholder{color:color-mix(in srgb,var(--txs) 53%,transparent)}
+.ms-new .ms-overview .ms-meta select,.ms-new .ms-overview .ms-facts select,.ms-new .ms-overview .ms-facts input,.ms-new .ms-overview textarea{border:0;background:transparent;padding:5px 2px;color:var(--txs);border-radius:5px}
+.ms-new .ms-overview .ms-meta select{width:auto;max-width:100%;border-left:1px solid var(--line);padding-left:12px}
+.ms-new .ms-overview .ms-facts input{width:4ch;appearance:textfield;min-width:3ch;text-align:center;font:inherit}
+.ms-new .ms-overview .ms-facts input::-webkit-inner-spin-button{appearance:none}
+.ms-new .ms-overview .ms-facts select{font-size:16px;font-weight:700}
+.ms-new .ms-overview .ms-facts>div{min-width:0;grid-template-columns:auto minmax(0,1fr);column-gap:7px;padding-inline:8px}
+.ms-new .ms-overview .ms-facts strong{white-space:nowrap;color:var(--txs)}
+.ms-new .ms-overview textarea{resize:vertical;font-size:16px;margin:6px 0 15px}
+.ms-new .ms-new-location summary{list-style:none;color:var(--p700);cursor:pointer}
+.ms-new-location summary::-webkit-details-marker{display:none}
+.ms-new-location .ms-stack{margin-top:12px}
+.ms-new .ms-new-gallery{gap:10px;aspect-ratio:2.33}
+.ms-new-gallery>:first-child{grid-row:span 2}
+.ms-new .ms-gallery .ms-new-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:color-mix(in srgb,var(--p100) 44%,var(--paper));border:1px dashed color-mix(in srgb,var(--p600) 45%,transparent);border-radius:14px;color:var(--p700);font-size:30px}
+.ms-new .ms-gallery .ms-new-drop strong{font-size:18px}
+.ms-new .ms-gallery .ms-new-drop:hover,.ms-new .ms-drag .ms-new-drop{background:var(--p100);border-color:var(--p600)}
+.ms-new-image{position:relative;min-height:0;min-width:0}
+.ms-new .ms-new-image button[data-ms]{position:absolute;right:5px;top:5px;background:var(--paper);color:var(--p700);border-radius:8px;padding:3px 8px;font-size:17px}
+.ms-new .ms-new-image button[data-ms=primary]{top:auto;bottom:5px;font-size:11px}
+.ms-new-extra{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.ms-new-extra>div{aspect-ratio:1.7}
+.ms-new-schedule{text-align:center;border-top:1px solid var(--line);margin-top:20px;padding:24px 0 12px}
+.ms-new .ms-new-schedule>svg{width:48px;height:48px;stroke-width:1.4;margin-bottom:12px}
+.ms-new-schedule h2{justify-content:center;border:0;padding:0;font-size:22px}
+.ms-new-schedule p{color:var(--txs);margin:7px 0 18px}
+.ms-new .ms-new-schedule button{margin:auto}
+.ms-new .ms-month i.closed{visibility:hidden}
+.ms-new .ms-month button[aria-pressed=true]:not(:focus){background:transparent!important;color:var(--txt)!important}
+.ms-new-back{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+@media(max-width:1100px){
+  .ms-new .ms-columns{grid-template-columns:1fr}
+  .ms-new .ms-availability{max-width:520px;width:100%}
+}

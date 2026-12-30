@@ -45,6 +45,7 @@ function reOpenDraft(id){
 function reCreateDraft({termId}={}){
   const legacy=termId?null:reLegacyDraft(),row=legacy||reBlankDraft();
   if(termId)row.termId=termId;
+  if(termId==='resource-room')meetingSpace.initDraft(row);
   if(!reWriteDrafts([row,...reDrafts()]))return toast('Nie udało się utworzyć szkicu.','warn');
   if(legacy){try{localStorage.removeItem(catalogResourceDraftKey());}catch{}}
   reOpenDraft(row.id);
@@ -895,7 +896,21 @@ function reRenderLayout(host,row,{draft=false,editing=false,preview=false,tab='o
   }
 }
 
-openCatalogResourceForm=reCreateDraft;
+function reChooseType(query=''){
+  const target=document.getElementById('re-types');if(!target)return;
+  const terms=rcResourceTerms().filter(t=>t.id!=='resource-room');
+  const choices=[{id:'resource-room',name:'Sala',resourceType:'space'},...terms];
+  target.innerHTML=choices.filter(t=>duNorm(t.name+' '+rcTypes[rcType({},t)]).includes(duNorm(query))).map(t=>
+    `<button type="button" data-id="${escAttr(t.id)}" onclick="closeAppModal();reCreateDraft({termId:this.dataset.id})">
+      ${catalogResourceIcon('box')}<span>${escHtml(t.name)}<small>${escHtml(rcTypes[rcType({},t)]||'Zasób')}</small></span>›</button>`).join('')||'<p>Brak pasujących typów.</p>';
+}
+openCatalogResourceForm=function(config){
+  if(config?.termId)return reCreateDraft(config);
+  appModal(`<div class="re-type-picker"><h3>Dodaj zasób</h3><label>Wybierz typ zasobu
+    <input type="search" class="finp" placeholder="Szukaj typu zasobu…" oninput="reChooseType(this.value)"></label>
+    <div id="re-types"></div><div class="app-modal-actions"><button type="button" class="inv-secondary" onclick="closeAppModal()">Anuluj</button></div></div>`);
+  reChooseType();document.querySelector('.re-type-picker input')?.focus();
+};
 saveCatalogResource=reCommit;
 renderCatalogResourceForm=function(){
   const host=document.getElementById('resource-create-page');if(!host)return;
@@ -906,6 +921,10 @@ renderCatalogResourceForm=function(){
     }
     host.innerHTML=route.kind==='resource-draft'?'<p class="re-unavailable">Ten szkic jest niedostępny.</p>':'<button type="button" class="inv-primary re-unavailable" onclick="reCreateDraft()">Utwórz prywatny szkic</button>';
     return;
+  }
+  if(row.termId==='resource-room'){
+    if(!row.space)meetingSpace.initDraft(row);
+    return meetingSpace.renderDraft(host,row,route.tab||'overview');
   }
   const preview=!!reDraftModes.get(row.id);
   reRenderLayout(host,row,{draft:true,editing:!preview,preview,tab:route.tab||'overview'});

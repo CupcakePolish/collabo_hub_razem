@@ -63,7 +63,7 @@ const meetingSpace=(()=>{
     }).join('');
     return `<section class="ms-summary" aria-live="polite"><h3>${icon('calendar')}${h(date[0].toLocaleUpperCase('pl')+date.slice(1))}</h3>${rows}</section>`;
   }
-  function availability(r,s){
+  function availability(r,s,creating=false){
     const limit=r.schedule?.parallel?2:1;
     let intervals=[];
     const first=s.day.slice(0,7)+'-01',offset=(new Date(first+'T12:00Z').getUTCDay()+6)%7;
@@ -80,11 +80,11 @@ const meetingSpace=(()=>{
     return `<aside class="ms-availability"><h2>${icon('calendar')} Dostępność</h2>
       <div class="ms-line">${button('prev','‹','','aria-label="Poprzedni miesiąc"')}<strong>${rdFormat(first,{month:'long',year:'numeric'})}</strong>${button('next','›','','aria-label="Następny miesiąc"')}</div>
       <div class="ms-month">${weekdays.map(d=>'<span>'+d+'</span>').join('')}${'<span></span>'.repeat(offset)}${cells}</div>
-      <div class="ms-legend"><span><i class="free"></i>Dostępna</span><span><i class="partial"></i>Częściowo</span><span><i class="closed"></i>Niedostępna</span></div>
+      ${creating?draftSchedule(r):`<div class="ms-legend"><span><i class="free"></i>Dostępna</span><span><i class="partial"></i>Częściowo</span><span><i class="closed"></i>Niedostępna</span></div>
       ${daySummary(s.day,intervals,limit)}
       ${button('book','Przejdź do rezerwacji <span aria-hidden="true">→</span>','ch-btn-primary ms-wide')}
       <div class="ms-approver">${person(r.owner,'Rezerwacje zatwierdza')}
-      ${button('room-chat',ruleGlyph('M21 11a9 8 0 0 1-9 8H9l-5 3 1-6a8 8 0 0 1-2-5 9 8 0 0 1 18 0Z'),'','aria-label="Otwórz rozmowę o sali" title="Rozmowa o sali"')}</div></aside>`;
+      ${button('room-chat',ruleGlyph('M21 11a9 8 0 0 1-9 8H9l-5 3 1-6a8 8 0 0 1-2-5 9 8 0 0 1 18 0Z'),'','aria-label="Otwórz rozmowę o sali" title="Rozmowa o sali"')}</div>`}</aside>`;
   }
   const pencil=()=>ruleGlyph('M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4');
   function purposes(tags,edit){
@@ -116,7 +116,7 @@ const meetingSpace=(()=>{
         </div>
       </div>
       <div class="ms-gallery count-${Math.min(3,p.images.length)}">${p.images.slice(0,3).map((src,i)=>button('zoom',pic(src,title(r))+(i===Math.min(p.images.length,3)-1?`<span>Wszystkie zdjęcia (${p.images.length})</span>`:''),'',`data-i="${i}"`)).join('')}</div>
-      <div class="ms-facts"><div>${icon('tools')}<strong>${+p.size} m²</strong><small>Powierzchnia</small></div><div>${icon('team')}<strong>${+p.seats} ${polishCountWord(p.seats,'osoba','osoby','osób')}</strong><small>Pojemność</small></div><div>${icon('tag')}<strong>Bezpłatnie</strong></div></div>
+      <div class="ms-facts"><div>${icon('tools')}<strong>${+p.size} m²</strong><small>Powierzchnia</small></div><div>${icon('team')}<strong>${+p.seats} ${polishCountWord(p.seats,'osoba','osoby','osób')}</strong><small>Pojemność</small></div><div>${icon('tag')}<strong>${h(rcTerms[r.sharing]||'Bezpłatnie')}</strong></div></div>
       <h2>O przestrzeni</h2><div class="ms-copy">${formatDescription(r.description)}</div>
       <h3>Przeznaczenie</h3><div class="ms-tags">${purposes(r.tags,edit)}</div>
       <div class="ms-people">${person(r.owner,'Właściciel')}${person(r.caretaker,'Opiekun')}</div>
@@ -252,7 +252,7 @@ const meetingSpace=(()=>{
         <div class="rb-controls">${action('discard','Odrzuć zmiany')}${action('save','Zapisz harmonogram','','ch-btn-primary')}</div>
       </aside></div>`;
   }
-  function savePlan(r,s,plan){
+  function savePlan(r,s,plan,creation){
     if(!owner(r))return false;
     for(const ranges of plan.weeklySlots||[]){
       ranges.sort((x,y)=>x[0].localeCompare(y[0]));
@@ -272,12 +272,16 @@ const meetingSpace=(()=>{
         }
       }
     }
+    if(creation){
+      r.schedule=plan;s.plan=null;s.planDirty=false;
+      return creation.save(true);
+    }
     const snapshot={schedule:r.schedule,resourceHistory:duClone(r.resourceHistory||[])};
     r.schedule=plan;rdLog(r,'parameters','Zmieniono dostępność sali');
     if(!rdPersist(r,snapshot)){toast('Nie udało się zapisać harmonogramu.','warn');return false;}
     s.plan=null;toast('Zapisano harmonogram.','ok');return true;
   }
-  function timeDialog(r,s,mode,ref){
+  function timeDialog(r,s,mode,ref,creation){
 
     if(!s.planDirty&&mode!=='exception')s.plan=null;
     const plan=structuredClone(s.plan||r.schedule);
@@ -296,7 +300,7 @@ const meetingSpace=(()=>{
       <button class="ch-btn-primary">${mode==='block'?'Zablokuj':'Zastosuj'}</button></div></form>`);
     document.getElementById('rb-dialog').onsubmit=e=>{
       e.preventDefault();
-      if(!owner(r)||rdRow()!==r||s.owner!==MY_NAME)return;
+      if(!owner(r)||(creation?!creation.active():rdRow()!==r)||s.owner!==MY_NAME)return;
       const data=Object.fromEntries(new FormData(e.target)),from=data.day+'T'+data.from,to=rdEnd(data.day,data.to);
       if(from>=to)return toast('Koniec musi być później niż początek.','warn');
       {
@@ -307,7 +311,7 @@ const meetingSpace=(()=>{
         if((mode==='block'||mode==='change-block')&&!s.plan){if(!savePlan(r,s,plan))return;}
         else{s.plan=plan;s.planDirty=true;s.bookingTab='schedule';toast('Wyjątek dodano do szkicu. Zapisz harmonogram, aby go zastosować.','ok');}
       }
-      closeAppModal();renderCatalogResourceDetail();
+      closeAppModal();if(creation)creation.draw();else renderCatalogResourceDetail();
     };
   }
   function changeTime(r,b,key,alt,cancel){
@@ -464,7 +468,8 @@ const meetingSpace=(()=>{
       if(savePlan(r,s,plan))renderCatalogResourceDetail();
     };
   }
-  function bindBookings(root,r,s,choose){
+  function bindBookings(root,r,s,choose,creation){
+    const refresh=creation?creation.draw:renderCatalogResourceDetail;
     const panel=root.querySelector('.ms-bookings');
     const summary=panel.querySelector('[data-summary]');
     if(summary){
@@ -482,10 +487,10 @@ const meetingSpace=(()=>{
         return;
       }else if(owner(r)&&weekday)s.plan.weeklySlots[weekday]=el.checked?[['08:00','18:00']]:[];
       else return;
-      renderCatalogResourceDetail();
+      refresh();
     });
     panel.addEventListener('click',e=>{
-      const button=e.target.closest('[data-rb]');if(!button||rdRow()!==r||s.owner!==MY_NAME)return;
+      const button=e.target.closest('[data-rb]');if(!button||(creation?!creation.active():rdRow()!==r)||s.owner!==MY_NAME)return;
       const {rb:key,ref}=button.dataset;
       const b=rdBookings(r).find(x=>x.id===ref);
       switch(key){
@@ -500,10 +505,10 @@ const meetingSpace=(()=>{
         case 'block-info':return blockSummary(r,s,ref);
         default:{
           if(!owner(r))return;
-          if(['block','exception'].includes(key))return timeDialog(r,s,key,ref);
+          if(['block','exception'].includes(key))return timeDialog(r,s,key,ref,creation);
           if(['plus','remove','delete'].includes(key))s.planDirty=true;
           if(key==='discard')s.plan=null;
-          if(key==='save'&&!savePlan(r,s,s.plan))return;
+          if(key==='save'&&!savePlan(r,s,s.plan,creation))return;
           if(key==='delete')s.plan.exceptions.splice(+ref,1);
           if(key==='plus'||key==='remove'){
             const [i,j]=ref.split(','),ranges=s.plan.weeklySlots[i];
@@ -518,7 +523,7 @@ const meetingSpace=(()=>{
           }
         }
       }
-      renderCatalogResourceDetail();
+      refresh();
     });
   }
   function reservation(r,s){
@@ -557,7 +562,7 @@ const meetingSpace=(()=>{
       <label class="ms-check"><input type="checkbox" data-field="repeatOpen" ${s.repeatOpen?'checked':''}> Powtarzaj co tydzień</label>
       ${s.repeatOpen?label('Do',`<input type="date" min="${s.day}" max="${rdDayAdd(s.day,366)}" value="${a(s.repeatUntil)}" data-field="repeatUntil"><small>${count} ${polishCountWord(count,'spotkanie','spotkania','spotkań')}</small>`):''}
       ${label('Wiadomość do właściciela',`<textarea rows="3" data-note>${h(s.note||'')}</textarea>`)}
-      <div class="ms-tags"><span>Bezpłatnie</span></div>${person(r.owner,'Zatwierdza')}
+      <div class="ms-tags"><span>${h(rcTerms[r.sharing]||'Bezpłatnie')}</span></div>${person(r.owner,'Zatwierdza')}
       ${button('submit',s.edit?'Zapisz zmianę terminu':'Poproś o rezerwację','ch-btn-primary ms-wide',!selected||invalid||s.repeatOpen&&!count||s.scope!=='individual'&&!s.target?'disabled':'')}
       ${s.edit?button('cancel-edit','Anuluj zmianę','ch-btn-secondary'):''}</aside></div>`;
   }
@@ -609,6 +614,9 @@ const meetingSpace=(()=>{
   const defaultTerms=[['tag','Bezpłatnie'],['clock','Maksymalnie 4 godziny dziennie'],['team','Rezerwację zatwierdza opiekun'],['calendar','Odwołaj rezerwację co najmniej 2 godziny przed spotkaniem']];
   function rules(r,edit=false){
     const terms=r.space.terms??defaultTerms;
+    if(r.space.custom)return `<section class="ms-rules"><h2>Zasady korzystania</h2>
+      ${terms.map(([key,text],i)=>`<div class="ms-term">${icon(key)}<div data-rule="${i}">${h(text)||'Dodaj treść zasady'}</div>${edit?button('remove-rule','×','ms-remove',`data-i="${i}" aria-label="Usuń zasadę"`):''}</div>`).join('')}
+      ${edit?button('add-rule','＋ Dodaj zasadę','ch-btn-secondary'):terms.length?'':'<p>Nie dodano zasad.</p>'}</section>`;
     const access=accessRows(),met=access.filter(row=>row.done).length;
     const step=(title,summary,body,open=false)=>`<details ${open?'open':''}><summary><span>${title}<small>${summary}</small></span>${dictionaryNavIcon('arrow')}</summary><div>${body}</div></details>`;
     return `<section class="ms-rules">
@@ -794,11 +802,12 @@ const meetingSpace=(()=>{
     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);image.close();
     return canvas.toDataURL('image/jpeg',.78);
   }
-  function bindInline(host,r,s,tab){
+  function bindInline(host,r,s,tab,creation){
     const form=host.querySelector('.ms-settings'),d=s.draft,p=d.space,item=p.items[s.item];
-    const valid=()=>canEdit(r)&&rdRow()===r&&form.isConnected&&s.owner===MY_NAME&&s.draft===d;
+    const valid=()=>canEdit(r)&&(creation?creation.active():rdRow()===r)&&form.isConnected&&s.owner===MY_NAME&&s.draft===d;
     const page=host.parentElement;
     const redraw=()=>{
+      if(creation){creation.save();creation.draw();return;}
       const y=window.scrollY;
       renderCatalogResourceDetail();
       window.scrollTo(0,y);
@@ -806,6 +815,7 @@ const meetingSpace=(()=>{
     const snapshot=()=>({draft:structuredClone(d),item:s.item,tab});
     let last=null;
     function remember(el=null){
+      if(creation)return;
       if(el&&last===el)return;
       last=el;
       s.undo.push(snapshot());
@@ -824,7 +834,7 @@ const meetingSpace=(()=>{
       if(state.tab!==tab)return rdTab(state.tab);
       redraw();
     }
-    if(tab==='overview')bindOverview(form,d,s,owner(r));
+    if(tab==='overview'&&!creation)bindOverview(form,d,s,owner(r));
     form.querySelectorAll('[data-rule]').forEach(node=>{
       const row=p.terms[+node.dataset.rule];
       spot(node,()=>`<textarea class="ms-plain" aria-label="Zasada korzystania" rows="2" data-rule-text="${node.dataset.rule}">${h(row[1])}</textarea>`,
@@ -847,7 +857,7 @@ const meetingSpace=(()=>{
     form.onfocusout=()=>{last=null;};
     form.onkeydown=e=>{
       if(e.key==='Enter'&&e.target.matches('input:not([type=file])'))e.preventDefault();
-      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea')&&valid()){
+      if(!creation&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea')&&valid()){
         e.preventDefault();history(!e.shiftKey);
       }
     };
@@ -862,7 +872,7 @@ const meetingSpace=(()=>{
       if(k==='location')host.querySelector('.ms-id div span').innerHTML=dictionaryNavIcon('location')+h(el.value);
       if(!k){item.params[Number(el.dataset.param)]=el.value;return;}
       const val=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
-      if(['displayTitle','description','location'].includes(k))d[k]=val;
+      if(['displayTitle','description','location','sharing'].includes(k))d[k]=val;
       else if(k==='itemDescription')item.description=val;
       else if(['qty','unit','model','link'].includes(k))item[k]=val;
       else if(Object.hasOwn(p,k))p[k]=val;
@@ -900,6 +910,7 @@ const meetingSpace=(()=>{
       }
       const btn=e.target.closest('[data-ms]');if(!btn||!valid())return;
       const i=Number(btn.dataset.i),action=btn.dataset.ms;
+      if(creation&&action.startsWith('new-'))return;
       if(action==='cancel'){finishEdit(s);return redraw();}
       if(action==='undo'||action==='redo')return history(action==='undo');
       if(['room-chat','like','share','profile','room-term','prev','next','day','book','schedule','tasks','mandate','competencies'].includes(action))return;
@@ -942,7 +953,7 @@ const meetingSpace=(()=>{
       if(btn.dataset.ms==='param')Array.from(page.querySelectorAll('[data-param]')).at(-1)?.focus();
     };
     form.onsubmit=e=>{
-      e.preventDefault();if(!valid())return;
+      e.preventDefault();if(!valid()||creation)return;
       if(p.items.some(it=>!Number.isInteger(it.qty)||it.qty<1))return toast('Sprawdź ilość każdego elementu wyposażenia.','warn');
       if(!d.displayTitle.trim()||!d.location.trim())return toast('Uzupełnij nazwę i miasto.','warn');
       if(!Number.isInteger(p.seats)||p.seats<1||!(p.size>0)||Math.abs(p.size*10-Math.round(p.size*10))>1e-6)return toast('Sprawdź powierzchnię i pojemność w Przeglądzie.','warn');
@@ -957,6 +968,144 @@ const meetingSpace=(()=>{
 
   }
 
+  function roomTabs(){
+    return [['overview','Przegląd',catalogResourceIcon('box')],['rules','Zasady korzystania',ruleGlyph('M12 21H4V3h15v9M8 8h7M8 12h4m2 5 3 3 5-6')],['reservations','Rezerwacje',icon('calendar')],['equipment','Wyposażenie',icon('tools')],['ideas','Powiązane pomysły',icon('idea')],['needs','Powiązane potrzeby',ruleGlyph('M9 15l6-6M7 11l-2 2a4 4 0 0 0 6 6l3-3M10 8l3-3a4 4 0 0 1 6 6l-2 2')],['opinions','Opinie',catalogResourceIcon('opinion')],['history','Historia',icon('clock')]];
+  }
+  function initDraft(r){
+    Object.assign(r,{name:'Sala',location:r.location||'',description:r.description||'',sharing:'',tags:[],reservations:[],resourceType:'space',typeKey:'space',categoryKey:'space',
+      space:{custom:true,type:'',size:'',seats:'',street:'',building:'',floor:'',room:'',region:'',country:'',hidden:true,images:[],amenities:[],terms:[],items:[]},
+      schedule:{mode:'weekly',days:[],weeklySlots:weekdayNames.map(()=>[]),exceptions:[]}});
+  }
+  const imageAdd=()=>ruleGlyph('M16 19H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v8M2 16l6-6 7 7M12 14l4-4 4 4M15 7a1 1 0 1 1-2 0 1 1 0 1 1 2 0M20 16v7m-3.5-3.5h7');
+  const scheduled=r=>r.schedule.weeklySlots.some(x=>x.length)||r.schedule.exceptions.some(x=>x.kind==='available');
+  function draftSchedule(r){
+    const ready=scheduled(r);
+    return `<div class="ms-new-schedule">${icon('calendar')}<h2>${ready?'Harmonogram sali':'Brak harmonogramu'}</h2>
+      <p>${ready?'Zielone dni mają ustalone godziny dostępności.':'Ustal dni i godziny dostępności sali.'}</p>
+      ${button('new-plan',ready?'Edytuj dostępność':'Ustaw dostępność','ch-btn-secondary')}</div>`;
+  }
+  function draftOverview(r,s){
+    const p=r.space;
+    const types=[...new Set(['Sala konferencyjna','Sala szkoleniowa','Sala wykładowa','Sala warsztatowa',...rcResourceTerms().map(t=>t.name).filter(n=>/^Sala /i.test(n))])];
+    const location=[r.location,p.country].filter(Boolean).join(', ');
+    const exact=[p.street,p.building,p.floor&&'Piętro '+p.floor,p.room&&'Sala '+p.room].filter(Boolean).join(', ');
+    const photo=(_,i)=>p.images[i]?`<div class="ms-new-image">${pic(p.images[i])}${button('remove-photo','×','',`data-i="${i}" aria-label="Usuń zdjęcie"`)}${i?button('primary','Ustaw jako główne','',`data-i="${i}"`):''}</div>`:
+      button('new-photo',i?'＋':imageAdd()+'<strong>Dodaj zdjęcia</strong><small>lub przeciągnij je tutaj</small>','ms-new-drop','aria-label="Dodaj zdjęcia"');
+    return `<div class="ms-columns"><section class="ms-overview">
+      <div class="ms-line ms-new-head"><input id="re-resource-name" data-bind="displayTitle" aria-label="Nazwa sali" placeholder="Wpisz nazwę sali" value="${a(r.displayTitle)}">
+      ${button('new-save','Zapisz szkic','ch-btn-secondary')}${button('new-publish','Dodaj salę','ch-btn-primary','disabled')}</div>
+      <div class="ms-meta"><span>${dictionaryNavIcon('concept')}Zasób · Przestrzeń · Sala</span>
+      <select aria-label="Rodzaj sali" data-bind="type">${options([['','Wybierz rodzaj sali'],...types.map(t=>[t,t])],p.type)}</select></div>
+      <details class="ms-new-location"><summary class="ms-place">${dictionaryNavIcon('location')}<div><strong>${h(location||'Dodaj lokalizację')}</strong><small>${h(exact||'Ulica, budynek, piętro, numer sali')}</small></div></summary>
+        <div class="ms-stack"><div class="ms-pair">${field('street','Ulica i numer',p)}${field('location','Miasto',r)}</div>
+        <div class="ms-pair">${field('region','Województwo',p)}${field('country','Kraj',p)}</div>
+        <div class="ms-pair">${field('building','Budynek',p)}${field('floor','Piętro',p)}${field('room','Sala',p)}</div>
+        <label class="ms-check"><input type="checkbox" data-bind="hidden" ${p.hidden?'checked':''}> Ukryj dokładny adres do czasu przyznania dostępu</label></div></details>
+      <input hidden type="file" accept="image/*" multiple data-upload="room">
+      <div class="ms-gallery ms-new-gallery">${Array.from({length:3},photo).join('')}</div>
+      ${p.images.length>3?'<div class="ms-new-extra">'+Array.from({length:p.images.length-3},(_,i)=>photo(null,i+3)).join('')+'</div>':''}
+      <div class="ms-facts"><div>${icon('tools')}<strong><input type="number" min="0.1" step="0.1" placeholder="—" data-bind="size" aria-label="Powierzchnia" value="${a(String(p.size||''))}"> m²</strong><small>Powierzchnia</small></div>
+      <div>${icon('team')}<strong><input type="number" min="1" placeholder="—" data-bind="seats" aria-label="Pojemność" value="${a(String(p.seats||''))}"> osób</strong><small>Pojemność</small></div>
+      <div>${icon('tag')}<select data-bind="sharing" aria-label="Odpłatność">${options([['','Wybierz'],...rcEnabledTerms()],r.sharing)}</select><small>Odpłatność</small></div></div>
+      <h2>O przestrzeni</h2><textarea data-bind="description" rows="3" placeholder="Dodaj opis sali…" aria-label="Opis sali">${h(r.description)}</textarea>
+      <h3>Przeznaczenie</h3><div class="ms-tags">${purposes(r.tags,true)}</div>
+      <small id="ms-required" aria-live="polite"></small>
+      </section>${availability(r,s,true)}</div>`;
+  }
+  function renderDraft(host,r,requested){
+    const p=r.space,s={owner:MY_NAME,item:-1,day:rcDay(),draft:r,undo:[],redo:[]};
+    const tab=['overview','rules','equipment','reservations'].includes(requested)?requested:'overview';
+    const active=()=>r.owner===MY_NAME&&parseAppRoute().draftId===r.id&&host.querySelector('.ms-new')?.dataset.id===r.id;
+    function save(notify=false){
+      if(!active())return false;
+      const rows=reDrafts(),i=rows.findIndex(x=>x.id===r.id);if(i<0)return false;
+      rows[i]=r;
+      if(!reWriteDrafts(rows)){toast('Nie udało się zapisać szkicu. Sprawdź rozmiar zdjęć.','warn');return false;}
+      if(notify)toast('Zapisano szkic sali w zakładce Moje.','ok');
+      return true;
+    }
+    function missing(){
+      return [!r.displayTitle.trim()&&'nazwa',!p.type&&'rodzaj sali',!r.location.trim()&&'miasto',
+        (!(p.size>0)||Math.abs(p.size*10-Math.round(p.size*10))>1e-6)&&'powierzchnia',
+        (!Number.isInteger(p.seats)||p.seats<1)&&'pojemność',!rcEnabledTerms().some(([key])=>key===r.sharing)&&'odpłatność',
+        p.terms.some(x=>!x[1].trim())&&'treść zasad',p.items.some(x=>!Number.isInteger(x.qty)||x.qty<1)&&'liczba sztuk wyposażenia'].filter(Boolean);
+    }
+    function publish(){
+      if(missing().length||!save())return;
+      const name=r.displayTitle.trim(),city=r.location.trim();
+      const row={...r,name,displayTitle:name,location:city,locationTermId:duFind(city,'city')?.id||'',category:'Przestrzeń',type:'Przestrzeń',unit:'sala',quantity:'1 sala',status:'available',statusLabel:'Dostępna',features:[p.size+' m²',p.seats+' osób'],updated:TODAY,audience:rcAudience(r)};
+      for(const key of ['owner','caretaker','offerer'])row[key+'Id']=members.find(m=>m.name===row[key])?.id??myProfile.id;
+      rdLog(row,'parameters','Dodano salę');
+      catalogResources.unshift(row);
+      if(!persistNow()){catalogResources.splice(catalogResources.indexOf(row),1);toast('Nie udało się dodać sali. Szkic został zachowany.','warn');return;}
+      reWriteDrafts(reDrafts());
+      setAppHash(resourceHash(row.id),true);openCatalogResource(row.id,{fromRoute:true});toast('Dodano salę.','ok');
+    }
+    function navigate(key){
+      if(s.planDirty&&s.plan&&!savePlan(r,s,s.plan,creation))return;
+      if(!save())return;
+      setAppHash(reDraftHash(r.id,key));renderCatalogResourceForm();
+    }
+    function update(){
+      const btn=host.querySelector('[data-ms="new-publish"]');if(!btn)return;
+      const fields=missing();btn.disabled=!!fields.length;
+      btn.title=fields.length?'Uzupełnij: '+fields.join(', '):'Dodaj salę do katalogu';
+      btn.setAttribute('aria-describedby','ms-required');
+      host.querySelector('#ms-required').textContent=fields.length?btn.title+'.':'';
+      host.querySelector('.ms-id strong').textContent=r.displayTitle||'Nazwa sali';
+      host.querySelector('.ms-id div span').innerHTML=dictionaryNavIcon('location')+h(r.location||'Miasto');
+      host.querySelector('.ms-new-location strong').textContent=[r.location,p.country].filter(Boolean).join(', ')||'Dodaj lokalizację';
+      host.querySelector('.ms-new-location small').textContent=[p.street,p.building,p.floor&&'Piętro '+p.floor,p.room&&'Sala '+p.room].filter(Boolean).join(', ')||'Ulica, budynek, piętro, numer sali';
+    }
+    const creation={active,save,draw};
+    function draw(){
+      const schedule=tab==='reservations';
+      const content=schedule?`<section class="ms-bookings"><h1>Dostępność</h1>${scheduleView(r,s)}</section>`:
+        `<form class="ms-settings" novalidate>${tab==='overview'?draftOverview(r,s):tab==='equipment'?inlineFields(r,s.item):rules(r,true)}</form>`;
+      host.innerHTML=`<div class="ms-layout ms-new" data-id="${a(r.id)}">
+        <aside class="ms-side"><div class="ms-id">
+          ${button('new-cover',p.images.length?pic(p.images[0]):imageAdd(),'ms-new-cover','aria-label="Zdjęcie sali"')}
+          <div><strong>${h(r.displayTitle||'Nazwa sali')}</strong><b>Szkic</b><span>${dictionaryNavIcon('location')}${h(r.location||'Miasto')}</span></div></div>
+          ${roomTabs().map(([k,name,svg],i)=>button('new-tab',svg+h(name),'',`data-key="${k}" aria-pressed="${k===tab}" ${i>3?'disabled title="Dostępne po dodaniu sali"':''}`)).join('')}
+        </aside><div class="ms-content">${tab==='overview'?'':'<div class="ms-new-back">'+button('new-tab','← Przegląd','ch-btn-secondary','data-key="overview"')+button('new-save','Zapisz szkic','ch-btn-secondary')+'</div>'}
+        ${content}</div></div>`;
+      const root=host.querySelector('.ms-new');
+      if(schedule)bindBookings(root,r,s,null,creation);
+      else{
+        bindInline(host,r,s,tab,creation);
+        root.addEventListener('input',e=>{if(!e.target.matches('[data-find],input[type=file]')){update();save();}});
+        root.querySelector('.ms-settings').onsubmit=e=>e.preventDefault();
+      }
+      update();
+      if(tab==='overview'){
+        const gallery=root.querySelector('.ms-new-gallery');
+        gallery.ondragover=e=>{e.preventDefault();gallery.classList.add('ms-drag')};
+        gallery.ondragleave=()=>gallery.classList.remove('ms-drag');
+        gallery.ondrop=e=>{
+          e.preventDefault();gallery.classList.remove('ms-drag');
+          const input=root.querySelector('[data-upload=room]');
+          input.files=e.dataTransfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+      }
+      root.addEventListener('click',e=>{
+        const el=e.target.closest('[data-ms]');if(!el||!active())return;
+        switch(el.dataset.ms){
+          case 'new-tab':return navigate(el.dataset.key);
+          case 'new-save':return schedule&&s.plan?savePlan(r,s,s.plan,creation):save(true);
+          case 'new-publish':return publish();
+          case 'new-plan':return navigate('reservations');
+          case 'new-cover':if(tab!=='overview')return navigate('overview');
+          case 'new-photo':return root.querySelector('[data-upload=room]').click();
+          case 'prev':case 'next':{
+            const first=s.day.slice(0,7)+'-01';
+            s.day=rdDayAdd(first,el.dataset.ms==='prev'?-1:32).slice(0,7)+'-01';return draw();
+          }
+          case 'day':s.day=el.dataset.day;return draw();
+        }
+      });
+    }
+    draw();
+  }
   function render(host,r,requested){
     rdSample=null;
     const s=rdState(r);
@@ -965,7 +1114,7 @@ const meetingSpace=(()=>{
       const initial=rcRange()?.[0]?.slice(0,10)||rcDay();
       Object.assign(s,{owner:MY_NAME,bookingTab:'calendar',bookingId:'',purpose:'',plan:null,bookingFilter:'all',needs:null,draft:null,edit:'',scope:'individual',note:'',target:'',linked:'',day:initial,from:'',to:'',repeatUntil:'',repeatOpen:false,quantity:1});
     }
-    const tabs=[['overview','Przegląd',catalogResourceIcon('box')],['rules','Zasady korzystania',ruleGlyph('M12 21H4V3h15v9M8 8h7M8 12h4m2 5 3 3 5-6')],['reservations','Rezerwacje',icon('calendar')],['equipment','Wyposażenie',icon('tools')],['ideas','Powiązane pomysły',icon('idea')],['needs','Powiązane potrzeby',ruleGlyph('M9 15l6-6M7 11l-2 2a4 4 0 0 0 6 6l3-3M10 8l3-3a4 4 0 0 1 6 6l-2 2')],['opinions','Opinie',catalogResourceIcon('opinion')],['history','Historia',icon('clock')]];
+    const tabs=roomTabs();
     if(!canEdit(r)&&s.draft)finishEdit(s);
     if(requested==='settings'){
       catalogResourceDetailTab='overview';
@@ -1096,7 +1245,7 @@ const meetingSpace=(()=>{
     };
   }
   const equipmentChoices=()=>[...new Set([...rcResourceTerms().filter(x=>x.resourceType==='item').map(x=>x.name),'Mikrofon bezprzewodowy','Mikrofon stołowy','Projektor','Krzesła konferencyjne','Tablica suchościeralna','Kamera konferencyjna','Ekran','Głośniki'])];
-  return {render,pic,seed,amenities,amenityPaths,amenityGroups,defaultAmenities};
+  return {render,initDraft,renderDraft,pic,seed,amenities,amenityPaths,amenityGroups,defaultAmenities};
 })();
 if(!catalogResources.some(row=>row.id==='meeting-space-001'))catalogResources.unshift(meetingSpace.seed());
 
