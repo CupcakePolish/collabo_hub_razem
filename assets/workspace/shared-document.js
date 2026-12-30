@@ -233,7 +233,7 @@ function sdRibbon(idea,d,state){
     ${alignment.map(([icon,label,key])=>cmd(wordIcon(icon),label,key)).join('')}<i></i>
     ${cmd(wordIcon('bullets'),'Lista punktowana','insertUnorderedList')}${cmd(wordIcon('numbers'),'Lista numerowana','insertOrderedList')}<i></i>
     ${link}${sdButton('Komentarz',comment,'sd-icon','comment')}
-    ${sdMenu('Więcej narzędzi','⋯',more)}
+    ${sdMenu('Więcej narzędzi','⋯',more)}${section?sdFragmentActions(idea,d,section):''}
     ${isActiveProjectMember(idea)?sdButton('Zaproponuj',suggest,'sd-edge','pen'):''}
   </div></div>`;
 }
@@ -250,24 +250,6 @@ function sdSection(idea,d,section,index,state){
   body.setAttribute('aria-label',canWork?'Twój tekst':(sdOwner(d,section)||'Autor')+' · Tylko do odczytu');
   body.innerHTML=sanitizeRichHtml(section.html)||'<p><br></p>';
   card.append(body);
-  if(state.panel==='ballot'&&section.id===state.section){
-    const vote=sdCurrentVote(idea,d,section.id),body=card.querySelector('.doc-section-read');
-    if(body&&vote?.previousSection&&typeof vote.documentProposal?.html==='string'){
-      const before=sdPlain(vote.previousSection.html),after=sdPlain(vote.documentProposal.html);
-      const {start,end}=sdDiffBounds(before,after);
-      const oldText=before.slice(start,before.length-end),newText=after.slice(start,after.length-end);
-      const offset=body.textContent.indexOf(oldText,Math.max(0,start-(before.length-body.textContent.length)));
-      if(vote.open&&oldText&&offset>=0){
-        const range=sdTextRange(body,offset,offset+oldText.length);
-        if(range){
-          const del=document.createElement('del'),ins=document.createElement('ins');
-          del.textContent=oldText;ins.textContent=newText;
-          range.deleteContents();range.insertNode(del);del.after(ins);
-        }
-      }
-    }
-  }
-  card.insertAdjacentHTML('beforeend',sdFragmentActions(idea,d,section));
   return card.outerHTML;
 }
 function sdFragmentActions(idea,d,section){
@@ -275,7 +257,7 @@ function sdFragmentActions(idea,d,section){
   const actions=sdButton('Dyskusja',`sdSectionPanel(${args},'discussion')`,'','comment')+
     (isActiveProjectMember(idea)?sdButton('Utwórz prywatny wariant',`sdVariant(${args})`):'')+
     (sdCanWork(idea,d,section)?sdButton('Oznacz do recenzji',`sdReview(${args})`):'');
-  return sdMenu('Opcje fragmentu','⋯',actions);
+  return sdMenu('Opcje fragmentu','Fragment ⌄',actions);
 }
 function sdDefaultFilters(){
   return {preset:'all',sections:[],authors:[],statuses:[],date:'',hideAuthors:false};
@@ -509,7 +491,6 @@ function sdMountWriting(root,id,did){
       shell.classList.add('doc-section-card');
       shell.dataset.docSectionId=s.id;
       editor.classList.remove('sd-tail');
-      shell.insertAdjacentHTML('beforeend',sdFragmentActions(idea,d,s));
       root._sdObserver?.observe(shell);
       const lane=root.querySelector('.sd-authors .sd-lane');
       if(lane){
@@ -618,7 +599,7 @@ function sdHeading(ctx){
   }
   const state=sdView(id,did);state.section=target.id;
   syncDocHtmlFromSections(d);queuePersistence();
-  sdFloating?.remove();openIdea(id,true);
+  openIdea(id,true);
   requestAnimationFrame(()=>{
     const next=sdRoot()?.querySelector(`[data-doc-section-id="${target.id}"] .doc-section-editor`);
     const title=next?.querySelector('h2');if(!title)return;
@@ -655,7 +636,6 @@ function sdFlush(id,did,sid){
       root.querySelectorAll('.sd-note.sd-approved').forEach(note=>{
         if(note.dataset.noteSection===sid)note.remove();
       });
-      card.querySelector('.sd-bracket.approved')?.remove();
     }
     section.overturned=false;
     const outline=[...root.querySelectorAll('[data-sd-outline]')].find(el=>el.dataset.sdOutline===sid);
@@ -775,19 +755,6 @@ function sdAuthors(idea,d,sections){
   }).join('');
   return `<aside class="sd-outline sd-margin sd-authors"><header>${sdButton('Plan dokumentu',`sdChange(${args},'authors',false)`,'','list')}${sdButton('Zwiń',`sdChange(${args},'outline',false)`,'sd-icon','collapse')}</header><div class="sd-lane">${items}</div></aside>`;
 }
-function sdShowNote(id,did,sid,key){
-  const state=sdView(id,did);
-  state.comment=key;state.section=sid;
-  if(state.focusWriting||!state.side||state.panel!=='notes')return sdSectionPanel(id,did,sid,'notes');
-  const root=sdRoot();
-  root.querySelectorAll('[data-note-key]').forEach(node=>{
-    node.classList.toggle('sd-picked',node.dataset.noteKey===key);
-    if(node.dataset.noteKey===key){
-      node.scrollIntoView({block:'nearest'});
-      node.querySelector('input')?.focus({preventScroll:true});
-    }
-  });
-}
 function sdNotes(idea,d,state){
   const args=sdArgs(idea.id,d.did),can=isActiveProjectMember(idea);
   const cards=ensureDocSections(d).map(section=>{
@@ -797,7 +764,7 @@ function sdNotes(idea,d,state){
     if(section.state==='accepted'||section.state==='pending'||vote?.open){
       const pending=section.state==='pending'||vote?.open;
       const counts=vote&&ideaDecisionCounts(idea,vote);
-      html+=note('state-'+sid,pending?'voting':'approved',sdButton(pending?'Głosowanie':'Zatwierdzono',`sdOpenMarginVote(${base})`,'sd-state-link',pending?'voteBars':'lock')+
+      html+=note('state-'+sid,pending?'voting':'approved',sdButton(pending?'Głosowanie':'Zatwierdzono',`sdOpenMarginVote(${base})`,'sd-state-link',pending?'voteBars':'check')+
         (pending&&counts?`<small>${counts.total} z ${counts.eligible} głosów</small><progress max="${counts.eligible||1}" value="${counts.total}"></progress>`:'')+
         (vote?.documentProposal?sdProposalText(vote):''));
     }
@@ -862,7 +829,7 @@ function sdMountMargins(root,id,did){
 }
 function sdDecorate(root,idea,d){
   const page=root.querySelector('.sd-page'),top=page.getBoundingClientRect().top-page.scrollTop;
-  const state=sdView(idea.id,d.did),highlights=[],positions=new Map(),writers=new Map();
+  const state=sdView(idea.id,d.did),positions=new Map(),writers=new Map();
   const notes=[...root.querySelectorAll('[data-note-key]')];
   for(const node of root.querySelectorAll('[data-writer]')){
     if(state.filters.authors.includes(node.dataset.sdAuthor))continue;
@@ -874,33 +841,14 @@ function sdDecorate(root,idea,d){
     const sid=section.id,body=sdReaders(root,sid);
     if(!body)continue;
     const card=body.closest('.doc-section-card'),rect=card.getBoundingClientRect();
-    const area=body.getBoundingClientRect(),scale=rect.width/card.offsetWidth||1;
+    const area=body.getBoundingClientRect();
     const y=(area.height?area.top:rect.top)-top;
     positions.set('state-'+sid,rect.top-top);
-    const layer=document.createElement('div');layer.className='sd-marks';
-    const bracket=(bounds,kind,side,key)=>{
-      if(!bounds.height)return;
-      const mark=document.createElement('span');
-      mark.className='sd-bracket '+kind+' '+side;
-      mark.style.top=(bounds.top-rect.top)/scale+'px';
-      mark.style.height=bounds.height/scale+'px';
-      layer.append(mark);
-      if(!key)return;
-      const btn=document.createElement('button');btn.type='button';
-      btn.title=kind==='approved'?'Zatwierdzono':'Głosowanie';
-      btn.setAttribute('aria-label',btn.title+' · '+section.title);
-      btn.innerHTML=sdIcon(kind==='approved'?'lock':'voteBars');
-      btn.onclick=()=>sdOpenMarginVote(idea.id,d.did,sid);
-      mark.append(btn);
-    };
-    const people=writers.get(sid)||[];
-    for(const node of people){
+    for(const node of writers.get(sid)||[]){
       positions.set(node,y);
-      bracket(area,'author','left');
+      node.style.setProperty('--sd-span',area.height+'px');
     }
     const vote=sdCurrentVote(idea,d,sid);
-    if(section.state==='accepted'||section.state==='pending'||vote?.open)
-      bracket(area.height?area:rect,section.state==='accepted'&&!vote?.open?'approved':'voting','right',sid);
     const anchors=(section.comments||[]).filter(c=>!c.resolved);
     if(vote?.open&&vote.previousSection?.id===sid&&typeof vote.documentProposal?.html==='string'&&!anchors.some(c=>c.id===vote.documentCommentId)){
       const before=sdPlain(vote.previousSection.html),after=sdPlain(vote.documentProposal.html);
@@ -908,7 +856,6 @@ function sdDecorate(root,idea,d){
       if(stop>start)anchors.push({id:'state-'+sid,kind:'vote',anchor:{quote:before.slice(start,stop),before:before.slice(Math.max(start-28,0),start),after:before.slice(stop,stop+28)}});
     }
     if(state.noteDraft&&state.composing?.sid===sid)anchors.push({...state.composing,id:'draft-'+sid});
-    let last=section.state==='accepted'||section.state==='pending'||vote?.open?(area.top-rect.top)/scale:-Infinity;
     for(const c of anchors){
       const location=sdLocate(body.textContent,c.anchor);
       const range=location&&sdTextRange(body,location.start,location.end);
@@ -918,28 +865,8 @@ function sdDecorate(root,idea,d){
       if(warning)warning.hidden=!c.anchor||!!lines.length;
       const at=lines[0]?.top??(area.height?area.top:rect.top);
       positions.set(c.id,at-top);
-      if(!lines.length)continue;
-      const suggestion=c.kind==='suggestion'||c.kind==='vote';
-      if(!suggestion)highlights.push(range);
-      else lines.forEach((line,i)=>{
-        const stroke=document.createElement('span');
-        stroke.className='sd-stroke'+(c.kind==='vote'?' vote':'')+(!i?' first':'')+(i===lines.length-1?' last':'');
-        stroke.style.cssText=`top:${(line.top-rect.top)/scale}px;left:${(line.left-rect.left)/scale}px;width:${line.width/scale}px;height:${line.height/scale}px`;
-        layer.append(stroke);
-      });
-      if(c.kind==='vote')continue;
-      const pin=document.createElement('button');
-      pin.type='button';pin.className='sd-pin'+(suggestion?' suggestion':'');
-      pin.title=suggestion?'Propozycja zmiany':'Komentarz';
-      pin.setAttribute('aria-label',pin.title+' · '+c.anchor.quote);
-      pin.innerHTML=sdIcon(suggestion?'pen':'comment');
-      last=Math.max(last+23,(at-rect.top)/scale);pin.style.top=last+'px';
-      pin.onclick=()=>sdShowNote(idea.id,d.did,sid,c.id);
-      layer.append(pin);
     }
-    card.querySelector('.sd-marks')?.remove();card.append(layer);
   }
-  if(globalThis.Highlight&&CSS.highlights)CSS.highlights.set('sd-annotation',new Highlight(...(state.focusWriting?[]:highlights)));
   for(const lane of root.querySelectorAll('.sd-lane')){
     const items=[...lane.children];
     lane.style.marginTop=innerWidth>730?(-lane.previousElementSibling.offsetHeight)+'px':'0';
@@ -953,34 +880,19 @@ function sdDecorate(root,idea,d){
     for(const node of items){
       if(node.hidden)continue;
       const y=Math.max(cursor,node._target);
+      if(node.dataset.writer)node.style.setProperty('--sd-offset',(node._target-y)+'px');
       node.style.top=y+'px';cursor=y+node.offsetHeight+12;
     }
     lane.style.height=Math.max(page.scrollHeight,cursor)+'px';
   }
   sdSyncMargins(root);
 }
-function sdClickAnnotation(event){
-  const root=event.target.closest('.sd-workspace'),card=event.target.closest('.doc-section-card');
-  if(!root||!card||event.target.closest('button,a,input')||window.getSelection()?.toString())return;
-  const sid=card.dataset.docSectionId,id=Number(root.dataset.ideaId),did=root.dataset.docId,{section}=docSectionOf(id,did,sid);
-  const body=event.target.closest('.doc-section-editor,.doc-section-read');
-  if(!body)return;
-  const comment=section?.comments?.find(item=>{
-    if(item.resolved)return false;
-    const location=sdLocate(body.textContent,item.anchor);
-    const range=location&&sdTextRange(body,location.start,location.end);
-    return range&&[...range.getClientRects()].some(rect=>event.clientX>=rect.left&&event.clientX<=rect.right&&event.clientY>=rect.top&&event.clientY<=rect.bottom);
-  });
-  if(comment&&!comment.resolved)sdShowNote(id,did,sid,comment.id);
-}
-document.addEventListener('click',sdClickAnnotation);
-let sdFloating;
 document.addEventListener('selectionchange',()=>{
   const root=sdRoot(),selection=window.getSelection();
-  if(!root||selection?.isCollapsed||!selection?.rangeCount){sdFloating?.remove();return;}
+  if(!root||selection?.isCollapsed||!selection?.rangeCount)return;
   const range=selection.getRangeAt(0),ancestor=range.commonAncestorContainer;
   const body=(ancestor.nodeType===1?ancestor:ancestor.parentElement)?.closest('.doc-section-editor,.doc-section-read');
-  if(!body||!root.contains(body)||!body.closest('[data-doc-section-id]')){sdFloating?.remove();return;}
+  if(!body||!root.contains(body)||!body.closest('[data-doc-section-id]'))return;
   const id=Number(root.dataset.ideaId),did=root.dataset.docId,sid=body.closest('[data-doc-section-id]').dataset.docSectionId,{idea}=docSectionOf(id,did,sid);
   if(!isActiveProjectMember(idea))return;
   if(body.isContentEditable)rememberDocumentEditor(body);
@@ -990,12 +902,7 @@ document.addEventListener('selectionchange',()=>{
   const paragraph=(start.nodeType===1?start:start.parentElement)?.closest('p');
   const paragraphs=[...body.querySelectorAll('p')];
   state.selection={sid,anchor,paragraph:paragraph&&body.contains(paragraph)&&paragraph.contains(range.endContainer)?paragraphs.indexOf(paragraph):-1};
-  sdFloating?.remove();sdFloating=document.createElement('div');sdFloating.className='sd-floating';
-  sdFloating.innerHTML=sdButton('Komentarz',`sdCompose(${sdArgs(id,did,sid,'comment')},true)`)+sdButton('Zaproponuj zmianę',`sdCompose(${sdArgs(id,did,sid,'suggestion')},true)`)+(body.isContentEditable?sdButton('Nagłówek 1','wordApplyStyle(1)'):'');
-  sdFloating.onmousedown=event=>event.preventDefault();
-  const rect=range.getBoundingClientRect();
-  root.appendChild(sdFloating);
-  sdFloating.style.cssText=`top:${Math.max(4,rect.top-40)}px;left:${Math.max(4,Math.min(innerWidth-sdFloating.offsetWidth-12,rect.left))}px`;
+  if(state.mode==='edit'&&state.section!==sid)sdFocus(id,did,sid,false);
 });
 function sdCompose(id,did,sid,kind,selected=false){
   const {idea,section}=docSectionOf(id,did,sid);
