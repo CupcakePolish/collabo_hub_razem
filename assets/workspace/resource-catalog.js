@@ -314,16 +314,35 @@ function rcOpenTypePicker(){
   const dialog=document.createElement('dialog');
   dialog.className='re-type-picker';
   dialog.setAttribute('aria-labelledby','rc-type-title');
-  dialog.innerHTML=`<h3 id="rc-type-title">Dodaj zasób</h3>
-    <strong>Wybierz typ zasobu</strong>
-    <div id="re-types">
-      <button type="button" data-term="resource-room">${dictionaryNavIcon('room')}<span>Sala<small>Przestrzeń</small></span>›</button>
+  const room=dictionaryEntries().find(term=>term.id==='resource-room');
+  dialog.innerHTML=`<form method="dialog" class="rc-type-heading">
+      <h3 id="rc-type-title">Dodaj zasób</h3>
+      <button type="submit" aria-label="Zamknij" title="Zamknij">×</button>
+    </form>
+    <label for="rc-type-search">Wybierz typ zasobu</label>
+    <div class="rc-search-field">${catalogResourceIcon('search')}
+      <input id="rc-type-search" type="search" autofocus autocomplete="off" placeholder="Szukaj typu zasobu…">
     </div>
-    <p hidden role="alert"></p>
-    <form method="dialog" class="app-modal-actions"><button class="inv-secondary">Anuluj</button></form>`;
+    <div id="re-types">
+      <button type="button" data-term="resource-room">${dictionaryNavIcon('room')}
+        <span>${escHtml(room?.name||'Sala')}<small>${escHtml(room?.resourceCategory||'Przestrzeń')}</small>
+          <small class="rc-type-definition">${escHtml(room?.definition||'')}</small>
+        </span>
+      </button>
+      <div role="status" hidden>Brak pasujących typów zasobów.</div>
+    </div>
+    <p hidden role="alert"></p>`;
   document.body.append(dialog);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-  dialog.querySelector('[data-term="resource-room"]').addEventListener('click',()=>{
+  const option=dialog.querySelector('[data-term="resource-room"]');
+  const empty=dialog.querySelector('[role="status"]');
+  const normalize=value=>value.toLocaleLowerCase('pl').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ł','l');
+  const keywords=normalize([option.textContent,...(room?.synonyms||[])].join(' '));
+  dialog.querySelector('#rc-type-search').addEventListener('input',event=>{
+    option.hidden=!normalize(event.target.value).trim().split(/\s+/).every(word=>keywords.includes(word));
+    empty.hidden=!option.hidden;
+  });
+  option.addEventListener('click',()=>{
     if(typeof reCreateDraft!=='function'||typeof meetingSpace==='undefined'||typeof meetingSpace.initDraft!=='function'){
       dialog.querySelector('p').hidden=false;
       dialog.querySelector('p').textContent='Edytor nie został wczytany. Odśwież stronę i spróbuj ponownie.';
