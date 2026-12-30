@@ -135,27 +135,28 @@ function rcTileStatus(row){
   const status=rcAvailabilityLabel(row);
   return [!status||status.startsWith('Dostępny')?'available':'limited',escHtml(status||'Dostęp cyfrowy')];
 }
-function rcTile(row,primary,favorites){
+function rcTile(row,primary,favorites,draft=false){
   const need=row.need,room=row.space;
   const reviews=need?[]:(catalogResourceReviewsById[row.id]||[]).filter(review=>Number(review.rating)>0);
   const rating=reviews.length?catalogRatingLabel(reviews.reduce((sum,r)=>sum+Number(r.rating),0)/reviews.length):'';
   const favoriteId=need?rcNeedHash(row.idea.id,need.id):row.id;
-  const liked=room?(row.spaceLikes||[]).includes(MY_NAME):favorites.has(favoriteId);
-  const [tone,status]=rcTileStatus(row);
+  const liked=!draft&&(room?(row.spaceLikes||[]).includes(MY_NAME):favorites.has(favoriteId));
+  const [tone,status]=draft?['idle','Prywatny szkic']:rcTileStatus(row);
   const location=[row.location,row.remote?'Zdalnie':''].filter(Boolean).join(' · ');
-  const facts=room?`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 21v-2a7 7 0 0 1 14 0v2H2M15 5a3 3 0 0 1 0 6m2 2a7 7 0 0 1 5 7h-3"/></svg>${Number(room.seats)} ${polishCountWord(Number(room.seats),'osoba','osoby','osób')}</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>${Number(room.size)} m²</span>`:
+  const facts=room?`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 21v-2a7 7 0 0 1 14 0v2H2M15 5a3 3 0 0 1 0 6m2 2a7 7 0 0 1 5 7h-3"/></svg>${Number(room.seats)||'—'} ${polishCountWord(Number(room.seats),'osoba','osoby','osób')}</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>${Number(room.size)||'—'} m²</span>`:
     need?`<span>${row.remaining} ${escHtml(need.unit||row.term?.unit||'szt.')}</span>`:
     rcChips(row,row.term)||`<span>${escHtml(row.quantity||rcTypes[row.resourceType]||'')}</span>`;
-  const provider=need?null:rcProvider(row);
-  return `<article class="rc-tile">
+  const provider=need||draft?null:rcProvider(row);
+  return `<article class="rc-tile${draft?' rc-draft':''}">
     <div class="rc-cover">${rcTilePhoto(row)}</div>
-    <button class="rc-heart" type="button" aria-label="Ulubione – ${escAttr(row.displayName)}" title="${liked?'Usuń z ulubionych':'Dodaj do ulubionych'}" aria-pressed="${liked}" data-favorite="${escAttr(favoriteId)}" onclick="rcToggleFavorite(this)"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.5 12.5C-3 5.5 6-2 12 5.5 18-2 27 5.5 20.5 12.5Z"/></svg></button>
+    ${draft?'':`<button class="rc-heart" type="button" aria-label="Ulubione – ${escAttr(row.displayName)}" title="${liked?'Usuń z ulubionych':'Dodaj do ulubionych'}" aria-pressed="${liked}" data-favorite="${escAttr(favoriteId)}" onclick="rcToggleFavorite(this)"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.5 12.5C-3 5.5 6-2 12 5.5 18-2 27 5.5 20.5 12.5Z"/></svg></button>`}
     <div class="rc-tile-body">
       <div class="rc-tile-heading"><h2>${primary}</h2>${rating?`<span class="rc-rating"><span aria-hidden="true">★</span> ${rating} <small>(${reviews.length})</small></span>`:need?'':'<small class="rc-unrated">Brak ocen</small>'}</div>
       ${location?`<div class="rc-place">${catalogResourceIcon('pin')}${escHtml(location)}</div>`:''}
       <div class="rc-facts">${facts}<b class="${row.sharing==='free'?'rc-free':''}">${need?rcOfferCount(row.offers):escHtml(rcTerms[row.sharing]||'')}</b></div>
       ${need?`<div class="rc-need-meta"><a href="#idea/${encodeURIComponent(row.idea.id)}">${escHtml(row.idea.title)}</a>${need.requirements?' · '+escHtml(need.requirements):''}${rcPublished(need)}</div>`:''}
       <footer><span class="rc-dot ${tone}"></span>${status}
+        ${draft?`<button class="rc-delete-draft" type="button" data-id="${escAttr(row.id)}" onclick="reAskDelete(this.dataset.id)">Usuń szkic</button>`:''}
         ${provider?`<button type="button" class="rc-owner" aria-label="Udostępnia ${escAttr(provider.name)}" title="Udostępnia ${escAttr(provider.name)}" data-resource="${escAttr(row.id)}" onclick="rcProviderMenu(this,this.dataset.resource)">•••</button>`:''}
       </footer>
     </div>
@@ -280,6 +281,7 @@ renderResourceCatalog=function(){
   const restoreFocus=rail?.contains(document.activeElement)?document.activeElement.dataset.filter:null;
   const sideScroll=host.querySelector('.rc-sidebar')?.scrollTop||0;
   const favorites=rcFavoriteIds();
+  const drafts=mine&&offers&&typeof reDraftCards==='function'?reDraftCards(rcFilters.types):'';
   const labels=[['all','Wszystkie'],...rcModeLabels,...Object.entries(rcTypes)];
   host.innerHTML=`<div class="rc-layout rc-market${rcDrawerOpen?' rc-expanded':''}"><aside id="rc-filters" aria-label="Filtry" class="rc-sidebar resource-filter-sidebar" ${rcDrawerOpen?'':'inert'}><div class="rc-side-title"><h1>Filtry</h1><button type="button" class="rc-close-filters" aria-label="Ukryj filtry" onclick="rcCloseDrawer()">${draftHeaderIcon('discard')}</button><button type="button" class="filter-reset-icon" aria-label="Wyczyść filtry" onclick="rcReset(true)"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 3 21.5 15M18 17l.6-1.6q.4-1.3 1.8-.9l4.8 1.7q1.3.5.8 1.9l-.5 1.4L18 17ZM18 17q-3.8 6.1-10.5 7.6Q13 30 23 29q3-2.7 2.5-9.5M18 22l-3 3m7-2-2 3M5 16h8M2 20h5"/></svg><span class="filter-reset-tooltip" role="tooltip">Wyczyść filtry</span></button></div>${rcSidebar(all,wanted,parameters)}</aside>
   <div class="rc-main">
@@ -300,8 +302,8 @@ renderResourceCatalog=function(){
       <span class="rc-total" role="status">${rows.length} ${polishCountWord(rows.length,'wynik','wyniki','wyników')}</span>
       ${rcSortControl(sort)}
     </div>
-    ${mine&&offers&&typeof reDraftCards==='function'?reDraftCards(rcFilters.types):''}
-    <div class="rc-cards rc-results">${rows.map(row=>rcCard(row,false,favorites)).join('')||'<p>Brak wyników pasujących do filtrów.</p>'}</div>
+    ${drafts?'<h2 class="rc-draft-heading">Szkice</h2>':''}
+    <div class="rc-cards rc-results">${drafts}${rows.map(row=>rcCard(row,false,favorites)).join('')||(drafts?'':'<p>Brak wyników pasujących do filtrów.</p>')}</div>
   </div></div>`;
   host.querySelector('.rc-actions .catalog-add-button').addEventListener('click',rcOpenTypePicker);
   host.querySelector('.rc-sidebar').scrollTop=sideScroll;

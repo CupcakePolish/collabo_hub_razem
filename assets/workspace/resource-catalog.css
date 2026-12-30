@@ -97,7 +97,11 @@
 #resource-catalog-page .rc-sort[open] .idea-sort-menu{display:grid}
 .rc-sort[open] summary>span{transform:rotate(180deg)}
 
-.rc-main .re-draft-list .rc-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.rc-main .rc-draft-heading{margin:0 0 10px;font-size:17px}
+.rc-draft-heading+.rc-results{grid-auto-rows:1fr}
+.rc-draft+.rc-tile:not(.rc-draft){grid-column-start:1}
+.rc-tile .rc-delete-draft{position:relative;z-index:2;margin-left:auto;padding:2px 0;color:var(--p700);font:inherit}
+.rc-delete-draft:hover{text-decoration:underline}
 .rc-close-filters{display:none}
 .rc-unrated{font:500 13px/1.3 var(--ch-work-font);color:var(--txs);white-space:nowrap}
 /* Katalog zasobów */
