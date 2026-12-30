@@ -455,13 +455,6 @@
 }
 
 /* Tworzenie sali w tym samym układzie co opublikowany zasób. */
-#app-modal:has(.re-type-picker){max-width:430px}
-.re-type-picker label{display:grid;gap:8px;font-weight:650}
-#re-types{max-height:min(350px,48vh);overflow:auto;margin-top:12px}
-#re-types button{display:grid;align-items:center;text-align:left;grid-template-columns:30px 1fr auto;width:100%;gap:10px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--txt);font:650 15px var(--ch-work-font);cursor:pointer}
-#re-types button:is(:hover,:focus-visible){background:var(--p100);color:var(--p700)}
-#re-types svg{color:var(--p600);width:23px;height:23px}
-#re-types small{display:block;color:var(--txs);font-size:13px;font-weight:500;margin-top:3px}
 #resource-create-page:has(.ms-layout){width:100%;max-width:none;padding:0;margin:0}
 #s-resource-new:has(.ms-layout){background:var(--surf)}
 .ms-new .ms-id .ms-new-cover{width:100%;padding:0;aspect-ratio:1.72;display:grid;place-items:center;background:var(--p100);border-radius:13px;border:0}

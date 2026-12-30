@@ -285,7 +285,7 @@ renderResourceCatalog=function(){
   <div class="rc-main">
     <div class="rc-actions">
       <button type="button" class="rc-drawer-toggle" aria-controls="rc-filters" aria-expanded="${rcDrawerOpen}" onclick="rcToggleDrawer(this)">${dictionaryNavIcon('properties')}<span>${rcDrawerOpen?'Ukryj filtry':'Pokaż filtry'}</span></button>
-      <button type="button" class="catalog-add-button" aria-label="Dodaj zasób" onclick="openCatalogResourceForm()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+      <button type="button" class="catalog-add-button" aria-label="Dodaj zasób" aria-haspopup="dialog" title="Dodaj zasób"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
       <div class="rc-search-field">${catalogResourceIcon('search')}<input id="rc-search" type="search" autocomplete="off" spellcheck="false" aria-label="Szukaj w katalogu" placeholder="Szukaj" value="${escAttr(rcFilters.query)}" oninput="rcSet('query',this.value)"></div>
       <div class="rc-scrollbox">
         <button type="button" class="rc-arrow" aria-label="Poprzednie filtry">${dictionaryNavIcon('arrow')}</button>
@@ -303,11 +303,48 @@ renderResourceCatalog=function(){
     ${mine&&offers&&typeof reDraftCards==='function'?reDraftCards(rcFilters.types):''}
     <div class="rc-cards rc-results">${rows.map(row=>rcCard(row,false,favorites)).join('')||'<p>Brak wyników pasujących do filtrów.</p>'}</div>
   </div></div>`;
+  host.querySelector('.rc-actions .catalog-add-button').addEventListener('click',rcOpenTypePicker);
   host.querySelector('.rc-sidebar').scrollTop=sideScroll;
   rcSetupRail(host,scroll,restoreFocus);
 
   if(rcRestore){rcRestore=false;requestAnimationFrame(()=>{if(document.querySelector('#s-resources.on .rc-cards'))window.scrollTo(0,rcScroll);});}
 };
+function rcOpenTypePicker(){
+  if(document.querySelector('dialog.re-type-picker[open]'))return;
+  const dialog=document.createElement('dialog');
+  dialog.className='re-type-picker';
+  dialog.setAttribute('aria-labelledby','rc-type-title');
+  dialog.innerHTML=`<h3 id="rc-type-title">Dodaj zasób</h3>
+    <label>Wybierz typ zasobu<input type="search" class="finp" placeholder="Szukaj typu zasobu…" autofocus></label>
+    <div id="re-types">
+      <button type="button" data-term="resource-room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 21h18M5 21V4h14v17M15 12h1"/></svg><span>Sala<small>Przestrzeń</small></span>›</button>
+    </div>
+    <p hidden>Brak pasujących typów.</p>
+    <form method="dialog" class="app-modal-actions"><button class="inv-secondary">Anuluj</button></form>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  const list=dialog.querySelector('#re-types'),input=dialog.querySelector('input');
+  list.addEventListener('click',event=>{
+    const option=event.target.closest('button[data-term]');
+    if(!option)return;
+    const termId=option.dataset.term;
+    if(typeof reCreateDraft!=='function'||(termId==='resource-room'&&(typeof meetingSpace==='undefined'||typeof meetingSpace.initDraft!=='function'))){
+      dialog.querySelector('p').hidden=false;
+      dialog.querySelector('p').textContent='Edytor nie został wczytany. Odśwież stronę i spróbuj ponownie.';
+      return;
+    }
+    dialog.close();
+    reCreateDraft({termId});
+  });
+  input.addEventListener('input',()=>{
+    const query=duNorm(input.value);
+    for(const option of list.children)option.hidden=!duNorm(option.innerText||option.textContent).includes(query);
+    dialog.querySelector('p').hidden=!!list.querySelector('button:not([hidden])');
+  });
+  dialog.showModal();
+  const terms=rcResourceTerms().filter(t=>t.id!=='resource-room');
+  list.insertAdjacentHTML('beforeend',terms.map(t=>`<button type="button" data-term="${escAttr(t.id)}">${catalogResourceIcon('box')}<span>${escHtml(t.name)}<small>${escHtml(rcTypes[rcType({},t)]||'Zasób')}</small></span>›</button>`).join(''));
+}
 function rcPolicy(){
   try{return JSON.parse(localStorage.getItem('collabohub-resource-sharing-policy')||'{}')||{};}catch{return {};}
 }

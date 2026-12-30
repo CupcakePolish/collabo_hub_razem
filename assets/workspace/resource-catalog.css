@@ -219,3 +219,14 @@
   .rc-tile,.rc-actions button,.rc-owner,.rc-heart{transition:background .15s,color .15s,border-color .15s,box-shadow .15s}
 }
 
+
+dialog.re-type-picker{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(430px,94vw);max-height:90dvh;overflow:auto;background:var(--surf,#fff);color:var(--txt);padding:22px;border:1px solid var(--bdr);border-radius:18px;box-shadow:0 16px 70px #17102e33}
+dialog.re-type-picker::backdrop{background:rgba(20,17,34,.44)}
+dialog.re-type-picker h3{margin:0 0 16px;font-size:23px}
+dialog.re-type-picker #re-types button[hidden]{display:none}
+.re-type-picker label{display:grid;gap:8px;font-weight:650}
+#re-types{max-height:min(350px,48vh);overflow:auto;margin-top:12px}
+#re-types button{display:grid;align-items:center;text-align:left;grid-template-columns:30px 1fr auto;width:100%;gap:10px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--txt);font:650 15px var(--ch-work-font);cursor:pointer}
+#re-types button:is(:hover,:focus-visible){background:var(--p100);color:var(--p700)}
+#re-types svg{color:var(--p600);width:23px;height:23px}
+#re-types small{display:block;color:var(--txs);font-size:13px;font-weight:500;margin-top:3px}
