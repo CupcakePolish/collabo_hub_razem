@@ -315,35 +315,24 @@ function rcOpenTypePicker(){
   dialog.className='re-type-picker';
   dialog.setAttribute('aria-labelledby','rc-type-title');
   dialog.innerHTML=`<h3 id="rc-type-title">Dodaj zasób</h3>
-    <label>Wybierz typ zasobu<input type="search" class="finp" placeholder="Szukaj typu zasobu…" autofocus></label>
+    <strong>Wybierz typ zasobu</strong>
     <div id="re-types">
-      <button type="button" data-term="resource-room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 21h18M5 21V4h14v17M15 12h1"/></svg><span>Sala<small>Przestrzeń</small></span>›</button>
+      <button type="button" data-term="resource-room">${dictionaryNavIcon('room')}<span>Sala<small>Przestrzeń</small></span>›</button>
     </div>
-    <p hidden>Brak pasujących typów.</p>
+    <p hidden role="alert"></p>
     <form method="dialog" class="app-modal-actions"><button class="inv-secondary">Anuluj</button></form>`;
   document.body.append(dialog);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-  const list=dialog.querySelector('#re-types'),input=dialog.querySelector('input');
-  list.addEventListener('click',event=>{
-    const option=event.target.closest('button[data-term]');
-    if(!option)return;
-    const termId=option.dataset.term;
-    if(typeof reCreateDraft!=='function'||(termId==='resource-room'&&(typeof meetingSpace==='undefined'||typeof meetingSpace.initDraft!=='function'))){
+  dialog.querySelector('[data-term="resource-room"]').addEventListener('click',()=>{
+    if(typeof reCreateDraft!=='function'||typeof meetingSpace==='undefined'||typeof meetingSpace.initDraft!=='function'){
       dialog.querySelector('p').hidden=false;
       dialog.querySelector('p').textContent='Edytor nie został wczytany. Odśwież stronę i spróbuj ponownie.';
       return;
     }
     dialog.close();
-    reCreateDraft({termId});
-  });
-  input.addEventListener('input',()=>{
-    const query=duNorm(input.value);
-    for(const option of list.children)option.hidden=!duNorm(option.innerText||option.textContent).includes(query);
-    dialog.querySelector('p').hidden=!!list.querySelector('button:not([hidden])');
+    reCreateDraft({termId:'resource-room'});
   });
   dialog.showModal();
-  const terms=rcResourceTerms().filter(t=>t.id!=='resource-room');
-  list.insertAdjacentHTML('beforeend',terms.map(t=>`<button type="button" data-term="${escAttr(t.id)}">${catalogResourceIcon('box')}<span>${escHtml(t.name)}<small>${escHtml(rcTypes[rcType({},t)]||'Zasób')}</small></span>›</button>`).join(''));
 }
 function rcPolicy(){
   try{return JSON.parse(localStorage.getItem('collabohub-resource-sharing-policy')||'{}')||{};}catch{return {};}
