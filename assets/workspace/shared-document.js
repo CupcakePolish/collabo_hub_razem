@@ -87,6 +87,7 @@ function sdScrollSection(sid){
 }
 function sdTrackReading(page){
   const root=page.closest('.sd-workspace');
+  sdPageNumber(page);
   if(root.dataset.mode!=='edit')return;
   sdSyncMargins(root);
   const top=page.getBoundingClientRect().top+62,cards=[...page.querySelectorAll('.doc-section-card')];
@@ -122,59 +123,197 @@ function sdOutline(idea,d,state){
 function sdNumber(section,index){
   return (index+1)+'. '+escHtml(section.title.replace(/^\d+\.\s+/,''));
 }
-// Keep the paper's unscaled width independent of zoom, even when it overflows.
-function sdCenterPaper(page){
-  const sheet=page.querySelector('.sd-sheet');
-  page.scrollLeft=Math.max(0,(sheet.getBoundingClientRect().width-page.clientWidth)/2+parseFloat(getComputedStyle(page).paddingLeft));
+const sdA4={width:210*96/25.4,height:297*96/25.4,gap:22,inset:64};
+function sdPaginate(page){
+  const sheet=page.querySelector('.sd-sheet'),stage=page.querySelector('.sd-stage');
+  if(!stage)return;
+  const {height,gap,inset}=sdA4,stride=height+gap;
+  const style=stage.querySelector('style');
+  // Keep page breaks outside the saved editable HTML.
+  style.textContent='';
+  const scale=+stage.dataset.scale||1,base=sheet.getBoundingClientRect().top;
+  const blocks=[...sheet.querySelectorAll('.sd-paper-heading,.sd-preview>*,.sd-flow:not(.sd-gap)>:is(.doc-section-editor,.doc-section-read)>*')];
+  const metrics=blocks.map(el=>{
+    const rect=el.getBoundingClientRect();
+    return {el,top:(rect.top-base)/scale,h:rect.height/scale};
+  });
+  const rules=[];
+  sheet._breaks=new WeakMap();
+  let shift=0,bottom=0;
+  for(const [i,{el,top,h}] of metrics.entries()){
+    if(!h)continue;
+    const y=top+shift,local=y%stride;
+    const reserve=el.matches('h1,h2,h3,h4')&&metrics[i+1]?Math.min(50,metrics[i+1].h):0;
+    if(local+h+reserve>height-inset){
+      let node=el,path='';
+      while(node!==sheet){
+        path=' > :nth-child('+([...node.parentElement.children].indexOf(node)+1)+')'+path;
+        node=node.parentElement;
+      }
+      const selector='.sd-stage .sd-sheet'+path;
+      const room=height-inset-local;
+      if(h<=height-2*inset||room<36){
+        const extra=stride+inset-local;
+        sheet._breaks.set(el,extra);
+        rules.push(selector+'{padding-top:'+(parseFloat(getComputedStyle(el).paddingTop)+extra)+'px!important}');
+        shift+=extra;
+      }
+      if(h>height-2*inset){
+        // Exclude the gutters from line layout even in a multi-page paragraph.
+        const points=['0 0'];
+        let cut=height-inset-((top+shift)%stride),length=h;
+        while(cut<length){
+          const start=Math.max(0,cut-28),stop=cut+gap+2*inset;
+          points.push('0 '+start+'px','100% '+start+'px','100% '+stop+'px','0 '+stop+'px');
+          length+=stop-start;shift+=stop-start;cut+=stride;
+        }
+        rules.push(selector+'::before{content:"";float:left;width:100%;height:'+length+'px;shape-outside:polygon('+points.join(',')+')}');
+      }
+    }
+    bottom=Math.max(bottom,top+shift+h);
+  }
+  style.textContent=rules.join('\n');
+  const pages=Math.max(1,Math.ceil((bottom+inset+gap-.1)/stride));
+  stage.dataset.pages=pages;
+  sheet.style.minHeight=(pages*stride-gap)+'px';
+  stage.style.setProperty('--paper-height',(pages*stride-gap)+'px');
+  sdPageNumber(page);
+}
+function sdPageNumber(page){
+  const stage=page.querySelector('.sd-stage');
+  if(!stage)return;
+  const count=Number(stage.dataset.pages)||1;
+  const current=Math.min(count,1+Math.floor((page.scrollTop+page.clientHeight*.35)/((sdA4.height+sdA4.gap)*Number(stage.dataset.scale||1))));
+  page.closest('.sd-workspace').querySelector('.sd-page-number').textContent='Strona '+current+' z '+count;
+}
+function sdPreparePaper(root,page,state){
+  const edit=root.dataset.mode==='edit';
+  if(!edit&&root.dataset.mode!=='preview'||page.querySelector('.sd-stage'))return;
+  const stage=document.createElement('div'),sheet=page.querySelector('.sd-sheet');
+  stage.className='sd-stage';
+  stage.innerHTML='<style></style><div class="sd-paper-frame"></div><div class="sd-collab"></div>';
+  page.append(stage);
+  stage.querySelector('.sd-paper-frame').append(sheet);
+  const rail=stage.querySelector('.sd-collab');
+  for(const item of root.querySelectorAll('.sd-layout>.sd-authors,.sd-layout>.sd-context'))rail.append(item);
+  if(edit&&state.side&&(state.panel!=='notes'||state.noteDraft)){
+    state.margin='full';state.pinMargin=true;
+  }
+  if(edit&&!state.side)state.margin='line';
+  let frame=0;
+  const update=()=>{
+    if(frame)return;
+    frame=requestAnimationFrame(()=>{
+      frame=0;if(!page.isConnected)return;
+      sdPaginate(page);page.dispatchEvent(new Event('sd-zoom'));
+    });
+  };
+  sheet.addEventListener('load',update,true);
+  const observer=new MutationObserver(records=>{if(records.some(r=>r.target!==sheet||r.type!=='attributes'))update();});
+  observer.observe(sheet,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:['style']});
+  document.fonts.ready.then(update);
+  sdPaginate(page);
 }
 function sdFitPaper(page){
-  const css=getComputedStyle(page);
-  const width=page.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
-  page.style.setProperty('--sd-sheet-width',width+'px');
-  sdCenterPaper(page);
+  const root=page.closest('.sd-workspace'),state=sdView(Number(root.dataset.ideaId),root.dataset.docId);
+  sdZoom(page,state.fit||state.zoom);
 }
-function sdZoom(el,value,clientY){
+function sdZoom(el,value,clientY,clientX){
   const root=el.closest('.sd-workspace'),state=sdView(Number(root.dataset.ideaId),root.dataset.docId);
-  const page=root.querySelector('.sd-page'),sheet=page.querySelector('.sd-sheet');
-  const bounds=page.getBoundingClientRect();
-  const anchor=clientY>=bounds.top&&clientY<=bounds.bottom?clientY:bounds.top+page.clientHeight/2;
-  const offset=(anchor-sheet.getBoundingClientRect().top)/state.zoom;
-  state.zoom=Math.max(60,Math.min(180,Math.round(Number(value))));
-  sheet.style.setProperty('--sd-zoom',state.zoom/100);
-  sdCenterPaper(page);
-  page.scrollTop+=sheet.getBoundingClientRect().top+offset*state.zoom-anchor;
+  const page=root.querySelector('.sd-page'),sheet=page.querySelector('.sd-sheet'),stage=page.querySelector('.sd-stage');
+  const bounds=page.getBoundingClientRect(),old=sheet.getBoundingClientRect();
+  const sel=getSelection(),caret=sel.rangeCount&&sheet.contains(sel.focusNode)?sel.getRangeAt(0).getBoundingClientRect():null;
+  const x=clientX??(caret?.height?caret.left:bounds.left+page.clientWidth/2);
+  const y=clientY??(caret?.height?caret.top:bounds.top+page.clientHeight/2);
+  const previous=Number(stage?.dataset.scale||1);
+  const width=page.clientWidth-32,height=page.clientHeight-42;
+  const fit=['page','width'].includes(value);
+  if(el!==page||clientY!=null)state.pinMargin=false;
+  state.fit=fit?value:null;
+  let mode=state.margin||'compact';
+  const sizes={line:8,compact:56,full:320};
+  if(stage){
+    if(stage._width>width+1)state.pinMargin=false;
+    stage._width=width;
+  }
+  const hide=root.dataset.mode!=='edit'||state.focusWriting;
+  if(!fit&&!state.pinMargin&&!state.noteDraft){
+    const spare=width-sdA4.width*Number(value)/100;
+    if(mode==='full'&&spare<320)mode='compact';
+    if(spare<56)mode='line';
+  }
+  const margin=hide?0:sizes[mode];
+  const size=fit?Math.floor(100*Math.min((width-margin)/sdA4.width,value==='page'?height/sdA4.height:Infinity)):Number(value);
+  state.zoom=Math.max(10,Math.min(400,Math.round(size)));
+  const scale=state.zoom/100;
+  if(stage){
+    stage.dataset.scale=scale;stage.dataset.margin=mode;
+    stage.style.setProperty('--scale',scale);
+    stage.style.setProperty('--margin-width',margin+'px');
+    const select=root.querySelector('.sd-margin-mode');if(select)select.value=mode;
+    const fresh=sheet.getBoundingClientRect();
+    if(fit)page.scrollLeft=0;
+    else if(!stage._ready)page.scrollLeft=Math.max(0,(fresh.width-page.clientWidth)/2+14);
+    else page.scrollLeft+=fresh.left+(x-old.left)*scale/previous-x;
+    if(stage._ready){
+      if(value==='page'){
+        const stride=sdA4.height+sdA4.gap;
+        const index=Math.max(0,Math.floor((y-old.top)/previous/stride));
+        page.scrollTop=index*stride*scale;
+      }else page.scrollTop+=fresh.top+(y-old.top)*scale/previous-y;
+    }
+    stage._ready=true;
+    sdPageNumber(page);
+  }else sheet.style.setProperty('--sd-zoom',scale);
   root.querySelector('.sd-foot input').value=state.zoom;
   root.querySelector('.sd-foot output').textContent=state.zoom+'%';
   page.dispatchEvent(new Event('sd-zoom'));
 }
+function sdSetMargin(el,mode){
+  const root=el.closest('.sd-workspace'),id=Number(root.dataset.ideaId),did=root.dataset.docId,state=sdView(id,did);
+  state.margin=mode;state.pinMargin=true;
+  if(!state.side||state.panel!=='notes'){
+    state.side=true;state.panel='notes';sdReopen(id,did);return;
+  }
+  const page=root.querySelector('.sd-page');
+  sdFitPaper(page);
+  if(mode==='full')page.scrollLeft=page.scrollWidth-page.clientWidth;
+}
 function sdToggleMargins(button){
   const root=button.closest('.sd-workspace'),state=sdView(Number(root.dataset.ideaId),root.dataset.docId);
-  const page=root.querySelector('.sd-page'),card=page.querySelector('.sd-current.doc-section-card');
-  const before=card?.getBoundingClientRect().top;
   state.focusWriting=!state.focusWriting;
   root.classList.toggle('sd-writing-only',state.focusWriting);
   button.setAttribute('aria-pressed',String(state.focusWriting));
-  button.lastChild.textContent=state.focusWriting?'Pokaż marginesy':'Ukryj marginesy';
-  sdFitPaper(page);
-  if(card)page.scrollTop+=card.getBoundingClientRect().top-before;
-  page.dispatchEvent(new Event('sd-zoom'));
+  button.lastChild.textContent=state.focusWriting?'Wyjdź ze skupienia':'Tryb skupienia';
+  sdFitPaper(root.querySelector('.sd-page'));
 }
 const sdPaperResize=new ResizeObserver(entries=>{
   for(const {target} of entries)if(target.isConnected)sdFitPaper(target);
 });
 function sdMountZoom(root,page,state){
   sdPaperResize.disconnect();
+  sdPreparePaper(root,page,state);
   sdFitPaper(page);
   sdPaperResize.observe(page);
   if(page.dataset.zoomReady)return;
   page.dataset.zoomReady='1';
+  if(root.dataset.mode==='edit'){
+    const shortcut=e=>{
+      if(!root.isConnected){document.removeEventListener('keydown',shortcut,true);return;}
+      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.code==='KeyF'&&!e.altKey){
+        e.preventDefault();e.stopPropagation();
+        if(!e.repeat)sdToggleMargins(root.querySelector('.sd-margin-switch'));
+      }
+    };
+    document.addEventListener('keydown',shortcut,true);
+  }
   const layout=root.querySelector('.sd-layout');
   let pinch=null,requested=state.zoom,frame=0,lastWheel=0;
-  function schedule(value,y){
-    requested=Math.max(60,Math.min(180,value));
+  function schedule(value,y,x){
+    requested=Math.max(10,Math.min(400,value));
     if(!frame)frame=requestAnimationFrame(()=>{
       frame=0;
-      if(page.isConnected)sdZoom(page,requested,y);
+      if(page.isConnected)sdZoom(page,requested,y,x);
     });
   }
   layout.addEventListener('wheel',e=>{
@@ -185,13 +324,13 @@ function sdMountZoom(root,page,state){
     lastWheel=e.timeStamp;
     const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?page.clientHeight:1);
     const speed=Math.abs(delta)<12 ? .01 : .0015;
-    schedule(requested*Math.exp(-Math.max(-.15,Math.min(.15,delta*speed))),e.clientY);
+    schedule(requested*Math.exp(-Math.max(-.15,Math.min(.15,delta*speed))),e.clientY,e.clientX);
   },{passive:false});
   // Safari reports trackpad pinch as GestureEvents instead of Ctrl+wheel.
   layout.addEventListener('gesturestart',e=>{e.preventDefault();pinch=state.zoom;},{passive:false});
   layout.addEventListener('gesturechange',e=>{
     e.preventDefault();
-    if(pinch!==null&&Number.isFinite(e.scale))schedule(pinch*e.scale,e.clientY);
+    if(pinch!==null&&Number.isFinite(e.scale))schedule(pinch*e.scale,e.clientY,e.clientX);
   },{passive:false});
   layout.addEventListener('gestureend',e=>{e.preventDefault();pinch=null;},{passive:false});
 }
@@ -392,9 +531,12 @@ function sdRender(idea,d){
       ${state.side&&state.mode!=='preview'?`<aside class="sd-context">${sdContext(idea,d,state)}</aside>`:''}
       ${authors&&state.mode!=='preview'?'<div class="sd-separator sd-separator-left" onpointerdown="sdResize(event,\'left\')" aria-hidden="true"></div>':''}${state.side&&state.mode!=='preview'?'<div class="sd-separator sd-separator-right" onpointerdown="sdResize(event,\'right\')" aria-hidden="true"></div>':''}
     </div><footer class="sd-foot"><span>${current?'Sekcja '+(sections.indexOf(current)+1)+' z '+sections.length:'Brak sekcji'}${visible.length!==sections.length?' · Widoczne '+visible.length+' z '+sections.length:''}</span>
-    ${edit?`<button type="button" class="sd-margin-switch" aria-pressed="${!!state.focusWriting}" onmousedown="event.preventDefault()" onclick="sdToggleMargins(this)">${sdIcon('eye')}${state.focusWriting?'Pokaż marginesy':'Ukryj marginesy'}</button>`:''}
+    ${edit||state.mode==='preview'?`<b class="sd-page-number"></b>`:''}
+    ${edit?`<select class="sd-margin-mode" aria-label="Margines współpracy" onchange="sdSetMargin(this,this.value)"><option value="line">Zwinięty</option><option value="compact" selected>Kompaktowy</option><option value="full">Rozwinięty</option></select>
+    <button type="button" class="sd-margin-switch" title="Ctrl / ⌘ + Shift + F" aria-keyshortcuts="Control+Shift+F Meta+Shift+F" aria-pressed="${!!state.focusWriting}" onmousedown="event.preventDefault()" onclick="sdToggleMargins(this)">${sdIcon('eye')}${state.focusWriting?'Wyjdź ze skupienia':'Tryb skupienia'}</button>`:''}
+    ${edit||state.mode==='preview'?`<select aria-label="Dopasowanie kartki" onchange="if(this.value)sdZoom(this,this.value);this.value=''"><option value="">Powiększenie</option><option value="page">Cała strona</option><option value="width">Dopasuj do szerokości</option><option value="100">100%</option></select>`:''}
     <button aria-label="Pomniejsz" onclick="sdZoom(this,+this.nextElementSibling.value-10)">−</button>
-    <input type="range" min="60" max="180" step="1" value="${state.zoom}" aria-label="Powiększenie dokumentu" oninput="sdZoom(this,this.value)">
+    <input type="range" min="10" max="400" step="1" value="${state.zoom}" aria-label="Powiększenie dokumentu" oninput="sdZoom(this,this.value)">
     <button aria-label="Powiększ" onclick="sdZoom(this,+this.previousElementSibling.value+10)">+</button><output>${state.zoom}%</output></footer></div>`;
 }
 async function sdCopyLink(){
@@ -434,6 +576,7 @@ function sdMount(id,did){
   });
   sdMountZoom(root,page,state);
   page.scrollTop=state.scroll;
+  if(state.mode==='edit'&&state.side&&state.panel!=='notes')page.scrollLeft=page.scrollWidth-page.clientWidth;
   sdMountMargins(root,id,did);
   if(root.dataset.dragReady)return;
   root.dataset.dragReady='1';
@@ -663,7 +806,7 @@ function sdLiveCursors(root,sheet,id,did){
     const range=document.createRange();range.selectNodeContents(body);range.setEnd(sel.focusNode,sel.focusOffset);
     channel.postMessage({session,sid:body.parentElement.dataset.docSectionId,name:MY_NAME,offset:range.toString().length});
   });
-  sheet.parentElement.addEventListener('scroll',()=>peers.forEach(draw));
+  for(const type of ['scroll','sd-zoom'])sheet.closest('.sd-page').addEventListener(type,()=>peers.forEach(draw));
   const timer=setInterval(()=>{
     if(!root.isConnected){clearInterval(timer);channel.close();return;}
     peers.forEach((peer,key)=>{
@@ -748,10 +891,7 @@ function sdCollaboration(root,sheet,id,did){
     const avatar=e.target.closest('.sd-credit');if(!avatar)return;
     const rect=avatar.getBoundingClientRect(),info=avatar.nextElementSibling;
     if(!info.matches(':popover-open'))info.showPopover();
-    const time=info.querySelector('time');
-    if(time)time.outerHTML=sdTime(time.dateTime);
-    const min=(root.querySelector('.sd-view-rail')?.getBoundingClientRect().right||0)+6;
-    info.style.left=Math.max(min,rect.right-info.offsetWidth)+'px';
+    info.style.left=Math.max(6,Math.min(innerWidth-info.offsetWidth-6,rect.left+(rect.width-info.offsetWidth)/2))+'px';
     info.style.top=(rect.bottom+info.offsetHeight>innerHeight-30?rect.top-info.offsetHeight:rect.bottom)+'px';
   };
   const conceal=e=>{
@@ -1302,7 +1442,7 @@ function sdHue(name){
 function sdWriterButton(name,date,title,listed=false){
   const role=(name.split(' ')[0].endsWith('a')?'Autorka':'Autor')+(title?' tytułu':' fragmentu');
   return `<button type="button" class="sd-credit${listed?' sd-listed':''}" data-author="${escAttr(name)}" style="--author-hue:${sdHue(name)}" aria-pressed="false" aria-label="Podświetl wkład – ${escAttr(name)}"><span class="sd-avatar">${memberAvatarContent(name)}</span>${listed?escHtml(name):''}</button>
-    <div class="sd-author-info" popover="manual" role="tooltip"><strong>${escHtml(name)}</strong><div>${role}${date?' · '+sdTime(date):''}</div></div>`;
+    <div class="sd-author-info" popover="manual" role="tooltip">${escHtml(name)}</div><span class="sd-author-detail"><strong>${escHtml(name)}</strong><div>${role}${date?' · '+sdTime(date):''}</div></span>`;
 }
 function sdDrawAuthors(root,d,state,positions,top){
   const lane=root.querySelector('.sd-authors .sd-lane');
@@ -1351,10 +1491,12 @@ function sdDrawAuthors(root,d,state,positions,top){
       }
       if(!node.parentElement)lane.append(node);
       const rect=block.getBoundingClientRect();
-      node.className='sd-writer'+(rect.height<32+18*Math.min(3,names.length-1)?' sd-compact':'');
-      node.style.setProperty('--sd-span',Math.max(1,rect.height)+'px');
+      node.className='sd-writer';
+      const stage=body.closest('.sd-stage');
+      const skip=(body.closest('.sd-sheet')._breaks?.get(block)||0)*Number(stage.dataset.scale);
+      node.style.setProperty('--sd-span',Math.max(1,rect.height-skip)+'px');
       node.style.setProperty('--author-hue',sdHue(names[0]));
-      positions.set(node,rect.top-top);
+      positions.set(node,rect.top-top+skip);
     }
   };
   const title=root.querySelector('.sd-paper-heading h1'),author=sdTitleOwner(d);
@@ -1369,10 +1511,15 @@ function sdDrawAuthors(root,d,state,positions,top){
   for(const node of previous.values())node.remove();
   root._paintCredit?.();
 }
-function sdToggleThreads(id,did,sid){
-  const state=sdView(id,did),opened=state.openThreads||[];
-  state.openThreads=opened.includes(sid)?opened.filter(s=>s!==sid):[...opened,sid];
-  sdRoot()?._refreshNotes?.();
+function sdToggleThreads(id,did,sid,key){
+  const root=sdRoot(),state=sdView(id,did);
+  const expanded=state.openThread===key&&root.querySelector('.sd-stage').dataset.margin==='full';
+  state.openThread=expanded?null:key;
+  state.comment=state.openThread;
+  if(!expanded)sdSetMargin(root,'full');
+  root._refreshNotes?.();
+  const note=[...root.querySelectorAll('.sd-note')].find(el=>el.dataset.noteKey===key);
+  if(note)note.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function sdNotes(idea,d,state){
   const args=sdArgs(idea.id,d.did),can=isActiveProjectMember(idea);
@@ -1387,16 +1534,18 @@ function sdNotes(idea,d,state){
         (pending&&counts?`<small>${counts.total} z ${counts.eligible} głosów</small><progress max="${counts.eligible||1}" value="${counts.total}"></progress>`:'')+
         (pending&&vote?.documentProposal?sdProposalText(vote):''));
     }
-    const threads=(section.comments||[]).filter(c=>!c.resolved&&c.kind!=='suggestion');
-    const expanded=state.openThreads?.includes(sid);
-    if(threads.length)html+=note('threads-'+sid,'thread-count',`<button type="button" aria-label="Komentarze (${threads.length})" aria-expanded="${!!expanded}" onclick="sdToggleThreads(${base})">${sdIcon('comment')} ${threads.length}</button>`);
     for(const c of section.comments||[]){
-      if(c.resolved||(!expanded&&c.kind!=='suggestion'))continue;
+      if(c.resolved)continue;
       const key=sdArgs(idea.id,d.did,sid,c.id),suggest=c.kind==='suggestion';
+      if(!suggest){
+        const count=1+(c.replies?.length||0),expanded=state.openThread===c.id;
+        html+=note('threads-'+c.id,'thread-count',`<button type="button" aria-label="Wątek komentarza, wiadomości: ${count}" aria-expanded="${expanded}" onclick="sdToggleThreads(${key})">${sdIcon('comment')} ${count}</button>`);
+        if(!expanded)continue;
+      }
       const menu=sdButton('Pokaż fragment',`sdJumpComment(${key})`)+
         (can&&c.by===MY_NAME?sdButton('Edytuj',`sdCommentAction(${key},'edit')`):'')+
         (can&&(c.by===MY_NAME||sdCanStructure(idea,d))?sdButton('Rozwiąż',`sdCommentAction(${key},'resolve')`):'');
-      html+=note(c.id,suggest?'proposal':'message',`<header>${sdProfile(c.by,{avatar:true,ideaId:idea.id})}${sdMenu('Opcje komentarza','⋯',menu)}
+      html+=note(c.id,suggest?'proposal':'message',`${suggest?`<button type="button" class="sd-open-proposal" title="Propozycja zmiany" aria-label="Propozycja zmiany" onclick="sdSetMargin(this,'full')">${sdIcon('pen')}</button>`:''}<header>${sdProfile(c.by,{avatar:true,ideaId:idea.id})}${sdMenu('Opcje komentarza','⋯',menu)}
         ${can?sdButton('♡ '+(c.likes?.length||0),`sdCommentAction(${key},'like')`):''}</header>
         ${sdTime(c.at)}<small class="sd-orphan" hidden>Fragment zmieniono lub usunięto.</small>
         ${suggest?`<strong>Propozycja zmiany</strong><div class="sd-suggestion">${c.operation==='insert'?'Dodaj po zaznaczeniu':`<del>${escHtml(c.anchor?.quote||'')}</del>`} → <ins>${escHtml(c.replacement||'Usuń fragment')}</ins></div>${sdButton('Rozpatrz propozycję',`sdJumpComment(${key})`)}`:''}
@@ -1419,10 +1568,7 @@ function sdOpenMarginVote(id,did,sid){
   sdSectionPanel(id,did,sid,'ballot');
 }
 function sdSyncMargins(root){
-  const scroll=root.querySelector('.sd-page').scrollTop;
-  for(const rail of root.querySelectorAll('.sd-margin')){
-    if(!rail.contains(document.activeElement)&&innerWidth>730)rail.scrollTop=scroll;
-  }
+  for(const tip of root.querySelectorAll('.sd-author-info:popover-open'))tip.hidePopover();
 }
 function sdMountMargins(root,id,did){
   root._sdObserver?.disconnect();
@@ -1450,7 +1596,7 @@ function sdMountMargins(root,id,did){
   else root.querySelector('.sd-note.sd-picked')?.scrollIntoView({block:'nearest'});
 }
 function sdDecorate(root,idea,d){
-  const page=root.querySelector('.sd-page'),top=page.getBoundingClientRect().top-page.scrollTop;
+  const page=root.querySelector('.sd-page'),stage=page.querySelector('.sd-stage'),top=stage.getBoundingClientRect().top;
   const state=sdView(idea.id,d.did),positions=new Map();
   const notes=[...root.querySelectorAll('[data-note-key]')];
   sdDrawAuthors(root,d,state,positions,top);
@@ -1459,8 +1605,9 @@ function sdDecorate(root,idea,d){
     if(!body)continue;
     const card=body.closest('.doc-section-card'),rect=card.getBoundingClientRect();
     const area=body.getBoundingClientRect();
-    positions.set('state-'+sid,rect.top-top);
-    positions.set('threads-'+sid,rect.top-top);
+    const lead=(body.closest('.sd-sheet')._breaks?.get(body.firstElementChild)||0)*Number(stage.dataset.scale);
+    positions.set('state-'+sid,rect.top-top+lead);
+
     const vote=sdCurrentVote(idea,d,sid);
     const anchors=(section.comments||[]).filter(c=>!c.resolved);
     if(vote?.open&&vote.previousSection?.id===sid&&typeof vote.documentProposal?.html==='string'&&!anchors.some(c=>c.id===vote.documentCommentId)){
@@ -1478,27 +1625,25 @@ function sdDecorate(root,idea,d){
       if(warning)warning.hidden=!c.anchor||!!lines.length||body._proposal===c;
       const at=lines[0]?.top??(area.height?area.top:rect.top);
       positions.set(c.id,at-top);
+      positions.set('threads-'+c.id,at-top);
     }
   }
-  for(const lane of root.querySelectorAll('.sd-lane')){
-    const items=[...lane.children];
-    lane.style.marginTop=innerWidth>730?(-lane.previousElementSibling.offsetHeight)+'px':'0';
-    let cursor=0;
-    for(const node of items){
-      const pos=positions.get(node.dataset.noteKey||node);
-      node.hidden=pos===undefined;
-      node._target=pos??Infinity;
-    }
-    items.sort((a,b)=>a._target-b._target);
-    for(const node of items){
-      if(node.hidden)continue;
-      const y=Math.max(cursor,node._target);
-      if(node.dataset.writer)node.style.setProperty('--sd-offset',(node._target-y)+'px');
-      node.style.top=y+'px';cursor=y+node.offsetHeight+(node.dataset.writer?2:12);
-    }
-    lane.style.height=Math.max(page.scrollHeight,cursor)+'px';
+  const items=[...root.querySelectorAll('.sd-collab .sd-lane > *')];
+  for(const node of items){
+    const pos=positions.get(node.dataset.noteKey||node);
+    node.hidden=pos===undefined;
+    node._target=pos??Infinity;
   }
-  sdSyncMargins(root);
+  items.sort((a,b)=>a._target-b._target);
+  let cursor=0;
+  for(const node of items){
+    if(node.hidden||!node.offsetWidth)continue;
+    const y=Math.max(cursor,node._target);
+    if(node.dataset.writer)node.style.setProperty('--sd-offset',(node._target-y)+'px');
+    node.style.top=y+'px';
+    cursor=y+node.offsetHeight+3;
+  }
+  stage.style.setProperty('--notes-height',cursor+'px');
 }
 document.addEventListener('selectionchange',()=>{
   const root=sdRoot(),selection=window.getSelection();
@@ -1545,6 +1690,7 @@ function sdSaveComment(id,did,sid,form){
   sdMentions(idea,did,sid,body);
   const inline=state.noteDraft;
   state.noteDraft=false;state.comment=comment.id;
+  if(inline)state.openThread=comment.id;
   if(!inline)closeAppModal();
   queuePersistence();sdSectionPanel(id,did,sid,state.mode==='edit'?'notes':'comments');
 }

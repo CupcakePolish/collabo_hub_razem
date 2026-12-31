@@ -501,3 +501,94 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
 #s-idea.on .sd-workspace .sd-sheet .sd-flow.sd-gap{margin:0!important;height:0}
 #s-idea.on .sd-workspace .sd-sheet .sd-gap>.sd-tail{position:absolute;bottom:0;min-height:1em!important;height:1.1em!important;line-height:1!important;opacity:0}
 #s-idea.on .sd-workspace .sd-sheet .sd-gap>.sd-tail:is(:hover,:focus){opacity:1;background:var(--p100)!important;border-radius:3px}
+
+/* A4 • independently scaled page and unscaled collaboration rail */
+#s-idea.on .sd-workspace[data-mode=edit] .sd-layout:has(.sd-stage){
+  grid-template-columns:0 minmax(0,1fr) 0!important;grid-template-rows:minmax(0,1fr)!important
+}
+.sd-layout:has(.sd-stage)>.sd-separator{display:none!important}
+#s-idea.on .sd-workspace .sd-layout>main.sd-page:has(.sd-stage){
+  padding:18px 14px!important;overflow:auto!important;grid-column:2!important;grid-row:1!important
+}
+.sd-stage{
+  --paper-width:210mm;--paper-height:297mm;--scale:1;--margin-width:56px;
+  position:relative;margin:0 auto;width:calc(var(--paper-width)*var(--scale) + var(--margin-width));
+  height:max(calc(var(--paper-height)*var(--scale)),var(--notes-height,0px));
+}
+.sd-paper-frame{
+  position:absolute;top:0;left:0;width:calc(var(--paper-width)*var(--scale));
+  height:calc(var(--paper-height)*var(--scale));overflow:clip;box-shadow:0 2px 12px #23193a20
+}
+#s-idea.on .sd-workspace .sd-stage .sd-sheet{
+  width:210mm!important;max-width:none!important;min-width:0!important;margin:0!important;
+  zoom:1!important;transform-origin:top left;transform:scale(var(--scale));padding:64px 67px!important;
+  border:0;box-shadow:none;background:repeating-linear-gradient(to bottom,var(--surf) 0 297mm,var(--sd-paper-bg) 297mm calc(297mm + 22px));
+}
+#s-idea.on .sd-workspace[data-mode=edit] .sd-stage .sd-sheet .sd-paper-heading h1{font-size:36px!important}
+#s-idea.on .sd-workspace .sd-stage .sd-sheet .sd-flow,
+#s-idea.on .sd-workspace .sd-stage .sd-flow>:is(.doc-section-editor,.doc-section-read){background:transparent!important}
+.sd-stage .sd-sheet :is(img,video,table){max-width:100%;max-height:250mm;object-fit:contain}
+.sd-collab{position:absolute;inset:0 0 0 auto;width:var(--margin-width);font:500 13px/1.4 var(--ch-work-font)}
+.sd-workspace .sd-collab :is(.sd-authors,.sd-context:has(.sd-notes),.sd-notes,.sd-lane){
+  display:block;position:absolute;inset:0;overflow:visible!important;margin:0!important;padding:0!important;
+  border:0;background:transparent;container-type:normal;pointer-events:none
+}
+.sd-collab .sd-margin>header{display:none!important}
+.sd-collab .sd-lane>:is(.sd-note,.sd-writer){position:absolute;margin:0;pointer-events:auto}
+.sd-workspace .sd-collab .sd-writer{
+  inset-inline:0 auto;padding:0 0 0 12px;width:100%;align-items:flex-start
+}
+.sd-workspace .sd-collab .sd-writer::after{
+  content:'';position:absolute;left:1px;right:auto;top:var(--sd-offset);width:2px;height:var(--sd-span);
+  background:hsl(var(--author-hue) 58% 56%);pointer-events:none
+}
+.sd-collab .sd-author-detail,.sd-collab .sd-open-proposal{display:none}
+.sd-workspace .sd-collab .sd-author-info{
+  padding:6px 9px;width:max-content;max-width:230px;color:white;background:#242235;
+  border:0;border-radius:6px;box-shadow:0 2px 6px #0002;font-size:12px;line-height:1.35
+}
+.sd-collab .sd-context:not(:has(.sd-notes)){
+  position:sticky;top:0;margin-left:6px;border:1px solid var(--bdr);border-radius:10px;
+  background:var(--surf);max-height:65vh;z-index:3;box-sizing:border-box
+}
+.sd-stage[data-margin=full] .sd-writer{display:grid;grid-template-columns:34px minmax(0,1fr);gap:5px 8px;padding:4px 10px 4px 14px}
+.sd-stage[data-margin=full] .sd-writer>.sd-credit:not(:first-child),
+.sd-stage[data-margin=full] .sd-writer .sd-more{margin-top:0}
+.sd-stage[data-margin=full] .sd-writer>.sd-author-detail{display:block;color:var(--txs);font-size:12px}
+.sd-author-detail strong{color:var(--txt);font-size:13px}
+.sd-stage[data-margin=full] .sd-note{margin-inline-start:10px}
+.sd-stage[data-margin=compact] .sd-note:not(.sd-thread-count,.sd-approved,.sd-voting,.sd-proposal),
+.sd-stage[data-margin=compact] .sd-note.sd-voting>:not(button),
+.sd-stage[data-margin=compact] .sd-note.sd-proposal>:not(.sd-open-proposal){display:none!important}
+.sd-stage[data-margin=compact] .sd-collab .sd-note{
+  left:7px;right:auto;width:44px;background:transparent;border:none;box-shadow:none;padding:0
+}
+.sd-stage[data-margin=compact] .sd-collab .sd-note button{display:flex;align-items:center;justify-content:center;gap:3px;padding:4px;width:100%;border:0;background:none;color:var(--p700);font-size:12px}
+.sd-stage[data-margin=compact] .sd-collab .sd-approved button{color:#168451}
+.sd-stage[data-margin=compact] .sd-collab .sd-voting button{font-size:0}
+.sd-stage[data-margin=compact] .sd-collab .sd-note button:hover{background:var(--p100)}
+.sd-stage[data-margin=line] .sd-collab :is(.sd-context,.sd-writer>*),
+.sd-stage[data-margin=compact] .sd-context:not(:has(.sd-notes)){display:none!important}
+.sd-stage[data-margin=line] .sd-collab .sd-writer{padding:0}
+.sd-workspace .sd-foot select{
+  max-width:155px;border:1px solid var(--bdr);border-radius:7px;padding:5px;
+  font:inherit;background:var(--surf);color:var(--txt)
+}
+.sd-page-number{white-space:nowrap;font-weight:600}
+.sd-writing-only .sd-layout{padding-inline-start:0!important}
+.sd-writing-only :is(.sd-view-rail,.sd-drawer,.sd-collab,.sd-head,.sd-tabs,.sd-margin-mode,.sd-live-caret),
+.sd-writing-only .sd-ribbon>:is(details,.sd-edge,i){display:none!important}
+.sd-writing-only .sd-ribbon{justify-content:center;padding-block:4px}
+.sd-writing-only .sd-stage{--notes-height:0px!important}
+.sd-stage[data-margin=line] .sd-collab .sd-writer{height:1px}
+.sd-stage[data-margin=full] .sd-collab .sd-writer>.sd-credit{margin:0}
+.sd-collab .sd-writer .sd-contributors .sd-author-detail{display:none}
+.sd-stage:has(.sd-context:not(:has(.sd-notes))):not([data-margin=line]) .sd-authors{visibility:hidden}
+.sd-stage[data-margin=compact] .sd-note .sd-state-link svg{flex:none}
+.sd-writing-only .sd-tools>.sd-ribbon{min-height:34px;padding:4px 10px}
+.sd-workspace .sd-foot{flex-wrap:wrap}
+@media(max-width:1100px){
+  .sd-workspace .sd-foot{gap:4px;padding-inline:8px}
+  .sd-workspace .sd-foot select{max-width:122px}
+  .sd-workspace .sd-foot input{width:85px}
+}
