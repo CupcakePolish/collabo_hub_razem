@@ -707,6 +707,11 @@ function sdUndoStep(id,did,direction){
   if(step.suggestion){
     if(section.html!==step.base)return;
     const comments=section.comments??=[];
+    if(to.proposal){
+      const base=sdPlain(section.html),result=sdComparableText(sdPlain(to.html));
+      if(sdDuplicate(comments,base,result,from.proposal?.id))return toast('Taka poprawka już czeka na rozpatrzenie.','warn');
+    }
+    delete body._duplicate;
     if(from.proposal){
       const index=comments.findIndex(c=>c.id===from.proposal.id);
       if(index<0||comments[index].resolved||comments[index].replies?.length)return;
@@ -815,6 +820,31 @@ function sdLiveCursors(root,sheet,id,did){
     });
   },500);
 }
+// Compare the resulting text, not the editor's choice of anchor for an insertion.
+function sdComparableText(text){
+  return text.replace(/\u00a0/g,' ').normalize('NFC');
+}
+function sdSuggestionResult(base,c){
+  const hit=sdLocate(base,c.anchor);
+  if(!hit)return null;
+  const start=c.operation==='insert'?hit.end:hit.start;
+  return sdComparableText(base.slice(0,start)+(c.replacement||'')+base.slice(hit.end));
+}
+function sdDuplicate(comments,base,result,except){
+  return comments.find(c=>c.kind==='suggestion'&&!c.resolved&&c.id!==except&&
+    sdSuggestionResult(base,c)===result);
+}
+function sdCanSuggest(section,c){
+  const base=sdPlain(section.html),result=sdSuggestionResult(base,c);
+  if(result===null)return true;
+  if(result===sdComparableText(base)){
+    toast('Tekst jest już taki sam.','warn');return false;
+  }
+  if(sdDuplicate(section.comments||[],base,result,c.id)){
+    toast('Taka poprawka już czeka na rozpatrzenie.','warn');return false;
+  }
+  return true;
+}
 function sdCollaboration(root,sheet,id,did){
   const {idea,d}=docSectionOf(id,did,''),state=sdView(id,did);
   const sectionFor=node=>d.sections.find(s=>s.id===node.closest('[data-doc-section-id]')?.dataset.docSectionId);
@@ -843,10 +873,22 @@ function sdCollaboration(root,sheet,id,did){
     const before=original.content.textContent,after=body.textContent;
     if(!before)return;
     const comments=section.comments||=[];
-    if(before===after){
-      if(body._proposal){section.comments=comments.filter(c=>c!==body._proposal);delete body._proposal;queuePersistence();refreshNotes();}
+    const result=sdComparableText(after),unchanged=result===sdComparableText(before);
+    const duplicate=!unchanged&&sdDuplicate(comments,before,result,body._proposal?.id);
+    if(unchanged||duplicate){
+      const current=body._proposal;
+      if(current){
+        section.comments=comments.filter(c=>c.id!==current.id);
+        delete body._proposal;
+        queuePersistence();
+      }
+      state.comment=duplicate?.id;
+      body._duplicate=duplicate?.id;
+      if(unchanged)delete body._origin;
+      refreshNotes();
       return;
     }
+    delete body._duplicate;
     let {start,end}=sdDiffBounds(before,after);
     // Anchor insertions to adjacent original text so repeated phrases can be located.
     if(start+end===before.length){if(start)start--;else if(end)end--;}
@@ -854,7 +896,7 @@ function sdCollaboration(root,sheet,id,did){
     if(!body._proposal){
       body._proposal={id:crypto.randomUUID(),kind:'suggestion',by:MY_NAME,at:new Date().toISOString(),replies:[]};
       comments.push(body._proposal);
-      toast(section.state==='accepted'?'Zapisano propozycję nowej wersji.':'Zapisano propozycję zmiany.','ok');
+
     }
     Object.assign(body._proposal,{operation:replacement?'replace':'delete',replacement,
       text:section.state==='accepted'?'Propozycja nowej wersji':replacement?'Propozycja zmiany':'Propozycja usunięcia',
@@ -865,6 +907,8 @@ function sdCollaboration(root,sheet,id,did){
   sheet.addEventListener('focusout',e=>{
     const body=e.target.closest('.sd-suggest-editor');if(!body)return;
     const section=sectionFor(body);if(!section)return;
+    if(body._duplicate)toast('Taka poprawka już czeka na rozpatrzenie.','warn');
+    delete body._duplicate;
     body.innerHTML=sanitizeRichHtml(section.html);delete body._proposal;
     requestAnimationFrame(()=>{if(root.isConnected)sdDecorate(root,idea,d);});
   });
@@ -923,11 +967,11 @@ function sdBindAuthorActions(root,id,did){
     CSS.highlights?.delete('sd-contribution');
     if(!active?.isConnected){active=null;return;}
     const node=active.closest('.sd-writer'),name=active.dataset.author;
-    const ranges=node._credits.filter(r=>r.by===name).map(r=>{
-      const text=node._body.textContent.slice(r.start,r.end);
+    const ranges=node._parts.flatMap(({body,contributions})=>contributions.filter(r=>r.by===name).map(r=>{
+      const text=body.textContent.slice(r.start,r.end);
       if(!text.trim())return null;
-      return sdTextRange(node._body,r.start+text.length-text.trimStart().length,r.start+text.trimEnd().length);
-    }).filter(Boolean);
+      return sdTextRange(body,r.start+text.length-text.trimStart().length,r.start+text.trimEnd().length);
+    }).filter(Boolean));
     sheet.style.setProperty('--author-hue',sdHue(name));
     if(CSS.highlights&&window.Highlight)CSS.highlights.set('sd-contribution',new Highlight(...ranges));
     else if(ranges.length&&getSelection().isCollapsed)getSelection().addRange(ranges[0]);
@@ -959,7 +1003,7 @@ function sdBindAuthorActions(root,id,did){
     event.preventDefault();
     event.stopPropagation();
     menu?.remove();
-    const sid=avatar.closest('.sd-writer').dataset.writer,name=avatar.dataset.author;
+    const sections=[...new Set(avatar.closest('.sd-writer')._parts.map(part=>part.sid))],name=avatar.dataset.author;
     const person=members.find(m=>m.name===name);
     const popup=document.createElement('div');
     menu=popup;
@@ -972,7 +1016,12 @@ function sdBindAuthorActions(root,id,did){
       button.onclick=()=>{popup.remove();run();};
       popup.append(button);
     };
-    action(sid==='@title'?'Historia tytułu':'Historia fragmentu',()=>sdAuthorHistory(id,did,sid));
+    const fragments=sections.filter(sid=>sid!=='@title');
+    for(const sid of sections){
+      const label=sid==='@title'?'Historia tytułu':fragments.length===1?'Historia fragmentu':
+        'Historia · '+(docSectionOf(id,did,sid).section?.title||'Fragment').slice(0,42);
+      action(label,()=>sdAuthorHistory(id,did,sid));
+    }
     if(person){
       action('Profil autora',()=>{sdBeforeProfile(id,false);openMember(person.id);});
       if(name!==MY_NAME&&!chatPersonBlocked(name))action('Napisz wiadomość',()=>openDiscoverChat('person:'+person.id));
@@ -1060,7 +1109,7 @@ function sdMountWriting(root,id,did){
     delete body._beforeStep;
     const sid=body.parentElement.dataset.docSectionId,{d,section}=docSectionOf(id,did,sid);
     if(!section||before.html===after.html)return;
-    if(body.matches('.sd-suggest-editor')&&!before.proposal&&!after.proposal)return;
+    if(body.matches('.sd-suggest-editor')&&!before.proposal&&!after.proposal&&sdComparableText(sdPlain(before.html))===sdComparableText(sdPlain(after.html)))return;
     if(!body.matches('.sd-suggest-editor')){
       const prior=sdView(id,did).undoSteps?.at(-1);
       before.credits=section.html===before.html?sdRuns(section,d):
@@ -1450,6 +1499,7 @@ function sdDrawAuthors(root,d,state,positions,top){
   const previous=new Map([...lane.children].map(node=>[node.dataset.group,node]));
   const selection=getSelection();
   const selected=selection.rangeCount&&!selection.isCollapsed&&root.querySelector('.sd-sheet').contains(selection.anchorNode)?selection.getRangeAt(0):null;
+  let group=null;
   const draw=(body,sid,owner,runs,date)=>{
     if(!body)return;
     const blocks=[...body.children].filter(el=>el.matches('p,h1,h2,h3,h4,h5,h6,div,ul,ol,blockquote,pre,table'));
@@ -1459,7 +1509,7 @@ function sdDrawAuthors(root,d,state,positions,top){
     for(const [index,block] of blocks.entries()){
       const start=text.indexOf(block.textContent,cursor),end=start+block.textContent.length;
       cursor=end;
-      if(selected&&!selected.intersectsNode(block))continue;
+      if(selected&&!selected.intersectsNode(block)){group=null;continue;}
       let from=start,to=end;
       const offset=(node,pos)=>{
         const range=document.createRange();range.selectNodeContents(block);range.setEnd(node,pos);
@@ -1475,12 +1525,22 @@ function sdDrawAuthors(root,d,state,positions,top){
         if(selected&&(r.end<=from||r.start>=to||!text.slice(Math.max(from,r.start),Math.min(to,r.end)).trim()))continue;
         if(!authors.has(r.by))authors.set(r.by,r.at||date);
       }
-      if(!authors.size)continue;
+      if(!authors.size){group=null;continue;}
       const names=[...authors.keys()].sort((a,b)=>Number(b===owner)-Number(a===owner));
+      const rect=block.getBoundingClientRect();
+      const stage=body.closest('.sd-stage');
+      const skip=(body.closest('.sd-sheet')._breaks?.get(block)||0)*Number(stage.dataset.scale);
+      const part={sid,body,contributions,top:rect.top-top+skip};
+      const identity=JSON.stringify(names);
+      if(group&&group.identity===identity){
+        group.node._parts.push(part);
+        group.node.style.setProperty('--sd-span',Math.max(1,rect.bottom-top-positions.get(group.node))+'px');
+        continue;
+      }
       const key=JSON.stringify([sid,index]),node=previous.get(key)||document.createElement('div');
       previous.delete(key);
       node.dataset.group=key;node.dataset.writer=sid;
-      node._credits=contributions;node._body=body;
+      node._parts=[part];group={identity,node};
       const signature=JSON.stringify([...authors]);
       if(node._signature!==signature){
         node._signature=signature;
@@ -1490,10 +1550,7 @@ function sdDrawAuthors(root,d,state,positions,top){
           <div class="sd-contributors" popover="auto">${names.slice(3).map(n=>avatar(n,true)).join('')}</div>`:'');
       }
       if(!node.parentElement)lane.append(node);
-      const rect=block.getBoundingClientRect();
       node.className='sd-writer';
-      const stage=body.closest('.sd-stage');
-      const skip=(body.closest('.sd-sheet')._breaks?.get(block)||0)*Number(stage.dataset.scale);
       node.style.setProperty('--sd-span',Math.max(1,rect.height-skip)+'px');
       node.style.setProperty('--author-hue',sdHue(names[0]));
       positions.set(node,rect.top-top+skip);
@@ -1639,18 +1696,20 @@ function sdDecorate(root,idea,d){
     const paragraphs=new Map(),groups=new Map();
     for(const node of items){
       if(node.hidden||!node.dataset.writer)continue;
-      if(!paragraphs.has(node.dataset.writer))paragraphs.set(node.dataset.writer,[]);
-      paragraphs.get(node.dataset.writer).push(node);
+      for(const part of node._parts){
+        if(!paragraphs.has(part.sid))paragraphs.set(part.sid,[]);
+        paragraphs.get(part.sid).push(part);
+      }
     }
     for(const node of notes){
       if(node.hidden)continue;
       const sid=node.dataset.noteSection,blocks=paragraphs.get(sid);
       if(node.classList.contains('sd-approved')){
         node._beside=blocks?.[0];
-        if(node._beside)node._target=node._beside._target;
+        if(node._beside)node._target=node._beside.top;
       }
       if(!node.classList.contains('sd-proposal'))continue;
-      const owner=blocks?.findLast(block=>block._target<=node._target+1);
+      const owner=blocks?.findLast(block=>block.top<=node._target+1);
       const key=owner||sid;
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(node);
@@ -1668,7 +1727,7 @@ function sdDecorate(root,idea,d){
   for(const node of items){
     if(node.hidden||!node.offsetWidth)continue;
     if(compact&&node._beside){
-      node.style.top=node._beside.style.top;
+      node.style.top=node._beside.top+'px';
       continue;
     }
     const y=Math.max(cursor,node._target);
@@ -1719,6 +1778,7 @@ function sdSaveComment(id,did,sid,form){
   const replacement=operation==='delete'?'':form.elements.replacement?.value||'';
   if(draft.kind==='suggestion'&&operation==='insert'&&!replacement.trim())return toast('Wpisz tekst do dodania.','warn');
   const comment={operation,id:crypto.randomUUID(),by:MY_NAME,at:new Date().toISOString(),text:body,anchor:draft.anchor,kind:draft.kind,replacement,replies:[]};
+  if(comment.kind==='suggestion'&&!sdCanSuggest(section,comment))return;
   (section.comments||=[]).push(comment);delete state.composing;
   sdMentions(idea,did,sid,body);
   const inline=state.noteDraft;
@@ -1826,7 +1886,7 @@ function sdReply(id,did,sid,key,value){
   sdMentions(idea,did,sid,text);queuePersistence();sdReopen(id,did);
 }
 function sdCommentAction(id,did,sid,key,action,value){
-  const {idea,d,comment}=sdFindComment(id,did,sid,key);
+  const {idea,d,section,comment}=sdFindComment(id,did,sid,key);
   if(!comment||!isActiveProjectMember(idea))return;
   if(action==='edit'&&comment.by===MY_NAME){
     if(value===undefined)return appModal(`<h3>Edytuj komentarz</h3><form class="sd-form" onsubmit="event.preventDefault();sdCommentAction(${sdArgs(id,did,sid,key,'edit')},this.elements.text.value)"><textarea name="text" required>${escHtml(comment.text)}</textarea><button>Zapisz</button></form>`);
@@ -1834,7 +1894,10 @@ function sdCommentAction(id,did,sid,key,action,value){
     comment.text=value.trim();comment.editedAt=new Date().toISOString();closeAppModal();
   }else if(action==='like'){
     const likes=new Set(comment.likes||[]);if(likes.has(MY_NAME))likes.delete(MY_NAME);else likes.add(MY_NAME);comment.likes=[...likes];
-  }else if(action==='resolve'&&(comment.by===MY_NAME||sdCanStructure(idea,d)))comment.resolved=!comment.resolved;
+  }else if(action==='resolve'&&(comment.by===MY_NAME||sdCanStructure(idea,d))){
+    if(comment.resolved&&comment.kind==='suggestion'&&!sdCanSuggest(section,comment))return;
+    comment.resolved=!comment.resolved;
+  }
   else if(action==='reject'&&sdCanStructure(idea,d)){comment.resolved=true;comment.outcome='rejected';}
   else return;
   queuePersistence();sdReopen(id,did);
