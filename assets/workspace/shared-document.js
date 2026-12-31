@@ -231,7 +231,7 @@ function sdZoom(el,value,clientY,clientX){
   if(el!==page||clientY!=null)state.pinMargin=false;
   state.fit=fit?value:null;
   let mode=state.margin||'compact';
-  const sizes={line:8,compact:56,full:320};
+  const sizes={line:8,compact:92,full:320};
   if(stage){
     if(stage._width>width+1)state.pinMargin=false;
     stage._width=width;
@@ -240,7 +240,7 @@ function sdZoom(el,value,clientY,clientX){
   if(!fit&&!state.pinMargin&&!state.noteDraft){
     const spare=width-sdA4.width*Number(value)/100;
     if(mode==='full'&&spare<320)mode='compact';
-    if(spare<56)mode='line';
+    if(spare<sizes.compact)mode='line';
   }
   const margin=hide?0:sizes[mode];
   const size=fit?Math.floor(100*Math.min((width-margin)/sdA4.width,value==='page'?height/sdA4.height:Infinity)):Number(value);
@@ -1545,7 +1545,7 @@ function sdNotes(idea,d,state){
       const menu=sdButton('Pokaż fragment',`sdJumpComment(${key})`)+
         (can&&c.by===MY_NAME?sdButton('Edytuj',`sdCommentAction(${key},'edit')`):'')+
         (can&&(c.by===MY_NAME||sdCanStructure(idea,d))?sdButton('Rozwiąż',`sdCommentAction(${key},'resolve')`):'');
-      html+=note(c.id,suggest?'proposal':'message',`${suggest?`<button type="button" class="sd-open-proposal" title="Propozycja zmiany" aria-label="Propozycja zmiany" onclick="sdSetMargin(this,'full')">${sdIcon('pen')}</button>`:''}<header>${sdProfile(c.by,{avatar:true,ideaId:idea.id})}${sdMenu('Opcje komentarza','⋯',menu)}
+      html+=note(c.id,suggest?'proposal':'message',`${suggest?`<button type="button" class="sd-open-proposal" title="Propozycja zmiany" aria-label="Propozycja zmiany" onclick="sdSetMargin(this,'full')">${sdIcon('pen')}<b>1</b></button>`:''}<header>${sdProfile(c.by,{avatar:true,ideaId:idea.id})}${sdMenu('Opcje komentarza','⋯',menu)}
         ${can?sdButton('♡ '+(c.likes?.length||0),`sdCommentAction(${key},'like')`):''}</header>
         ${sdTime(c.at)}<small class="sd-orphan" hidden>Fragment zmieniono lub usunięto.</small>
         ${suggest?`<strong>Propozycja zmiany</strong><div class="sd-suggestion">${c.operation==='insert'?'Dodaj po zaznaczeniu':`<del>${escHtml(c.anchor?.quote||'')}</del>`} → <ins>${escHtml(c.replacement||'Usuń fragment')}</ins></div>${sdButton('Rozpatrz propozycję',`sdJumpComment(${key})`)}`:''}
@@ -1634,10 +1634,43 @@ function sdDecorate(root,idea,d){
     node.hidden=pos===undefined;
     node._target=pos??Infinity;
   }
-  items.sort((a,b)=>a._target-b._target);
+  const compact=stage.dataset.margin==='compact';
+  if(compact){
+    const paragraphs=new Map(),groups=new Map();
+    for(const node of items){
+      if(node.hidden||!node.dataset.writer)continue;
+      if(!paragraphs.has(node.dataset.writer))paragraphs.set(node.dataset.writer,[]);
+      paragraphs.get(node.dataset.writer).push(node);
+    }
+    for(const node of notes){
+      if(node.hidden)continue;
+      const sid=node.dataset.noteSection,blocks=paragraphs.get(sid);
+      if(node.classList.contains('sd-approved')){
+        node._beside=blocks?.[0];
+        if(node._beside)node._target=node._beside._target;
+      }
+      if(!node.classList.contains('sd-proposal'))continue;
+      const owner=blocks?.findLast(block=>block._target<=node._target+1);
+      const key=owner||sid;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(node);
+    }
+    for(const group of groups.values()){
+      group.sort((a,b)=>a._target-b._target);
+      const button=group[0].querySelector('.sd-open-proposal');
+      button.querySelector('b').textContent=group.length;
+      button.setAttribute('aria-label','Propozycje zmian ('+group.length+')');
+      for(const extra of group.slice(1))extra.hidden=true;
+    }
+  }
+  items.sort((a,b)=>a._target-b._target||Number(!!b.dataset.writer)-Number(!!a.dataset.writer));
   let cursor=0;
   for(const node of items){
     if(node.hidden||!node.offsetWidth)continue;
+    if(compact&&node._beside){
+      node.style.top=node._beside.style.top;
+      continue;
+    }
     const y=Math.max(cursor,node._target);
     if(node.dataset.writer)node.style.setProperty('--sd-offset',(node._target-y)+'px');
     node.style.top=y+'px';

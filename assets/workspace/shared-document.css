@@ -511,7 +511,7 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
   padding:18px 14px!important;overflow:auto!important;grid-column:2!important;grid-row:1!important
 }
 .sd-stage{
-  --paper-width:210mm;--paper-height:297mm;--scale:1;--margin-width:56px;
+  --paper-width:210mm;--paper-height:297mm;--scale:1;--margin-width:92px;
   position:relative;margin:0 auto;width:calc(var(--paper-width)*var(--scale) + var(--margin-width));
   height:max(calc(var(--paper-height)*var(--scale)),var(--notes-height,0px));
 }
@@ -551,7 +551,7 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
   position:sticky;top:0;margin-left:6px;border:1px solid var(--bdr);border-radius:10px;
   background:var(--surf);max-height:65vh;z-index:3;box-sizing:border-box
 }
-.sd-stage[data-margin=full] .sd-writer{display:grid;grid-template-columns:34px minmax(0,1fr);gap:5px 8px;padding:4px 10px 4px 14px}
+.sd-stage[data-margin=full] .sd-writer{display:grid;grid-template-columns:42px minmax(0,1fr);gap:7px 10px;padding:4px 10px 4px 14px}
 .sd-stage[data-margin=full] .sd-writer>.sd-credit:not(:first-child),
 .sd-stage[data-margin=full] .sd-writer .sd-more{margin-top:0}
 .sd-stage[data-margin=full] .sd-writer>.sd-author-detail{display:block;color:var(--txs);font-size:12px}
@@ -561,10 +561,17 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
 .sd-stage[data-margin=compact] .sd-note.sd-voting>:not(button),
 .sd-stage[data-margin=compact] .sd-note.sd-proposal>:not(.sd-open-proposal){display:none!important}
 .sd-stage[data-margin=compact] .sd-collab .sd-note{
-  left:7px;right:auto;width:44px;background:transparent;border:none;box-shadow:none;padding:0
+  left:10px;right:auto;width:68px;background:transparent;border:none;box-shadow:none;padding:0
 }
-.sd-stage[data-margin=compact] .sd-collab .sd-note button{display:flex;align-items:center;justify-content:center;gap:3px;padding:4px;width:100%;border:0;background:none;color:var(--p700);font-size:12px}
-.sd-stage[data-margin=compact] .sd-collab .sd-approved button{color:#168451}
+.sd-stage[data-margin=compact] .sd-collab .sd-note button{display:flex;align-items:center;justify-content:flex-start;gap:7px;padding:3px;width:100%;border:0;background:none;color:var(--p700);font-size:19px;font-weight:700;line-height:1.2}
+.sd-workspace .sd-collab .sd-writer>.sd-credit{width:42px;height:42px}
+.sd-workspace .sd-collab .sd-writer>.sd-credit:not(:first-child),
+.sd-workspace .sd-collab .sd-writer>.sd-more{width:36px;height:36px;font-size:14px}
+.sd-stage[data-margin=compact] .sd-collab .sd-writer>:is(.sd-credit:not(:first-child),.sd-more){margin-top:-13px}
+.sd-stage[data-margin=compact] .sd-collab .sd-note button svg{width:26px;height:26px;stroke-width:1.9}
+.sd-stage[data-margin=compact] .sd-collab .sd-note.sd-approved{left:56px;width:34px}
+.sd-stage[data-margin=compact] .sd-collab .sd-approved button{color:#168451;height:42px;justify-content:center}
+.sd-stage[data-margin=compact] .sd-collab .sd-open-proposal b{font:inherit}
 .sd-stage[data-margin=compact] .sd-collab .sd-voting button{font-size:0}
 .sd-stage[data-margin=compact] .sd-collab .sd-note button:hover{background:var(--p100)}
 .sd-stage[data-margin=line] .sd-collab :is(.sd-context,.sd-writer>*),
