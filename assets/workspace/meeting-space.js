@@ -656,14 +656,11 @@ const meetingSpace=(()=>{
       </aside></div></section>`;
   }
   function equipment(r){
-    const features=amenityGroups.map((ids,n)=>{
-      const visible=ids.filter(i=>duOffersAmenity(r,amenities[i][0]));
-      if(!visible.length)return '';
-      return `<h2>${n?'Dostępność architektoniczna':'Udogodnienia'}</h2><div class="ms-amenities">${visible.map(i=>{
-        const [name,desc]=amenities[i];
-        return `<details><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${amenityPaths[i]}"/></svg>${h(name)}${dictionaryNavIcon('arrow')}</summary><p>${h(desc)}</p></details>`;
-      }).join('')}</div>`;
-    }).join('');
+    const visible=amenityGroups.flat().filter(i=>duOffersAmenity(r,amenities[i][0]));
+    const features=visible.length?`<h2>Udogodnienia</h2><div class="ms-amenities">${visible.map(i=>{
+      const [name,desc]=amenities[i];
+      return `<details><summary>${amenityIcon(i)}${h(name)}${dictionaryNavIcon('arrow')}</summary><p>${h(r.space.amenityNotes?.[name]??desc)}</p></details>`;
+    }).join('')}</div>`:'';
     return `<section class="ms-equipment">${r.space.items.map((item,i)=>{
       const linked=catalogResources.find(x=>x.id===item.link&&rcVisible(x)&&(!x.sourceDocument||rcDocument(x))&&(!x.paused||rcOwn(x)));
       return `<details ${i===0?'open':''}><summary>${pic(item.photos[0],item.name)}<span><strong>${h(item.name)}</strong>${h(info(item))}</span>${dictionaryNavIcon('arrow')}</summary>
@@ -701,16 +698,53 @@ const meetingSpace=(()=>{
       ${creating?button('new-save','Zapisz szkic','ch-btn-secondary')+button('new-publish','Opublikuj','ch-btn-primary','disabled'):
         '<button type="submit" class="ch-btn-primary">Zapisz zmiany</button>'}</div>`;
   }
+  const amenityIcon=i=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${amenityPaths[i]}"/></svg>`;
+  const filledSpace=p=>({...p,amenities:p.amenities.filter(Boolean)});
   function editAmenities(p){
-    return amenityGroups.map((ids,n)=>{
-      const list=ids.map(i=>({name:amenities[i][0],i}));
-      const missing=list.filter(x=>!p.amenities.includes(x.name));
-      const heading=n?'Dostępność architektoniczna':'Udogodnienia';
-      return `<section class="ms-edit-amenities"><h2>${heading}</h2><div class="ms-tags">
-        ${list.filter(x=>p.amenities.includes(x.name)).map(({name,i})=>button('remove-amenity',h(name)+' ×','',`data-i="${i}" aria-label="Usuń – ${a(name)}"`)).join('')}
-        ${missing.length?`<select data-add-amenity aria-label="Dodaj – ${heading}">${options([['','＋ Dodaj z listy'],...missing.map(x=>[String(x.i),x.name])],'')}</select>`:''}
-      </div></section>`;
-    }).join('');
+    const choices=amenityGroups.flat().filter(i=>!p.amenities.includes(amenities[i][0]));
+    const arrow='<svg class="ms-am-arrow" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+    const cards=p.amenities.map((name,i)=>{
+      const remove=button('remove-amenity','×','ms-am-remove',`data-i="${i}" aria-label="Usuń ${a(name||'puste pole')}"`);
+      if(name){
+        const idx=amenities.findIndex(x=>x[0]===name);
+        return `<details class="ms-am-card"><summary>${idx<0?dictionaryNavIcon('concept'):amenityIcon(idx)}<strong>${h(name)}</strong>${remove}${arrow}</summary>
+          <textarea data-am-note="${i}" aria-label="Opis – ${a(name)}" rows="2" placeholder="Dodaj opis…">${h(p.amenityNotes?.[name]??amenities[idx]?.[1]??'')}</textarea></details>`;
+      }
+      return `<div class="ms-am-card ms-am-picker">
+        <div>${catalogResourceIcon('search')}<input type="text" autocomplete="off" data-am-search aria-label="Szukaj udogodnienia" placeholder="Szukaj udogodnienia…" aria-expanded="false" aria-controls="ms-am-list-${i}">${remove}
+        <button type="button" class="ms-am-toggle" aria-label="Lista udogodnień" aria-expanded="false" aria-controls="ms-am-list-${i}">${arrow}</button></div>
+        <div class="ms-am-menu" id="ms-am-list-${i}" hidden>${choices.map(j=>button('choose-amenity',amenityIcon(j)+`<span>${h(amenities[j][0])}</span><b aria-hidden="true">＋</b>`,'',`data-i="${i}" data-choice="${j}"`)).join('')}
+        <small role="status" hidden>Brak pasujących udogodnień.</small></div></div>`;
+    });
+    if(choices.length>p.amenities.filter(x=>!x).length)cards.push(button('add-amenity','＋ Dodaj udogodnienie','ms-am-add'));
+    return `<section class="ms-edit-amenities"><h2>Udogodnienia</h2><div class="ms-amenities">${cards.join('')}</div></section>`;
+  }
+  function bindAmenityPicker(card){
+    const input=card.querySelector('input'),toggle=card.querySelector('.ms-am-toggle'),menu=card.querySelector('.ms-am-menu');
+    const choices=[...menu.querySelectorAll('button')];
+    function show(open){
+      menu.hidden=!open;
+      for(const el of [input,toggle])el.setAttribute('aria-expanded',String(open));
+      if(!open)return;
+      const q=duNorm(input.value);
+      choices.forEach(el=>el.hidden=!duNorm(el.querySelector('span').textContent).includes(q));
+      menu.querySelector('small').hidden=choices.some(el=>!el.hidden);
+      const rect=card.getBoundingClientRect();
+      card.classList.toggle('ms-am-above',innerHeight-rect.bottom<menu.offsetHeight+95&&rect.top>menu.offsetHeight+75);
+    }
+    menu.onmousedown=toggle.onmousedown=e=>e.preventDefault();
+    input.onfocus=input.onclick=input.oninput=()=>show(true);
+    toggle.onclick=()=>{if(menu.hidden){input.focus();show(true);}else show(false);};
+    card.onfocusout=e=>{if(!card.contains(e.relatedTarget))show(false);};
+    card.onkeydown=e=>{
+      if(e.key==='Escape'){input.focus();show(false);return;}
+      if(e.key==='Enter'&&e.target===input){e.preventDefault();menu.querySelector('button:not([hidden])')?.click();return;}
+      if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+      e.preventDefault();show(true);
+      const list=choices.filter(el=>!el.hidden),index=list.indexOf(e.target);
+      (e.key==='ArrowDown'?list[index+1]:list[index-1])?.focus();
+      if(index===0&&e.key==='ArrowUp')input.focus();
+    };
   }
 
   const field=(key,text,obj,type='text',extra='')=>label(text,`<input type="${type}" data-bind="${key}" value="${a(String(obj[key]??''))}" ${extra}>`);
@@ -858,6 +892,7 @@ const meetingSpace=(()=>{
       spot(node,()=>`<textarea class="ms-plain" aria-label="Zasada korzystania" rows="2" data-rule-text="${node.dataset.rule}">${h(row[1])}</textarea>`,
         el=>el.firstChild.textContent=row[1]||'Dodaj treść zasady');
     });
+    form.querySelectorAll('.ms-am-picker').forEach(bindAmenityPicker);
     const search=form.querySelector('[data-find]');
     if(search){
       const menu=search.nextElementSibling,choices=equipmentChoices();
@@ -881,6 +916,9 @@ const meetingSpace=(()=>{
     };
     form.oninput=e=>{
       const el=e.target,k=el.dataset.bind;
+      if(valid()&&el.hasAttribute('data-am-note')){
+        remember(el);(p.amenityNotes??={})[p.amenities[+el.dataset.amNote]]=el.value;return;
+      }
       if(valid()&&el.hasAttribute('data-purpose-description')){
         remember(el);
         (p.purposeDescriptions??={})[el.dataset.purposeDescription]=el.value;
@@ -902,11 +940,6 @@ const meetingSpace=(()=>{
     };
     form.onchange=async e=>{
       if(!valid())return;
-      if(e.target.matches('[data-add-amenity]')&&e.target.value){
-        remember();
-        p.amenities.push(amenities[Number(e.target.value)][0]);
-        return redraw();
-      }
       if(e.target.matches('[data-purpose]')&&e.target.value){
         const term=duRecord(e.target.value);
         if(!term||term.branch!=='purposes'||term.status!=='active')return;
@@ -949,7 +982,9 @@ const meetingSpace=(()=>{
       switch(action){
         case 'add-rule':p.terms.push(['tag','']);break;
         case 'remove-rule':p.terms.splice(i,1);break;
-        case 'remove-amenity':p.amenities=p.amenities.filter(name=>name!==amenities[i][0]);break;
+        case 'add-amenity':p.amenities.push('');break;
+        case 'remove-amenity':delete p.amenityNotes?.[p.amenities[i]];p.amenities.splice(i,1);break;
+        case 'choose-amenity':p.amenities[i]=amenities[+btn.dataset.choice][0];break;
         case 'format':{
           const el=form.querySelector('#ms-description'),from=el.selectionStart,to=el.selectionEnd,text=el.value.slice(from,to);
           const mark=['**','_'][i];
@@ -983,6 +1018,7 @@ const meetingSpace=(()=>{
         default:return;
       }
       redraw();
+      if(action==='add-amenity')Array.from(host.querySelectorAll('[data-am-search]')).at(-1)?.focus();
       if(action==='add-rule')Array.from(page.querySelectorAll('[data-rule]')).at(-1)?.click();
       if(btn.dataset.ms==='param')Array.from(page.querySelectorAll('[data-param]')).at(-1)?.focus();
     };
@@ -994,7 +1030,7 @@ const meetingSpace=(()=>{
       if(p.terms.some(row=>!row[1].trim()))return toast('Uzupełnij lub usuń pustą zasadę.','warn');
       const before=duClone(r);
       const city=duFind(d.location.trim(),'city');
-      Object.assign(r,{space:p,displayTitle:d.displayTitle.trim(),location:d.location.trim(),locationTermId:city?.id||'',description:d.description,tags:d.tags,features:[p.size+' m²',p.seats+' osób'],updatedAt:new Date().toISOString()});
+      Object.assign(r,{space:filledSpace(p),displayTitle:d.displayTitle.trim(),location:d.location.trim(),locationTermId:city?.id||'',description:d.description,tags:d.tags,features:[p.size+' m²',p.seats+' osób'],updatedAt:new Date().toISOString()});
       rdLog(r,'parameters','Zaktualizowano dane przestrzeni i wyposażenie');
       if(!persistNow()){toast('Nie udało się zapisać ustawień. Sprawdź rozmiar załączników.','warn');for(const k of Object.keys(r))if(!Object.hasOwn(before,k))delete r[k];Object.assign(r,before);return}
       finishEdit(s);toast('Zapisano zmiany.','ok');redraw();
@@ -1054,7 +1090,7 @@ const meetingSpace=(()=>{
     function save(notify=false){
       if(!active())return false;
       const rows=reDrafts(),i=rows.findIndex(x=>x.id===r.id);if(i<0)return false;
-      rows[i]=r;
+      rows[i]={...r,space:filledSpace(p)};
       if(!reWriteDrafts(rows)){toast('Nie udało się zapisać szkicu. Sprawdź rozmiar zdjęć.','warn');return false;}
       if(notify)toast('Zapisano szkic sali w zakładce Moje.','ok');
       return true;
@@ -1068,7 +1104,7 @@ const meetingSpace=(()=>{
     function publish(){
       if(missing().length||!save())return;
       const name=r.displayTitle.trim(),city=r.location.trim();
-      const row={...r,name,displayTitle:name,location:city,locationTermId:duFind(city,'city')?.id||'',category:'Przestrzeń',type:'Przestrzeń',unit:'sala',quantity:'1 sala',status:'available',statusLabel:'Dostępna',features:[p.size+' m²',p.seats+' osób'],updated:TODAY,audience:rcAudience(r)};
+      const row={...r,space:filledSpace(p),name,displayTitle:name,location:city,locationTermId:duFind(city,'city')?.id||'',category:'Przestrzeń',type:'Przestrzeń',unit:'sala',quantity:'1 sala',status:'available',statusLabel:'Dostępna',features:[p.size+' m²',p.seats+' osób'],updated:TODAY,audience:rcAudience(r)};
       for(const key of ['owner','caretaker','offerer'])row[key+'Id']=members.find(m=>m.name===row[key])?.id??myProfile.id;
       rdLog(row,'parameters','Dodano salę');
       catalogResources.unshift(row);
@@ -1134,7 +1170,7 @@ const meetingSpace=(()=>{
       if(schedule)bindBookings(root,r,s,null,creation);
       else{
         bindInline(host,r,s,tab,creation);
-        root.addEventListener('input',e=>{if(!e.target.matches('[data-find],input[type=file]')){update();save();}});
+        root.addEventListener('input',e=>{if(!e.target.matches('[data-find],[data-am-search],input[type=file]')){update();save();}});
         root.querySelector('.ms-settings').onsubmit=e=>e.preventDefault();
       }
       update();
@@ -1158,7 +1194,7 @@ const meetingSpace=(()=>{
             return restore({draft:structuredClone(baseline),item:-1,tab});
           case 'new-save':
             if(!commitPlan()||!save(true))return;
-            baseline=structuredClone(r);s.undo=[];s.redo=[];return draw();
+            p.amenities=p.amenities.filter(Boolean);baseline=structuredClone(r);s.undo=[];s.redo=[];return draw();
           case 'new-publish':if(commitPlan())publish();return;
           case 'new-plan':return navigate('reservations');
           case 'new-cover':if(tab!=='overview')return navigate('overview');

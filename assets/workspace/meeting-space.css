@@ -258,10 +258,31 @@
 .ms-edit-address details[open] summary svg:last-child{transform:rotate(90deg)}
 .ms-edit-address .ms-stack{padding:12px 0}
 .ms-settings .ms-tags [data-tag]{width:auto;flex:1;min-width:145px}
-.ms-settings .ms-tags select[data-add-amenity]{width:auto;max-width:100%;font-size:14px;color:var(--p700);padding:6px 12px;cursor:pointer;border-radius:20px}
 .ms-settings .ms-tags button:hover{background:var(--p200)}
 .ms-edit-amenities{padding-top:16px;border-top:1px solid var(--line)}
-.ms-layout .ms-edit-amenities h2{font-size:19px}
+.ms-edit-amenities .ms-amenities{gap:9px 14px;margin-top:16px}
+.ms-am-card,.ms-layout button.ms-am-add{box-sizing:border-box;min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--paper)}
+.ms-am-card:is(:hover,[open],:focus-within){border-color:var(--p400)}
+.ms-am-card>summary,.ms-am-picker>div:first-child,.ms-am-menu button:not([hidden]){display:flex;align-items:center;gap:12px;padding:6px 14px;min-height:44px;box-sizing:border-box;list-style:none}
+.ms-am-card>summary::-webkit-details-marker{display:none}
+.ms-am-card strong,.ms-am-menu span{flex:1;overflow-wrap:anywhere;font-weight:650}
+.ms-layout .ms-am-card button{display:grid;place-items:center;padding:0;min-width:26px;height:28px;background:transparent;border:0;color:var(--p700);border-radius:6px}
+.ms-layout .ms-am-card .ms-am-remove{color:var(--txs);font-size:23px}
+.ms-layout .ms-am-card button:hover,.ms-layout .ms-am-card button:focus-visible{background:var(--p100);color:var(--p700)}
+.ms-layout .ms-am-card .ms-am-arrow{width:18px;height:18px}
+.ms-am-card[open] .ms-am-arrow,.ms-am-toggle[aria-expanded=true] svg{transform:rotate(-90deg)}
+.ms-am-card textarea{display:block;width:calc(100% - 28px);box-sizing:border-box;margin:0 14px 12px;padding:9px;border-radius:8px;resize:vertical;font:inherit;color:var(--txt);background:var(--paper);border:1px solid var(--line)}
+.ms-layout button.ms-am-add{min-height:46px;color:var(--p700);font:600 15px var(--ch-work-font);border:1px dashed var(--p500)}
+.ms-layout button.ms-am-add:hover{background:var(--p100)}
+.ms-am-picker{position:relative}
+.ms-am-picker:focus-within{box-shadow:0 0 0 1px var(--p600);border-color:var(--p600)}
+.ms-layout .ms-am-picker input[data-am-search]{flex:1;min-width:0;width:100%;padding:0;font:inherit;color:var(--txt);background:transparent;border:0;box-shadow:none;outline:0}
+.ms-am-menu{position:absolute;inset:auto 0;top:calc(100% + 6px);z-index:9;padding:5px;background:var(--paper);border:1px solid var(--p300);border-radius:11px;box-shadow:0 8px 22px #29143e20;max-height:190px;overflow:auto;overscroll-behavior:contain}
+.ms-am-above .ms-am-menu{top:auto;bottom:calc(100% + 6px)}
+.ms-layout .ms-am-menu button:not([hidden]){display:flex;width:100%;height:auto;min-height:40px;padding:6px 10px;text-align:left;font:inherit;color:var(--txt)}
+.ms-layout .ms-am-menu button[hidden],.ms-layout .ms-am-menu small[hidden]{display:none}
+.ms-am-menu b{color:var(--p600);font-size:20px}
+.ms-am-menu small{padding:10px}
 .ms-settings .ms-photos{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
 .ms-settings .ms-photos label{background:var(--p50)}
 .ms-settings .ms-format{margin-top:10px}
