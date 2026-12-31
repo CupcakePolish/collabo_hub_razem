@@ -12485,6 +12485,7 @@ function saveDocRename(ideaId,did){
   if(i&&!ideaLibrary.manage(i,'doc:'+did))return toast('Brak uprawnień do zmiany nazwy.','warn');
   if(!d||!title){toast('Podaj nazwę dokumentu.','warn');return;}
   const old=d.title;
+  if(old!==title){d.titleAuthor=MY_NAME;d.titleChangedAt=new Date().toISOString();}
   d.title=title;
   d.versions=d.versions||[];
   d.versions.push({date:TODAY,by:MY_NAME,note:`Zmiana nazwy: ${old} → ${title}`});
@@ -28707,7 +28708,7 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 <link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=e035c61c62e6" integrity="sha256-4DXGHGLmS2vsh+M8wvCNa2hEwDP44AIGe9ATTGpZI2A=">
 <script src="assets/workspace/idea-meetings.js?v=5867076fe50b" integrity="sha256-WGcHb+ULZYdlOOLKx1P7+bwX2y9XgAVkKvKeo+RaEGE="></script>
 <link rel="stylesheet" href="assets/workspace/shared-document.css?v=00ef3a043f43" integrity="sha256-AO86BD9DspPNcNLeD88WxoYpKhjyJPPhGN5OMZZKwvQ=">
-<script src="assets/workspace/shared-document.js?v=35b6f4e95f0d" integrity="sha256-Nbb06V8NujLQOh4TJfwHizfbHvD3OI4CEFbRBUeBJ6s="></script>
+<script src="assets/workspace/shared-document.js?v=dfa2aa7f0206" integrity="sha256-36KqfwIGn+kliiGQu9JOQa/CBQeBvfwLdzInmdQ/GF0="></script>
 <script>installProjectMemberGuards();</script>
 
 
