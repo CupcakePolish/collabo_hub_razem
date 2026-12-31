@@ -146,8 +146,8 @@ const meetingSpace=(()=>{
       const fallback=term?.definition?.trim()||'Brak opisu przeznaczenia.';
       const link=term&&!edit?button('purpose',h(name),'ms-purpose-name idc-hover-label',`data-key="${a(key)}" data-tooltip="Kliknij, aby otworzyć w słowniku" aria-label="${a(name)} – otwórz w słowniku"`):`<strong>${h(name)}</strong>`;
       const heading=`<span class="ms-purpose-icon">${term?duEntryIcon(term):dictionaryNavIcon('concept')}</span>${link}
-        ${edit?button('untag','×','ms-purpose-remove',`data-i="${i}" aria-label="Usuń ${a(name)}" title="Usuń przeznaczenie"`):''}
-        <svg class="ms-purpose-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>`;
+        <svg class="ms-purpose-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+        ${edit?button('untag','×','ms-purpose-remove',`data-i="${i}" aria-label="Usuń ${a(name)}" title="Usuń przeznaczenie"`):''}`;
       return `<details class="ms-purpose" ${edit?'open':''}><summary class="ms-purpose-head">${heading}</summary>
         ${noteCard(p,'purpose-description',key,name,text,fallback,edit)}
       </details>`;
@@ -754,7 +754,7 @@ const meetingSpace=(()=>{
       const remove=button('remove-amenity','×','ms-am-remove',`data-i="${i}" aria-label="Usuń ${a(name||'puste pole')}"`);
       if(name){
         const idx=amenities.findIndex(x=>x[0]===name);
-        return `<details class="ms-am-card"><summary>${idx<0?dictionaryNavIcon('concept'):amenityIcon(idx)}<strong>${h(name)}</strong>${remove}${arrow}</summary>
+        return `<details class="ms-am-card"><summary>${idx<0?dictionaryNavIcon('concept'):amenityIcon(idx)}<strong>${h(name)}</strong>${arrow}${remove}</summary>
           ${noteCard(p,'am-note',name,name,p.amenityNotes?.[name]??amenities[idx]?.[1]??'','',true)}</details>`;
       }
       return `<div class="ms-am-card ms-am-picker">
@@ -901,6 +901,79 @@ const meetingSpace=(()=>{
     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);image.close();
     return canvas.toDataURL('image/jpeg',.78);
   }
+  function bindNotes(root,p,change){
+    for(const note of root.querySelectorAll('.ms-note')){
+      const id=note.dataset.noteId,editor=note.querySelector('.ms-note-text'),list=note.querySelector('.ms-note-files');
+      const files=()=>p.noteFiles?.[id]||[];
+      const update=next=>{
+        if(!change?.valid())return;
+        change.remember();
+        (p.noteFiles??={})[id]=next;
+        if(change.creation&&!change.creation.save()){
+          change.history(true);return;
+        }
+        list.innerHTML=noteFiles(next,true);
+      };
+      list.onfocusout=e=>{
+        if(e.target.closest('.ms-note-file')?.contains(e.relatedTarget))return;
+        list.querySelectorAll('.ms-file-options').forEach(menu=>menu.hidden=true);
+        list.querySelectorAll('.ms-file-name').forEach(btn=>btn.setAttribute('aria-expanded','false'));
+      };
+      list.onkeydown=e=>{
+        if(e.key==='Escape'){
+          const tile=e.target.closest('.ms-note-file');
+          tile.querySelector('.ms-file-options').hidden=true;
+          const trigger=tile.querySelector('.ms-file-name');
+          trigger.setAttribute('aria-expanded','false');trigger.focus();
+        }
+      };
+      list.onmousedown=e=>{if(e.target.closest('[data-file-action]'))e.preventDefault();};
+      list.onclick=e=>{
+        const tile=e.target.closest('.ms-note-file');if(!tile)return;
+        const trigger=tile.querySelector('.ms-file-name'),menu=tile.querySelector('.ms-file-options');
+        const index=+trigger.dataset.index,action=e.target.closest('button')?.dataset.fileAction;
+        if(!action){
+          trigger.focus();menu.hidden=!menu.hidden;trigger.setAttribute('aria-expanded',String(!menu.hidden));return;
+        }
+        menu.hidden=true;trigger.setAttribute('aria-expanded','false');
+        if(action==='remove')update(files().filter((_,i)=>i!==index));
+        else useNoteFile(files()[index],action);
+      };
+      if(!change)continue;
+      const picker=note.querySelector('input[type=file]'),tools=note.querySelector('.ms-note-tools');
+      picker.onchange=async()=>{
+        const chosen=Array.from(picker.files);picker.value='';
+        if(!chosen.length)return;
+        root.inert=true;
+        try{
+          const added=await Promise.all(chosen.map(async file=>({name:file.name,type:file.type,data:await fileAsData(file)})));
+          if(added.some(file=>!file.data))throw Error();
+          update([...files(),...added]);
+        }catch{toast('Nie udało się dodać załącznika.','warn');}
+        finally{root.inert=false;}
+      };
+      editor.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
+      editor.ondrop=e=>e.preventDefault();
+      editor.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();document.execCommand('insertLineBreak');}};
+      tools.onmousedown=e=>e.preventDefault();
+      tools.onclick=e=>{
+        const btn=e.target.closest('[data-tool]');if(!btn)return;
+        const tool=btn.dataset.tool;
+        if(tool==='file')return picker.click();
+        editor.focus();
+        if(tool==='emoji'){
+          const sel=getSelection(),range=sel.rangeCount&&sel.getRangeAt(0).cloneRange();
+          return openExpandedMessageReaction(btn,emoji=>{
+            if(!change.valid())return;
+            editor.focus();
+            if(range&&editor.contains(range.commonAncestorContainer)){sel.removeAllRanges();sel.addRange(range);}
+            document.execCommand('insertText',false,emoji);
+          });
+        }
+        document.execCommand(tool);
+      };
+    }
+  }
   function bindInline(host,r,s,tab,creation){
     const form=host.querySelector('.ms-settings'),d=s.draft,p=d.space,item=p.items[s.item];
     const valid=()=>canEdit(r)&&(creation?creation.active():rdRow()===r)&&form.isConnected&&s.owner===MY_NAME&&s.draft===d;
@@ -939,6 +1012,7 @@ const meetingSpace=(()=>{
       spot(node,()=>`<textarea class="ms-plain" aria-label="Zasada korzystania" rows="2" data-rule-text="${node.dataset.rule}">${h(row[1])}</textarea>`,
         el=>el.firstChild.textContent=row[1]||'Dodaj treść zasady');
     });
+    bindNotes(form,p,{valid,remember,history,creation});
     form.querySelectorAll('.ms-am-picker').forEach(bindAmenityPicker);
     const search=form.querySelector('[data-find]');
     if(search){
@@ -1290,6 +1364,7 @@ const meetingSpace=(()=>{
     if(tab==='reservations')bindBookings(root,r,s,choose);
     if(tab==='needs')roomNeeds.mount(root.querySelector('.rn'),r,s);
     if(editing)bindInline(root,r,s,tab);
+    else bindNotes(root,r.space);
     function choose(day){
       s.day=day;s.week=rdWeek(day);s.endDay=day;s.from='';s.to='';
       if(s.repeatOpen&&s.repeatUntil<day)s.repeatUntil=rdDayAdd(day,14);
