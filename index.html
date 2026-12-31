@@ -15786,7 +15786,7 @@ function checkQuorum(idea,v){
     if(v.kind==='pledge-dispute'&&v.pledgeId){const fp=findBudgetPledge(idea,v.pledgeId);if(fp.p){fp.p.pendingVote=false;}}
     if(v.kind==='doc-section-approve'&&v.did!=null){const d=(idea.docs||[]).find(x=>x.did===v.did);if(d){ensureDocSections(d).filter(s=>(v.sectionIds||[v.sectionId]).includes(s.id)).forEach(section=>{if(section.author&&section.state!=='pending')return;
       const previous=v.reactionRollback?.find(item=>item.id===section.id);
-      if(previous){section.html=sanitizeRichHtml(previous.html);section.title=previous.title;}
+      if(previous){section.credits=previous.credits;section.html=sanitizeRichHtml(previous.html);section.title=previous.title;}
       section.state=previous?.state||(v.previousState==='accepted'?'accepted':'rejected');section.penHolder='';section.penHolders=[];section.editing=false;section.open=true;});syncDocHtmlFromSections(d);}}
     if(v.kind==='doc-adopt'&&v.did){const d=idea.docs?.find(item=>item.did===v.did);if(d){d.voting=false;d.frozen=false;d.adoptionRejected=true;}}
     if(v.kind==='work-point-allocation'){const workPoints=ensureProjectWorkPointEvaluation(idea);workPoints.allocationStatus='draft';}
@@ -16082,7 +16082,10 @@ function checkQuorum(idea,v){
           if(snapshot)(section.versions||=[]).push({...snapshot,reason:'Przyjęta wersja sprzed dalszych zmian',at:new Date().toISOString(),by:snapshot.author||section.author});
           return;
         }
-        if(snapshot){section.html=sanitizeRichHtml(snapshot.html);section.title=snapshot.title;}
+        if(snapshot){
+          section.credits=snapshot.credits;
+          section.html=sanitizeRichHtml(snapshot.html);section.title=snapshot.title;
+        }
         const suggestion=section.comments?.find(item=>item.id===v.documentCommentId);
         if(suggestion){suggestion.resolved=true;suggestion.outcome='accepted';}
         section.state='accepted';section.penHolder='';section.penHolders=[];section.penLease=null;section.editing=false;section.open=true;
@@ -28707,8 +28710,8 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 </script>
 <link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=e035c61c62e6" integrity="sha256-4DXGHGLmS2vsh+M8wvCNa2hEwDP44AIGe9ATTGpZI2A=">
 <script src="assets/workspace/idea-meetings.js?v=5867076fe50b" integrity="sha256-WGcHb+ULZYdlOOLKx1P7+bwX2y9XgAVkKvKeo+RaEGE="></script>
-<link rel="stylesheet" href="assets/workspace/shared-document.css?v=c3fa31d13339" integrity="sha256-w/ox0TM5tXhGA4xysf/9f7AvFJissxICQJJThDUzkWk=">
-<script src="assets/workspace/shared-document.js?v=e354a1ae39a1" integrity="sha256-41ShrjmhSYoHV85arU465NBk60OicskZ/0PXrnwdDyE="></script>
+<link rel="stylesheet" href="assets/workspace/shared-document.css?v=f9fe48012c55" integrity="sha256-+f5IASxV0wQVUZg3Zdx4ajp6pBZZj81mqcTaCJb1bHM=">
+<script src="assets/workspace/shared-document.js?v=24a95d1f7753" integrity="sha256-JKldH3dTjkj07LVBV6Kj9QVp3tPIW5THgQ04tTJSg9k="></script>
 <script>installProjectMemberGuards();</script>
 
 
