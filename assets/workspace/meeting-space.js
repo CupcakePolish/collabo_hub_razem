@@ -95,14 +95,13 @@ const meetingSpace=(()=>{
       const key=term?.id||tag,name=term?.name||tag;
       selected.add(key);
       const text=p.purposeDescriptions?.[key]||'';
-      const link=term&&!edit?button('purpose',h(name),'ms-purpose-name',`data-key="${a(key)}" title="Kliknij, aby otworzyć w słowniku"`):`<strong>${h(name)}</strong>`;
-      const expandable=edit||!!text.trim();
+      const fallback=term?.definition?.trim()||'Brak opisu przeznaczenia.';
+      const link=term&&!edit?button('purpose',h(name),'ms-purpose-name idc-hover-label',`data-key="${a(key)}" data-tooltip="Kliknij, aby otworzyć w słowniku" aria-label="${a(name)} – otwórz w słowniku"`):`<strong>${h(name)}</strong>`;
       const heading=`<span class="ms-purpose-icon">${term?duEntryIcon(term):dictionaryNavIcon('concept')}</span>${link}
         ${edit?button('untag','×','ms-purpose-remove',`data-i="${i}" aria-label="Usuń ${a(name)}" title="Usuń przeznaczenie"`):''}
-        ${expandable?'<svg class="ms-purpose-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>':''}`;
-      if(!expandable)return `<div class="ms-purpose"><div class="ms-purpose-head">${heading}</div></div>`;
+        <svg class="ms-purpose-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>`;
       return `<details class="ms-purpose" ${edit?'open':''}><summary class="ms-purpose-head">${heading}</summary>
-        ${edit?`<textarea rows="3" data-purpose-description="${a(key)}" aria-label="Opis przeznaczenia – ${a(name)}" placeholder="Opisz, jak można wykorzystać salę…">${h(text)}</textarea>`:`<p>${h(text)}</p>`}
+        ${edit?`<textarea rows="3" data-purpose-description="${a(key)}" aria-label="Opis przeznaczenia – ${a(name)}" placeholder="${a(fallback)}">${h(text)}</textarea>`:`<p>${h(text.trim()||fallback)}</p>`}
       </details>`;
     });
     const missing=choices.filter(x=>!selected.has(x.id));
