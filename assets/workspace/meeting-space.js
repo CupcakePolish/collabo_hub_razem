@@ -87,16 +87,27 @@ const meetingSpace=(()=>{
       ${button('room-chat',ruleGlyph('M21 11a9 8 0 0 1-9 8H9l-5 3 1-6a8 8 0 0 1-2-5 9 8 0 0 1 18 0Z'),'','aria-label="Otwórz rozmowę o sali" title="Rozmowa o sali"')}</div>`}</aside>`;
   }
   const pencil=()=>ruleGlyph('M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4');
-  function purposes(tags,edit){
+  function purposes(r,edit){
     const choices=duCatalog().rows.filter(x=>x.branch==='purposes'&&x.category==='concept'&&x.status==='active');
-    const chips=tags.map((t,i)=>{
-      if(edit)return button('untag',h(t)+' ×','',`data-i="${i}" aria-label="Usuń ${a(t)}"`);
-      const term=choices.find(x=>duNorm(x.name)===duNorm(t));
-      return term?button('purpose',h(t),'',`data-key="${a(term.id)}"`):`<span>${h(t)}</span>`;
+    const tags=r.tags||[],p=r.space,selected=new Set();
+    const cards=tags.map((tag,i)=>{
+      const term=choices.find(x=>x.id===p.purposeIds?.[tag])||choices.find(x=>duNorm(x.name)===duNorm(tag));
+      const key=term?.id||tag,name=term?.name||tag;
+      selected.add(key);
+      const text=p.purposeDescriptions?.[key]||'';
+      const link=term&&!edit?button('purpose',h(name),'ms-purpose-name',`data-key="${a(key)}" title="Kliknij, aby otworzyć w słowniku"`):`<strong>${h(name)}</strong>`;
+      const expandable=edit||!!text.trim();
+      const heading=`<span class="ms-purpose-icon">${term?duEntryIcon(term):dictionaryNavIcon('concept')}</span>${link}
+        ${edit?button('untag','×','ms-purpose-remove',`data-i="${i}" aria-label="Usuń ${a(name)}" title="Usuń przeznaczenie"`):''}
+        ${expandable?'<svg class="ms-purpose-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>':''}`;
+      if(!expandable)return `<div class="ms-purpose"><div class="ms-purpose-head">${heading}</div></div>`;
+      return `<details class="ms-purpose" ${edit?'open':''}><summary class="ms-purpose-head">${heading}</summary>
+        ${edit?`<textarea rows="3" data-purpose-description="${a(key)}" aria-label="Opis przeznaczenia – ${a(name)}" placeholder="Opisz, jak można wykorzystać salę…">${h(text)}</textarea>`:`<p>${h(text)}</p>`}
+      </details>`;
     });
-    const missing=choices.filter(x=>!tags.some(t=>duNorm(t)===duNorm(x.name)));
-    if(edit&&missing.length)chips.push(`<select aria-label="Dodaj przeznaczenie" data-purpose>${options([['','＋ Dodaj'],...missing.map(x=>[x.name,x.name])],'')}</select>`);
-    return chips.join('');
+    const missing=choices.filter(x=>!selected.has(x.id));
+    if(edit&&missing.length)cards.push(`<select aria-label="Dodaj przeznaczenie" data-purpose>${options([['','＋ Dodaj przeznaczenie'],...missing.map(x=>[x.id,x.name])],'')} </select>`);
+    return cards.length?`<h2>Przeznaczenie</h2><div class="ms-purposes">${cards.join('')}</div>`:'';
   }
   function overview(r,s,edit=false){
     const p=r.space;
@@ -118,7 +129,7 @@ const meetingSpace=(()=>{
       <div class="ms-gallery count-${Math.min(3,p.images.length)}">${p.images.slice(0,3).map((src,i)=>button('zoom',pic(src,title(r))+(i===Math.min(p.images.length,3)-1?`<span>Wszystkie zdjęcia (${p.images.length})</span>`:''),'',`data-i="${i}"`)).join('')}</div>
       <div class="ms-facts"><div>${icon('tools')}<strong>${+p.size} m²</strong><small>Powierzchnia</small></div><div>${icon('team')}<strong>${+p.seats} ${polishCountWord(p.seats,'osoba','osoby','osób')}</strong><small>Pojemność</small></div><div>${icon('tag')}<strong>${h(rcTerms[r.sharing]||'Bezpłatnie')}</strong></div></div>
       <h2>O przestrzeni</h2><div class="ms-copy">${formatDescription(r.description)}</div>
-      <h3>Przeznaczenie</h3><div class="ms-tags">${purposes(r.tags,edit)}</div>
+      ${purposes(r,edit)}
       <div class="ms-people">${person(r.owner,'Właściciel')}${person(r.caretaker,'Opiekun')}</div>
       </section>${availability(r,s)}</div>`;
   }
@@ -870,6 +881,11 @@ const meetingSpace=(()=>{
     };
     form.oninput=e=>{
       const el=e.target,k=el.dataset.bind;
+      if(valid()&&el.hasAttribute('data-purpose-description')){
+        remember(el);
+        (p.purposeDescriptions??={})[el.dataset.purposeDescription]=el.value;
+        return;
+      }
       if(valid()&&el.hasAttribute('data-rule-text')){
         remember(el);p.terms[+el.dataset.ruleText][1]=el.value;return;
       }
@@ -892,7 +908,13 @@ const meetingSpace=(()=>{
         return redraw();
       }
       if(e.target.matches('[data-purpose]')&&e.target.value){
-        remember();d.tags.push(e.target.value);return redraw();
+        const term=duRecord(e.target.value);
+        if(!term||term.branch!=='purposes'||term.status!=='active')return;
+        remember();d.tags.push(term.name);
+        (p.purposeIds??={})[term.name]=term.id;
+        redraw();
+        [...host.querySelectorAll('[data-purpose-description]')].find(el=>el.dataset.purposeDescription===term.id)?.focus();
+        return;
       }
       const kind=e.target.dataset.upload;
       if(!kind||!e.target.files.length)return;
@@ -938,7 +960,12 @@ const meetingSpace=(()=>{
         case 'primary':p.images.unshift(...p.images.splice(i,1));break;
         case 'remove-photo':p.images.splice(i,1);break;
         case 'remove-item-photo':item.photos.splice(i,1);break;
-        case 'untag':d.tags.splice(i,1);break;
+        case 'untag':{
+          const key=btn.closest('.ms-purpose').querySelector('[data-purpose-description]').dataset.purposeDescription;
+          delete p.purposeDescriptions?.[key];
+          delete p.purposeIds?.[d.tags[i]];
+          d.tags.splice(i,1);break;
+        }
         case 'item':s.item=s.item===i?-1:i;break;
         case 'remove':p.items.splice(i,1);s.item=Math.max(0,Math.min(s.item,p.items.length-1));break;
         case 'param':item.params.push('');break;
@@ -1015,7 +1042,7 @@ const meetingSpace=(()=>{
       <div>${icon('team')}<strong><input type="number" min="1" placeholder="—" data-bind="seats" aria-label="Pojemność" value="${a(String(p.seats||''))}"> osób</strong><small>Pojemność</small></div>
       <div>${icon('tag')}<select data-bind="sharing" aria-label="Odpłatność">${options([['','Wybierz'],...rcEnabledTerms()],r.sharing)}</select><small>Odpłatność</small></div></div>
       <h2>O przestrzeni</h2><textarea data-bind="description" rows="3" placeholder="Dodaj opis sali…" aria-label="Opis sali">${h(r.description)}</textarea>
-      <h3>Przeznaczenie</h3><div class="ms-tags">${purposes(r.tags,true)}</div>
+      ${purposes(r,true)}
       <small id="ms-required" aria-live="polite"></small>
       </section>${availability(r,s,true)}</div>`;
   }

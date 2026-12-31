@@ -150,7 +150,17 @@ renderCompetencyEditableHero=function(item){
   if(right&&!right.querySelector('.dictionary-category-editor'))right.insertAdjacentHTML('beforeend',renderDictionaryCategoryEditor(d));
   return template.innerHTML;
 };
+const duPurposePaths={
+  'concept-workshops':'M3 6l3-3 15 15-3 3z M9 6 7.5 7.5M13 10l-1.5 1.5M17 14l-1.5 1.5M9 12l-6 6v3h3l6-6M12 9l6-6 3 3-6 6M16 5l3 3',
+  'concept-consultations':'M15 8a7 6 0 1 0-11 5l-2 4 5-2 2 .3M22 15a6 5 0 1 0-3 4.3L22 21l-1-3a5 5 0 0 0 1-3Z',
+  'concept-meetings':'M15 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 20a7 6 0 0 1 14 0M6 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0M22 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0M1 19q0-4 4-4M23 19q0-4-4-4',
+  'concept-training-sessions':'M2 3h20v13H2zM12 16v6m-5 0 5-6 5 6M7 12V9m5 3V6m5 6V8',
+  'concept-presentations':'M2 3h20v14H2zM12 17v4M7 21h10M10 7l5 3-5 3z'
+};
 function duEntryIcon(item){
+  if(item.branch==='purposes'&&!item.icon&&!item.photo&&Object.hasOwn(duPurposePaths,item.id)){
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${duPurposePaths[item.id]}"/></svg>`;
+  }
   if(item.category==='resource'){
     const photo=resourceReferencePhoto(item);
     return photo?competencyFormattedIcon(photo,item.iconFormat):resourceReferenceArt(item.name);
