@@ -565,3 +565,5 @@
 .ms-layout .ms-note-edit[data-note-id="room-description:overview"]{padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
 .ms-layout .ms-note-edit[data-note-id="room-description:overview"]:focus-within{border-color:var(--p500)}
 .ms-layout :is(.ms-purpose,.ms-am-card):has(.ms-note-edit:focus-within){border-color:var(--p500)}
+.ms-layout :is(.ms-purpose-head,.ms-amenities details>summary){-webkit-user-select:none;user-select:none}
+.ms-layout :is(.ms-purpose-name,.ms-purpose-head>strong,.ms-am-name){-webkit-user-select:text;user-select:text}

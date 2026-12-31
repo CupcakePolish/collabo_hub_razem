@@ -709,7 +709,7 @@ const meetingSpace=(()=>{
     const visible=amenityGroups.flat().filter(i=>duOffersAmenity(r,amenities[i][0]));
     const features=visible.length?`<h2>Udogodnienia</h2><div class="ms-amenities">${visible.map(i=>{
       const [name,desc]=amenities[i];
-      return `<details><summary>${amenityIcon(i)}${h(name)}${dictionaryNavIcon('arrow')}</summary>${noteCard(r.space,'am-note',name,name,r.space.amenityNotes?.[name]??desc,'',false)}</details>`;
+      return `<details><summary>${amenityIcon(i)}<span class="ms-am-name">${h(name)}</span>${dictionaryNavIcon('arrow')}</summary>${noteCard(r.space,'am-note',name,name,r.space.amenityNotes?.[name]??desc,'',false)}</details>`;
     }).join('')}</div>`:'';
     return `<section class="ms-equipment">${r.space.items.map((item,i)=>{
       const linked=catalogResources.find(x=>x.id===item.link&&rcVisible(x)&&(!x.sourceDocument||rcDocument(x))&&(!x.paused||rcOwn(x)));
@@ -757,7 +757,7 @@ const meetingSpace=(()=>{
       const remove=button('remove-amenity','×','ms-am-remove',`data-i="${i}" aria-label="Usuń ${a(name||'puste pole')}"`);
       if(name){
         const idx=amenities.findIndex(x=>x[0]===name);
-        return `<details class="ms-am-card"><summary>${idx<0?dictionaryNavIcon('concept'):amenityIcon(idx)}<strong>${h(name)}</strong>${arrow}${remove}</summary>
+        return `<details class="ms-am-card"><summary>${idx<0?dictionaryNavIcon('concept'):amenityIcon(idx)}<strong><span class="ms-am-name">${h(name)}</span></strong>${arrow}${remove}</summary>
           ${noteCard(p,'am-note',name,name,p.amenityNotes?.[name]??amenities[idx]?.[1]??'','',true)}</details>`;
       }
       return `<div class="ms-am-card ms-am-picker">
@@ -901,6 +901,11 @@ const meetingSpace=(()=>{
     return canvas.toDataURL('image/jpeg',.78);
   }
   function bindNotes(root,p,change){
+    root.addEventListener('mousedown',event=>{
+      if(event.button!==0||event.detail<2)return;
+      const header=event.target.closest('.ms-purpose-head,.ms-amenities details>summary');
+      if(header&&!event.target.closest('.ms-purpose-name,.ms-purpose-head>strong,.ms-am-name'))event.preventDefault();
+    });
     for(const note of root.querySelectorAll('.ms-note')){
       const id=note.dataset.noteId,editor=note.querySelector('.ms-note-text'),list=note.querySelector('.ms-note-files');
       const files=()=>p.noteFiles?.[id]||[];
