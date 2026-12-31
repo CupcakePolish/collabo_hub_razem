@@ -100,6 +100,7 @@
 .rc-main .rc-draft-heading{margin:0 0 10px;font-size:17px}
 .rc-draft-heading+.rc-results{grid-auto-rows:1fr}
 .rc-draft+.rc-tile:not(.rc-draft){grid-column-start:1}
+#resource-catalog-page .rc-draft .rc-tile-heading button.rc-card-link:hover{background:transparent!important;color:inherit;text-decoration:none}
 .rc-draft-actions{position:relative;z-index:2;display:flex;gap:4px;margin-left:auto}
 .rc-draft-actions button{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;background:transparent;color:var(--p700);padding:4px;border:0;cursor:pointer}
 .rc-draft-actions button:last-child{color:var(--txs)}
