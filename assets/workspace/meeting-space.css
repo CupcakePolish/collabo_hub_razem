@@ -555,7 +555,11 @@
 .ms-file-options{display:flex;position:absolute;bottom:calc(100% + 4px);left:0;padding:4px;z-index:12;background:var(--paper);box-shadow:0 4px 16px #21133822;border:1px solid var(--line);border-radius:9px}
 
 .ms-layout :is(.ms-purpose,details.ms-am-card,.ms-amenities>details){background:var(--paper)}
-.ms-layout :is(.ms-purpose,.ms-amenities>details)>summary{border-radius:inherit}
+.ms-purpose{--ms-head-radius:11px}
+.ms-amenities>details{--ms-head-radius:9px}
+.ms-amenities>details.ms-am-card{--ms-head-radius:10px}
+.ms-layout :is(.ms-purpose,.ms-amenities>details)>summary{border-radius:var(--ms-head-radius)}
+.ms-layout :is(.ms-purpose,.ms-amenities>details)>.ms-note:not(.ms-note-edit){padding-top:8px}
 .ms-layout :is(.ms-purpose,.ms-amenities>details)[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
 .ms-layout :is(.ms-purpose,.ms-amenities>details)>summary:is(:hover,:active,:focus-visible){background:var(--p100)}
 .ms-layout :is(.ms-purpose,.ms-amenities>details)>summary:is(:hover,:active,:focus-visible) svg{color:var(--p700)}
