@@ -266,6 +266,7 @@
 .ms-layout .ms-am-card .ms-am-remove{color:var(--txs);font-size:23px}
 .ms-layout .ms-am-card button:hover,.ms-layout .ms-am-card button:focus-visible{background:var(--p100);color:var(--p700)}
 .ms-layout .ms-am-card .ms-am-arrow{width:18px;height:18px}
+.ms-layout .ms-am-picker .ms-am-toggle{min-width:18px}
 .ms-am-card[open] .ms-am-arrow,.ms-am-toggle[aria-expanded=true] svg{transform:rotate(-90deg)}
 .ms-layout button.ms-am-add{min-height:46px;color:var(--p700);font:600 15px var(--ch-work-font);border:1px dashed var(--p500)}
 .ms-layout button.ms-am-add:hover{background:var(--p100)}
@@ -533,7 +534,7 @@
 
 .ms-settings :is(.ms-am-card,.ms-purpose)[open]{background:var(--paper);border-color:var(--p500)}
 .ms-settings .ms-am-card:not([open]) .ms-am-arrow{transform:rotate(90deg)}
-.ms-settings summary :is(.ms-am-remove,.ms-purpose-remove){border-left:1px solid var(--line);border-radius:0;color:var(--txs);padding:0 4px 0 14px;line-height:1;font-size:23px}
+.ms-settings summary :is(.ms-am-remove,.ms-purpose-remove),.ms-settings .ms-am-picker .ms-am-remove{border-left:1px solid var(--line);border-radius:0;color:var(--txs);padding:0 4px 0 14px;line-height:1;font-size:23px}
 .ms-note{margin:0 15px 14px 50px;min-width:0}
 .ms-note-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
 .ms-note-text b{font-weight:800}

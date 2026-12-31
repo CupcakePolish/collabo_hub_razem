@@ -762,8 +762,8 @@ const meetingSpace=(()=>{
           ${noteCard(p,'am-note',name,name,p.amenityNotes?.[name]??amenities[idx]?.[1]??'','',true)}</details>`;
       }
       return `<div class="ms-am-card ms-am-picker">
-        <div>${catalogResourceIcon('search')}<input type="text" autocomplete="off" data-am-search aria-label="Szukaj udogodnienia" placeholder="Szukaj udogodnienia…" aria-expanded="false" aria-controls="ms-am-list-${i}">${remove}
-        <button type="button" class="ms-am-toggle" aria-label="Lista udogodnień" aria-expanded="false" aria-controls="ms-am-list-${i}">${arrow}</button></div>
+        <div>${catalogResourceIcon('search')}<input type="text" autocomplete="off" data-am-search aria-label="Szukaj udogodnienia" placeholder="Szukaj udogodnienia…" aria-expanded="false" aria-controls="ms-am-list-${i}">
+        <button type="button" class="ms-am-toggle" aria-label="Lista udogodnień" aria-expanded="false" aria-controls="ms-am-list-${i}">${arrow}</button>${remove}</div>
         <div class="ms-am-menu" id="ms-am-list-${i}" hidden>${choices.map(j=>button('choose-amenity',amenityIcon(j)+`<span>${h(amenities[j][0])}</span><b aria-hidden="true">＋</b>`,'',`data-i="${i}" data-choice="${j}"`)).join('')}
         <small role="status" hidden>Brak pasujących udogodnień.</small></div></div>`;
     });
