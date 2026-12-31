@@ -100,7 +100,7 @@ const meetingSpace=(()=>{
     const content=text.trim()&&runs?.length?runs.map(([str,b,i])=>{
       const value=h(str),body=b?`<b>${value}</b>`:value;
       return i?`<i>${body}</i>`:body;
-    }).join(''):h(text.trim()?text:edit?'':fallback);
+    }).join(''):kind==='room-description'&&text?formatDescription(text):h(text.trim()?text:edit?'':fallback);
     const tools=`<div class="ms-note-tools">
       <button type="button" data-tool="bold" title="Pogrubienie" aria-label="Pogrubienie"><b>B</b></button>
       <button type="button" data-tool="italic" title="Kursywa" aria-label="Kursywa"><i>I</i></button>
@@ -175,10 +175,13 @@ const meetingSpace=(()=>{
       </div>
       <div class="ms-gallery count-${Math.min(3,p.images.length)}">${p.images.slice(0,3).map((src,i)=>button('zoom',pic(src,title(r))+(i===Math.min(p.images.length,3)-1?`<span>Wszystkie zdjęcia (${p.images.length})</span>`:''),'',`data-i="${i}"`)).join('')}</div>
       <div class="ms-facts"><div>${icon('tools')}<strong>${+p.size} m²</strong><small>Powierzchnia</small></div><div>${icon('team')}<strong>${+p.seats} ${polishCountWord(p.seats,'osoba','osoby','osób')}</strong><small>Pojemność</small></div><div>${icon('tag')}<strong>${h(rcTerms[r.sharing]||'Bezpłatnie')}</strong></div></div>
-      <h2>O przestrzeni</h2><div class="ms-copy">${formatDescription(r.description)}</div>
+      <h2>O przestrzeni</h2>${roomDescription(r,edit)}
       ${purposes(r,edit)}
       <div class="ms-people">${person(r.owner,'Właściciel')}${person(r.caretaker,'Opiekun')}</div>
       </section>${availability(r,s)}</div>`;
+  }
+  function roomDescription(r,edit){
+    return noteCard(r.space,'room-description','overview','O przestrzeni',r.description||'',edit?'Dodaj opis sali…':'',edit);
   }
   function formatDescription(value){
     return h(value||'').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/^- /gm,'• ');
@@ -857,10 +860,6 @@ const meetingSpace=(()=>{
       spot(el,()=>`<button type="button" data-step="-1" aria-label="Zmniejsz">−</button><input type="number" aria-label="${i?'Pojemność':'Powierzchnia'}" min="${i?1:0.1}" step="${i?1:0.1}" data-bind="${key}" value="${+p[key]}"><button type="button" data-step="1" aria-label="Zwiększ">+</button>`,
         node=>node.firstChild.textContent=p[key]+' '+(i?polishCountWord(p.seats,'osoba','osoby','osób'):'m²'));
     });
-    const copy=get('.ms-copy');
-    if(!d.description)copy.textContent='Dodaj opis';
-    spot(copy,()=>`<div class="ms-format">${['Pogrubienie','Kursywa','Lista punktowana','Lista numerowana'].map((t,i)=>button('format',['<b>B</b>','<em>I</em>','• ≡','1. ≡'][i],'',`data-i="${i}" title="${t}"`)).join('')}</div><textarea aria-label="Opis" id="ms-description" data-bind="description" rows="4">${h(d.description)}</textarea>`,
-      node=>node.innerHTML=(formatDescription(d.description)||'Dodaj opis')+node.lastElementChild.outerHTML);
     const gallery=get('.ms-gallery');
     if(s.photos||!p.images.length)gallery.outerHTML=photos(p.images,true)+(p.images.length?button('photos','Gotowe','ch-btn-secondary'):'');
     else gallery.querySelector('button:last-child > span:last-child').textContent='Edytuj zdjęcia';
@@ -1041,7 +1040,9 @@ const meetingSpace=(()=>{
         remember(el);
         const runs=readRuns(el),key=el.dataset.amNote||el.dataset.purposeDescription;
         const field=el.dataset.amNote?'amenityNotes':'purposeDescriptions';
-        (p[field]??={})[key]=runs.map(run=>run[0]).join('');
+        const text=runs.map(run=>run[0]).join('');
+        if(el.dataset.roomDescription)d.description=text;
+        else (p[field]??={})[key]=text;
         (p.noteRuns??={})[el.closest('.ms-note').dataset.noteId]=runs;
         return;
       }
@@ -1106,13 +1107,6 @@ const meetingSpace=(()=>{
         case 'add-amenity':p.amenities.push('');break;
         case 'remove-amenity':delete p.noteFiles?.['am-note:'+p.amenities[i]];delete p.noteRuns?.['am-note:'+p.amenities[i]];delete p.amenityNotes?.[p.amenities[i]];p.amenities.splice(i,1);break;
         case 'choose-amenity':p.amenities[i]=amenities[+btn.dataset.choice][0];break;
-        case 'format':{
-          const el=form.querySelector('#ms-description'),from=el.selectionStart,to=el.selectionEnd,text=el.value.slice(from,to);
-          const mark=['**','_'][i];
-          el.setRangeText(mark?mark+text+mark:text.split('\n').map((l,n)=>(i===2?'- ':(n+1)+'. ')+l).join('\n'),from,to,'end');
-          if(mark)el.setSelectionRange(from+mark.length,to+mark.length);
-          d.description=el.value;el.focus();return;
-        }
         case 'primary':p.images.unshift(...p.images.splice(i,1));break;
         case 'remove-photo':p.images.splice(i,1);break;
         case 'remove-item-photo':item.photos.splice(i,1);break;
@@ -1199,7 +1193,7 @@ const meetingSpace=(()=>{
       <div class="ms-facts"><div>${icon('tools')}<strong><input type="number" min="0.1" step="0.1" placeholder="—" data-bind="size" aria-label="Powierzchnia" value="${a(String(p.size||''))}"> m²</strong><small>Powierzchnia</small></div>
       <div>${icon('team')}<strong><input type="number" min="1" placeholder="—" data-bind="seats" aria-label="Pojemność" value="${a(String(p.seats||''))}"> osób</strong><small>Pojemność</small></div>
       <div>${icon('tag')}<select data-bind="sharing" aria-label="Odpłatność">${options([['','Wybierz'],...rcEnabledTerms()],r.sharing)}</select><small>Odpłatność</small></div></div>
-      <h2>O przestrzeni</h2><textarea data-bind="description" rows="3" placeholder="Dodaj opis sali…" aria-label="Opis sali">${h(r.description)}</textarea>
+      <h2>O przestrzeni</h2>${roomDescription(r,true)}
       ${purposes(r,true)}
       <small id="ms-required" aria-live="polite"></small>
       </section>${availability(r,s,true)}</div>`;

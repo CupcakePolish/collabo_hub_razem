@@ -152,11 +152,18 @@ function rcTile(row,primary,favorites,draft=false){
     ${draft?'':`<button class="rc-heart" type="button" aria-label="Ulubione – ${escAttr(row.displayName)}" title="${liked?'Usuń z ulubionych':'Dodaj do ulubionych'}" aria-pressed="${liked}" data-favorite="${escAttr(favoriteId)}" onclick="rcToggleFavorite(this)"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.5 12.5C-3 5.5 6-2 12 5.5 18-2 27 5.5 20.5 12.5Z"/></svg></button>`}
     <div class="rc-tile-body">
       <div class="rc-tile-heading"><h2>${primary}</h2>${rating?`<span class="rc-rating"><span aria-hidden="true">★</span> ${rating} <small>(${reviews.length})</small></span>`:need?'':'<small class="rc-unrated">Brak ocen</small>'}</div>
-      ${location?`<div class="rc-place">${catalogResourceIcon('pin')}${escHtml(location)}</div>`:''}
+      ${location||draft?`<div class="rc-place">${catalogResourceIcon('pin')}${escHtml(location||'Dodaj lokalizację')}</div>`:''}
       <div class="rc-facts">${facts}<b class="${row.sharing==='free'?'rc-free':''}">${need?rcOfferCount(row.offers):escHtml(rcTerms[row.sharing]||'')}</b></div>
       ${need?`<div class="rc-need-meta"><a href="#idea/${encodeURIComponent(row.idea.id)}">${escHtml(row.idea.title)}</a>${need.requirements?' · '+escHtml(need.requirements):''}${rcPublished(need)}</div>`:''}
       <footer><span class="rc-dot ${tone}"></span>${status}
-        ${draft?`<button class="rc-delete-draft" type="button" data-id="${escAttr(row.id)}" onclick="reAskDelete(this.dataset.id)">Usuń szkic</button>`:''}
+        ${draft?`<span class="rc-draft-actions">
+          <button type="button" aria-label="Duplikuj szkic" title="Duplikuj szkic" data-id="${escAttr(row.id)}" onclick="reDuplicateDraft(this.dataset.id)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M15 9V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h3"/></svg>
+          </button>
+          <button type="button" aria-label="Usuń szkic" title="Usuń szkic" data-id="${escAttr(row.id)}" onclick="reAskDelete(this.dataset.id)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M5 6l1 13a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3l1-13M10 10v7m4-7v7"/></svg>
+          </button>
+        </span>`:''}
         ${provider?`<button type="button" class="rc-owner" aria-label="Udostępnia ${escAttr(provider.name)}" title="Udostępnia ${escAttr(provider.name)}" data-resource="${escAttr(row.id)}" onclick="rcProviderMenu(this,this.dataset.resource)">•••</button>`:''}
       </footer>
     </div>

@@ -18,7 +18,7 @@
 .ms-id div span{margin-top:5px;gap:5px}
 .ms-id>.ms-photo{width:100%;height:auto;aspect-ratio:1.65}
 .ms-layout .ms-side>button[data-ms]{display:flex;align-items:center;gap:14px;width:100%;padding:13px 15px;margin-bottom:5px;text-align:left;border-radius:9px;border-left:4px solid transparent}
-.ms-layout .ms-side>button[data-ms]:hover,.ms-layout .ms-line button:hover,.ms-layout .ms-month button:hover,.ms-layout .ms-format button:hover{background:var(--surf2)}
+.ms-layout .ms-side>button[data-ms]:hover,.ms-layout .ms-line button:hover,.ms-layout .ms-month button:hover{background:var(--surf2)}
 .ms-layout .ms-side>button[data-ms][aria-pressed=true]{background:var(--p100);color:var(--p700);border-color:var(--p600);font-weight:700}
 .ms-side [data-key=settings]{margin-top:30px;position:relative}
 .ms-side [data-key=settings]:before{content:'';position:absolute;inset:-15px 8px auto;border-top:1px solid var(--line)}
@@ -55,7 +55,6 @@
 .ms-facts>div{display:grid;align-items:center;grid-template-columns:auto 1fr;column-gap:12px}
 .ms-facts svg{grid-row:1/3}
 .ms-facts strong{font-size:18px}
-.ms-copy{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 20px}
 .ms-tags{flex-wrap:wrap;margin-top:9px}
 .ms-tags>span,.ms-layout .ms-tags button[data-ms]{background:var(--p100);color:var(--p700);padding:5px 14px;border-radius:20px;font-size:14px}
 .ms-people,.ms-availability .ms-person,.ms-request .ms-person{margin-top:20px;border-top:1px solid var(--line);padding-top:16px;border-bottom:0}
@@ -143,7 +142,7 @@
 .ms-equipment summary::-webkit-details-marker{display:none}
 .ms-equipment summary>svg:last-child{margin-left:auto}
 .ms-equipment details[open]>summary>svg:last-child{transform:rotate(-90deg)}
-.ms-equipment details[open],.ms-equipment details:hover{background:var(--p100);border-color:var(--p300)}
+.ms-equipment>details[open],.ms-equipment>details:hover{background:var(--p100);border-color:var(--p300)}
 .ms-equipment .ms-photo{width:155px;height:76px;flex:none}
 .ms-equipment summary strong,.ms-item strong{display:block;font-size:17px}
 .ms-equipment>details[open] .ms-photo{width:190px;height:118px}
@@ -157,9 +156,6 @@
 .ms-box>h2{padding:15px 19px;font-size:20px;background:var(--p100);border-radius:14px 14px 0 0}
 .ms-fields{padding:20px;min-width:0}
 .ms-fields .ms-tags input[data-tag]{flex:1;min-width:160px;font-size:13px}
-.ms-format{display:flex;gap:8px;margin-top:6px;background:var(--p100);padding:6px 10px;border-radius:10px 10px 0 0}
-.ms-format button{min-width:32px;height:28px}
-.ms-fields #ms-description{border-radius:0 0 10px 10px}
 .ms-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(93px,1fr));gap:10px}
 .ms-photos>div,.ms-photos label{height:132px;position:relative}
 .ms-photos label{cursor:pointer;place-items:center;text-align:center;border:1px dashed var(--p400);color:var(--p700);border-radius:10px}
@@ -284,8 +280,6 @@
 .ms-am-menu small{padding:10px}
 .ms-settings .ms-photos{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
 .ms-settings .ms-photos label{background:var(--p50)}
-.ms-settings .ms-format{margin-top:10px}
-.ms-settings #ms-description{border-radius:0 0 10px 10px}
 .ms-edit-equipment,.ms-equipment-title{max-width:1050px;margin-top:0}
 .ms-edit-equipment .ms-search>div{max-height:300px;overflow:auto}
 .ms-layout .ms-item [data-ms=item][aria-expanded=true]{border-color:var(--p400);background:var(--p100);border-radius:10px 10px 0 0}
@@ -371,7 +365,6 @@
 .ms-id [data-ms=edit-space]:hover,.ms-layout .ms-tags button[data-ms]:hover{background:var(--p200);color:var(--p700)}
 .ms-purposes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:start;gap:12px;margin:14px 0 22px}
 .ms-purpose{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
-.ms-purpose[open],.ms-purpose:focus-within,.ms-purpose:hover{background:var(--p100);border-color:var(--p300)}
 .ms-purpose-head{display:flex;align-items:center;gap:12px;padding:11px 15px;list-style:none}
 .ms-purpose-head::-webkit-details-marker{display:none}
 .ms-purpose-icon{flex:none;display:grid;place-items:center;color:var(--p600)}
@@ -381,7 +374,6 @@
 .ms-layout .ms-purpose-remove{color:var(--p700);padding:0 5px;font-size:21px;border-radius:6px}
 .ms-layout .ms-purpose-remove:hover{background:var(--p200)}
 .ms-purpose[open] .ms-purpose-arrow{transform:rotate(180deg)}
-.ms-layout .ms-purpose>p{margin:0;padding:2px 16px 15px 55px;white-space:pre-wrap;color:var(--txt);line-height:1.45}
 .ms-layout .ms-purposes select[data-purpose]{width:100%;padding:12px;border:1px dashed var(--p400);background:var(--paper);border-radius:12px;color:var(--p700);font:inherit}
 @media(min-width:1051px){.ms-purposes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ms-layout .ms-settings select[data-purpose]{width:auto;border-radius:20px;padding:5px 12px;color:var(--p700);font-size:14px}
@@ -534,7 +526,7 @@
   .ms-new .ms-availability{max-width:520px;width:100%}
 }
 
-.ms-layout .ms-overview :is(.ms-copy,.ms-purpose-head,.ms-note-text,textarea[data-bind="description"]){
+.ms-layout .ms-overview .ms-purpose-head{
   font:600 16px/1.45 var(--ch-work-font)
 }
 .ms-layout .ms-purpose-head strong{font:inherit}
@@ -545,10 +537,9 @@
 .ms-note{margin:0 15px 14px 50px;min-width:0}
 .ms-note-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
 .ms-note-text b{font-weight:800}
-.ms-note-edit{border:1px solid var(--p300);border-radius:9px;margin:2px 14px 14px;padding:0 12px;background:var(--paper)}
-.ms-note-edit:focus-within{border-color:var(--p500)}
+.ms-note-edit{margin:0 15px 8px;padding:0}
 .ms-note-edit .ms-note-text{outline:none;padding:10px 0;min-height:44px;caret-color:var(--p600);cursor:text}
-.ms-note-edit .ms-note-text:empty:before,.ms-note-edit .ms-note-text:has(>br:only-child):before{content:attr(data-placeholder);color:var(--txs);pointer-events:none}
+.ms-note-edit .ms-note-text:empty:before{content:attr(data-placeholder);color:inherit;pointer-events:none}
 .ms-note-tools{display:flex;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--line)}
 .ms-layout .ms-note button{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:6px;font:650 14px/1.3 var(--ch-work-font);background:transparent;color:var(--txm);padding:4px 6px;min-width:26px;height:auto;cursor:pointer}
 .ms-layout .ms-note button:is(:hover,:focus-visible){background:var(--p100);color:var(--p700)}
@@ -562,3 +553,15 @@
 .ms-file-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ms-layout .ms-note .ms-file-name svg{width:16px;height:16px}
 .ms-file-options{display:flex;position:absolute;bottom:calc(100% + 4px);left:0;padding:4px;z-index:12;background:var(--paper);box-shadow:0 4px 16px #21133822;border:1px solid var(--line);border-radius:9px}
+
+.ms-layout :is(.ms-purpose,details.ms-am-card,.ms-amenities>details){background:var(--paper)}
+.ms-layout :is(.ms-purpose,.ms-amenities>details)>summary{border-radius:inherit}
+.ms-layout :is(.ms-purpose,.ms-amenities>details)[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.ms-layout :is(.ms-purpose,.ms-amenities>details)>summary:is(:hover,:active,:focus-visible){background:var(--p100)}
+.ms-layout :is(.ms-purpose,.ms-amenities>details)>summary:is(:hover,:active,:focus-visible) svg{color:var(--p700)}
+.ms-layout .ms-note .ms-note-text{font:400 16px/1.48 var(--ch-work-font);color:var(--txt);min-width:0}
+.ms-layout .ms-note .ms-note-text[contenteditable]:focus{outline:none;box-shadow:none}
+.ms-layout .ms-note[data-note-id="room-description:overview"]{margin:8px 0 20px}
+.ms-layout .ms-note-edit[data-note-id="room-description:overview"]{padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.ms-layout .ms-note-edit[data-note-id="room-description:overview"]:focus-within{border-color:var(--p500)}
+.ms-layout :is(.ms-purpose,.ms-am-card):has(.ms-note-edit:focus-within){border-color:var(--p500)}

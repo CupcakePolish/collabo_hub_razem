@@ -60,6 +60,17 @@ function reDraftCards(types=[]){
     return rcTile({...row,term,displayName,resourceType:rcType(row,term)},primary,null,true);
   }).join('');
 }
+function reDuplicateDraft(id){
+  const rows=reDrafts(),source=rows.find(row=>row.id===id);
+  if(!source)return;
+  const copy=structuredClone(source);
+  copy.id='resource-'+crypto.randomUUID();
+  copy.createdAt=new Date().toISOString();
+  copy.displayTitle=reTitle(source)+' (kopia)';
+  if(!reWriteDrafts([copy,...rows]))return toast('Nie udało się zapisać kopii szkicu. Sprawdź ilość wolnego miejsca.','warn');
+  renderResourceCatalog();
+  toast('Utworzono kopię szkicu.','ok');
+}
 function reAskDelete(id){
   const row=reDrafts().find(item=>item.id===id);if(!row)return;
   appModal(`<h3>Usunąć szkic?</h3><p>„${escHtml(reTitle(row))}” zostanie usunięty.</p><div class="app-modal-actions"><button class="inv-secondary" onclick="closeAppModal()">Anuluj</button><button class="inv-primary" data-id="${escAttr(id)}" onclick="reDeleteDraft(this.dataset.id)">Usuń szkic</button></div>`);
