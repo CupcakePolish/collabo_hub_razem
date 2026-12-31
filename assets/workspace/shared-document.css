@@ -499,11 +499,11 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
 #s-idea.on .sd-workspace .sd-flow :is(.doc-section-editor,.doc-section-read)>:is(h3,h4){font-size:1.18em!important}
 #s-idea.on .sd-workspace .sd-flow :is(.doc-section-editor,.doc-section-read)>:first-child{margin-top:0!important}
 .sd-flow>.doc-section-editor{caret-color:var(--p700)}
-.sd-flow>.sd-tail:not(:focus):before{content:'Zacznij pisać…';position:absolute;pointer-events:none;color:var(--txs);font-style:italic}
+.sd-flow:not(.sd-gap)>.sd-tail:not(:focus):before{content:'Zacznij pisać…';position:absolute;pointer-events:none;color:var(--txs);font-style:italic}
 .sd-flow.sd-gap{margin:0!important}
 #s-idea.on .sd-workspace .sd-sheet .sd-flow.sd-gap{margin:0!important;height:0}
 #s-idea.on .sd-workspace .sd-sheet .sd-gap>.sd-tail{position:absolute;bottom:0;min-height:1em!important;height:1.1em!important;line-height:1!important;opacity:0}
-#s-idea.on .sd-workspace .sd-sheet .sd-gap>.sd-tail:is(:hover,:focus){opacity:1;background:var(--p100)!important;border-radius:3px}
+#s-idea.on .sd-workspace .sd-sheet .sd-gap>.sd-tail:focus{opacity:1;background:transparent!important}
 
 /* A4 • independently scaled page and unscaled collaboration rail */
 #s-idea.on .sd-workspace[data-mode=edit] .sd-layout:has(.sd-stage){
