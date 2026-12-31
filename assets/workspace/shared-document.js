@@ -1824,23 +1824,26 @@ function sdDecorate(root,idea,d){
     node.hidden=pos===undefined;
     node._target=pos??Infinity;
   }
-  const compact=stage.dataset.margin==='compact';
-  if(compact){
-    const paragraphs=new Map(),groups=new Map();
-    for(const node of items){
-      if(node.hidden||!node.dataset.writer)continue;
-      for(const part of node._parts){
-        if(!paragraphs.has(part.sid))paragraphs.set(part.sid,[]);
-        paragraphs.get(part.sid).push(part);
-      }
+  // Grouped headings and paragraphs share the first avatar's position.
+  const writers=new Map(),paragraphs=new Map();
+  for(const node of items){
+    if(node.hidden||!node.dataset.writer)continue;
+    for(const part of node._parts){
+      if(!writers.has(part.sid)||writers.get(part.sid)._target>node._target)writers.set(part.sid,node);
+      if(!paragraphs.has(part.sid))paragraphs.set(part.sid,[]);
+      paragraphs.get(part.sid).push(part);
     }
+  }
+  for(const node of notes){
+    if(node.hidden||!node.classList.contains('sd-approved'))continue;
+    const writer=writers.get(node.dataset.noteSection);
+    if(writer)node._target=writer._target;
+  }
+  if(stage.dataset.margin==='compact'){
+    const groups=new Map();
     for(const node of notes){
       if(node.hidden)continue;
       const sid=node.dataset.noteSection,blocks=paragraphs.get(sid);
-      if(node.classList.contains('sd-approved')){
-        node._beside=blocks?.[0];
-        if(node._beside)node._target=node._beside.top;
-      }
       if(!node.classList.contains('sd-proposal'))continue;
       const owner=blocks?.findLast(block=>block.top<=node._target+1);
       const key=owner||sid;
@@ -1855,14 +1858,11 @@ function sdDecorate(root,idea,d){
       for(const extra of group.slice(1))extra.hidden=true;
     }
   }
-  items.sort((a,b)=>a._target-b._target||Number(!!b.dataset.writer)-Number(!!a.dataset.writer));
+  const order=node=>node.dataset.writer?0:node.classList.contains('sd-approved')?1:2;
+  items.sort((a,b)=>a._target-b._target||order(a)-order(b));
   let cursor=0;
   for(const node of items){
     if(node.hidden||!node.offsetWidth)continue;
-    if(compact&&node._beside){
-      node.style.top=node._beside.top+'px';
-      continue;
-    }
     const y=Math.max(cursor,node._target);
     if(node.dataset.writer)node.style.setProperty('--sd-offset',(node._target-y)+'px');
     node.style.top=y+'px';

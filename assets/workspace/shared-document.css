@@ -412,8 +412,7 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
 .sd-credit:is(:hover,:focus-visible)+.sd-author-info{visibility:visible}
 .sd-workspace:has(.sd-author-menu:popover-open) .sd-author-info{visibility:hidden}
 .sd-sheet ::highlight(sd-accepted){background-color:#b9f4cf;color:#104b2b}
-.sd-stage .sd-sheet .sd-accepted-text :is(p,h1,h2,h3,h4,li),
-.sd-stage .sd-collab .sd-approved button[aria-pressed=true]{background-color:#b9f4cf;color:#104b2b;border-radius:6px}
+.sd-stage .sd-sheet .sd-accepted-text :is(p,h1,h2,h3,h4,li){background-color:#b9f4cf;color:#104b2b;border-radius:6px}
 .sd-sheet ::highlight(sd-contribution){background-color:hsl(var(--author-hue) 82% 83%);color:#201939}
 .sd-workspace .sd-author-menu{position:fixed;inset:auto;margin:0;padding:5px;border:1px solid var(--bdr);border-radius:11px;background:var(--surf);box-shadow:0 6px 22px #21133826}
 .sd-workspace .sd-author-menu button{display:block;width:100%;text-align:left;background:transparent;color:var(--txt);font-size:14px;padding:9px 14px;border:0;border-radius:7px}
@@ -572,8 +571,14 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
 .sd-workspace .sd-collab .sd-writer>.sd-more{width:36px;height:36px;font-size:14px}
 .sd-stage[data-margin=compact] .sd-collab .sd-writer>:is(.sd-credit:not(:first-child),.sd-more){margin-top:-13px}
 .sd-stage[data-margin=compact] .sd-collab .sd-note button svg{width:26px;height:26px;stroke-width:1.9}
-.sd-stage[data-margin=compact] .sd-collab .sd-note.sd-approved{left:56px;width:34px}
-.sd-stage[data-margin=compact] .sd-collab .sd-approved button{color:#168451;height:42px;justify-content:center}
+.sd-stage .sd-collab .sd-note.sd-approved{left:12px;width:42px;margin:0;padding:0;box-shadow:none;background:none;border:0}
+.sd-stage[data-margin=full] .sd-collab .sd-note.sd-approved{left:14px}
+.sd-stage .sd-collab .sd-note.sd-approved button.sd-state-link{
+  display:flex;align-items:center;justify-content:center;width:42px;height:30px;
+  padding:0;border:none;box-shadow:none!important;background:transparent!important;color:#168451;border-radius:50%
+}
+.sd-stage .sd-collab .sd-approved button:is(:hover,:focus-visible,[aria-pressed=true]) svg{stroke-width:2.6}
+.sd-stage .sd-collab .sd-approved button:focus-visible{outline:2px solid currentColor}
 .sd-stage[data-margin=compact] .sd-collab .sd-open-proposal b{font:inherit}
 .sd-stage[data-margin=compact] .sd-collab .sd-voting button{font-size:0}
 .sd-stage[data-margin=compact] .sd-collab .sd-note button:hover{background:var(--p100)}
@@ -646,7 +651,9 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
 .sd-proposal-result svg{width:16px;height:16px}
 .sd-answer{border:1px solid var(--bdr);border-radius:8px;padding:7px 8px;margin-top:8px}
 .sd-answer:focus-within{border-color:var(--p700)}
-.sd-answer [contenteditable]{min-height:28px;max-height:160px;overflow:auto;outline:none;white-space:pre-wrap;cursor:text}
+.sd-workspace .sd-proposal-card .sd-answer [contenteditable=true]{
+  border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;
+  min-height:28px;max-height:160px;overflow:auto;white-space:pre-wrap;cursor:text}
 .sd-answer [contenteditable]:empty:before{content:attr(data-hint);color:var(--txs)}
 .sd-workspace .sd-proposal-card .sd-answer-tools button{font-size:16px;color:var(--p700)}
 .sd-workspace .sd-proposal-card .sd-answer-tools .sd-attach{margin-left:auto;font-size:13px;font-weight:700;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
