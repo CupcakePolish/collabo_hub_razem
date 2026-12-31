@@ -902,6 +902,7 @@ function sdCollaboration(root,sheet,id,did){
       comments.push(body._proposal);
 
     }
+    if(body._proposal.replacement!==replacement||body._proposal.anchor?.quote!==quote)delete body._proposal.supporters;
     Object.assign(body._proposal,{operation:replacement?'replace':'delete',replacement,
       text:section.state==='accepted'?'Propozycja nowej wersji':replacement?'Propozycja zmiany':'Propozycja usunięcia',
       anchor:{quote,before:before.slice(Math.max(0,start-28),start),after:before.slice(stop,stop+28)}});
@@ -1609,6 +1610,104 @@ function sdToggleThreads(id,did,sid,key){
   const note=[...root.querySelectorAll('.sd-note')].find(el=>el.dataset.noteKey===key);
   if(note)note.scrollIntoView({block:'nearest',inline:'nearest'});
 }
+function sdProposalCount(idea,d,c){
+  const participants=new Set(participantsOf(idea));
+  const eligible=sdParticipants(d).filter(name=>participants.has(name));
+  const yes=eligible.filter(name=>c.supporters?.includes(name));
+  return {eligible,yes,needed:Math.floor(eligible.length/2)+1};
+}
+function sdProposalExcerpt(section,c){
+  const source=sdPlain(section.html),hit=sdLocate(source,c.anchor);
+  const old=c.operation==='insert'?'':c.anchor?.quote||'',next=c.replacement||'';
+  const {start,end}=sdDiffBounds(old,next);
+  const removed=old.slice(start,old.length-end),added=next.slice(start,next.length-end);
+  const offset=hit?(c.operation==='insert'?hit.end:hit.start):0;
+  let left=hit?source.slice(0,offset+start):c.anchor?.before||'';
+  let right=hit?source.slice(offset+old.length-end):c.anchor?.after||'';
+  if(left.length>31)left='…'+left.slice(-31).replace(/^\S*\s/,'');
+  if(right.length>32)right=right.slice(0,32).replace(/\s\S*$/,'')+'…';
+  const title=!added.trim()?'Propozycja usunięcia':!removed.trim()?'Propozycja dodania':'Propozycja zmiany';
+  return `<strong>${title}</strong><div class="sd-excerpt">${escHtml(left)}${removed?`<del>${escHtml(removed)}</del>`:''}${added?`<ins>${escHtml(added)}</ins>`:''}${escHtml(right)}</div>`;
+}
+function sdProposalReactions(c,key,can){
+  const reactions=Object.entries(c.reactions||{}).filter(([,names])=>names.length);
+  if(c.likes?.length)reactions.unshift(['💜',c.likes]);
+  return reactions.map(([emoji,names])=>`<button type="button" aria-pressed="${names.includes(MY_NAME)}" title="${escAttr(names.join(', '))}" ${can?`onclick="sdReactProposal(this,${key},${sdArgs(emoji)})"`:'disabled'}>${reactionLabelHTML(emoji)} ${names.length}</button>`).join('')+
+    (can?`<button type="button" class="sd-plus-reaction" aria-label="Dodaj reakcję" onclick="openFullMessageReaction(this,emoji=>sdReactProposal(this,${key},emoji))">☺ +</button>`:'');
+}
+function sdReactProposal(button,id,did,sid,key,emoji){
+  const {idea,comment:c}=sdFindComment(id,did,sid,key);
+  if(!c||c.resolved||!isActiveProjectMember(idea)||!emoji||Object.hasOwn(Object.prototype,emoji))return;
+  const reactions=c.reactions??={};
+  const names=emoji==='💜'?(c.likes??=[]):(reactions[emoji]??=[]);
+  if(names.includes(MY_NAME))names.splice(names.indexOf(MY_NAME),1);else names.push(MY_NAME);
+  button.closest('.sd-proposal-reactions').innerHTML=sdProposalReactions(c,sdArgs(id,did,sid,key),true);
+  queuePersistence();
+}
+function sdProposalCard(idea,d,section,c){
+  const key=sdArgs(idea.id,d.did,section.id,c.id),can=isActiveProjectMember(idea);
+  const {eligible,yes,needed}=sdProposalCount(idea,d,c);
+  const owner=sdOwner(d,section)===MY_NAME,allowed=sdCanStructure(idea,d)&&section.state!=='pending';
+  const voted=yes.includes(MY_NAME);
+  const menu=sdButton('Pokaż fragment',`sdJumpComment(${key})`)+
+    (can&&c.by===MY_NAME?sdButton('Edytuj uzasadnienie',`sdCommentAction(${key},'edit')`)+sdButton('Wycofaj',`sdCommentAction(${key},'resolve')`):'')+
+    (allowed&&owner?sdButton('Odrzuć',`sdCommentAction(${key},'reject')`):'');
+  const label=owner?'Zaakceptuj':voted?'Oddano głos':'Głosuj za';
+  const auto=['Propozycja zmiany','Propozycja usunięcia','Propozycja nowej wersji'].includes(c.text);
+  return `<div class="sd-proposal-card">
+    <header><div>${sdProfile(c.by,{avatar:true,ideaId:idea.id})}${sdTime(c.at)}</div>
+      ${sdMenu('Opcje propozycji','⋯',menu)}
+      <button type="button" aria-label="Zamknij propozycję" onclick="sdSetMargin(this,'compact')">${sdIcon('close')}</button></header>
+    ${sdProposalExcerpt(section,c)}
+    <small class="sd-orphan" hidden>Fragment zmieniono lub usunięto.</small>
+    ${auto?'':`<p>${escHtml(c.text)}</p>`}
+    <div class="sd-proposal-reactions">${sdProposalReactions(c,key,can)}</div>
+    <div class="sd-proposal-result"><div><strong>${yes.length} z ${eligible.length} za</strong><small>Potrzeba ${needed} ${needed===1?'głosu':'głosów'}</small></div>
+    ${allowed&&(owner||eligible.includes(MY_NAME))?`<button type="button" class="sd-primary" ${!owner&&voted?'disabled':''} onclick="sdApplySuggestion(${key})">${owner?sdIcon('check'):''}${label}</button>`:section.state==='pending'?sdButton('Głosowanie',`sdOpenMarginVote(${sdArgs(idea.id,d.did,section.id)})`):''}</div>
+    ${(c.replies||[]).map(row=>`<div class="sd-note-reply">${sdProfile(row.by,{avatar:true,ideaId:idea.id})}<p>${sdReplyText(row)}</p></div>`).join('')}
+    ${can?sdProposalComposer(key):''}</div>`;
+}
+function sdProposalComposer(key){
+  return `<form class="sd-answer" onsubmit="event.preventDefault();sdPostAnswer(this,${key})">
+    <div contenteditable="true" role="textbox" aria-label="Napisz odpowiedź" data-hint="Napisz odpowiedź…"></div>
+    <div class="sd-answer-tools">
+      <button type="button" onmousedown="event.preventDefault()" onclick="sdAnswerTool(this,'bold')" aria-label="Pogrubienie"><b>B</b></button>
+      <button type="button" onmousedown="event.preventDefault()" onclick="sdAnswerTool(this,'italic')" aria-label="Kursywa"><i>I</i></button>
+      <input type="file" hidden onchange="this.nextElementSibling.textContent=this.files[0]?.name||'+ plik'">
+      <button type="button" class="sd-attach" onclick="this.previousElementSibling.click()">+ plik</button>
+      <button type="button" aria-label="Dodaj emotkę" onmousedown="event.preventDefault()" onclick="openExpandedMessageReaction(this,emoji=>sdAnswerTool(this,'insertText',emoji))">☺</button>
+      <button type="submit" aria-label="Wyślij">${sdIcon('send')}</button>
+    </div></form>`;
+}
+function sdAnswerTool(button,command,value){
+  const editor=button.form.querySelector('[contenteditable]');
+  editor.focus();document.execCommand(command,false,value);
+}
+function sdReplyText(row){
+  const file=row.file;
+  const link=file&&/^data:[^,]*;base64,[a-z0-9+/=]+$/i.test(file.data)?
+    `<a download="${escAttr(file.name)}" href="${escAttr(file.data)}">${escHtml(file.name)}</a>`:'';
+  return (row.rich?sanitizeRichHtml(row.rich):escHtml(row.text))+link;
+}
+async function sdPostAnswer(form,id,did,sid,key){
+  const editor=form.querySelector('[contenteditable]'),text=editor.innerText.trim(),upload=form.querySelector('input').files[0];
+  if(!text&&!upload)return;
+  if(text.length>2500||upload?.size>2*1024*1024)return toast('Maksymalnie 2500 znaków i plik do 2 MB.','warn');
+  const rich=sanitizeRichHtml(editor.innerHTML),send=form.querySelector('[type=submit]');
+  send.disabled=true;
+  try{
+    const file=upload?{name:upload.name,data:await fileAsData(upload)}:null;
+    const {idea,comment}=sdFindComment(id,did,sid,key);
+    if(!comment||comment.resolved||!isActiveProjectMember(idea))return;
+    const row={by:MY_NAME,text,rich,file,at:new Date().toISOString()};
+    (comment.replies||=[]).push(row);
+    if(!persistNow()){
+      comment.replies.pop();return toast('Nie udało się zapisać odpowiedzi.','warn');
+    }
+    sdMentions(idea,did,sid,text);queuePersistence();sdReopen(id,did);
+  }catch{toast('Nie udało się wysłać odpowiedzi.','warn');}
+  finally{send.disabled=false;}
+}
 function sdNotes(idea,d,state){
   const args=sdArgs(idea.id,d.did),can=isActiveProjectMember(idea);
   const cards=ensureDocSections(d).map(section=>{
@@ -1625,7 +1724,11 @@ function sdNotes(idea,d,state){
     for(const c of section.comments||[]){
       if(c.resolved)continue;
       const key=sdArgs(idea.id,d.did,sid,c.id),suggest=c.kind==='suggestion';
-      if(!suggest){
+      if(suggest){
+        html+=note(c.id,'proposal',`<button type="button" class="sd-open-proposal" title="Propozycja zmiany" aria-label="Propozycja zmiany" onclick="sdSetMargin(this,'full')">${sdIcon('pen')}<b>1</b></button>`+sdProposalCard(idea,d,section,c));
+        continue;
+      }
+      {
         const count=1+(c.replies?.length||0),expanded=state.openThread===c.id;
         html+=note('threads-'+c.id,'thread-count',`<button type="button" aria-label="Wątek komentarza, wiadomości: ${count}" aria-expanded="${expanded}" onclick="sdToggleThreads(${key})">${sdIcon('comment')} ${count}</button>`);
         if(!expanded)continue;
@@ -1633,10 +1736,9 @@ function sdNotes(idea,d,state){
       const menu=sdButton('Pokaż fragment',`sdJumpComment(${key})`)+
         (can&&c.by===MY_NAME?sdButton('Edytuj',`sdCommentAction(${key},'edit')`):'')+
         (can&&(c.by===MY_NAME||sdCanStructure(idea,d))?sdButton('Rozwiąż',`sdCommentAction(${key},'resolve')`):'');
-      html+=note(c.id,suggest?'proposal':'message',`${suggest?`<button type="button" class="sd-open-proposal" title="Propozycja zmiany" aria-label="Propozycja zmiany" onclick="sdSetMargin(this,'full')">${sdIcon('pen')}<b>1</b></button>`:''}<header>${sdProfile(c.by,{avatar:true,ideaId:idea.id})}${sdMenu('Opcje komentarza','⋯',menu)}
+      html+=note(c.id,'message',`<header>${sdProfile(c.by,{avatar:true,ideaId:idea.id})}${sdMenu('Opcje komentarza','⋯',menu)}
         ${can?sdButton('♡ '+(c.likes?.length||0),`sdCommentAction(${key},'like')`):''}</header>
         ${sdTime(c.at)}<small class="sd-orphan" hidden>Fragment zmieniono lub usunięto.</small>
-        ${suggest?`<strong>Propozycja zmiany</strong><div class="sd-suggestion">${c.operation==='insert'?'Dodaj po zaznaczeniu':`<del>${escHtml(c.anchor?.quote||'')}</del>`} → <ins>${escHtml(c.replacement||'Usuń fragment')}</ins></div>${sdButton('Rozpatrz propozycję',`sdJumpComment(${key})`)}`:''}
         <p>${escHtml(c.text)}</p>
         ${c.replies?.length?`<details><summary>${sdIcon('comment')} ${c.replies.length} ${polishCountWord(c.replies.length,'odpowiedź','odpowiedzi','odpowiedzi')}</summary>
           ${c.replies.map(row=>`<div class="sd-note-reply">${sdProfile(row.by,{avatar:true,ideaId:idea.id})}<p>${escHtml(row.text)}</p></div>`).join('')}</details>`:''}
@@ -1839,15 +1941,16 @@ function sdComments(idea,d,state){
     ${sdButton(state.allComments?'Tylko sekcja':'Cały dokument',`sdChange(${args},'allComments',${!state.allComments})`)}</div>
   ${visible.map(({section,comment})=>{
     const item=sdArgs(idea.id,d.did,section.id,comment.id),can=isActiveProjectMember(idea),resolve=can&&(comment.by===MY_NAME||sdCanStructure(idea,d));
+    if(comment.kind==='suggestion'&&!comment.resolved)return sdProposalCard(idea,d,section,comment);
     const text=sdPlain(section.html),found=comment.anchor&&sdLocate(text,comment.anchor);
     return `<article class="sd-comment ${state.comment===comment.id?'sd-current':''}">
       ${comment.anchor?`<button class="sd-quote" onclick="sdJumpComment(${item})">„${escHtml(comment.anchor.quote)}”</button>${!found?'<small>Fragment zmieniono lub usunięto.</small>':''}`:''}
       <header>${sdProfile(comment.by,{avatar:true,ideaId:idea.id})}${sdTime(comment.at)}</header><p>${escHtml(comment.text)}</p>
       ${comment.kind==='suggestion'?`<div class="sd-suggestion">${comment.operation==='insert'?'<span>Dodaj po zaznaczeniu</span>':`<del>${escHtml(comment.anchor?.quote||'')}</del>`} → <ins>${escHtml(comment.replacement||'Usuń fragment')}</ins></div>`:''}
-      ${comment.replies?.map(row=>`<div class="sd-reply"><div><header>${sdProfile(row.by,{avatar:true,ideaId:idea.id})}${sdTime(row.at)}</header><p>${escHtml(row.text)}</p></div></div>`).join('')||''}
+      ${comment.replies?.map(row=>`<div class="sd-reply"><div><header>${sdProfile(row.by,{avatar:true,ideaId:idea.id})}${sdTime(row.at)}</header><p>${sdReplyText(row)}</p></div></div>`).join('')||''}
       ${can?`<div class="sd-comment-actions">${sdButton('Lubię to '+(comment.likes?.length||''),`sdCommentAction(${item},'like')`)}${comment.by===MY_NAME?sdButton('Edytuj',`sdCommentAction(${item},'edit')`):''}
         ${resolve?sdButton(comment.resolved?'Otwórz ponownie':'Rozwiąż',`sdCommentAction(${item},'resolve')`):''}
-        ${comment.kind==='suggestion'&&!comment.resolved&&sdCanStructure(idea,d)?`${sdButton('Przyjmij',`sdApplySuggestion(${item},false)`)}${sdButton('Odrzuć',`sdCommentAction(${item},'reject')`)}${sdButton('Do głosowania',`sdApplySuggestion(${item},true)`)}`:''}</div>
+        </div>
         <form class="sd-reply-form" onsubmit="event.preventDefault();sdReply(${item},this.elements.reply.value)"><input name="reply" aria-label="Odpowiedź" placeholder="Odpowiedz…" required maxlength="2500"><button title="Wyślij" aria-label="Wyślij">${sdIcon('send')}</button></form>`:''}
     </article>`;
   }).join('')||'<p class="sd-muted">Brak komentarzy w tym widoku.</p>'}
@@ -1927,15 +2030,16 @@ function sdCommentAction(id,did,sid,key,action,value){
     const likes=new Set(comment.likes||[]);if(likes.has(MY_NAME))likes.delete(MY_NAME);else likes.add(MY_NAME);comment.likes=[...likes];
   }else if(action==='resolve'&&(comment.by===MY_NAME||sdCanStructure(idea,d))){
     if(comment.resolved&&comment.kind==='suggestion'&&!sdCanSuggest(section,comment))return;
+    if(comment.resolved)delete comment.supporters;
     comment.resolved=!comment.resolved;
   }
   else if(action==='reject'&&sdCanStructure(idea,d)){comment.resolved=true;comment.outcome='rejected';}
   else return;
   queuePersistence();sdReopen(id,did);
 }
-function sdApplySuggestion(id,did,sid,key,vote){
+function sdApplySuggestion(id,did,sid,key){
   const {idea,d,section,comment}=sdFindComment(id,did,sid,key);
-  if(!comment||comment.resolved||comment.kind!=='suggestion'||!sdCanStructure(idea,d)||section.state==='pending')return;
+  if(!section||!comment||comment.resolved||comment.kind!=='suggestion'||!sdCanStructure(idea,d)||section.state==='pending')return;
   sdFlush(id,did,sid);
   const template=document.createElement('template');template.innerHTML=section.html;
   const location=sdLocate(template.content.textContent,comment.anchor);
@@ -1947,15 +2051,26 @@ function sdApplySuggestion(id,did,sid,key,vote){
   else if(comment.operation==='insert')range.collapse(false);else range.deleteContents();
   if(comment.replacement)range.insertNode(document.createTextNode(comment.replacement));
   const html=sanitizeRichHtml(template.innerHTML);
-  if(vote||section.state==='accepted')return sdProposalBallot(id,did,sid,html,'Sugestia: '+comment.text,section.html,key);
-  if(!sdCanWork(idea,d,section))return toast('Tylko autor może bezpośrednio przyjąć zmianę.','warn');
+  const owner=sdOwner(d,section)===MY_NAME;
+  const {eligible,yes,needed}=sdProposalCount(idea,d,comment);
+  if(!owner){
+    if(!eligible.includes(MY_NAME)||yes.includes(MY_NAME))return;
+    comment.supporters=[...yes,MY_NAME];
+    if(comment.supporters.length<needed){
+      queuePersistence();sdReopen(id,did);return;
+    }
+  }
   if(comment.origin)(section.origins||=[]).push(comment.origin);
   sdVersion(section,'Przed przyjęciem sugestii');
   const kind=sdEditKind(section.html,html);
   section.credits=sdProposalCredits(section,html,comment);
-  comment.acceptedBy=MY_NAME;comment.acceptedAt=new Date().toISOString();
+  comment.acceptedBy=owner?MY_NAME:'Większość współautorów';
+  comment.acceptedAt=new Date().toISOString();
+  comment.decision={method:owner?'author':'majority',eligible,yes:owner?yes:comment.supporters.slice()};
   section.html=html;section.lastWriter=comment.by;section.lastSaved=new Date().toISOString();section.editing=false;
-  sdVersion(section,(kind?kind+' · ':'')+'Przyjęto sugestię: '+comment.by);comment.resolved=true;comment.outcome='accepted';
+  const decision=owner?'Zaakceptowano':`Przyjęto większością (${comment.supporters.length} z ${eligible.length})`;
+  sdVersion(section,(kind?kind+' · ':'')+decision+' · Propozycja: '+comment.by);
+  comment.resolved=true;comment.outcome='accepted';
   syncDocHtmlFromSections(d);queuePersistence();openIdea(id,true);
 }
 function sdVariantKey(id,did,sid){return 'collabohub-doc-variant:'+JSON.stringify([currentUserSubject(),id,did,sid]);}
