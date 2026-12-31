@@ -450,6 +450,7 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
   position:relative;display:block!important;overflow:visible!important;margin:0 0 1.15em!important;
 }
 #s-idea.on .sd-workspace .sd-flow>:is(.doc-section-editor,.doc-section-read){
+  padding:0!important;border:0!important;box-shadow:none!important;font-family:var(--sd-serif)!important;
   display:flow-root!important;min-height:1.55em!important;height:auto!important;max-height:none!important;
   overflow:visible!important;outline:none!important;line-height:1.48!important;cursor:text;user-select:text;
 }
