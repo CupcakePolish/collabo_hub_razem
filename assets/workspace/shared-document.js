@@ -51,6 +51,9 @@ function sdReopen(id,did){
 function sdChange(id,did,key,value){
   const {d}=docSectionOf(id,did,'');if(!d)return;
   const state=sdView(id,did);
+  if(state.mode==='edit'&&key==='side'&&!value&&state.panel!=='notes'){
+    key='panel';value='notes';
+  }
   if(key==='authors'&&state.mode==='edit'){key='drawer';value=value?'':'plan';}
   if(key==='outline'&&state.mode==='edit'){key='drawer';value=state.drawer==='plan'?'':'plan';}
   if(key==='mode'&&value!=='history')state.titleHistory=false;
@@ -196,7 +199,7 @@ function sdPreparePaper(root,page,state){
   stage.querySelector('.sd-paper-frame').append(sheet);
   const rail=stage.querySelector('.sd-collab');
   for(const item of root.querySelectorAll('.sd-layout>.sd-authors,.sd-layout>.sd-context'))rail.append(item);
-  if(edit&&state.side&&(state.panel!=='notes'||state.noteDraft)){
+  if(edit&&state.side&&state.noteDraft){
     state.margin='full';state.pinMargin=true;
   }
   if(edit&&!state.side)state.margin='line';
@@ -230,14 +233,15 @@ function sdZoom(el,value,clientY,clientX){
   const fit=['page','width'].includes(value);
   if(el!==page||clientY!=null)state.pinMargin=false;
   state.fit=fit?value:null;
-  let mode=state.margin||'compact';
+  const panelOpen=root.dataset.mode==='edit'&&state.side&&state.panel!=='notes';
+  let mode=panelOpen?'full':state.margin||'compact';
   const sizes={line:8,compact:92,full:320};
   if(stage){
     if(stage._width>width+1)state.pinMargin=false;
     stage._width=width;
   }
   const hide=root.dataset.mode!=='edit'||state.focusWriting;
-  if(!fit&&!state.pinMargin&&!state.noteDraft){
+  if(!fit&&!panelOpen&&!state.pinMargin&&!state.noteDraft){
     const spare=width-sdA4.width*Number(value)/100;
     if(mode==='full'&&spare<320)mode='compact';
     if(spare<sizes.compact)mode='line';
@@ -950,7 +954,15 @@ function sdCollaboration(root,sheet,id,did){
 }
 function sdBindAuthorActions(root,id,did){
   const selector='.sd-credit',sheet=root.querySelector('.sd-sheet');
-  let active,menu,frame,filtering=false;
+  let active,menu,frame,filtering=false,approved;
+  function clearApproval(){
+    CSS.highlights?.delete('sd-accepted');
+    approved?.classList.remove('sd-accepted-text');
+    approved=null;
+    root.querySelector('.sd-approved button[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+  }
+  clearApproval();
+  sheet.addEventListener('beforeinput',clearApproval);
   root._updateCredits=()=>{
     const selection=getSelection(),now=!selection.isCollapsed&&sheet.contains(selection.anchorNode);
     if(!now&&!filtering)return;
@@ -989,8 +1001,27 @@ function sdBindAuthorActions(root,id,did){
       popup.style.top=Math.max(6,Math.min(rect.top,innerHeight-popup.offsetHeight-6))+'px';
       return;
     }
+    const check=event.target.closest('.sd-approved .sd-state-link');
+    if(check){
+      const sid=check.closest('[data-note-section]').dataset.noteSection;
+      const body=sdReaders(root,sid),wasActive=approved===body;
+      clearApproval();
+      if(!body||wasActive)return;
+      active?.setAttribute('aria-pressed','false');
+      active=null;
+      root._paintCredit();
+      approved=body;
+      check.setAttribute('aria-pressed','true');
+      if(CSS.highlights&&window.Highlight){
+        const range=document.createRange();
+        range.selectNodeContents(body);
+        CSS.highlights.set('sd-accepted',new Highlight(range));
+      }else body.classList.add('sd-accepted-text');
+      return;
+    }
     const avatar=event.target.closest(selector);
     if(!avatar)return;
+    clearApproval();
     active?.setAttribute('aria-pressed','false');
     active=active===avatar?null:avatar;
     active?.setAttribute('aria-pressed','true');
@@ -1587,7 +1618,7 @@ function sdNotes(idea,d,state){
     if(section.state==='accepted'||section.state==='pending'||vote?.open){
       const pending=section.state==='pending'||vote?.open;
       const counts=vote&&ideaDecisionCounts(idea,vote);
-      html+=note('state-'+sid,pending?'voting':'approved',(pending?sdButton('Głosowanie',`sdOpenMarginVote(${base})`,'sd-state-link','voteBars'):`<button class="sd-state-link" type="button" title="Zatwierdzono" aria-label="Zatwierdzono" onclick="sdOpenMarginVote(${base})">${sdIcon('check')}</button>`)+
+      html+=note('state-'+sid,pending?'voting':'approved',(pending?sdButton('Głosowanie',`sdOpenMarginVote(${base})`,'sd-state-link','voteBars'):`<button class="sd-state-link" type="button" title="Zatwierdzono · Podświetl tekst" aria-label="Podświetl zatwierdzony tekst" aria-pressed="false">${sdIcon('check')}</button>`)+
         (pending&&counts?`<small>${counts.total} z ${counts.eligible} głosów</small><progress max="${counts.eligible||1}" value="${counts.total}"></progress>`:'')+
         (pending&&vote?.documentProposal?sdProposalText(vote):''));
     }
