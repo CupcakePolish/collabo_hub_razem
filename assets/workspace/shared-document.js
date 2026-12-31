@@ -53,6 +53,7 @@ function sdChange(id,did,key,value){
   const state=sdView(id,did);
   if(key==='authors'&&state.mode==='edit'){key='drawer';value=value?'':'plan';}
   if(key==='outline'&&state.mode==='edit'){key='drawer';value=state.drawer==='plan'?'':'plan';}
+  if(key==='mode'&&value!=='history')state.titleHistory=false;
   if(key==='panel'||key==='mode')state.drawer='';
   state[key]=value;
   if(key==='mode'){state.side=true;if(value==='votes')state.panel='comments';if(value==='edit')state.panel='notes';}
@@ -477,7 +478,7 @@ function sdMount(id,did){
   });
 }
 function sdNewText(){
-  return {id:crypto.randomUUID(),author:MY_NAME,by:MY_NAME,lastSaved:new Date().toISOString(),open:true,state:'draft',title:'Tekst bez nagłówka',html:'<p><br></p>',penHolders:[],comments:[]};
+  return {id:crypto.randomUUID(),author:MY_NAME,by:MY_NAME,createdAt:new Date().toISOString(),lastSaved:new Date().toISOString(),open:true,state:'draft',title:'Tekst bez nagłówka',html:'<p><br></p>',penHolders:[],comments:[]};
 }
 function sdRememberStep(id,did,step){
   const state=sdView(id,did);
@@ -605,7 +606,7 @@ function sdInsertBetween(id,did,body,section,range){
   const old=inside?[structuredClone(section)]:[];
   if(inside){
     sdVersion(section,'Przed wstawieniem akapitu');
-    const rest={...sdNewText(),author:sdOwner(d,section),by:section.by,state:section.state,lastSaved:section.lastSaved,
+    const rest={...sdNewText(),createdAt:sdFragmentDate(section,d),author:sdOwner(d,section),by:section.by,state:section.state,lastSaved:section.lastSaved,
       title:right.textContent.trim().slice(0,55),html:sanitizeRichHtml(right.innerHTML),origins:section.origins,continuedFrom:section.id};
     section.comments=(section.comments||[]).filter(comment=>{
       const hit=sdLocate(body.textContent,comment.anchor);
@@ -741,11 +742,70 @@ function sdCollaboration(root,sheet,id,did){
   const reveal=e=>{
     const avatar=e.target.closest('.sd-writer>.sd-avatar');if(!avatar)return;
     const rect=avatar.getBoundingClientRect(),info=avatar.nextElementSibling;
-    info.style.left=Math.max(6,rect.right-202)+'px';
+    const time=info.querySelector('time');
+    if(time)time.outerHTML=sdTime(time.dateTime);
+    info.style.left=Math.max(6,rect.right-info.offsetWidth)+'px';
     info.style.top=(rect.bottom+info.offsetHeight>innerHeight-30?rect.top-info.offsetHeight:rect.bottom)+'px';
   };
   root.addEventListener('mouseover',reveal);
   root.addEventListener('focusin',reveal);
+  sdBindAuthorActions(root,id,did);
+}
+function sdBindAuthorActions(root,id,did){
+  const selector='.sd-writer>.sd-avatar';
+  let active,menu;
+  CSS.highlights?.delete('sd-contribution');
+  root.addEventListener('click',event=>{
+    const avatar=event.target.closest(selector);
+    if(!avatar)return;
+    const sid=avatar.parentElement.dataset.writer;
+    const body=sid==='@title'?root.querySelector('.sd-paper-heading h1'):sdReaders(root,sid);
+    const off=active===avatar;
+    active?.setAttribute('aria-pressed','false');
+    root.querySelector('.sd-contribution')?.classList.remove('sd-contribution');
+    CSS.highlights?.delete('sd-contribution');
+    active=null;
+    if(off||!body)return;
+    active=avatar;
+    avatar.setAttribute('aria-pressed','true');
+    if(CSS.highlights&&window.Highlight){
+      const range=document.createRange();
+      range.selectNodeContents(body);
+      CSS.highlights.set('sd-contribution',new Highlight(range));
+    }else body.classList.add('sd-contribution');
+  });
+  root.addEventListener('contextmenu',event=>{
+    const avatar=event.target.closest(selector);
+    if(!avatar)return;
+    event.preventDefault();
+    event.stopPropagation();
+    menu?.remove();
+    const {writer:sid,sdAuthor:name}=avatar.parentElement.dataset;
+    const person=members.find(m=>m.name===name);
+    const popup=document.createElement('div');
+    menu=popup;
+    popup.className='sd-author-menu';
+    popup.popover='auto';
+    const action=(label,run)=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=label;
+      button.onclick=()=>{popup.remove();run();};
+      popup.append(button);
+    };
+    action(sid==='@title'?'Historia tytułu':'Historia fragmentu',()=>sdAuthorHistory(id,did,sid));
+    if(person){
+      action('Profil autora',()=>{sdBeforeProfile(id,false);openMember(person.id);});
+      if(name!==MY_NAME&&!chatPersonBlocked(name))action('Napisz wiadomość',()=>openDiscoverChat('person:'+person.id));
+    }
+    root.append(popup);
+    popup.addEventListener('toggle',e=>{if(e.newState==='closed')popup.remove();});
+    popup.showPopover();
+    const rect=avatar.getBoundingClientRect();
+    popup.style.left=Math.max(6,Math.min(event.clientX||rect.right,innerWidth-popup.offsetWidth-6))+'px';
+    popup.style.top=Math.max(6,Math.min(event.clientY||rect.bottom,innerHeight-popup.offsetHeight-6))+'px';
+    popup.firstElementChild.focus({preventScroll:true});
+  });
 }
 function sdMountWriting(root,id,did){
   const sheet=root.querySelector('.sd-sheet');
@@ -1067,24 +1127,27 @@ function sdOrigins(section){
   return (section?.origins||[]).map(o=>`<div>Źródło · ${escHtml(o.author)} · ${escHtml(o.title)}</div>`).join('');
 }
 function sdAuthorHistory(id,did,sid){
-  sdView(id,did).section=sid;
+  if(sid==='@title')sdView(id,did).titleHistory=true;
+  else sdView(id,did).section=sid;
   sdChange(id,did,'mode','history');
 }
 function sdTitleOwner(d){
   return d.titleAuthor||[...(d.versions||[])].reverse().find(v=>String(v.note||'').startsWith('Zmiana nazwy:'))?.by||d.by||d.sections?.[0]?.author;
 }
+function sdFragmentDate(section,d){
+  return section.createdAt||section.versions?.[0]?.at||d.createdAt||section.lastSaved;
+}
 function sdAuthors(idea,d,sections,withTitle=false){
   const args=sdArgs(idea.id,d.did);
-  if(withTitle&&sdTitleOwner(d))sections=[{id:'@title',author:sdTitleOwner(d),lastSaved:d.titleChangedAt||d.createdAt},...sections];
+  if(withTitle&&sdTitleOwner(d))sections=[{id:'@title',author:sdTitleOwner(d),createdAt:d.titleChangedAt||d.createdAt},...sections];
   const items=sections.map(section=>{
     const name=sdOwner(d,section);
-    const args=sdArgs(idea.id,d.did,section.id);
+    const date=sdFragmentDate(section,d);
+    const role=(name?.split(' ')[0].endsWith('a')?'Autorka':'Autor')+(section.id==='@title'?' tytułu':' fragmentu');
     return `<div class="sd-writer" data-writer="${escAttr(section.id)}" data-sd-author="${escAttr(name||'')}">
-      <button class="sd-avatar" aria-label="Autorstwo – ${escAttr(name||'')}" type="button">${memberAvatarContent(name)}</button>
-      <div class="sd-author-info"><strong>${escHtml(name||'Autor')}</strong>
-      <div>${section.id==='@title'?'Autor tytułu':'Autor fragmentu'}${section.lastSaved||section.createdAt||d.createdAt?' · '+sdTime(section.lastSaved||section.createdAt||d.createdAt):''}</div>
-      <div class="sd-sources">${sdOrigins(section)}</div>
-      ${sdButton('Historia zmian ↗',`sdAuthorHistory(${args})`,'','clock')}</div></div>`;
+      <button class="sd-avatar" aria-label="Podświetl wkład – ${escAttr(name||'')}" aria-pressed="false" type="button">${memberAvatarContent(name)}</button>
+      <div class="sd-author-info" role="tooltip"><strong>${escHtml(name||'Autor')}</strong>
+      <div>${role}${date?' · '+sdTime(date):''}</div></div></div>`;
   }).join('');
   return `<aside class="sd-outline sd-margin sd-authors"><header>${sdButton('Plan dokumentu',`sdChange(${args},'authors',false)`,'','list')}${sdButton('Zwiń',`sdChange(${args},'outline',false)`,'sd-icon','collapse')}</header><div class="sd-lane">${items}</div></aside>`;
 }
@@ -1184,12 +1247,6 @@ function sdDecorate(root,idea,d){
     for(const node of writers.get(sid)||[]){
       const start=area.top;
       positions.set(node,start-top);
-      const time=node.querySelector('time');
-      if(section.lastSaved&&time&&time.dateTime!==section.lastSaved)time.outerHTML=sdTime(section.lastSaved);
-      const sources=node.querySelector('.sd-sources');
-      if(sources&&sources.dataset.count!==String(section.origins?.length||0)){
-        sources.innerHTML=sdOrigins(section);sources.dataset.count=String(section.origins?.length||0);
-      }
       node.style.setProperty('--sd-span',Math.max(1,area.bottom-start)+'px');
     }
     const vote=sdCurrentVote(idea,d,sid);
@@ -1712,6 +1769,12 @@ function sdSubmitAdopt(id,did,why){
   closeAppModal();sdOpenVoteMode(idea,d,vote);
 }
 function sdHistory(idea,d,section){
+  if(sdView(idea.id,d.did).titleHistory){
+    const changes=(d.versions||[]).filter(v=>v.note?.startsWith('Zmiana nazwy:')).reverse();
+    return `<h2>Historia tytułu</h2><h3>${escHtml(d.title)}</h3>
+      ${changes.map(v=>`<p>${sdTime(v.at||v.date)} · ${sdProfile(v.by,{ideaId:idea.id})} · ${escHtml(v.note)}</p>`).join('')}
+      <p>${sdTime(d.createdAt)} · ${sdProfile(d.by,{ideaId:idea.id})} · Utworzenie dokumentu</p>`;
+  }
   const versionList=(section?.versions||[]).slice().reverse();
   return `<h2>Historia wersji</h2>${section?`<h3>${escHtml(section.title)}</h3>`:''}
   ${sdOrigins(section)}
