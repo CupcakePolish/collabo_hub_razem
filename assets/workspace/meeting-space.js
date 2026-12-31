@@ -108,7 +108,7 @@ const meetingSpace=(()=>{
       <button type="button" data-tool="emoji" title="Dodaj emotkę" aria-label="Dodaj emotkę"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 10h.2M15 10h.2M8 14q4 5 8 0"/></svg></button>
     </div>`;
     return `<div class="ms-note${edit?' ms-note-edit':''}" data-note-id="${a(id)}">
-      <div class="ms-note-text" ${edit?`contenteditable="true" role="textbox" aria-multiline="true" aria-label="Opis – ${a(name)}" data-placeholder="${a(fallback||'Dodaj opis…')}" data-${kind}="${a(key)}"`:''}>${content}</div>
+      <div class="ms-note-text" ${edit?`contenteditable="true" role="textbox" aria-multiline="true" aria-label="Opis – ${a(name)}" data-placeholder="${a(kind==='purpose-description'?'':fallback||'Dodaj opis…')}" data-${kind}="${a(key)}"`:''}>${content}</div>
       <div class="ms-note-files">${noteFiles(files,edit)}</div>${edit?tools:''}</div>`;
   }
   function readRuns(editor){
@@ -142,8 +142,9 @@ const meetingSpace=(()=>{
       const term=choices.find(x=>x.id===p.purposeIds?.[tag])||choices.find(x=>duNorm(x.name)===duNorm(tag));
       const key=term?.id||tag,name=term?.name||tag;
       selected.add(key);
-      const text=p.purposeDescriptions?.[key]||'';
-      const fallback=term?.definition?.trim()||'Brak opisu przeznaczenia.';
+      const definition=term?.definition?.trim()||'';
+      const text=p.purposeDescriptions?.[key]??definition;
+      const fallback=edit?'':definition||'Brak opisu przeznaczenia.';
       const link=term&&!edit?button('purpose',h(name),'ms-purpose-name idc-hover-label',`data-key="${a(key)}" data-tooltip="Kliknij, aby otworzyć w słowniku" aria-label="${a(name)} – otwórz w słowniku"`):`<strong>${h(name)}</strong>`;
       const heading=`<span class="ms-purpose-icon">${term?duEntryIcon(term):dictionaryNavIcon('concept')}</span>${link}
         <svg class="ms-purpose-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
