@@ -12369,7 +12369,7 @@ window.addEventListener('resize',closeWordMenu);
 function wordToggleFind(){if(document.getElementById('word-navigation'))wordCloseFind();else wordFindDialog(false);}
 function wordFindDialog(replace=false){
  const ctx=wordEditorContext(false),ws=document.querySelector('.doc-workspace.doc-fullscreen');if(!ws)return;
- const d=wordDocument();if(d)d._panelHidden=true;ws.classList.add('document-panel-hidden','word-search-open');document.getElementById('word-navigation')?.remove();
+ if(!ws.classList.contains('sd-workspace')){const d=wordDocument();if(d)d._panelHidden=true;ws.classList.add('document-panel-hidden');}ws.classList.add('word-search-open');document.getElementById('word-navigation')?.remove();
  window.wordFindState={ctx,index:-1};const panel=document.createElement('aside');panel.id='word-navigation';panel.className='word-navigation';
  panel.innerHTML='<header><b>Nawigacja</b><button onclick="wordCloseFind()" aria-label="Zamknij wyszukiwanie">×</button></header><div class="word-find-tabs"><button onclick="wordFindDialog(false)" '+(!replace?'aria-current="page"':'')+'>Znajdź</button><button onclick="wordFindDialog(true)" '+(replace?'aria-current="page"':'')+'>Zamień</button></div><label>Szukaj w dokumencie<input class="finp" id="word-find" placeholder="Wpisz słowo lub frazę" oninput="wordFindUpdate()"></label>'+(replace?'<label>Zamień na<input class="finp" id="word-replace"></label>':'')+'<label><input type="checkbox" id="word-find-case" onchange="wordFindUpdate()"> Rozróżniaj wielkość liter</label><p class="hint">'+(replace?'Zamiana w edytowanej sekcji z Twoim piórem.':'Szukaj w widocznej treści dokumentu.')+'</p><p id="word-find-status" role="status"></p><div id="word-find-results" class="word-find-results"></div>'+(replace?'<button class="vbtn" onclick="wordReplace(false)">Zamień</button><button class="vbtn" onclick="wordReplace(true)">Zamień wszystkie</button>':'');
  ws.appendChild(panel);document.getElementById('word-find').focus();
@@ -12447,7 +12447,16 @@ function renderDocReviewPanel(idea,d){
   return `<aside class="doc-review"><section><h3>${documentEditorIcon('send')} Wyślij do głosowania</h3><p>${selected.length?'Zatwierdzenie '+selected.length+' sekcji':'Zaznacz sekcje w panelu po lewej.'}</p><div class="document-ballot-list">${selected.map(s=>`<div>${documentEditorIcon('file')}<span>${escHtml(s.title)}</span></div>`).join('')||'<span>Do głosowania możesz zgłosić zapisane sekcje, do których masz pióro.</span>'}</div><label class="document-field">Termin głosowania<input type="datetime-local" id="document-ballot-deadline" value="${escAttr(draft.deadline||'')}" onchange="updateDocumentBallot(${idea.id},'${d.did}','deadline',this.value)"></label><fieldset class="document-vote-mode"><legend>Sposób głosowania</legend><label><input type="radio" name="document-vote-mode" ${draft.mode!=='together'?'checked':''} onchange="updateDocumentBallot(${idea.id},'${d.did}','mode','separate')"> Osobne głosowanie dla każdej sekcji</label><label><input type="radio" name="document-vote-mode" ${draft.mode==='together'?'checked':''} onchange="updateDocumentBallot(${idea.id},'${d.did}','mode','together')"> Jedno wspólne głosowanie</label></fieldset><label class="document-field">Uzasadnienie<textarea id="document-ballot-why" placeholder="Dlaczego treść jest gotowa do przyjęcia?" oninput="updateDocumentBallot(${idea.id},'${d.did}','why',this.value)">${escHtml(draft.why||'')}</textarea></label><div class="doc-review-hint">ⓘ Po przyjęciu treść wybranych sekcji zostanie zablokowana.</div><button class="document-primary" ${!selected.length?'disabled':''} onclick="submitDocumentBallot(${idea.id},'${d.did}')">Wyślij ${selected.length||''} sekcji do głosowania</button></section><section><h3>Dyskusja o dokumencie · ${threads.length}</h3><p>Rozmowy i komentarze do treści dokumentu.</p><button class="document-text-button" onclick="toggleDocDiscussion(${idea.id},'${d.did}')">Otwórz rozmowę →</button></section></aside>`;
 }
 function openDoc(ideaId,did){const i=ideas.find(x=>x.id===ideaId);if(!i)return;i.openDoc=did;i.viewTab='dokumenty';openIdea(ideaId,true,{replaceRoute:false});}
-function closeDoc(ideaId){const i=ideas.find(x=>x.id===ideaId);if(!i)return;saveDocHtml(ideaId);i.openDoc=null;openIdea(ideaId,true,{replaceRoute:true});}
+function closeDoc(ideaId){
+  const i=ideas.find(x=>x.id===ideaId);if(!i)return;
+  saveDocHtml(ideaId);
+  const workspace=document.querySelector('.sd-workspace');
+  if(workspace&&typeof sdView==='function'){
+    const state=sdView(ideaId,workspace.dataset.docId);
+    delete state.lastVisit;delete state.linkTarget;
+    closeWordMenu();
+  }
+  i.openDoc=null;openIdea(ideaId,true,{replaceRoute:true});}
 function closeDocToIdea(ideaId){const i=ideas.find(x=>x.id===ideaId);if(!i)return;saveDocHtml(ideaId);i.openDoc=null;i.viewTab='przeglad';openIdea(ideaId,true,{replaceRoute:true});}
 function closeDocToIdeas(ideaId){const i=ideas.find(x=>x.id===ideaId);if(i){saveDocHtml(ideaId);i.openDoc=null;}go('ideas');}
 function saveDocHtml(ideaId){
@@ -28710,8 +28719,8 @@ function openTopHelp(){closeTopAccountMenu();appModal('<h3>Pomoc i wsparcie</h3>
 </script>
 <link rel="stylesheet" href="assets/workspace/idea-meetings.css?v=e035c61c62e6" integrity="sha256-4DXGHGLmS2vsh+M8wvCNa2hEwDP44AIGe9ATTGpZI2A=">
 <script src="assets/workspace/idea-meetings.js?v=5867076fe50b" integrity="sha256-WGcHb+ULZYdlOOLKx1P7+bwX2y9XgAVkKvKeo+RaEGE="></script>
-<link rel="stylesheet" href="assets/workspace/shared-document.css?v=b7eacd476103" integrity="sha256-t+rNR2EDHP4qT/tB0VSCt+EHaA8WFkVmkN0OtK23lzg=">
-<script src="assets/workspace/shared-document.js?v=a65ec2bffbd1" integrity="sha256-pl7Cv/vRC4qkxi4biNk5CLG+sMA58TAKNERq8eT1xg8="></script>
+<link rel="stylesheet" href="assets/workspace/shared-document.css?v=7a27ec157a7f" integrity="sha256-eifsFXp/BM3gJeCPPzK67rw75LSfAYP7YERM31RgMyA=">
+<script src="assets/workspace/shared-document.js?v=c03681b2afba" integrity="sha256-wDaBsq+6XeZooRe3h20t8jX2ethH45ARhuvx9/Mh7jU="></script>
 <script>installProjectMemberGuards();</script>
 
 

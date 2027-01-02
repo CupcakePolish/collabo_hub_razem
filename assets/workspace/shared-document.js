@@ -29,7 +29,7 @@ function sdOwner(d,s){
   return s.author||s.by||s.lastWriter||s.penHolder||d?.by;
 }
 function sdCanWork(idea,d,section){
-  return !!section&&!['accepted','pending'].includes(section.state)&&sdCanWrite(idea,d)&&sdOwner(d,section)===MY_NAME;
+  return !!section&&!section.protected&&!['accepted','pending'].includes(section.state)&&sdCanWrite(idea,d)&&sdOwner(d,section)===MY_NAME;
 }
 function sdPrepareSections(d,sections){
   for(const s of sections){
@@ -78,6 +78,7 @@ function sdFocus(id,did,sid,doScroll=true){
     if(node.hasAttribute('data-sd-outline'))node.setAttribute('aria-current',String(current));
   });
   if(changed&&root?.querySelector('.sd-tools'))root.querySelector('.sd-tools').outerHTML=sdRibbon(ideas.find(i=>i.id===id),d,state);
+  if(changed)sdSyncRibbon();
   const panel=root?.querySelector('.sd-context');
   if(panel&&state.panel!=='notes'&&state.panel!=='chat'&&!panel.contains(document.activeElement))panel.innerHTML=sdContext(ideas.find(i=>i.id===id),d,state);
   const counter=root?.querySelector('.sd-foot span');
@@ -301,6 +302,7 @@ function sdMountZoom(root,page,state){
   sdPaperResize.observe(page);
   if(page.dataset.zoomReady)return;
   page.dataset.zoomReady='1';
+  CSS.highlights?.delete('sd-mine');
   if(root.dataset.mode==='edit'){
     const shortcut=e=>{
       if(!root.isConnected){document.removeEventListener('keydown',shortcut,true);return;}
@@ -350,36 +352,220 @@ function sdRibbon(idea,d,state){
     ${sdButton('Głosowania',`sdChange(${args},'mode','votes')`,state.mode==='votes'?'sd-current':'')}
     ${sdButton('Historia wersji',`sdChange(${args},'mode','history')`,state.mode==='history'?'sd-current':'')}
     ${state.mode==='preview'&&d.officialVersions?.length?`<button onclick="sdChange(${args},'official',${!state.official})">${state.official?'Wersja robocza':'Wersja oficjalna'}</button>`:''}</nav>`;
-  const cmd=(label,title,command,value)=>`<button type="button" title="${title}" aria-label="${title}" onmousedown="event.preventDefault()" onclick="wordRun(${sdArgs(...(value===undefined?[command]:[command,value]))})">${label}</button>`;
-  const select=(label,choices,command)=>sdMenu(label,escHtml(label)+' ⌄',choices.map(choice=>cmd(escHtml(choice),escAttr(choice),command,choice)).join(''));
-  const alignment=[['left','Do lewej','justifyLeft'],['center','Wyśrodkuj','justifyCenter'],['right','Do prawej','justifyRight'],['justify','Wyjustuj','justifyFull']];
-  const more=renderDocumentRibbon(idea,d).replace(/<nav[\s\S]*?<\/nav>/,'').replace(/<select aria-label="Czcionka"[\s\S]*?<\/select><select aria-label="Rozmiar czcionki"[\s\S]*?<\/select>/,'');
-  const sid=sdArgs(state.section),section=ensureDocSections(d).find(s=>s.id===state.section);
-  const suggest=`sdCompose(${args},${sid},'suggestion',true)`;
-  const comment=`sdCompose(${args},${sid},'comment',true)`;
+  const sid=state.section,section=d.sections.find(s=>s.id===sid),base=sdArgs(idea.id,d.did,sid);
+  const tabs=['Plik','Narzędzia główne','Wstaw','Rysuj','Projektowanie','Układ','Odwołania','Recenzja','Współpraca','Głosowania','Widok'];
+  const tab=state.ribbonTab??1;
+  const btn=(title,label,action,cls='',attrs='')=>`<button type="button" class="${cls}" title="${escAttr(title)}" aria-label="${escAttr(title)}" onmousedown="event.preventDefault()" onclick="${action}" ${attrs}>${label}</button>`;
+  const cmd=(title,label,command,value)=>btn(title,label,`wordRun(${sdArgs(command,...(value===undefined?[]:[value]))})`,'',`data-word-command="${command}"`);
+  const drop=(title,label,kind)=>btn(title,label+'<span class="sr-caret">⌄</span>',`wordMenu(this,'${kind}')`,'',`data-word-menu="${kind}" aria-expanded="false"`);
+  const paths={image:'M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',invite:'M15 20v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M19 8v8m-4-4h8',
+    key:'M14 13a6 6 0 1 0-3-3L2 19v3h4v-3h3v-3h2zM17 7h.1',
+    lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',person:'M4 21a8 7 0 0 1 16 0M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+    previous:'M12 21V3m-7 7 7-7 7 7',next:'M12 3v18m-7-7 7 7 7-7',replace:'M21 11a9 9 0 0 0-16-5L2 9m0-5v5h5m-4 4a9 9 0 0 0 16 5l3-3m0 5v-5h-5',
+    bubble:'M3 3h18v14H10l-5 5v-5H3zM12 6v8M8 10h8',border:'M3 3h18v18H3zM12 3v18M3 12h18',
+    fill:'M5 3l12 12M9 5l10 10-7 7L2 12zM3 13h14M21 17v3',clear:'M2 17 8 3l5 12M4 12h8m0 5 7-7 4 4-7 7zM14 21h7'};
+  const icon=k=>paths[k]?`<svg viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`:
+    ['copy','paste','cut','paint','panel','search','bullets','numbers','spacing','indent','outdent','left','right','center','justify'].includes(k)?wordIcon(k):sdIcon(k);
+  const group=(title,body)=>`<section class="sr-group"><div>${body}</div><small>${title}</small></section>`;
+  const rows=(top,bottom)=>`<div class="sr-rows"><div>${top}</div><div>${bottom}</div></div>`;
+  const tool=(label,k,call,small=false,attrs='')=>btn(label,icon(k)+'<span>'+label+'</span>',call,small?'sr-inline':'sr-big',attrs);
+  const pair=(a,b)=>rows(tool(...a,true),tool(...b,true));
+  const mode=k=>`sdChange(${args},'mode','${k}')`;
+  const act=k=>`sdRibbonAction('${k}')`;
+  const comment=`sdCompose(${base},'comment',true)`,suggest=`sdCompose(${base},'suggestion',true)`;
+  const discuss=tool('Komentarz','comment',comment)+tool('Zaproponuj','pen',suggest);
+  const fonts=`<select aria-label="Czcionka" onchange="wordRun('fontName',this.value)">${['Georgia','Inter','Arial','Verdana','Times New Roman','Courier New'].map(n=>`<option>${n}</option>`).join('')}</select><select aria-label="Rozmiar czcionki" onchange="wordRun('fontSize',this.value)">${[10,11,12,14,16,18,20,24,28,32,36].map(n=>`<option ${n===16?'selected':''}>${n}</option>`).join('')}</select>`;
+  const color=drop('Wyróżnienie','<span class="sr-marker">'+icon('pen')+'</span>','hiliteColor')+drop('Kolor czcionki','<span class="sr-color">A</span>','foreColor');
+  const lists=drop('Lista punktowana',icon('bullets'),'bullets')+drop('Numerowanie',icon('numbers'),'numbering')+btn('Lista wielopoziomowa','<small>1. a.</small>',act('nested'));
+  const indents=cmd('Zmniejsz wcięcie',icon('outdent'),'outdent')+cmd('Zwiększ wcięcie',icon('indent'),'indent');
+  const align=[['left','Do lewej','justifyLeft'],['center','Wyśrodkuj','justifyCenter'],['right','Do prawej','justifyRight'],['justify','Wyjustuj','justifyFull']].map(([k,t,c])=>cmd(t,icon(k),c)).join('');
+  const para=group('Akapit',rows(lists+indents+drop('Sortuj','A↧','sort')+btn('Znaki akapitu','¶','wordParagraphMarks(this)','','data-sr-marks'),align+drop('Interlinia',icon('spacing'),'spacing')+drop('Cieniowanie',icon('fill'),'backgroundColor')+drop('Obramowanie',icon('border'),'borders')));
+  const styles=group('Style',wordStyles(d).slice(0,3).map((s,i)=>btn(s.name,`<strong>AaBbCcDdEe</strong><span>${escHtml(s.name)}</span>`,`wordApplyStyle(${i})`,'sr-style',`data-style="${i}"`)).join('')+drop('Wszystkie style','','styles'));
+  const editing=group('Edycja',pair(['Znajdź','search','wordFindDialog()'],['Zamień','replace',act('replace')]));
+  const home=()=>group('Schowek',tool('Wklej','paste',"wordClipboard('paste')")+drop('Opcje wklejania','','paste')+`<div class="sr-stack">${btn('Wytnij',icon('cut'),"wordClipboard('cut')")}${btn('Kopiuj',icon('copy'),"wordClipboard('copy')")}${drop('Malarz formatów',icon('paint'),'paint')}</div>`)+
+    group('Czcionka',rows(fonts+cmd('Powiększ czcionkę','A⁺','grow')+cmd('Pomniejsz czcionkę','A⁻','shrink')+drop('Wielkość liter','Aa','case')+cmd('Usuń formatowanie',icon('clear'),'removeFormat'),
+    cmd('Pogrubienie','<b>B</b>','bold')+cmd('Kursywa','<i>I</i>','italic')+cmd('Podkreślenie','<u>U</u>','underline')+drop('Styl podkreślenia','','underline')+cmd('Przekreślenie','<s>ab</s>','strikeThrough')+cmd('Indeks dolny','x<sub>2</sub>','subscript')+cmd('Indeks górny','x<sup>2</sup>','superscript')+color))+
+    para+styles+editing+group('Współpraca',discuss);
+  const collab=()=>group('Komentarze',tool('Dodaj komentarz','bubble',comment)+pair(['Poprzedni','previous',act('prev')],['Następny','next',act('next')]))+
+    group('Propozycje',tool('Zaproponuj','pen',suggest)+pair(['Moje zmiany','bullets',act('mine')],['Wszystkie zmiany','list',act('all')]))+
+    group('Autorstwo',tool('Pokaż autorów','people',`sdFilterChange(${args},'hideAuthors',${!state.filters.hideAuthors})`,false,`aria-pressed="${!state.filters.hideAuthors}"`)+pair(['Mój wkład','person',act('credit')],['Filtruj osoby','filter',act('filter')]))+
+    group('Fragment',tool(section?.protected?'Odblokuj fragment':'Chroń fragment','lock',act('protect'))+pair(['Historia tekstu','clock',`sdAuthorHistory(${base})`],['Kopiuj link','link',act('link')]))+
+    group('Wersje',tool('Porównaj','copy',act('compare'))+pair(['Od ostatniej wizyty','replace',act('recent')],['Historia wersji','clock',mode('history')]))+
+    group('Zespół',tool('Zaproś','invite',act('invite'))+tool('Uprawnienia','key',act('rights')));
+  return sdRibbonMarkup({idea,d,state,tabs,tab,home,collab,group,tool,mode,act,args,base,discuss,styles,para,editing,color,btn,section});
+}
+function sdRibbonMarkup({idea,d,state,tabs,tab,home,collab,group,tool,mode,act,args,base,discuss,styles,para,editing,color,btn,section}){
+  const sections=[
+    ()=>group('Dokument',tool('Zmień nazwę','file',`openDocRename(${args})`)+tool('Pobierz','next',`sdExport(${args})`)+tool('Duplikuj','copy',`duplicateSharedDoc(${args})`)+tool('Podgląd','eye',mode('preview'))),
+    home,
+    ()=>group('Wstawianie',tool('Obraz','image',act('image'))+tool('Tabela','border',act('table'))+tool('Link','link','sdLink()')+tool('Rysunek','pen',act('draw')))+group('Współpraca',discuss),
+    ()=>group('Rysowanie',tool('Nowy rysunek','pen',act('draw'))+color),
+    ()=>styles+group('Style tekstu',tool('Utwórz styl','paint','wordCreateStyle()')+color),
+    ()=>para+group('Widok strony',tool('Cała strona','file',"sdZoom(this,'page')")+tool('Do szerokości','panel',"sdZoom(this,'width')")),
+    ()=>group('Odwołania',tool('Plan dokumentu','list',`sdChange(${args},'outline',true)`)+tool('Wstaw link','link','sdLink()')+tool('Kopiuj link do fragmentu','copy',act('link'))+tool('Cytat','file','wordApplyStyle(3)')),
+    ()=>editing+group('Recenzja',discuss+tool('Porównaj','copy',act('compare'))+(section?sdFragmentActions(idea,d,section):'')),
+    collab,
+    ()=>group('Decyzje',tool('Głosowania','voteBars',mode('votes'))+tool('Decyzje fragmentu','vote',`sdOpenMarginVote(${base})`)+tool('Historia wersji','clock',mode('history'))),
+    ()=>group('Powiększenie',tool('Cała strona','file',"sdZoom(this,'page')")+tool('Do szerokości','panel',"sdZoom(this,'width')")+tool('100%','search','sdZoom(this,100)'))+group('Widok',tool('Podgląd','eye',mode('preview'))+tool('Tryb skupienia','eye',"sdToggleMargins(sdRoot().querySelector('.sd-margin-switch'))")+tool('Komunikator','comment',`sdChange(${args},'panel','chat')`))
+  ];
+  const folded=state.folded;
+  return `<div class="sd-tools sr-tools" data-tab="${tab}">
+    <nav class="sd-tabs" aria-label="Wstążka">${tabs.map((name,i)=>btn(name,name,`sdSelectTab(${i})`,'',`aria-pressed="${i===tab}"`)).join('')}</nav>
+    <div class="sr-band${folded?' sr-folded':''}">
+      <div class="sr-strip" onmousedown="if(event.target.closest('button'))event.preventDefault()">${sections[tab]()}</div>
+      ${btn(folded?'Rozwiń wstążkę':'Zwiń wstążkę',folded?'⌄':'⌃','sdSelectTab(-1)','sr-fold')}
+    </div>
+    <div class="sr-focus">${['bold','italic','underline'].map((cmd,i)=>btn(['Pogrubienie','Kursywa','Podkreślenie'][i],['<b>B</b>','<i>I</i>','<u>U</u>'][i],`wordRun('${cmd}')`)).join('')}${btn('Znajdź',wordIcon('search'),'wordFindDialog()')}</div>
+  </div>`;
+}
+function sdSelectTab(tab){
+  const root=sdRoot(),id=Number(root.dataset.ideaId),did=root.dataset.docId;
+  const state=sdView(id,did),{idea,d}=docSectionOf(id,did,'');
+  closeWordMenu();
+  if(tab<0)state.folded=!state.folded;
+  else{state.ribbonTab=tab;state.folded=false;}
+  root.querySelector('.sd-tools').outerHTML=sdRibbon(idea,d,state);
+  sdSyncRibbon();
+}
+function sdSyncRibbon(){
+  const root=sdRoot(),tools=root?.querySelector('.sr-tools');
+  if(!tools)return;
+  tools.querySelector('[data-sr-marks]')?.setAttribute('aria-pressed',String(root.classList.contains('word-show-marks')));
+  const ctx=wordEditorContext(),node=ctx?.range.startContainer;
+  const el=node?.nodeType===1?node:node?.parentElement;
+  const style=el?.closest('h2')?1:el?.closest('h3')?2:0;
+  tools.querySelectorAll('[data-style]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.style===style)));
+  tools.querySelectorAll('[data-word-command]').forEach(b=>b.setAttribute('aria-pressed',String(!!ctx&&document.queryCommandState(b.dataset.wordCommand))));
+  if(el){
+    const css=getComputedStyle(el);
+    tools.querySelectorAll('select').forEach((select,i)=>{
+      const value=i?String(parseInt(css.fontSize)):css.fontFamily.split(',')[0].replace(/["']/g,'').trim();
+      if([...select.options].some(o=>o.value===value))select.value=value;
+    });
+  }
+}
+document.addEventListener('selectionchange',()=>{if(sdRoot()?.querySelector('.sr-tools'))sdSyncRibbon();});
 
-  const toggle=key=>`sdChange(${args},'${key}',${!state[key]})`;
-  const link=sdButton('Link','sdLink()','sd-icon','link');
-  return `<div class="sd-tools"><nav class="sd-tabs">
-    ${sdMenu('Plik','Plik',sdButton('Zmień nazwę',`openDocRename(${args})`)+sdButton('Pobierz dokument',`sdExport(${args})`)+sdButton('Duplikuj',`duplicateSharedDoc(${args})`)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`))}
-    <button class="sd-main-tab" onclick="this.parentElement.querySelectorAll('details').forEach(el=>el.open=false)">Narzędzia główne</button>
-    ${sdMenu('Wstaw','Wstaw',sdButton('Link','sdLink()')+sdButton('Komentarz',comment))}
-    ${sdMenu('Układ','Układ',sdButton((state.mode==='edit'?state.drawer==='plan':state.outline)?'Zwiń plan':'Pokaż plan',toggle('outline'))+sdButton(state.side?'Zwiń panel':'Pokaż panel',toggle('side'))+cmd('Zwiększ wcięcie','Zwiększ wcięcie','indent')+cmd('Zmniejsz wcięcie','Zmniejsz wcięcie','outdent'))}
-    ${sdMenu('Recenzja','Recenzja',sdButton('Komentarze',`sdChange(${args},'panel','comments')`)+sdButton('Zaproponuj zmianę',suggest)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`))}
-    ${sdButton('Głosowania',`sdChange(${args},'mode','votes')`)}
-    ${sdMenu('Widok','Widok',sdButton('Podgląd',`sdChange(${args},'mode','preview')`)+sdButton('Powiększenie 100%','sdZoom(this,100)')+sdButton('Komunikator',`sdChange(${args},'panel','chat')`))}
-  </nav><div class="sd-ribbon">
-    ${[-1,1].map(step=>`<button type="button" title="${step<0?'Cofnij':'Ponów'}" aria-label="${step<0?'Cofnij':'Ponów'}" onmousedown="event.preventDefault()" onclick="sdUndoStep(${args},${step})">${wordIcon(step<0?'undo':'redo')}</button>`).join('')}<i></i>
-    ${sdMenu('Style akapitu','Normalny ⌄',wordStyles(d).map((style,index)=>`<button onmousedown="event.preventDefault()" onclick="wordApplyStyle(${index})">${escHtml(style.name)}</button>`).join(''))}
-    ${select('Georgia',['Inter','Arial','Georgia','Verdana','Times New Roman','Courier New'],'fontName')}
-    ${select('16',['10','11','12','14','16','18','20','24','28','32','36'],'fontSize')}<i></i>
-    ${cmd('<b>B</b>','Pogrubienie','bold')}${cmd('<i>I</i>','Kursywa','italic')}${cmd('<u>U</u>','Podkreślenie','underline')}<i></i>
-    ${alignment.map(([icon,label,key])=>cmd(wordIcon(icon),label,key)).join('')}<i></i>
-    ${cmd(wordIcon('bullets'),'Lista punktowana','insertUnorderedList')}${cmd(wordIcon('numbers'),'Lista numerowana','insertOrderedList')}<i></i>
-    ${link}${sdButton('Komentarz',comment,'sd-icon','comment')}
-    ${sdMenu('Więcej narzędzi','⋯',more)}${section?sdFragmentActions(idea,d,section):''}
-    ${isActiveProjectMember(idea)?sdButton('Zaproponuj',suggest,'sd-edge','pen'):''}
-  </div></div>`;
+function sdRibbonAction(action){
+  const root=sdRoot(),id=Number(root.dataset.ideaId),did=root.dataset.docId,state=sdView(id,did);
+  const sid=state.section,{idea,d,section}=docSectionOf(id,did,sid);
+  const args=sdArgs(id,did);
+  if(action==='filter'){
+    state.groups=[...new Set([...(state.groups||['sections']),'authors'])];
+    sdChange(id,did,'drawer','filters');return;
+  }
+  if(action==='invite'){
+    appModal(`<h3>Zaproś do współtworzenia</h3><p>Udostępnij link uczestnikom projektu. Mogą dołączyć przez menu zespołu dokumentu.</p>${sdButton('Kopiuj link do dokumentu','sdCopyLink()','sd-primary','link')}${sdButton('Zespół dokumentu',`sdTeam(${args})`)}`);return;
+  }
+  if(action==='rights'){
+    return appModal(`<h3>Uprawnienia dokumentu</h3><p>Autorzy edytują swoje fragmenty. Do pozostałych mogą zgłaszać propozycje.</p>
+      <div class="sd-team-list">${sdParticipants(d).map(name=>`<div>${sdProfile(name,{avatar:true,ideaId:id,modal:true})}<span>${name===d.by?'Autor dokumentu':'Współautor'} · ${participantsOf(idea).includes(name)?'Głosowanie':'Poza elektoratem'}</span></div>`).join('')}</div>
+      ${sdButton('Zespół dokumentu',`sdTeam(${args})`)}`);
+  }
+  if(action==='credit'){
+    const registry=CSS.highlights;
+    if(registry?.has('sd-mine')){registry.delete('sd-mine');return;}
+    const ranges=[];
+    for(const s of d.sections){
+      const body=sdReaders(root,s.id);if(!body)continue;
+      for(const r of body._liveCredits?.runs||sdRuns(s,d))if(r.by===MY_NAME)ranges.push(sdTextRange(body,r.start,r.end));
+    }
+    const title=root.querySelector('.sd-paper-heading h1');
+    if(title&&sdTitleOwner(d)===MY_NAME)ranges.unshift(sdTextRange(title,0,title.textContent.length));
+    const valid=ranges.filter(Boolean);
+    if(!valid.length)return toast('Brak Twojego tekstu w widocznych fragmentach.','warn');
+    if(registry)registry.set('sd-mine',new Highlight(...valid));
+    else getSelection().selectAllChildren(valid[0].startContainer);
+    valid[0].startContainer.parentElement.scrollIntoView({block:'nearest'});return;
+  }
+  if(['mine','all','prev','next'].includes(action)){
+    const comments=['prev','next'].includes(action);
+    const list=d.sections.flatMap(s=>(s.comments||[]).filter(c=>!c.resolved&&(comments?c.kind!=='suggestion':c.kind==='suggestion')&&(action!=='mine'||c.by===MY_NAME)).map(c=>({s,c})));
+    if(!list.length)return toast(comments?'Brak otwartych komentarzy.':'Brak otwartych propozycji.','warn');
+    if(!comments)return appModal(`<h3>${action==='mine'?'Moje zmiany':'Wszystkie zmiany'}</h3>${list.map(({s,c})=>`<button class="sr-change" onclick="closeAppModal();sdJumpComment(${sdArgs(id,did,s.id,c.id)})">${escHtml(c.by)} · ${sdTime(c.at)}${sdProposalExcerpt(s,c)}</button>`).join('')}`);
+    const current=list.findIndex(({c})=>c.id===state.comment);
+    const item=list[(Math.max(current,action==='prev'?0:-1)+(action==='prev'?-1:1)+list.length)%list.length];
+    return sdJumpComment(id,did,item.s.id,item.c.id);
+  }
+  if(action==='recent'){
+    saveDocHtml(id);
+    const rows=d.sections.filter(s=>sdParseDate(s.lastSaved||s.createdAt)?.getTime()>state.lastVisit);
+    return appModal(`<h3>Od ostatniej wizyty</h3>${!state.lastVisit?'To pierwsza zarejestrowana wizyta.':rows.map(s=>sdButton(escHtml(s.title),`closeAppModal();sdFocus(${sdArgs(id,did,s.id)})`,'sr-change')).join('')||'Brak nowych zmian.'}`);
+  }
+  if(!section)return toast('Kliknij fragment dokumentu.','warn');
+  if(action==='compare'){
+    saveDocHtml(id);
+    const versions=(section.versions||[]).filter(v=>v.html!==section.html).reverse();
+    return appModal(`<h3>Porównaj z aktualnym tekstem</h3>${versions.map((v,i)=>`<details ${i?'':'open'}><summary>${sdTime(v.at)} · ${escHtml(v.by)}</summary>${sdDiff(v.html,section.html,true,['Poprzednia wersja','Teraz'])}</details>`).join('')||'Brak wcześniejszych wersji tego fragmentu.'}`);
+  }
+  if(action==='protect'){
+    if(sdOwner(d,section)!==MY_NAME||!sdCanWrite(idea,d)||['pending','accepted'].includes(section.state))return toast('Możesz chronić własny tekst roboczy.','warn');
+    sdFlush(id,did,sid);section.protected=!section.protected;
+    queuePersistence();sdReopen(id,did);return;
+  }
+  if(action==='link'){
+    const url=new URL(location.href);url.searchParams.set('fragment',sid);
+    return sdCopyLink(url.href);
+  }
+  const ctx=wordEditorContext();
+  if(!ctx)return toast('Kliknij własny tekst, aby go edytować.','warn');
+  if(action==='replace')return wordFindDialog(true);
+  if(action==='nested'){
+    if(!ctx.range.startContainer.parentElement.closest('li'))wordRun('insertOrderedList');
+    else wordRun('indent');
+    return;
+  }
+  if(action==='table'){
+    const rows=Number(prompt('Liczba wierszy','3')),cols=Number(prompt('Liczba kolumn','3'));
+    if(![rows,cols].every(n=>Number.isInteger(n)&&n>=1&&n<=30))return;
+    return wordRun('insertHTML','<table><tbody>'+('<tr>'+'<td><br></td>'.repeat(cols)+'</tr>').repeat(rows)+'</tbody></table><p><br></p>');
+  }
+  sdInsertArtwork(ctx,action);
+}
+function wordReplace(all){
+  const state=window.wordFindState,ctx=state?.ctx;
+  if(!ctx?.editor.isConnected||!ctx.editor.matches('.doc-section-editor')||!sdCanWork(docSectionOf(ctx.ideaId,ctx.did,ctx.sid).idea,ctx.d,ctx.section))return toast('Zamiana jest dostępna we własnym tekście.','warn');
+  const matches=state.matches||[],value=document.getElementById('word-replace').value;
+  const before=ctx.editor.innerHTML;
+  for(const hit of (all?matches.slice().reverse():[matches[Math.max(0,state.index)]])){
+    if(hit?.root!==ctx.editor)continue;
+    hit.range.deleteContents();hit.range.insertNode(document.createTextNode(value));
+  }
+  if(before!==ctx.editor.innerHTML){
+    sdRememberStep(ctx.ideaId,ctx.did,{sid:ctx.sid,before:{html:sanitizeRichHtml(before),credits:sdRuns(ctx.section,ctx.d)},after:{html:sanitizeRichHtml(ctx.editor.innerHTML)}});
+    wordChanged(ctx);wordFindUpdate();
+  }
+}
+function sdInsertArtwork(ctx,action){
+  const insert=url=>{
+    if(!ctx.editor.isConnected||!safeUserUrl(url,'image'))return;
+    wordRestore(ctx);rememberDocumentEditor(ctx.editor);
+    wordRun('insertHTML',`<img src="${escAttr(url)}" alt="Ilustracja">`);
+  };
+  if(action==='image'){
+    const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/gif,image/webp';
+    input.onchange=async()=>{
+      const file=input.files[0];if(!file)return;
+      if(file.size>2*1024*1024)return toast('Wybierz obraz do 2 MB.','warn');
+      insert(await fileAsData(file));
+    };
+    input.click();return;
+  }
+  appModal(`<h3>Rysunek</h3><canvas width="840" height="420" id="sr-canvas" style="width:100%;touch-action:none;background:white;border:1px solid #ccc"></canvas><div><input type="color" aria-label="Kolor pisaka" value="#5723aa"><button>Wyczyść</button><button>Wstaw rysunek</button></div>`);
+  const canvas=document.getElementById('sr-canvas'),pen=canvas.getContext('2d');
+  const [reset,save]=canvas.nextElementSibling.querySelectorAll('button');
+  function point(e){
+    const r=canvas.getBoundingClientRect();
+    return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];
+  }
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId);pen.lineWidth=4;pen.lineCap='round';
+    pen.strokeStyle=canvas.nextElementSibling.querySelector('input').value;
+    pen.beginPath();pen.moveTo(...point(e));
+  };
+  canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){pen.lineTo(...point(e));pen.stroke();}};
+  reset.onclick=()=>pen.clearRect(0,0,canvas.width,canvas.height);
+  save.onclick=()=>{const src=canvas.toDataURL();closeAppModal();insert(src);};
 }
 function sdSection(idea,d,section,index,state){
   const canWork=sdCanWork(idea,d,section);
@@ -522,12 +708,12 @@ function sdRender(idea,d){
   requestAnimationFrame(()=>sdMount(idea.id,d.did));
   return `<div class="doc-workspace doc-fullscreen sd-workspace${edit&&state.focusWriting?' sd-writing-only':''}" data-mode="${state.mode}" data-doc-id="${escAttr(d.did)}" data-idea-id="${idea.id}" style="--sd-left:${authors&&state.mode!=='preview'?state.left:0}px;--sd-right:${state.side&&state.mode!=='preview'?state.right:0}px">
     <header class="sd-head">
-      ${sdButton('CollaboHub',`closeDoc(${idea.id})`,'sd-brand','back')}
+      <button class="sr-back" title="Wróć" aria-label="Wróć" onclick="closeDoc(${idea.id})">${sdIcon('back')}</button>
+      ${edit?[-1,1].map(step=>`<button class="sr-undo" title="${step<0?'Cofnij':'Ponów'}" aria-label="${step<0?'Cofnij':'Ponów'}" onmousedown="event.preventDefault()" onclick="sdUndoStep(${args},${step})">${wordIcon(step<0?'undo':'redo')}</button>`).join(''):''}
       ${sdIcon('file')}<h1>${escHtml(d.title)}</h1><span class="sd-saved" role="status">${sdIcon('check')} Zapisano</span>
       <button class="sd-team" aria-label="Zespół dokumentu" onclick="sdTeam(${args})">${sdParticipants(d).slice(0,4).map(name=>`<span class="sd-avatar" title="${escAttr(name)}">${memberAvatarContent(name)}</span>`).join('')||'Współtwórcy'}</button>
+      ${sdMenu('Opcje dokumentu',(d.adopted?'Przyjęty':d.voting?'W głosowaniu':d.adoptionRejected?'Do poprawy':'Robocza')+' ⌄',sdButton(state.mode==='preview'?'Edycja':'Podgląd',`sdChange(${args},'mode','${state.mode==='preview'?'edit':'preview'}')`)+sdButton('Zmień nazwę',`openDocRename(${args})`)+sdButton('Pobierz dokument',`sdExport(${args})`)+sdButton('Duplikuj dokument',`duplicateSharedDoc(${args})`)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`)+(d.officialVersions?.length?sdButton('Powiąż oficjalną wersję z zadaniem',`sdLinkOfficial(${args})`):'')+(d.adopted?sdButton('Rozpocznij kolejną wersję',`sdNextVersion(${args})`):sdButton('Zgłoś do przyjęcia',`sdAdopt(${args})`))+sdButton((state.mode==='edit'?state.drawer==='plan':state.outline)?'Zwiń spis treści':'Pokaż spis treści',`sdChange(${args},'outline',${!state.outline})`)+sdButton(state.side?'Zwiń prawy panel':'Pokaż prawy panel',`sdChange(${args},'side',${!state.side})`))}
       ${sdMenu('Udostępnij',sdIcon('share')+' Udostępnij',sdButton('Kopiuj link do widoku','sdCopyLink()')+sdButton('Zespół dokumentu',`sdTeam(${args})`)+sdButton('Pobierz kopię',`sdExport(${args})`))}
-      ${sdButton(state.mode==='preview'?'Edycja':'Podgląd',`sdChange(${args},'mode','${state.mode==='preview'?'edit':'preview'}')`,'','eye')}
-      ${sdMenu('Opcje dokumentu',(d.adopted?'Przyjęty':d.voting?'W głosowaniu':d.adoptionRejected?'Do poprawy':'Do zatwierdzenia')+' ⌄',sdButton('Zmień nazwę',`openDocRename(${args})`)+sdButton('Pobierz dokument',`sdExport(${args})`)+sdButton('Duplikuj dokument',`duplicateSharedDoc(${args})`)+sdButton('Historia wersji',`sdChange(${args},'mode','history')`)+(d.officialVersions?.length?sdButton('Powiąż oficjalną wersję z zadaniem',`sdLinkOfficial(${args})`):'')+(d.adopted?sdButton('Rozpocznij kolejną wersję',`sdNextVersion(${args})`):sdButton('Zgłoś do przyjęcia',`sdAdopt(${args})`))+sdButton((state.mode==='edit'?state.drawer==='plan':state.outline)?'Zwiń spis treści':'Pokaż spis treści',`sdChange(${args},'outline',${!state.outline})`)+sdButton(state.side?'Zwiń prawy panel':'Pokaż prawy panel',`sdChange(${args},'side',${!state.side})`))}
     </header>${sdRibbon(idea,d,state)}
     <div class="sd-layout">${edit?sdViewRail(idea,d,state,names,visible):''}${authors&&state.mode!=='preview'?sdOutline(idea,d,state):''}
       <main class="doc-fullscreen-page sd-page" onscroll="sdTrackReading(this)"><div class="sd-sheet" style="--sd-zoom:${state.zoom/100}">
@@ -543,9 +729,9 @@ function sdRender(idea,d){
     <input type="range" min="10" max="400" step="1" value="${state.zoom}" aria-label="Powiększenie dokumentu" oninput="sdZoom(this,this.value)">
     <button aria-label="Powiększ" onclick="sdZoom(this,+this.previousElementSibling.value+10)">+</button><output>${state.zoom}%</output></footer></div>`;
 }
-async function sdCopyLink(){
-  try{await navigator.clipboard.writeText(location.href);toast('Skopiowano link do bieżącego widoku.','ok');}
-  catch{prompt('Skopiuj link do widoku',location.href);}
+async function sdCopyLink(url=location.href){
+  try{await navigator.clipboard.writeText(url);toast('Skopiowano link.','ok');}
+  catch{prompt('Skopiuj link',url);}
 }
 function sdReview(id,did,sid){
   const {idea,d,section}=docSectionOf(id,did,sid);
@@ -578,6 +764,18 @@ function sdMount(id,did){
       requestAnimationFrame(()=>sdRoot()?.querySelectorAll('.sd-view-rail button')[index]?.focus());
     }
   });
+  if(state.mode==='edit'){
+    const visitKey='sd-visit:'+JSON.stringify([MY_NAME,id,did]);
+    try{
+      state.lastVisit??=Number(localStorage.getItem(visitKey));
+      localStorage.setItem(visitKey,String(Date.now()));
+    }catch{state.lastVisit=0;}
+    const fragment=new URL(location.href).searchParams.get('fragment');
+    if(fragment&&fragment!==state.linkTarget&&sdReaders(root,fragment)){
+      state.linkTarget=fragment;requestAnimationFrame(()=>sdFocus(id,did,fragment));
+    }
+    sdSyncRibbon();
+  }
   sdMountZoom(root,page,state);
   page.scrollTop=state.scroll;
   if(state.mode==='edit'&&state.side&&state.panel!=='notes')page.scrollLeft=page.scrollWidth-page.clientWidth;
