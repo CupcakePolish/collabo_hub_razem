@@ -58,6 +58,9 @@ function sdChange(id,did,key,value){
   if(key==='outline'&&state.mode==='edit'){key='drawer';value=state.drawer==='plan'?'':'plan';}
   if(key==='mode'&&value!=='history')state.titleHistory=false;
   if(key==='panel'||key==='mode')state.drawer='';
+  if(key==='drawer'&&value==='decisions'){
+    state.panel='notes';state.foldDecision=false;state.decisionFocus=true;delete state.selection;
+  }
   state[key]=value;
   if(key==='mode'){state.side=true;if(value==='votes')state.panel='comments';if(value==='edit')state.panel='notes';}
   if(key==='panel'||(key==='side'&&value))state.focusWriting=false;
@@ -67,6 +70,7 @@ function sdChange(id,did,key,value){
 function sdFocus(id,did,sid,doScroll=true){
   const {d,section}=docSectionOf(id,did,sid);if(!section)return;
   const state=sdView(id,did),root=sdRoot();
+  if(state.drawer==='decisions'&&state.section!==sid&&state.mode==='edit')return;
   const changed=state.section!==sid;
   if(changed){delete state.voteId;delete state.comment;}
   state.section=sid;
@@ -94,6 +98,7 @@ function sdTrackReading(page){
   sdPageNumber(page);
   if(root.dataset.mode!=='edit')return;
   sdSyncMargins(root);
+  if(root.querySelector('.sd-decisions'))return;
   const top=page.getBoundingClientRect().top+62,cards=[...page.querySelectorAll('.doc-section-card')];
   const card=cards.find(el=>el.getBoundingClientRect().bottom>top);
   if(card&&!card.classList.contains('sd-current'))sdFocus(Number(root.dataset.ideaId),root.dataset.docId,card.dataset.docSectionId,false);
@@ -115,6 +120,7 @@ function sdOutline(idea,d,state){
   if(state.authors&&state.mode==='edit')return sdAuthors(idea,d);
   const approved=sections.filter(s=>s.state==='accepted').length;
   return `<aside class="sd-outline" aria-label="Plan dokumentu"><header><strong>Plan dokumentu</strong>${state.mode==='edit'?sdButton('Autorzy',`sdChange(${args},'authors',true)`,'sd-author-toggle'):''}${sdButton('Zwiń plan',`sdChange(${args},'outline',false)`,'sd-icon','collapse')}</header>
+  ${state.mode==='edit'?sdPlanTabs(args,false):''}
   ${sections.map((section,index)=>{
     const [status,label,icon]=sdStatus(section);
     return `<div class="sd-outline-row" style="--sd-depth:${section.parentId?1:0}">
@@ -405,7 +411,7 @@ function sdRibbonMarkup({idea,d,state,tabs,tab,home,collab,group,tool,mode,act,a
     ()=>group('Odwołania',tool('Plan dokumentu','list',`sdChange(${args},'outline',true)`)+tool('Wstaw link','link','sdLink()')+tool('Kopiuj link do fragmentu','copy',act('link'))+tool('Cytat','file','wordApplyStyle(3)')),
     ()=>editing+group('Recenzja',discuss+tool('Porównaj','copy',act('compare'))+(section?sdFragmentActions(idea,d,section):'')),
     collab,
-    ()=>group('Decyzje',tool('Głosowania','voteBars',mode('votes'))+tool('Decyzje fragmentu','vote',`sdOpenMarginVote(${base})`)+tool('Historia wersji','clock',mode('history'))),
+    ()=>group('Decyzje',tool('Głosowania','voteBars',mode('votes'))+tool('Decyzje fragmentu','vote',`sdChange(${args},'drawer','decisions')`)+tool('Historia wersji','clock',mode('history'))),
     ()=>group('Powiększenie',tool('Cała strona','file',"sdZoom(this,'page')")+tool('Do szerokości','panel',"sdZoom(this,'width')")+tool('100%','search','sdZoom(this,100)'))+group('Widok',tool('Podgląd','eye',mode('preview'))+tool('Tryb skupienia','eye',"sdToggleMargins(sdRoot().querySelector('.sd-margin-switch'))")+tool('Komunikator','comment',`sdChange(${args},'panel','chat')`))
   ];
   const folded=state.folded;
@@ -568,7 +574,7 @@ function sdInsertArtwork(ctx,action){
   save.onclick=()=>{const src=canvas.toDataURL();closeAppModal();insert(src);};
 }
 function sdSection(idea,d,section,index,state){
-  const canWork=sdCanWork(idea,d,section);
+  const reviewing=state.drawer==='decisions',canWork=!reviewing&&sdCanWork(idea,d,section);
   const card=document.createElement('section');
   card.className='doc-section-card sd-flow';
   card.dataset.docSectionId=section.id;
@@ -576,11 +582,12 @@ function sdSection(idea,d,section,index,state){
   card.classList.toggle('sd-current',section.id===state.section);
   const body=document.createElement('div');
   body.className=canWork?'doc-section-editor':'doc-section-read';
-  const suggest=!canWork&&sdCanWrite(idea,d);
+  const suggest=!reviewing&&!canWork&&sdCanWrite(idea,d);
   body.contentEditable=String(canWork||suggest);
   if(suggest)body.classList.add('sd-suggest-editor');
   body.setAttribute('aria-label',canWork?'Twój tekst':(sdOwner(d,section)||'Autor')+(suggest?' · Edycja tworzy propozycję':' · Tylko do odczytu'));
   body.innerHTML=sanitizeRichHtml(section.html)||'<p><br></p>';
+  if(reviewing)sdDecisionPreview(idea,d,section,state,body);
   card.append(body);
   return card.outerHTML;
 }
@@ -649,16 +656,224 @@ function sdPlanFocus(id,did,sid){
   docSectionOf(id,did,sid).section.open=true;
   sdReopen(id,did);requestAnimationFrame(()=>sdScrollSection(sid));
 }
+// Word-level edits keep unchanged runs and paragraph formatting intact.
+function sdTextEdits(oldText,newText,offset=0){
+  if(oldText===newText)return [];
+  const tokens=text=>text.match(/[\p{L}\p{M}\p{N}]+|\s+|./gu)||[];
+  const a=tokens(oldText),b=tokens(newText),changes=[];
+  let i=0,j=0,m=a.length,n=b.length;
+  while(i<m&&j<n&&a[i]===b[j]){offset+=a[i++].length;j++;}
+  while(i<m&&j<n&&a[m-1]===b[n-1]){m--;n--;}
+  // Bound memory for long sections by aligning small windows at a time.
+  while(i<m||j<n){
+    if(i<m&&a[i]===b[j]&&j<n){offset+=a[i++].length;j++;continue;}
+    const start=offset,from=j;
+    let x=m,y=n,best=Infinity;
+    for(let p=i;p<Math.min(m,i+64)&&p-i<best;p++){
+      for(let q=j;q<Math.min(n,j+64)&&p-i+q-j<best;q++){
+        if(a[p]===b[q]&&(a[p].trim()||a[p+1]===b[q+1])){
+          best=p-i+q-j;x=p;y=q;break;
+        }
+      }
+    }
+    while(i<x)offset+=a[i++].length;
+    j=y;
+    changes.push({start,end:offset,text:b.slice(from,j).join('')});
+  }
+  return changes;
+}
+function sdAmendments(section){
+  const groups=[],base=sdPlain(section.html);
+  for(const c of section.comments||[]){
+    if(c.kind!=='suggestion'||c.resolved)continue;
+    const hit=sdLocate(base,c.anchor);
+    const start=c.operation==='insert'?hit?.end:hit?.start;
+    const edits=hit?sdTextEdits(base.slice(start,hit.end),c.replacement||'',start):[];
+    if(hit&&!edits.length)continue;
+    const conflict=(a,b)=>a.start===b.start||a.start<b.end&&b.start<a.end;
+    let g=hit&&groups.find(g=>g.by===c.by&&!g.stale&&!edits.some(a=>g.edits.some(b=>conflict(a,b))));
+    if(!g){g={by:c.by,items:[],edits:[],stale:!hit,id:c.id};groups.push(g);}
+    g.items.push(c);g.edits.push(...edits);
+  }
+  return groups;
+}
+function sdPatchedHtml(section,group,diff=false){
+  const t=document.createElement('template');t.innerHTML=sanitizeRichHtml(section.html);
+  const nodes=[],walker=document.createTreeWalker(t.content,NodeFilter.SHOW_TEXT);
+  let length=0;
+  while(walker.nextNode()){
+    const node=walker.currentNode;
+    if(node.length)nodes.push({node,start:length,end:length+=node.length});
+  }
+  for(const edit of [...group.edits].sort((a,b)=>b.start-a.start)){
+    const pos=edit.start===length?nodes.at(-1):nodes.find(n=>n.end>edit.start);
+    if(!pos)continue;
+    for(const entry of nodes){
+      const {node,start,end}=entry;
+      if(entry!==pos&&(start>=edit.end||end<=edit.start))continue;
+      const left=Math.max(0,edit.start-start),right=Math.min(end,edit.end)-start;
+      const old=node.data.slice(left,right),tail=node.splitText(right);
+      node.deleteData(left,right-left);
+      if(diff&&old){const del=document.createElement('del');del.textContent=old;tail.before(del);}
+      if(entry===pos&&edit.text){
+        if(diff){const ins=document.createElement('ins');ins.textContent=edit.text;tail.before(ins);}
+        else tail.before(document.createTextNode(edit.text));
+      }
+    }
+  }
+  if(!diff)for(const p of t.content.querySelectorAll('p,li,h1,h2,h3')){
+    if(!p.textContent&&!p.querySelector('br,img,video'))p.remove();
+  }
+  return diff?t.innerHTML:sanitizeRichHtml(t.innerHTML);
+}
+function sdDecisionData(idea,d,s,state){
+  const active=sdCurrentVote(idea,d,s.id);
+  const vote=active?.open&&active.kind!=='doc-adopt'?active:null;
+  const groups=sdAmendments(s);
+  const variants=[{id:'',by:'Obecna treść'}];
+  if(vote?.documentProposal)variants.push({id:vote.id,by:vote.proposedBy,html:vote.documentProposal.html,
+    edits:sdTextEdits(sdPlain(s.html),sdPlain(vote.documentProposal.html))});
+  else if(!vote)variants.push(...groups);
+  const index=Math.max(0,variants.findIndex(g=>g.id===state.previews?.get(s.id)));
+  return {vote,variants,index,chosen:variants[index],pending:!!vote||groups.length>0,groups};
+}
+function sdChoiceLetter(i){return i<26?String.fromCharCode(65+i):String(i+1);}
+function sdPlanTabs(args,decisions){
+  return `<nav class="sd-plan-tabs">${['Struktura','Decyzje'].map((label,i)=>`<button aria-pressed="${!!i===decisions}" onclick="sdChange(${args},'drawer','${i?'decisions':'plan'}')">${label}</button>`).join('')}</nav>`;
+}
+function sdDecisionPreview(idea,d,s,state,body){
+  const {chosen,index}=sdDecisionData(idea,d,s,state);
+  if(!index||chosen.stale)return;
+  body.innerHTML=state.showDiff?sdPatchedHtml(s,chosen,true):chosen.html?sanitizeRichHtml(chosen.html):sdPatchedHtml(s,chosen);
+  body.dataset.variant='Podgląd '+sdChoiceLetter(index);
+  if(!body.textContent&&!body.querySelector('img'))body.dataset.variant+=' · Usunięcie';
+}
+function sdDecisionPanel(idea,d,state){
+  const args=sdArgs(idea.id,d.did),s=d.sections.find(s=>s.id===state.section);
+  const action=(key,value='')=>`sdDecision(${args},${sdArgs(key,value)})`;
+  let footer='',detail='';
+  if(s){
+    const {vote,variants,index,chosen,groups}=sdDecisionData(idea,d,s,state);
+    const counts=vote&&ideaDecisionCounts(idea,vote);
+    const electorate=sdProposalCount(idea,d,{});
+    const can=vote?canCurrentUserVote(idea,vote):sdCanStructure(idea,d)&&electorate.eligible.includes(MY_NAME)&&s.state!=='pending';
+    const supporters=g=>electorate.eligible.filter(name=>g.id?g.items.every(c=>c.supporters?.includes(name)):s.keepVotes?.includes(name));
+    const mine=vote?counts.ballots[MY_NAME]:variants.find(g=>!g.stale&&supporters(g).includes(MY_NAME));
+    const visible=!state.blind||!!mine;
+    if(variants.length>1){
+      detail=variants.map((g,i)=>{
+        const tally=vote?(i?counts.yes:counts.no):supporters(g).length;
+        return `<button class="sd-option" aria-pressed="${i===index}" onclick="${action('preview',g.id)}">
+          <b>${sdChoiceLetter(i)}</b><span>${escHtml(g.by||'Propozycja')}${g.stale?' · Nieaktualna':''}</span>
+          ${visible?`<small>${tally}</small>`:''}${i===index?sdIcon('eye'):''}</button>`;
+      }).join('')+`<label><input type="checkbox" ${state.showDiff?'checked':''} onchange="${action('diff')}">Pokaż różnice</label>`;
+      if(chosen.stale)detail+='<p>Tekst źródłowy uległ zmianie. Sprawdź propozycję w uwagach.</p>';
+      const voted=vote?mine===(index?'yes':'no'):mine===chosen;
+      footer=`<button class="sd-primary" ${!can||chosen.stale||voted?'disabled':''} onclick="${action('vote',chosen.id)}">${voted?'Twój głos · wariant ':'Głosuj na wariant '}${sdChoiceLetter(index)}</button>`;
+      if(!vote&&index&&can&&sdOwner(d,s)===MY_NAME&&!chosen.stale)detail+=sdButton('Zaakceptuj jako autor',action('accept',chosen.id),'','check');
+    }else if(vote){
+      detail=`<p>${vote.sectionIds?.length>1?escHtml(vote.prop):'Czy zatwierdzasz tę sekcję?'}</p><div class="sd-sides">
+        ${['yes','no'].map((key,i)=>`<button aria-pressed="${mine===key}" ${!can?'disabled':''} onclick="${action('stance',key)}">${sdIcon(i?'close':'check')}${i?'Przeciw':'Za'}${visible?' ('+counts[key]+')':''}</button>`).join('')}</div>`;
+      if(visible)detail+=`<small>Frekwencja ${counts.total} z ${counts.eligible} · Kworum ${counts.required}</small>`;
+    }else{
+      detail=`<p>${sdStatus(s)[1]}</p>`;
+      if(documentSectionEligible(idea,d,s)&&sdCanStructure(idea,d))detail+=sdButton('Zgłoś do głosowania',action('start'),'','voteBars');
+    }
+    if(vote&&groups.length)detail+=`<small>Propozycje po głosowaniu · ${groups.length}</small>`;
+    if(sdCanWrite(idea,d))detail+=sdButton('Zaproponuj zmianę',action('suggest'),'sd-offer','pen');
+  }
+  return `<aside class="sd-drawer sd-decisions" aria-label="Decyzje w dokumencie">
+    <header>Plan dokumentu ${sdButton('Zwiń plan',`sdChange(${args},'drawer','')`,'sd-icon','collapse')}</header>
+    ${sdPlanTabs(args,true)}
+    <div class="sd-decision-list">${d.sections.map((row,i)=>{
+      const open=row===s&&!state.foldDecision,info=sdDecisionData(idea,d,row,state);
+      return `<section><button class="sd-decision-row" aria-expanded="${open}" onclick="${action('section',row.id)}"><strong>${sdNumber(row,i)}</strong>
+        ${!open&&info.variants.length>1?`<small>${info.variants.length} war.</small>`:''}
+        ${!info.pending&&row.state==='accepted'?sdIcon('check'):open?'⌃':'⌄'}</button>${open?`<div class="sd-choices">${detail}</div>`:''}</section>`;
+    }).join('')||'<p>Brak sekcji.</p>'}</div>
+    <footer><label><input type="checkbox" ${state.blind?'checked':''} onchange="${action('blind')}">Ukryj wyniki do oddania głosu</label>
+    ${state.foldDecision?'':footer}<div class="sd-sides">${sdButton('← Poprzednia',action('move',-1))}${sdButton('Następna →',action('move',1))}</div></footer></aside>`;
+}
+function sdDecision(id,did,action,value){
+  const state=sdView(id,did),{idea,d,section:s}=docSectionOf(id,did,state.section);
+  if(!s||state.drawer!=='decisions')return;
+  const {vote,index,variants,chosen}=sdDecisionData(idea,d,s,state);
+  let focus=false;
+  if(action==='move'){
+    const list=d.sections,from=list.indexOf(s);
+    const next=list.map((_,i)=>list[(from+value*(i+1)+list.length)%list.length]).find(row=>row!==s&&sdDecisionData(idea,d,row,state).pending);
+    if(!next)return toast('Nie ma innych nierozstrzygniętych decyzji.','ok');
+    value=next.id;action='section';
+  }
+  if(action==='section'){
+    state.foldDecision=value===s.id&&!state.foldDecision;
+    state.section=value;focus=!state.foldDecision;
+    delete state.selection;
+  }else if(action==='preview'){
+    if(!variants.some(g=>g.id===value))return;
+    (state.previews??=new Map()).set(s.id,value);focus=true;
+    delete state.selection;
+  }else if(action==='diff'){state.showDiff=!state.showDiff;focus=true;}
+  else if(action==='blind')state.blind=!state.blind;
+  else if(action==='suggest'){
+    const text=sdPlain(s.html);
+    if(!text)return;
+    if(index||state.selection?.sid!==s.id)state.selection={sid:s.id,anchor:{quote:text,before:'',after:''}};
+    sdCompose(id,did,s.id,'suggestion',true);
+    const field=document.querySelector('textarea[name="replacement"]');
+    if(field)field.value=state.selection.anchor.quote;
+    return;
+  }else if(action==='start'){
+    d._selectedSections=[s.id];state.newBallot=true;
+    return sdChange(id,did,'mode','votes');
+  }else if(action==='stance'||action==='vote'||action==='accept'){
+    if(action!=='stance'&&value!==chosen.id||chosen.stale)return;
+    if(vote){
+      state.ballotChoice={vote:vote.id,choice:action==='stance'?value:index?'yes':'no'};
+      return sdCast(id,did,vote.id);
+    }
+    if(action==='stance'||variants.length<2)return;
+    return sdVariantVote(idea,d,s,chosen,action==='accept');
+  }else return;
+  state.decisionFocus=focus;
+  state.decisionScroll=sdRoot()?.querySelector('.sd-decision-list')?.scrollTop||0;
+  sdReopen(id,did);
+}
+function sdMountDecisions(root,id,did,state){
+  const panel=root.querySelector('.sd-decisions');
+  if(!panel)return;
+  const list=panel.querySelector('.sd-decision-list');
+  list.scrollTop=state.decisionScroll||0;
+  const current=list.querySelector('[aria-expanded=true]');
+  if(current){
+    const row=current.parentElement;
+    if(row.offsetTop<list.scrollTop||row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=row.offsetTop;
+  }
+  if(state.decisionFocus){
+    state.decisionFocus=false;
+    const card=sdReaders(root,state.section)?.parentElement;
+    card?.scrollIntoView({block:'nearest'});
+  }
+  root.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!e.target.closest('.sd-decisions,.sd-page')||e.target.closest('input,textarea,select,[contenteditable=true]'))return;
+    const options=[...panel.querySelectorAll('.sd-option')];if(!options.length)return;
+    e.preventDefault();
+    const i=options.findIndex(b=>b.ariaPressed==='true');
+    options[(i+(e.key==='ArrowRight'?1:-1)+options.length)%options.length].click();
+  });
+  (panel.querySelector('.sd-option[aria-pressed=true]')||current||panel.querySelector('button'))?.focus({preventScroll:true});
+}
 function sdViewRail(idea,d,state,names,visible){
   const args=sdArgs(idea.id,d.did),f=state.filters,sections=d.sections;
   const change=(key,value)=>`sdFilterChange(${args},${sdArgs(key,value)})`;
   const drawer=key=>`sdChange(${args},'drawer','${state.drawer===key?'':key}')`;
-  const rail=[['Plan','list',drawer('plan'),state.drawer==='plan'],['Filtry','filter',drawer('filters'),state.drawer==='filters'||visible.length!==sections.length||f.hideAuthors||f.authors.length],
+  const rail=[['Plan','list',drawer('plan'),['plan','decisions'].includes(state.drawer)],['Filtry','filter',drawer('filters'),state.drawer==='filters'||visible.length!==sections.length||f.hideAuthors||f.authors.length],
     ['Autorzy','people',`sdFilterChange(${args},'hideAuthors',${!f.hideAuthors})`,!f.hideAuthors],
     ['Uwagi','comment',`sdChange(${args},'panel','${state.panel==='comments'&&state.side?'notes':'comments'}')`,state.side&&state.panel==='comments'],
-    ['Decyzje','vote',`sdChange(${args},'panel','${state.panel==='ballot'&&state.side?'notes':'ballot'}')`,state.side&&state.panel==='ballot'],
+    ['Decyzje','vote',drawer('decisions'),state.drawer==='decisions'],
     ['Historia','clock',`sdChange(${args},'mode','history')`,false]];
   let html=`<nav class="sd-view-rail" aria-label="Widok dokumentu">${rail.map(([label,icon,action,on])=>sdButton(label,action,on?'sd-selected':'',icon)).join('')}</nav>`;
+  if(state.drawer==='decisions')return html+sdDecisionPanel(idea,d,state);
   if(state.drawer==='plan')return html+`<div class="sd-drawer">${sdOutline(idea,d,{...state,authors:false})}</div>`;
   if(state.drawer!=='filters')return html;
   const group=(key,label,contents)=>`<details data-group="${key}" ${(state.groups||['sections']).includes(key)?'open':''}><summary>${label}</summary>${contents}</details>`;
@@ -678,7 +893,7 @@ function sdViewRail(idea,d,state,names,visible){
 }
 function sdWritingArea(idea,d,sections,visible,state,args){
   if(!visible.length&&sections.length)return sdButton('Brak widocznych sekcji · Wyczyść filtry',`sdFilterChange(${args},'clear')`,'sd-add');
-  const writable=sdCanWrite(idea,d)&&visible.length===sections.length;
+  const writable=state.drawer!=='decisions'&&sdCanWrite(idea,d)&&visible.length===sections.length;
   return visible.map((s,i)=>{
     const card=sdSection(idea,d,s,sections.indexOf(s),state);
     if(!writable||sdCanWork(idea,d,s)||sdCanWork(idea,d,visible[i+1]))return card;
@@ -699,7 +914,7 @@ function sdRender(idea,d){
   sdPrepareSections(d,sections);
   const names=[...new Set([sdTitleOwner(d),...sections.flatMap(s=>[sdOwner(d,s),...sdRuns(s,d).map(r=>r.by)])].filter(Boolean))];
   const authors=edit?!f.hideAuthors&&names.some(name=>!f.authors.includes(name)):state.outline;
-  const visible=edit?sections.filter(s=>sdVisible(s,f)):sections;
+  const visible=edit&&state.drawer!=='decisions'?sections.filter(s=>sdVisible(s,f)):sections;
   if(edit&&!visible.some(s=>s.id===state.section))state.section=visible[0]?.id||'';
   const current=sections.find(section=>section.id===state.section);
   const content=state.mode==='votes'?sdVoteBody(idea,d,current):state.mode==='history'?sdHistory(idea,d,current):state.mode==='preview'?
@@ -759,7 +974,7 @@ function sdMount(id,did){
   if(filters)filters.scrollTop=state.filterScroll||0;
   if(state.drawer&&state.mode==='edit'&&!root.dataset.dragReady)root.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!e.target.closest('.sd-menu,textarea,[contenteditable=true]')){
-      const index=state.drawer==='plan'?0:1;
+      const index=state.drawer==='filters'?1:0;
       sdChange(id,did,'drawer','');
       requestAnimationFrame(()=>sdRoot()?.querySelectorAll('.sd-view-rail button')[index]?.focus());
     }
@@ -783,12 +998,13 @@ function sdMount(id,did){
   if(root.dataset.dragReady)return;
   root.dataset.dragReady='1';
   if(state.mode==='edit')sdMountWriting(root,id,did);
+  sdMountDecisions(root,id,did,state);
   root.addEventListener('click',e=>{
     root.querySelectorAll('.sd-menu[open]').forEach(menu=>{
       if(!menu.contains(e.target)||e.target.closest('button'))menu.open=false;
     });
     const card=e.target.closest('[data-doc-section-id]');
-    if(card&&state.mode==='edit'&&state.section!==card.dataset.docSectionId&&!e.target.closest('button,a,input,textarea,select'))sdFocus(id,did,card.dataset.docSectionId,false);
+    if(card&&state.drawer!=='decisions'&&state.mode==='edit'&&state.section!==card.dataset.docSectionId&&!e.target.closest('button,a,input,textarea,select'))sdFocus(id,did,card.dataset.docSectionId,false);
   });
   let source='';
   root.addEventListener('dragstart',e=>{
@@ -1096,6 +1312,7 @@ function sdCollaboration(root,sheet,id,did){
     if(start+end===before.length){if(start)start--;else if(end)end--;}
     const stop=before.length-end,quote=before.slice(start,stop),replacement=after.slice(start,after.length-end);
     if(!body._proposal){
+      delete section.keepVotes;
       body._proposal={id:crypto.randomUUID(),kind:'suggestion',by:MY_NAME,at:new Date().toISOString(),replies:[]};
       comments.push(body._proposal);
 
@@ -1847,6 +2064,7 @@ function sdProposalCard(idea,d,section,c){
   const {eligible,yes,needed}=sdProposalCount(idea,d,c);
   const owner=sdOwner(d,section)===MY_NAME,allowed=sdCanStructure(idea,d)&&section.state!=='pending';
   const voted=yes.includes(MY_NAME);
+  const hideCount=sdView(idea.id,d.did).blind&&!voted&&!section.keepVotes?.includes(MY_NAME);
   const menu=sdButton('Pokaż fragment',`sdJumpComment(${key})`)+
     (can&&c.by===MY_NAME?sdButton('Edytuj uzasadnienie',`sdCommentAction(${key},'edit')`)+sdButton('Wycofaj',`sdCommentAction(${key},'resolve')`):'')+
     (allowed&&owner?sdButton('Odrzuć',`sdCommentAction(${key},'reject')`):'');
@@ -1860,7 +2078,7 @@ function sdProposalCard(idea,d,section,c){
     <small class="sd-orphan" hidden>Fragment zmieniono lub usunięto.</small>
     ${auto?'':`<p>${escHtml(c.text)}</p>`}
     <div class="sd-proposal-reactions">${sdProposalReactions(c,key,can)}</div>
-    <div class="sd-proposal-result"><div><strong>${yes.length} z ${eligible.length} za</strong><small>Potrzeba ${needed} ${needed===1?'głosu':'głosów'}</small></div>
+    <div class="sd-proposal-result"><div ${hideCount?'hidden':''}><strong>${yes.length} z ${eligible.length} za</strong><small>Potrzeba ${needed} ${needed===1?'głosu':'głosów'}</small></div>
     ${allowed&&(owner||eligible.includes(MY_NAME))?`<button type="button" class="sd-primary" ${!owner&&voted?'disabled':''} onclick="sdApplySuggestion(${key})">${owner?sdIcon('check'):''}${label}</button>`:section.state==='pending'?sdButton('Głosowanie',`sdOpenMarginVote(${sdArgs(idea.id,d.did,section.id)})`):''}</div>
     ${(c.replies||[]).map(row=>`<div class="sd-note-reply">${sdProfile(row.by,{avatar:true,ideaId:idea.id})}<p>${sdReplyText(row)}</p></div>`).join('')}
     ${can?sdProposalComposer(key):''}</div>`;
@@ -2110,6 +2328,7 @@ function sdSaveComment(id,did,sid,form){
   if(draft.kind==='suggestion'&&operation==='insert'&&!replacement.trim())return toast('Wpisz tekst do dodania.','warn');
   const comment={operation,id:crypto.randomUUID(),by:MY_NAME,at:new Date().toISOString(),text:body,anchor:draft.anchor,kind:draft.kind,replacement,replies:[]};
   if(comment.kind==='suggestion'&&!sdCanSuggest(section,comment))return;
+  if(comment.kind==='suggestion')delete section.keepVotes;
   (section.comments||=[]).push(comment);delete state.composing;
   sdMentions(idea,did,sid,body);
   const inline=state.noteDraft;
@@ -2236,40 +2455,59 @@ function sdCommentAction(id,did,sid,key,action,value){
   queuePersistence();sdReopen(id,did);
 }
 function sdApplySuggestion(id,did,sid,key){
-  const {idea,d,section,comment}=sdFindComment(id,did,sid,key);
-  if(!section||!comment||comment.resolved||comment.kind!=='suggestion'||!sdCanStructure(idea,d)||section.state==='pending')return;
+  const {idea,d,section}=docSectionOf(id,did,sid);
+  if(!section)return;
   sdFlush(id,did,sid);
-  const template=document.createElement('template');template.innerHTML=section.html;
-  const location=sdLocate(template.content.textContent,comment.anchor);
-  if(!location)return toast('Tekst bazowy się zmienił. Porównaj sugestię z aktualną treścią.','warn');
-  const range=sdTextRange(template.content,location.start,location.end);
-  if(!range)return;
-  const block=range.startContainer.parentElement?.closest('p,li');
-  if(comment.operation==='delete'&&block&&block.contains(range.endContainer)&&block.textContent===range.toString())block.remove();
-  else if(comment.operation==='insert')range.collapse(false);else range.deleteContents();
-  if(comment.replacement)range.insertNode(document.createTextNode(comment.replacement));
-  const html=sanitizeRichHtml(template.innerHTML);
-  const owner=sdOwner(d,section)===MY_NAME;
-  const {eligible,yes,needed}=sdProposalCount(idea,d,comment);
-  if(!owner){
-    if(!eligible.includes(MY_NAME)||yes.includes(MY_NAME))return;
-    comment.supporters=[...yes,MY_NAME];
-    if(comment.supporters.length<needed){
-      queuePersistence();sdReopen(id,did);return;
-    }
+  const group=sdAmendments(section).find(g=>g.items.some(c=>c.id===key));
+  if(!group)return;
+  if(group.items.length>1){
+    const state=sdView(id,did);state.section=sid;
+    (state.previews??=new Map()).set(sid,group.id);
+    sdChange(id,did,'drawer','decisions');
+    return toast('Sprawdź połączone poprawki przed podjęciem decyzji.','ok');
   }
-  if(comment.origin)(section.origins||=[]).push(comment.origin);
-  sdVersion(section,'Przed przyjęciem sugestii');
-  const kind=sdEditKind(section.html,html);
-  section.credits=sdProposalCredits(section,html,comment);
-  comment.acceptedBy=owner?MY_NAME:'Większość współautorów';
-  comment.acceptedAt=new Date().toISOString();
-  comment.decision={method:owner?'author':'majority',eligible,yes:owner?yes:comment.supporters.slice()};
-  section.html=html;section.lastWriter=comment.by;section.lastSaved=new Date().toISOString();section.editing=false;
-  const decision=owner?'Zaakceptowano':`Przyjęto większością (${comment.supporters.length} z ${eligible.length})`;
-  sdVersion(section,(kind?kind+' · ':'')+decision+' · Propozycja: '+comment.by);
-  comment.resolved=true;comment.outcome='accepted';
-  syncDocHtmlFromSections(d);queuePersistence();openIdea(id,true);
+  sdVariantVote(idea,d,section,group,sdOwner(d,section)===MY_NAME,false);
+}
+function sdVariantVote(idea,d,s,group,accept,whole=true){
+  if(!sdCanStructure(idea,d)||s.state==='pending'||(accept&&sdOwner(d,s)!==MY_NAME))return;
+  if(group.stale)return toast('Fragment uległ zmianie. Sprawdź propozycję ponownie.','warn');
+  const {eligible,needed}=sdProposalCount(idea,d,{});
+  const alternatives=sdAmendments(s).filter(g=>!g.stale);
+  const items=group.items||[];
+  if(!accept){
+    if(!eligible.includes(MY_NAME))return;
+    s.keepVotes=(s.keepVotes||[]).filter(n=>n!==MY_NAME);
+    for(const g of alternatives)for(const c of g.items)c.supporters=(c.supporters||[]).filter(n=>n!==MY_NAME);
+    if(!group.id)s.keepVotes.push(MY_NAME);
+    for(const c of items)c.supporters.push(MY_NAME);
+  }
+  const yes=eligible.filter(name=>group.id?items.every(c=>c.supporters?.includes(name)):s.keepVotes?.includes(name));
+  if(!accept&&yes.length<needed){
+    queuePersistence();sdReopen(idea.id,d.did);return;
+  }
+  const now=new Date().toISOString();
+  const decision={method:accept?'author':'majority',eligible,yes,at:now,variant:group.id||'original'};
+  if(group.id){
+    const html=sdPatchedHtml(s,group);
+    sdVersion(s,'Przed przyjęciem sugestii');
+    const kind=sdEditKind(s.html,html);
+    s.credits=items.length===1?sdProposalCredits(s,html,items[0]):sdCreditChange(s,html,group.by,now);
+    for(const c of items){
+      if(c.origin)(s.origins||=[]).push(c.origin);
+      Object.assign(c,{acceptedBy:accept?MY_NAME:'Większość współautorów',acceptedAt:now,decision,resolved:true,outcome:'accepted'});
+    }
+    s.html=html;s.lastWriter=group.by;s.lastSaved=now;s.editing=false;
+    const template=document.createElement('template');template.innerHTML=html;
+    s.title=template.content.querySelector('h1,h2,h3')?.textContent.trim()||s.title;
+    const result=accept?'Zaakceptowano':`Przyjęto większością (${yes.length} z ${eligible.length})`;
+    sdVersion(s,(kind?kind+' · ':'')+result+' · Propozycja: '+group.by);
+  }
+  if(whole)for(const g of alternatives)for(const c of g.items){
+    if(!c.resolved)Object.assign(c,{resolved:true,outcome:'rejected',decision});
+  }
+  delete s.keepVotes;
+  sdView(idea.id,d.did).previews?.delete(s.id);
+  syncDocHtmlFromSections(d);queuePersistence();openIdea(idea.id,true);
 }
 function sdVariantKey(id,did,sid){return 'collabohub-doc-variant:'+JSON.stringify([currentUserSubject(),id,did,sid]);}
 function sdReadVariant(id,did,sid){
