@@ -678,7 +678,8 @@ function sdTextEdits(oldText,newText,offset=0){
     }
     while(i<x)offset+=a[i++].length;
     j=y;
-    changes.push({start,end:offset,text:b.slice(from,j).join('')});
+    const added=b.slice(from,j).join('');
+    changes.push({start,end:offset,text:added});
   }
   return changes;
 }
@@ -706,7 +707,8 @@ function sdPatchedHtml(section,group,diff=false){
     if(node.length)nodes.push({node,start:length,end:length+=node.length});
   }
   for(const edit of [...group.edits].sort((a,b)=>b.start-a.start)){
-    const pos=edit.start===length?nodes.at(-1):nodes.find(n=>n.end>edit.start);
+    const append=edit.start===edit.end&&edit.start>0;
+    const pos=nodes.find(n=>append?n.end>=edit.start:n.end>edit.start);
     if(!pos)continue;
     for(const entry of nodes){
       const {node,start,end}=entry;
@@ -750,7 +752,7 @@ function sdDecisionPreview(idea,d,s,state,body){
 }
 function sdDecisionPanel(idea,d,state){
   const args=sdArgs(idea.id,d.did),s=d.sections.find(s=>s.id===state.section);
-  const action=(key,value='')=>`sdDecision(${args},${sdArgs(key,value)})`;
+  const action=(key,value='')=>`sdDecision(${args},${sdArgs(key,value,s?.id||'')})`;
   let footer='',detail='';
   if(s){
     const {vote,variants,index,chosen,groups}=sdDecisionData(idea,d,s,state);
@@ -767,6 +769,10 @@ function sdDecisionPanel(idea,d,state){
           <b>${sdChoiceLetter(i)}</b><span>${escHtml(g.by||'Propozycja')}${g.stale?' · Nieaktualna':''}</span>
           ${visible?`<small>${tally}</small>`:''}${i===index?sdIcon('eye'):''}</button>`;
       }).join('')+`<label><input type="checkbox" ${state.showDiff?'checked':''} onchange="${action('diff')}">Pokaż różnice</label>`;
+      if(!vote&&visible&&can&&!chosen.stale){
+        const left=electorate.needed-supporters(chosen).length;
+        if(left>0)detail+=`<small>Do większości brakuje ${left} ${left===1?'głosu':'głosów'}.</small>`;
+      }
       if(chosen.stale)detail+='<p>Tekst źródłowy uległ zmianie. Sprawdź propozycję w uwagach.</p>';
       const voted=vote?mine===(index?'yes':'no'):mine===chosen;
       footer=`<button class="sd-primary" ${!can||chosen.stale||voted?'disabled':''} onclick="${action('vote',chosen.id)}">${voted?'Twój głos · wariant ':'Głosuj na wariant '}${sdChoiceLetter(index)}</button>`;
@@ -779,7 +785,8 @@ function sdDecisionPanel(idea,d,state){
       detail=`<p>${sdStatus(s)[1]}</p>`;
       if(documentSectionEligible(idea,d,s)&&sdCanStructure(idea,d))detail+=sdButton('Zgłoś do głosowania',action('start'),'','voteBars');
     }
-    if(vote&&groups.length)detail+=`<small>Propozycje po głosowaniu · ${groups.length}</small>`;
+    const waiting=vote?groups.filter(g=>!g.items.some(c=>c.id===vote.documentCommentId)):[];
+    if(waiting.length)detail+=`<small>Propozycje po głosowaniu · ${waiting.length}</small>`;
     if(sdCanWrite(idea,d))detail+=sdButton('Zaproponuj zmianę',action('suggest'),'sd-offer','pen');
   }
   return `<aside class="sd-drawer sd-decisions" aria-label="Decyzje w dokumencie">
@@ -788,15 +795,15 @@ function sdDecisionPanel(idea,d,state){
     <div class="sd-decision-list">${d.sections.map((row,i)=>{
       const open=row===s&&!state.foldDecision,info=sdDecisionData(idea,d,row,state);
       return `<section><button class="sd-decision-row" aria-expanded="${open}" onclick="${action('section',row.id)}"><strong>${sdNumber(row,i)}</strong>
-        ${!open&&info.variants.length>1?`<small>${info.variants.length} war.</small>`:''}
+        ${!open&&info.variants.length>1?`<small>${info.variants.length} ${polishCountWord(info.variants.length,'wariant','warianty','wariantów')}</small>`:''}
         ${!info.pending&&row.state==='accepted'?sdIcon('check'):open?'⌃':'⌄'}</button>${open?`<div class="sd-choices">${detail}</div>`:''}</section>`;
     }).join('')||'<p>Brak sekcji.</p>'}</div>
     <footer><label><input type="checkbox" ${state.blind?'checked':''} onchange="${action('blind')}">Ukryj wyniki do oddania głosu</label>
     ${state.foldDecision?'':footer}<div class="sd-sides">${sdButton('← Poprzednia',action('move',-1))}${sdButton('Następna →',action('move',1))}</div></footer></aside>`;
 }
-function sdDecision(id,did,action,value){
+function sdDecision(id,did,action,value,expectedSid){
   const state=sdView(id,did),{idea,d,section:s}=docSectionOf(id,did,state.section);
-  if(!s||state.drawer!=='decisions')return;
+  if(!s||s.id!==expectedSid||state.drawer!=='decisions')return;
   const {vote,index,variants,chosen}=sdDecisionData(idea,d,s,state);
   let focus=false;
   if(action==='move'){
@@ -827,7 +834,9 @@ function sdDecision(id,did,action,value){
     d._selectedSections=[s.id];state.newBallot=true;
     return sdChange(id,did,'mode','votes');
   }else if(action==='stance'||action==='vote'||action==='accept'){
-    if(action!=='stance'&&value!==chosen.id||chosen.stale)return;
+    if((action!=='stance'&&value!==chosen.id)||chosen.stale)return;
+    if(action==='stance'&&(!vote||vote.documentProposal||!['yes','no'].includes(value)))return;
+    if(action==='vote'&&variants.length<2)return;
     if(vote){
       state.ballotChoice={vote:vote.id,choice:action==='stance'?value:index?'yes':'no'};
       return sdCast(id,did,vote.id);
@@ -858,7 +867,7 @@ function sdMountDecisions(root,id,did,state){
     if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!e.target.closest('.sd-decisions,.sd-page')||e.target.closest('input,textarea,select,[contenteditable=true]'))return;
     const options=[...panel.querySelectorAll('.sd-option')];if(!options.length)return;
     e.preventDefault();
-    const i=options.findIndex(b=>b.ariaPressed==='true');
+    const i=options.findIndex(b=>b.getAttribute('aria-pressed')==='true');
     options[(i+(e.key==='ArrowRight'?1:-1)+options.length)%options.length].click();
   });
   (panel.querySelector('.sd-option[aria-pressed=true]')||current||panel.querySelector('button'))?.focus({preventScroll:true});
@@ -1100,6 +1109,7 @@ function sdRemoveEmpty(id,did,editor){
 }
 function sdUndoStep(id,did,direction){
   const state=sdView(id,did),root=sdRoot(),back=direction<0;
+  if(state.drawer==='decisions')return;
   const stack=back?state.undoSteps:state.redoSteps,step=stack?.at(-1);
   const {idea,d}=docSectionOf(id,did,'');
   if(!root||root.dataset.docId!==did||!sdCanWrite(idea,d))return;
@@ -1276,6 +1286,18 @@ function sdCollaboration(root,sheet,id,did){
     sdDecorate(root,idea,d);
   };
   root._refreshNotes=refreshNotes;
+  // Continue an unvoted inline draft across focus changes, without editing the source.
+  sheet.addEventListener('focusin',e=>{
+    const body=e.target.closest('.sd-suggest-editor');
+    if(!body||body._proposal)return;
+    const s=sectionFor(body);if(!s)return;
+    const group=sdAmendments(s).find(g=>!g.stale&&g.by===MY_NAME&&g.items.length===1&&
+      g.items[0].inlineDraft&&!g.items[0].supporters?.length&&!g.items[0].replies?.length);
+    if(!group)return;
+    const html=sdPatchedHtml(s,group);
+    if(sdPlain(html)!==sdSuggestionResult(sdPlain(s.html),group.items[0]))return;
+    body._proposal=group.items[0];body.innerHTML=html||'<p><br></p>';
+  });
   sheet.addEventListener('beforeinput',e=>{
     const body=e.target.closest('.sd-suggest-editor');if(!body)return;
     const section=sectionFor(body),sel=getSelection();
@@ -1313,7 +1335,7 @@ function sdCollaboration(root,sheet,id,did){
     const stop=before.length-end,quote=before.slice(start,stop),replacement=after.slice(start,after.length-end);
     if(!body._proposal){
       delete section.keepVotes;
-      body._proposal={id:crypto.randomUUID(),kind:'suggestion',by:MY_NAME,at:new Date().toISOString(),replies:[]};
+      body._proposal={inlineDraft:true,id:crypto.randomUUID(),kind:'suggestion',by:MY_NAME,at:new Date().toISOString(),replies:[]};
       comments.push(body._proposal);
 
     }
@@ -2299,6 +2321,7 @@ document.addEventListener('selectionchange',()=>{
   else{documentActiveEditor=null;documentEditorRange=null;}
   const anchor=sdAnchor(body,range);if(!anchor)return;
   const state=sdView(id,did),start=range.startContainer;
+  if(body.dataset.variant){delete state.selection;return;}
   const paragraph=(start.nodeType===1?start:start.parentElement)?.closest('p');
   const paragraphs=[...body.querySelectorAll('p')];
   state.selection={sid,anchor,paragraph:paragraph&&body.contains(paragraph)&&paragraph.contains(range.endContainer)?paragraphs.indexOf(paragraph):-1};
@@ -2460,11 +2483,11 @@ function sdApplySuggestion(id,did,sid,key){
   sdFlush(id,did,sid);
   const group=sdAmendments(section).find(g=>g.items.some(c=>c.id===key));
   if(!group)return;
-  if(group.items.length>1){
+  if(group.items.length>1||sdView(id,did).drawer==='decisions'){
     const state=sdView(id,did);state.section=sid;
     (state.previews??=new Map()).set(sid,group.id);
     sdChange(id,did,'drawer','decisions');
-    return toast('Sprawdź połączone poprawki przed podjęciem decyzji.','ok');
+    return toast('Sprawdź wariant przed podjęciem decyzji.','ok');
   }
   sdVariantVote(idea,d,section,group,sdOwner(d,section)===MY_NAME,false);
 }

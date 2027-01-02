@@ -728,3 +728,58 @@ body:has(#s-idea.on .sd-workspace) #discover-chats .dc-window{z-index:810}
 .sr-tools .sr-band .sr-inline svg{flex-shrink:0}
 .sr-tools .sr-band .sr-big span{overflow-wrap:normal}
 .sr-tools .sr-band button:focus-visible{outline:2px solid var(--p700);outline-offset:-2px}
+
+/* Plan dokumentu · decyzje */
+.sd-layout:has(>.sd-decisions){
+  --decision-width:clamp(276px,24vw,344px);
+  padding-inline-start:calc(var(--rail) + var(--decision-width))!important
+}
+.sd-drawer.sd-decisions{
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;
+  width:var(--decision-width);padding:14px 12px;overflow:hidden;
+  font-size:14px;box-shadow:none
+}
+.sd-decisions>header,.sd-plan-tabs,.sd-decisions .sd-sides,.sd-decisions label{
+  display:flex;align-items:center;gap:8px
+}
+.sd-decisions>header{font-weight:750;font-size:18px;justify-content:space-between;padding:0 3px 8px}
+.sd-drawer .sd-plan-tabs{border-bottom:1px solid var(--bdr);gap:0}
+.sd-drawer .sd-plan-tabs button,.sd-decisions button{
+  display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--bdr);
+  border-radius:6px;background:var(--surf);color:var(--txt);padding:7px;line-height:1.35
+}
+.sd-drawer .sd-plan-tabs button{flex:1;border:0;border-radius:0;font-size:14px}
+.sd-drawer .sd-plan-tabs button[aria-pressed=true]{color:var(--p700);font-weight:750;box-shadow:inset 0 -3px var(--p700)}
+.sd-decision-list{overflow:auto;scrollbar-width:thin;position:relative;min-height:0}
+.sd-decision-list>section{border-bottom:1px solid var(--bdr);padding:4px 0}
+.sd-decisions .sd-decision-row{width:100%;border:0;text-align:left;font-size:15px}
+.sd-decision-row strong,.sd-option span{flex:1;overflow-wrap:anywhere}
+.sd-decision-row svg,.sd-choices .sd-sides button:first-child{color:#09843e}
+.sd-choices .sd-sides button:last-child{color:#be1a32}
+.sd-decisions .sd-decision-row[aria-expanded=true],.sd-decisions .sd-offer,.sd-decisions .sd-icon{border:0;color:var(--p700)}
+.sd-decisions .sd-offer{justify-content:flex-start;font-weight:650}
+.sd-decisions small{color:var(--txs);font-size:12px}
+.sd-choices,.sd-decisions>footer{display:grid;gap:7px;padding:8px 6px}
+.sd-choices p{margin:0 0 4px}
+.sd-decisions>footer{border-top:1px solid var(--bdr);padding:10px 0 0}
+.sd-decisions .sd-option{width:100%;text-align:left;padding:4px 8px 4px 5px}
+.sd-option b{display:grid;place-items:center;min-width:24px;height:24px;border:1px solid var(--bdr);border-radius:4px;background:var(--surf)}
+.sd-decisions .sd-option svg,.sd-decisions footer .sd-sides button{color:var(--p700)}
+.sd-decisions .sd-sides button{flex:1;padding-inline:3px;font-weight:650}
+.sd-decisions .sd-primary{padding:10px;background:#5720ae;color:white;font-weight:700}
+.sd-decisions .sd-primary:hover{background:#451295}
+.sd-drawer .sd-plan-tabs button:hover,.sd-decisions button:not(.sd-primary):hover,.sd-decisions button[aria-pressed=true]{background:var(--p100);border-color:transparent}
+.sd-decisions .sd-option[aria-pressed=true]{font-weight:700}
+.sd-decisions label{cursor:pointer;font-size:13px;margin:5px 0}
+.sd-decisions input[type=checkbox]{appearance:none;border:0;border-radius:20px;background:#d1d1dc;width:33px;height:18px;padding:2px;cursor:pointer;margin:0;flex:none}
+.sd-decisions input[type=checkbox]:checked{background:var(--p700)}
+.sd-decisions input[type=checkbox]::before{display:block;content:'';background:white;width:14px;height:14px;border-radius:50%;box-shadow:0 1px 3px #20183540}
+.sd-decisions input[type=checkbox]:checked::before{transform:translateX(15px)}
+.sd-sheet .doc-section-read[data-variant]{position:relative;min-height:1.4em}
+.sd-sheet .doc-section-read[data-variant]::after{
+  position:absolute;top:0;left:calc(100% + 4px);content:attr(data-variant);
+  width:60px;font:650 11px/1.35 'DM Sans',sans-serif;color:var(--p700);
+  padding-left:4px;border-left:2px solid currentColor;box-sizing:border-box
+}
+.sd-sheet [data-variant] del{background:#ffdae2;color:#991531;text-decoration:line-through}
+.sd-sheet [data-variant] ins{background:#cefacf;color:#095921;text-decoration:none}
